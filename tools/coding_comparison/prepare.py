@@ -48,8 +48,13 @@ def get_sources():
             git("checkout", "--detach", repo["commit"])
         for patch in sorted(CFG.glob(f"{name}-*.patch")):
             if git("apply", "--reverse", "--check", str(patch), check=False).returncode:
-                git("apply", "--check", str(patch))
-                git("apply", str(patch))
+                upgrade = CFG / "upgrades" / patch.name
+                if git("apply", "--check", str(patch), check=False).returncode and upgrade.is_file():
+                    git("apply", "--check", str(upgrade))
+                    git("apply", str(upgrade))
+                else:
+                    git("apply", str(patch))
+                git("apply", "--reverse", "--check", str(patch))
 
 
 class DomesticRedirect(urllib.request.HTTPRedirectHandler):

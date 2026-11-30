@@ -1,0 +1,153 @@
+diff --git a/manager.py b/manager.py
+index ac006d0..6bb011c 100644
+--- a/manager.py
++++ b/manager.py
+@@ -414,15 +414,11 @@ class Manager:
+         except Exception as e:
+             logger.error("1st Try, Implement error:")
+             logger.error(e)
+-            try:
+-                db_manager.add_action(self.task_index, "Team Work Restarted ...")
+-                for each in self.team_member_list:
+-                    each.work()
+-            except Exception as e:
+-                logger.error("Finally, Implement error:")
+-                logger.error(e)
+-                db_manager.add_action(self.task_index, "Failed to Implement the Python Script for Team Work ...")
+-                raise
++        # Generated schedules can omit a recruited member, even when exec succeeds.
++        for member in self.team_member_list:
++            final = os.path.join(config.exp_result_save_path, self.project_name, member.username, "gen.patch")
++            if not os.path.isfile(final):
++                member.work()
+ 
+     def merge_code_change(self):
+         patch = ""
+diff --git a/member.py b/member.py
+index 0786610..955595a 100644
+--- a/member.py
++++ b/member.py
+@@ -20,6 +20,8 @@ def extract_edit(response):
+     end = next((i for i in reversed(range(len(lines))) if lines[i].strip() == "```"), None)
+     if start is None or end is None or end <= start:
+         raise ValueError("Missing fenced replacement")
++    if any(line.strip().startswith("```") for line in lines[start + 1:end]):
++        raise ValueError("Ambiguous fenced replacement; expected one code block")
+     return "\n".join(lines[start + 1:end])
+ 
+ 
+@@ -186,7 +188,7 @@ class Member:
+                         f"- Identify the range of lines that require changes.\n"
+                         f"- Respond in the format:\n"
+                         f"BEGIN LINE NUM: [start line number]\n"
+-                        f"END LINE NUM: [end line number]"
++                        f"END LINE NUM: [end line number]. Use 0 for both only when this file needs no edit."
+                         )
+                     tmp_request_index = self.db_manager.add_request(self.role_index, user_prompt)
+                     range_response = chat(self.system_prompt, user_prompt, model_name=self.model_name, use_cache=self.use_cache, \
+@@ -208,54 +210,57 @@ class Member:
+                                             f"{self.name} is Changing the Code of {self.file_path} between Line {begin_line_number} and Line {end_line_number} ...")
+ 
+                     # replace the code in the range (begin_line_number, end_line_number) with TODO
+-                    old_version_clean_code = target.read_text()
+-                    if not 1 <= begin_line_number <= end_line_number <= len(old_version_clean_code.splitlines()):
+-                        raise ValueError(f"Invalid edit range {begin_line_number}..{end_line_number}")
+-                    before_modify_code = "\n".join(old_version_clean_code.split("\n")[:begin_line_number-1])
+-                    after_modify_code = "\n".join(old_version_clean_code.split("\n")[end_line_number:])
+-                    old_part_code = "\n".join(old_version_clean_code.split("\n")[begin_line_number-1:end_line_number])
+-                    old_part_code_first_line = old_part_code.split("\n")[0]
+-                    space_count = len(old_part_code_first_line) - len(old_part_code_first_line.lstrip(' '))
+-                    code_with_todo = f"{before_modify_code}\n{' '*space_count}# [NEW CODE]\n{after_modify_code}"
+-
+-                    user_prompt = (
+-                        f"# Modification Request\n"
+-                        f"## Instruction received\n{self.task_description}\n"
+-                        f"{after_review_info}"
+-                        f"# Code to Modify\n"
+-                        f"```{get_lexer_for_filename(self.file_path).name}\n{code_with_todo}\n```"
+-                        f"## The Old Code below has been replaced by '# [NEW CODE]'\n"
+-                        f"```{get_lexer_for_filename(self.file_path).name}\n{old_part_code}\n```"
+-                        f"# TODO\n" 
+-                        f"- Based on the Modification Request, please generate the new code to replace the place of `# [NEW CODE]` in the Code to Modify.\n"
+-                        f"Respond concisely in the format:\n"
+-                        f"```{get_lexer_for_filename(self.file_path).name}\n"
+-                        f"{' '*space_count}# [NEW CODE]\n"
+-                        f"```"
+-                        )
+-
+-                    tmp_request_index = self.db_manager.add_request(self.role_index, user_prompt)
+-                    new_file_content_response = chat(self.system_prompt, user_prompt, model_name=self.model_name, use_cache=self.use_cache, \
+-                                                    db_manager=self.db_manager, request_index=tmp_request_index)
+-                    logger.debug(f"\nfile_path: {self.file_path}\nnew content:\n{new_file_content_response}\n")
+-                    self.db_manager.add_action(self.task_index, f"{self.name} changed the code of {self.file_path} shown below")
+-
+-                    new_version_file_content = \
+-                        extract_edit(new_file_content_response)
+-                    logger.info(f"new_version_file_content:\n{new_version_file_content}\n")
+-                    first_line_space_count = len(new_version_file_content.split("\n")[0]) - len(new_version_file_content.split("\n")[0].lstrip(' '))
+-                    if first_line_space_count == 0:
+-                        add_space_num = space_count
+-                        new_version_file_content = "\n".join([f"{' '*add_space_num}{line}" for line in new_version_file_content.split("\n")])
+-
+-
+-                    logger.info(f"self.user_path:{self.user_path}")
+-                    logger.info(f"os.path.join(self.user_path, self.project_name):{os.path.join(self.user_path, self.project_name)}")
+-                    revised_file_path = target
+-                    logger.info(f"Revising the file saved in {revised_file_path}...")
+-                    new_version_file_content = f"{before_modify_code}\n{new_version_file_content}\n{after_modify_code}"
+-                    with open(revised_file_path, "w") as f:
+-                        f.write(new_version_file_content)
++                    if range_list == [[0, 0]]:
++                        logger.info(f"Member explicitly requested no edit to {self.file_path}")
++                    else:
++                        old_version_clean_code = target.read_text()
++                        if not 1 <= begin_line_number <= end_line_number <= len(old_version_clean_code.splitlines()):
++                            raise ValueError(f"Invalid edit range {begin_line_number}..{end_line_number}")
++                        before_modify_code = "\n".join(old_version_clean_code.split("\n")[:begin_line_number-1])
++                        after_modify_code = "\n".join(old_version_clean_code.split("\n")[end_line_number:])
++                        old_part_code = "\n".join(old_version_clean_code.split("\n")[begin_line_number-1:end_line_number])
++                        old_part_code_first_line = old_part_code.split("\n")[0]
++                        space_count = len(old_part_code_first_line) - len(old_part_code_first_line.lstrip(' '))
++                        code_with_todo = f"{before_modify_code}\n{' '*space_count}# [NEW CODE]\n{after_modify_code}"
++
++                        user_prompt = (
++                            f"# Modification Request\n"
++                            f"## Instruction received\n{self.task_description}\n"
++                            f"{after_review_info}"
++                            f"# Code to Modify\n"
++                            f"```{get_lexer_for_filename(self.file_path).name}\n{code_with_todo}\n```"
++                            f"## The Old Code below has been replaced by '# [NEW CODE]'\n"
++                            f"```{get_lexer_for_filename(self.file_path).name}\n{old_part_code}\n```"
++                            f"# TODO\n" 
++                            f"- Based on the Modification Request, please generate the new code to replace the place of `# [NEW CODE]` in the Code to Modify.\n"
++                            f"Respond concisely in the format:\n"
++                            f"```{get_lexer_for_filename(self.file_path).name}\n"
++                            f"{' '*space_count}# [NEW CODE]\n"
++                            f"```"
++                            )
++
++                        tmp_request_index = self.db_manager.add_request(self.role_index, user_prompt)
++                        new_file_content_response = chat(self.system_prompt, user_prompt, model_name=self.model_name, use_cache=self.use_cache, \
++                                                        db_manager=self.db_manager, request_index=tmp_request_index)
++                        logger.debug(f"\nfile_path: {self.file_path}\nnew content:\n{new_file_content_response}\n")
++                        self.db_manager.add_action(self.task_index, f"{self.name} changed the code of {self.file_path} shown below")
++
++                        new_version_file_content = \
++                            extract_edit(new_file_content_response)
++                        logger.info(f"new_version_file_content:\n{new_version_file_content}\n")
++                        first_line_space_count = len(new_version_file_content.split("\n")[0]) - len(new_version_file_content.split("\n")[0].lstrip(' '))
++                        if first_line_space_count == 0:
++                            add_space_num = space_count
++                            new_version_file_content = "\n".join([f"{' '*add_space_num}{line}" for line in new_version_file_content.split("\n")])
++
++
++                        logger.info(f"self.user_path:{self.user_path}")
++                        logger.info(f"os.path.join(self.user_path, self.project_name):{os.path.join(self.user_path, self.project_name)}")
++                        revised_file_path = target
++                        logger.info(f"Revising the file saved in {revised_file_path}...")
++                        new_version_file_content = f"{before_modify_code}\n{new_version_file_content}\n{after_modify_code}"
++                        with open(revised_file_path, "w") as f:
++                            f.write(new_version_file_content)
+                 else:
+                     user_prompt = (
+                         f"# Code Generation Request\n"

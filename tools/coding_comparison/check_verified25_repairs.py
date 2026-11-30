@@ -112,6 +112,33 @@ def magis(root):
     worker.work()
     patch = source / "exp/SWE-bench/repo/tester/gen.patch"
     assert "new file mode" in patch.read_text() and "+value = 1" in patch.read_text()
+    worker.file_content = "value = 1"
+    member.chat = Mock(return_value="BEGIN LINE NUM: 0\nEND LINE NUM: 0")
+    worker.work()
+    assert "+value = 1" in patch.read_text() and member.chat.call_count == 1
+    try:
+        member.extract_edit("```python\na=1\n```\nExplanation\n```python\nb=2\n```")
+    except ValueError as exc:
+        assert "Ambiguous" in str(exc)
+    else:
+        raise AssertionError("Multiple fenced answers entered one source file")
+    import manager
+
+    manager.db_manager = Mock()
+    missing = SimpleNamespace(username="unscheduled", work=Mock())
+    worker.work = Mock()
+    manager.Manager.implement(
+        SimpleNamespace(
+            implement_code="pass",
+            task_index=1,
+            project_name="repo",
+            team_member_list=[worker, missing],
+        )
+    )
+    missing.work.assert_called_once()
+    worker.work.assert_not_called()
+    worker.file_content = None
+    del worker.work
     member.chat = Mock(return_value="invalid response")
     try:
         worker.work()
