@@ -37,7 +37,8 @@ def score(iid, method, revision, generation=None):
     assert all(target[k] == row[k] for k in ("base_commit", "patch", "test_patch"))
     row.update({k: target[k] for k in ("FAIL_TO_PASS", "PASS_TO_PASS")})
     spec = make_test_spec(row)
-    if bounded_pylint:
+    bounded_retest = revision == generation == "osa-coverage-fail12-v1" and iid == "pylint-dev__pylint-4970"
+    if bounded_pylint or bounded_retest:
         target_command = "pytest -rA tests/checkers/unittest_similar.py"
         if spec.eval_script_list.count(target_command) != 1:
             raise ValueError("Unrecognized official Pylint test invocation")

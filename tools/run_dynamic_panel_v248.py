@@ -234,7 +234,7 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
     i = case["index"]
     common = arm == "COMMON"
     cp = RUN / str(i) / "COMMON/checkpoint"
-    resume = paired is not None and not common
+    resume = paired is not None and paired.checkpoint is not None and not common
     if paired is not None:
         cp = paired.checkpoint
     prefix = (
