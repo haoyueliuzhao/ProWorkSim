@@ -8,6 +8,8 @@ import docker
 import pyarrow.parquet as pq
 from swebench.harness.utils import make_test_spec
 from swebench.harness.run_evaluation import run_instance
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verified25_provider import ROOT, RUN
 
 
@@ -33,12 +35,23 @@ def score(iid, method, revision):
         )["rows"]
         if r["instance_id"] == iid
     )
+    if revision == "r2" and iid == "astropy__astropy-7606":
+        proof = json.loads((RUN / "astropy-parameter.json").read_text())
+        if (
+            proof["empty_positions"] != [0]
+            or proof["literal_unit0"]
+            or not proof["uses_fixture_ids"]
+        ):
+            raise ValueError("Ambiguous parameter ID")
+        name = "astropy/units/tests/test_units.py::test_compose_roundtrip"
+        assert (
+            spec.PASS_TO_PASS.count(name + "[]") == 1 and name + "[unit0]" not in spec.PASS_TO_PASS
+        )
+        spec.PASS_TO_PASS = [name + "[unit0]" if x == name + "[]" else x for x in spec.PASS_TO_PASS]
     pred = (
         dict(instance_id=iid, model_name_or_path=method, model_patch=row["patch"])
-        if method == "gold"
-        else json.loads(
-            (RUN / "generation" / revision / method / iid / "prediction.json").read_text()
-        )
+        if method in {"gold", "empty"}
+        else json.loads((RUN / "generation" / "r1" / method / iid / "prediction.json").read_text())
     )
     client = docker.DockerClient(base_url=socket, timeout=1800)
     owned = []
@@ -60,7 +73,21 @@ def score(iid, method, revision):
                 mem_limit="8g",
                 pids_limit=512,
             )
+            if revision == "r2" and iid != "astropy__astropy-7606":
+                from verified25_grader_fixtures import options
+
+                kw.update(options(iid))
             c = client.containers.create(**kw)
+            if revision == "r2" and iid != "astropy__astropy-7606":
+                from verified25_grader_fixtures import install
+
+                start = c.start
+
+                def start_with_fixtures():
+                    start()
+                    install(c, iid)
+
+                c.start = start_with_fixtures
             owned.append(c)
             return c
 
@@ -79,6 +106,7 @@ def score(iid, method, revision):
                 ),
                 "pws25-" + uuid.uuid4().hex,
                 timeout=1800,
+                skip_patch=method == "empty",
             )
             if result:
                 report = result[1][iid]

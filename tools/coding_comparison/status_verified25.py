@@ -22,21 +22,61 @@ def status():
                 return json.loads(f.read_text())["resolved"] if f.is_file() else None
 
             control = score("gold")
-            result = score(method)
+            raw = score(method)
+            result = raw
+            selected = "r1"
+            split = iid in {
+                "psf__requests-2317",
+                "pylint-dev__pylint-4661",
+                "astropy__astropy-7606",
+            }
+            controls_pending = False
+            r2 = RUN / "scores/r2"
+            if split:
+                positive = r2 / "gold" / iid / "score.json"
+                negative = r2 / "empty" / iid / "score.json"
+                adjusted = r2 / method / iid / "score.json"
+                if positive.exists() and negative.exists():
+                    if (
+                        json.loads(positive.read_text())["resolved"] is True
+                        and json.loads(negative.read_text())["resolved"] is False
+                    ):
+                        selected = "r2"
+                        control = True
+                        result = (
+                            json.loads(adjusted.read_text())["resolved"]
+                            if adjusted.exists()
+                            else None
+                        )
+                else:
+                    controls_pending = True
             if not (episode / "status.json").exists():
                 state = "running" if episode.exists() else "queued"
             elif not (episode / "prediction.json").exists():
                 state = "generation_unknown"
-            elif not (RUN / "scores/r1" / method / iid / "score.json").exists():
+            elif controls_pending:
+                state = "awaiting_control"
+            elif not (RUN / "scores" / selected / method / iid / "score.json").exists():
                 state = "awaiting_score"
-            elif not (RUN / "scores/r1/gold" / iid / "score.json").exists():
+            elif not (RUN / "scores" / selected / "gold" / iid / "score.json").exists():
                 state = "awaiting_control"
             elif control is not True or result is None:
                 state = "grading_unknown"
             else:
                 state = "resolved" if result else "unresolved"
             group[state] += 1
-            rows.append(dict(method=method, instance=iid, state=state, raw=result, gold=control))
+            rows.append(
+                dict(
+                    method=method,
+                    instance=iid,
+                    state=state,
+                    raw_r1=raw,
+                    gold_r1=score("gold"),
+                    score_revision=selected,
+                    resolved=result,
+                    gold=control,
+                )
+            )
         counts[method] = dict(group)
     with sqlite3.connect(f"file:{RUN}/cash.sqlite?mode=ro", uri=True) as db:
         ledger = [
