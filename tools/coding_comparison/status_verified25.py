@@ -1,6 +1,7 @@
 """Read the planned denominator. A failed positive control leaves the model outcome unknown."""
 
 from collections import Counter
+import hashlib
 import json
 from pathlib import Path
 import sqlite3
@@ -9,6 +10,9 @@ from verified25_provider import ROOT, RUN
 
 def status():
     plan = json.loads((ROOT / "artifacts/coding-baselines-25-20261130/panel.json").read_text())
+    adjudicated = json.loads(
+        (ROOT / "artifacts/coding-baselines-25-20261130/candidate-failures.json").read_text()
+    )
     counts = {}
     rows = []
     for method in plan["methods"]:
@@ -64,6 +68,19 @@ def status():
                 state = "grading_unknown"
             else:
                 state = "resolved" if result else "unresolved"
+            finding = adjudicated.get(iid, {}).get(method)
+            if state == "grading_unknown" and control is True and finding:
+                assert (
+                    hashlib.sha256((episode / "prediction.json").read_bytes()).hexdigest()
+                    == finding["prediction_sha256"]
+                )
+                assert (
+                    hashlib.sha256((ROOT / finding["test_output"]).read_bytes()).hexdigest()
+                    == finding["test_output_sha256"]
+                )
+                state = "unresolved"
+                result = False
+                selected = "candidate_execution_failure"
             group[state] += 1
             rows.append(
                 dict(
@@ -85,6 +102,15 @@ def status():
                 "select method,status,count(*),sum(tokens),sum(amount) from calls group by 1,2"
             )
         ]
+        usage_by_task = {
+            (m, i): (n, a, b, c)
+            for m, i, n, a, b, c in db.execute(
+                "select method,task,count(*),sum(json_extract(usage,'$.prompt_tokens')),sum(json_extract(usage,'$.completion_tokens')),sum(amount) from calls where status='settled' group by method,task"
+            )
+        }
+    for row in rows:
+        calls, inp, out, cost = usage_by_task.get((row["method"], row["instance"]), (0, 0, 0, 0))
+        row["settled"] = dict(calls=calls, input=inp, output=out, nanoyuan=cost)
     return dict(counts=counts, rows=rows, ledger=ledger)
 
 
