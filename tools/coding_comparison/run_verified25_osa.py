@@ -16,7 +16,8 @@ VERSION = "r3"
 
 
 class SharedMeter:
-    def __init__(self, iid, index, *, version=VERSION, method=METHOD):
+    def __init__(self, iid, index, *, version=VERSION, method=METHOD, cap_nanoyuan=CAP):
+        self.cap = cap_nanoyuan
         self.iid = iid
         self.label = f"{version}/{method}"
         self.slot = (
@@ -42,7 +43,7 @@ class SharedMeter:
                 (self.label, self.iid),
             ).fetchone()[0]
             cash = db.execute("select coalesce(sum(amount),0) from calls").fetchone()[0]
-            if used + upper > LIMIT or cash + 8000 * upper > CAP:
+            if used + upper > LIMIT or cash + 8000 * upper > self.cap:
                 raise RuntimeError("Shared budget admission limit")
             db.execute(
                 "insert into calls values(?,?,?,'pending',?,?,NULL)",
@@ -75,7 +76,7 @@ class SharedMeter:
             )
 
 
-def generate(row, *, version=VERSION, method=METHOD, execution=None):
+def generate(row, *, version=VERSION, method=METHOD, execution=None, cap_nanoyuan=CAP):
     import run_prompt_panel_v248_9 as panel
     from types import SimpleNamespace
     from proworksim.software_benchmark_candidates_v054 import read_episode_candidates, checked
@@ -100,7 +101,9 @@ def generate(row, *, version=VERSION, method=METHOD, execution=None):
             ),
         }
     )
-    meter = SharedMeter(row["instance_id"], row["index"], version=version, method=method)
+    meter = SharedMeter(
+        row["instance_id"], row["index"], version=version, method=method, cap_nanoyuan=cap_nanoyuan
+    )
     fn = repair.clone_function(
         first.generate,
         {
