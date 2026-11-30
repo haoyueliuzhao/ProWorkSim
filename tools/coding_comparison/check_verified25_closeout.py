@@ -16,9 +16,18 @@ for iid, expected in (
         m = json.loads(p.read_bytes())
         if m["actor"] == "member_001":
             calls.append((int(m["opportunity"].rsplit("-", 1)[1]), p, m))
-    _, p, m = max(calls)
-    raw = json.loads(p.with_name("original.json").read_bytes())
-    shown, meta = closeout_context(raw, m["actor"], "worker", m["org_graph_version"])
-    gap = object_text(shown["messages"][meta["snapshots"][-1]["index"]]["content"])["delivery_gap"]
-    assert gap["source_reference"]["version_id"] == "v6" and gap["next_tool"] == expected
-    print(iid, gap)
+    replay = []
+    for turn, p, m in sorted(calls):
+        if turn < 79:
+            continue
+        raw = json.loads(p.with_name("original.json").read_bytes())
+        shown, meta = closeout_context(raw, m["actor"], "worker", m["org_graph_version"])
+        gap = object_text(shown["messages"][meta["snapshots"][-1]["index"]]["content"])[
+            "delivery_gap"
+        ]
+        assert gap["source_reference"]["version_id"] == "v6" and gap["next_tool"] == expected
+        if expected == "read_test_result":
+            assert gap["arguments"]["report_id"] == gap["report_id"]
+        replay.append((turn, gap["available_team_tokens"]))
+    assert [turn for turn, _ in replay] == [79, 81, 83, 85, 87]
+    print(iid, expected, replay)

@@ -7,6 +7,33 @@ from .software_graph_execution_v230 import CALL_BOUND
 from .software_organization_v232 import Endpoint, OrganizationExecution
 
 
+def failed_report(messages, ref):
+    """Use only the member's visible, successful run_tests receipts for this workspace."""
+    calls = {}
+    report = None
+    inspected = False
+    for msg in messages:
+        if msg["role"] == "assistant":
+            calls.update({c["id"]: c["function"]["name"] for c in msg.get("tool_calls") or []})
+        if msg["role"] != "tool":
+            continue
+        tool = calls.get(msg.get("tool_call_id"))
+        body = object_text(msg.get("content")) or {}
+        result = body.get("result")
+        if body.get("ok") is not True or not isinstance(result, dict):
+            continue
+        if (
+            tool == "run_tests"
+            and result.get("source_reference") == ref
+            and result.get("executed") is True
+        ):
+            report = result.get("report_id") if result.get("passed") is False else None
+            inspected = False
+        if tool == "read_test_result" and report and result.get("report_id") == report:
+            inspected = True
+    return report, inspected
+
+
 def closeout_context(raw, actor, role, version, history=()):
     shown, manifest = checked_context(raw, actor, role, version, history)
     if role != "worker" or not manifest["snapshots"]:
@@ -45,6 +72,17 @@ def closeout_context(raw, actor, role, version, history=()):
         reason=reason,
         public_test_sequence=status.get("public_test_sequence"),
     )
+    if action == "read_test_result":
+        report, inspected = failed_report(raw["messages"], ref)
+        if report:
+            data["delivery_gap"]["report_id"] = report
+            if inspected:
+                data["delivery_gap"].update(
+                    next_tool=None,
+                    reason="You inspected the failed report. Use its evidence to address the failure before attempting completion.",
+                )
+            else:
+                data["delivery_gap"]["arguments"] = {"report_id": report}
     shown["messages"][i]["content"] = compact(data)
     manifest["items"][i]["shown_hash"] = identity(shown["messages"][i])
     manifest["shown_wire"] = identity(shown)

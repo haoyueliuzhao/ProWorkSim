@@ -34,3 +34,5 @@ MAGIS 的三个锁定补丁均可从冻结原仓库独立验证语法错误。�
 [三项评分归因与原件指纹](../../artifacts/coding-baselines-25-20261130/magis-r3-adjudication.json) · [OSA 收尾回放](../../tools/coding_comparison/check_verified25_closeout.py)
 
 按“仅对系统缺陷恢复”的限定，只选择原回复明确声明无需编辑、被适配器误停的 Django-11138 和 Pylint-4661 各独立运行一次，单列为 r3-noop-recovery，沿用累计 400 元上限。Astropy 的原经理脚本明确只调用成员 2、0，跳过成员 1，原因含模型排程选择。本次保留其生成未定，不重采。
+
+进一步检查了两题负责人第 79、81、83、85、87 次团队行动机会对应的输入。Pytest 在第 79 次还剩 742,920 token，v6 已经缺少本版本公开测试；这题全程没有 OSA 决策记录。Matplotlib 此时还剩 672,437 token，v6 已有失败回执。OSA 在第 49 次为伙伴安排了诊断，但后续 test_deprecated_apis 的告警断言仍失败。新版在这十份输入上均给出了对应缺口；对 Matplotlib 还能从成员自己可见的工具回执中绑定实际 report_id，直接提供 read_test_result 参数。这里只验证了提示何时、以什么内容出现。旧回合无法知道收到新提示后是否能修复、完成测试和提交；官方代码及项目交付成绩各自保留。
