@@ -17,6 +17,13 @@ for task in tasks:
     ep = RUN / iid / "episode"
     progress = Progress()
     states = {int(p.parent.name): read(p) for p in ep.glob("decisions/*/state.json")}
+    physical = {}
+    for req in ep.glob("osa-api/*/request.json"):
+        payload = read(req)["payload"]
+        state = json.loads(payload["wire"]["messages"][1]["content"])
+        physical[state["decision_key"]] = state
+    for step, state in states.items():
+        assert state == physical[state["decision_key"]], (iid, step)
     decisions = read(ep / "result.json")["decisions"]
     outcomes = read(ep / "boundary.json")["outcomes"]
     sites = []
@@ -123,6 +130,43 @@ for row in rows:
                 "org_review_patch",
             }
         ]
+    if row["instance"] == "mwaskom__seaborn-3187":
+        row["secondary_finding"] = "E6_no_published_version_for_assigned_reviewer"
+    outcomes_after_change = [s for s in row["sites"] if s["operations"]]
+    linked = []
+    for site in outcomes_after_change:
+        producer = next((o["member"] for o in site["operations"] if o["operation"] == "TURN"), None)
+        for event in site["execution_after_activation"]:
+            if (
+                event["action"] != "send_message"
+                or event["actor"] != producer
+                or not event["accepted"]
+            ):
+                continue
+            n = event["step"]
+            o = outcomes[n - 1]
+            seq = o["response"]["result"].get("message_sequence")
+            args = o["decision"]["arguments"]
+            recipient = args.get("recipient")
+            reads = [
+                k
+                for k, next_o in enumerate(outcomes[n:], n + 1)
+                if next_o["worker_id"] == recipient
+                and (next_o.get("decision") or {}).get("action") == "read_work_event"
+                and next_o["decision"]["arguments"].get("sequence") == seq
+                and (next_o.get("response") or {}).get("ok")
+            ]
+            linked.append(
+                dict(
+                    sender=producer,
+                    recipient=recipient,
+                    sequence=seq,
+                    step=n,
+                    read_steps=reads,
+                    observation="addressed message delivered; exact event read if listed; content adoption unknown",
+                )
+            )
+    row["linked_messages"] = linked
     row["adoption"] = "not_adjudicated"
 quantile = quantiles(gaps, n=100, method="inclusive")[94]
 summary = dict(
