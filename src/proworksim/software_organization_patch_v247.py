@@ -418,7 +418,9 @@ def validate(w, rt, arm, c):
             if m == work[t]["owner"] or m in work[t]["authors"]:
                 raise ValueError("Self review")
             work[t]["reviewer"] = m
-        if kind == "ROLE" and x.get("role") not in {"diagnose", "handoff"}:
+        if kind == "ROLE" and x.get("role") not in (
+            {"diagnose", "handoff"} | getattr(w, "additional_scoped_roles", set())
+        ):
             raise ValueError("Unsupported scoped role")
         if kind == "LINK" and (x["peer"] not in live or m == x["peer"]):
             raise ValueError("Invalid collaboration")

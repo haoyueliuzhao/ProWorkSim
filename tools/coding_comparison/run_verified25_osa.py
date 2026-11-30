@@ -76,7 +76,9 @@ class SharedMeter:
             )
 
 
-def generate(row, *, version=VERSION, method=METHOD, execution=None, cap_nanoyuan=CAP):
+def generate(
+    row, *, version=VERSION, method=METHOD, execution=None, cap_nanoyuan=CAP, experiment=None
+):
     import run_prompt_panel_v248_9 as panel
     from types import SimpleNamespace
     from proworksim.software_benchmark_candidates_v054 import read_episode_candidates, checked
@@ -114,6 +116,13 @@ def generate(row, *, version=VERSION, method=METHOD, execution=None, cap_nanoyua
             "Execution": execution or first.Execution,
         },
     )
+    if experiment is not None:
+        fn.__globals__.update(
+            patch=experiment.policy,
+            slot=lambda i, a: experiment.meter.slot,
+            PREFIX=experiment.prefix_limit,
+        )
+        meter = experiment.meter
     iid = row["instance_id"]
     root = RUN / "generation" / version / method / iid
     out = root / "episode"
@@ -121,14 +130,17 @@ def generate(row, *, version=VERSION, method=METHOD, execution=None, cap_nanoyua
         try:
             fn(
                 dict(index=row["index"], initial=2),
-                "O-DYNAMIC",
+                "COMMON" if experiment and experiment.common else "O-DYNAMIC",
                 out,
                 fresh_task=row,
                 shared_meter=meter,
+                paired=experiment.observer if experiment else None,
             )
         finally:
             timing.save(root / "local-timing.json")
     result = json.loads((out / "result.json").read_text())
+    if experiment and experiment.common:
+        return result
     if result["status"] != "closed":
         (root / "status.json").write_text(
             json.dumps(result["status"] + ": " + result.get("error", ""))

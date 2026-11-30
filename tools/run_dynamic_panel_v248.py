@@ -222,7 +222,7 @@ class Signals:
         return {}
 
 
-def generate(case, arm, out, *, fresh_task=None, shared_meter=None):
+def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None):
     out.mkdir(parents=True, exist_ok=False)
     os.environ.update(
         OH_PERSISTENCE_DIR=str(out / "sdk-settings"),
@@ -234,8 +234,17 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None):
     i = case["index"]
     common = arm == "COMMON"
     cp = RUN / str(i) / "COMMON/checkpoint"
-    prefix = 0 if common or fresh_task else read_json(cp / "manifest.json")["prefix_tokens"]
-    test_calls = 0 if common or fresh_task else read_checkpoint(cp)[0]["public_test_calls"]
+    resume = paired is not None and not common
+    if paired is not None:
+        cp = paired.checkpoint
+    prefix = (
+        0
+        if common or (fresh_task and not resume)
+        else read_json(cp / "manifest.json")["prefix_tokens"]
+    )
+    test_calls = (
+        0 if common or (fresh_task and not resume) else read_checkpoint(cp)[0]["public_test_calls"]
+    )
     meter = shared_meter or PairedLedger.load(AUTH)
     name = slot(i, arm)
     rt = actor = None
@@ -316,6 +325,8 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None):
         ex.bind_recorder(rt)
         actor.bind_deadline(rt.deadline)
         signals = Signals()
+        if paired is not None:
+            paired.attach(w, rt, task, out, signals, cfg["public_task"])
         seen = set()
         osa_tokens = 0
         decision_records = []
@@ -329,6 +340,8 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None):
             request = patch.wire(state)
             estimate = counter.measure(request)["prompt_tokens"] + request["max_tokens"]
             if estimate > rt.team_budget.snapshot()["available_tokens"]:
+                if paired is not None:
+                    paired.record("PENDING", reason="budget", opportunity=rt.opportunities)
                 return
             seen.add(key)
             dest = out / "decisions" / f"{rt.opportunities:04d}"
@@ -357,8 +370,14 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None):
 
             decision_records.append({**rec, "tokens": used, "opportunity": rt.opportunities})
             save(dest / "decision.json", decision_records[-1])
+            if paired is not None:
+                paired.feedback(
+                    facts,
+                    rec,
+                    read_json(dest / "proposal.json") if (dest / "proposal.json").exists() else {},
+                )
 
-        if common or fresh_task:
+        if common or (fresh_task and not resume):
             if fresh_task:
                 w.freeze_worker_graph()
             for m in rt.labels:
@@ -381,13 +400,23 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None):
                     initial_size=len(w.live_members()),
                 ),
             )
-            if arm != "K":
+            if paired is not None:
+                facts = paired.resume(facts)
+            if arm != "K" and facts:
                 propose(facts)
 
         def observe(o):
             M.after_opportunity(actor, out / "transport-fault.json")
             facts = signals.observe(w, rt.opportunities, o)
-            if common:
+            if paired is not None:
+                facts = paired.observe(o, facts)
+                if common and paired.qualified:
+                    save_checkpoint(prepared, rt, cp, control_state=paired.checkpoint_state(facts))
+                    save(cp.parent / "eligibility.json", facts)
+                    raise Window
+                if common and rt.opportunities >= 32:
+                    raise Window
+            if common and paired is None:
                 if not w.protocol()["terminal"]:
                     evidence = signals.qualify(w, case["initial"])
                     if evidence and any(
@@ -411,9 +440,10 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None):
                     raise Window
             elif (
                 arm != "K"
+                and not common
                 and not w.protocol()["terminal"]
                 and facts
-                and ("incident" in facts or "work_event" in facts)
+                and ("incident" in facts or "work_event" in facts or "coverage" in facts)
             ):
                 propose(facts)
             save(

@@ -29,12 +29,18 @@ def ready_context(raw, actor, role, version, history=()):
         or budget > 6 * CALL_BOUND
         or tests.get("executed") is not True
         or tests.get("passed") is not True
-        or not patch
-        or patch not in ready.get("current_fixed_patch_ids", [])
+        or not status.get("current_workspace_has_net_changes")
     ):
         return shown, manifest
     actions = [a for a in ready.get("next_actions", []) if a.get("actor") == actor]
-    if (
+    if not patch:
+        args = status.get("fix_patch_arguments")
+        if not isinstance(args, dict) or "task_ids" not in args:
+            return shown, manifest
+        action = {"tool": "fix_patch", "arguments": args}
+    elif patch not in ready.get("current_fixed_patch_ids", []):
+        return shown, manifest
+    elif (
         ready.get("ready_to_submit") is True
         and not ready.get("gaps")
         and any(a.get("tool") == "submit_integration" for a in actions)
@@ -58,7 +64,7 @@ def ready_context(raw, actor, role, version, history=()):
         available_team_tokens=budget,
         next_tool=action["tool"],
         arguments=action["arguments"],
-        reason="The current version has passed its public check. Perform this explicit closing action on the fixed version.",
+        reason="The current version has passed its public check. Perform the indicated explicit closing action for this version.",
     )
     shown["messages"][i]["content"] = compact(msg)
     manifest["items"][i]["shown_hash"] = identity(shown["messages"][i])
