@@ -1,0 +1,50 @@
+"""Publish canonical results only after all 75 episodes and their scoring controls finish."""
+
+import json
+import time
+from pathlib import Path
+from status_verified25 import status, ROOT, RUN
+
+
+def main():
+    while True:
+        data = status()
+        if all(
+            r["state"] not in {"queued", "running", "awaiting_score", "awaiting_control"}
+            for r in data["rows"]
+        ):
+            break
+        time.sleep(30)
+    out = ROOT / "artifacts/coding-baselines-25-20261130"
+    (out / "results.json").write_text(json.dumps(data, indent=2) + "\n")
+    lines = [
+        "# Verified 25 题三种 baseline 的正式结果",
+        "",
+        "分母为每组全部 25 题。技术未定列入区间上界，已结算费用按峰值价格保守折算。",
+        "",
+        "| 方法 | 通过 | 未通过 | 技术未定 | 完成率可能范围 | 平均每个计划回合已结算 token | 保守费用 |",
+        "| --- | ---: | ---: | ---: | --- | ---: | ---: |",
+    ]
+    for method, c in data["counts"].items():
+        ok = c.get("resolved", 0)
+        failed = c.get("unresolved", 0)
+        unknown = 25 - ok - failed
+        paid = next(
+            (r for r in data["ledger"] if r["method"] == method and r["status"] == "settled"), {}
+        )
+        lines.append(
+            f"| {method} | {ok} | {failed} | {unknown} | {4 * ok}%–{4 * (ok + unknown)}% | {paid.get('tokens', 0) / 25:,.0f} | ¥{paid.get('nanoyuan', 0) / 1e9:.2f} |"
+        )
+    lines.extend(
+        [
+            "",
+            "[实验条件与选择规则](verified-25-three-baselines-20261130.md) · [逐题评分及账单](../../artifacts/coding-baselines-25-20261130/results.json)",
+        ]
+    )
+    (ROOT / "docs/experiments/verified-25-three-baselines-results-20261130.md").write_text(
+        "\n".join(lines) + "\n"
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -29,6 +29,8 @@ def status():
                 state = "generation_unknown"
             elif not (RUN / "scores/r1" / method / iid / "score.json").exists():
                 state = "awaiting_score"
+            elif not (RUN / "scores/r1/gold" / iid / "score.json").exists():
+                state = "awaiting_control"
             elif control is not True or result is None:
                 state = "grading_unknown"
             else:
