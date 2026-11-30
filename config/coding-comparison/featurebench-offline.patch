@@ -1,0 +1,113 @@
+diff --git a/featurebench/harness/run_evaluation.py b/featurebench/harness/run_evaluation.py
+index 1279df9..980cb65 100644
+--- a/featurebench/harness/run_evaluation.py
++++ b/featurebench/harness/run_evaluation.py
+@@ -84,6 +84,7 @@ from featurebench.infer.config import (
+     DEFAULT_DATASET_REVISION,
+     InferConfigLoader,
+     configure_hf_access,
++    local_full_split,
+     resolve_hf_dataset_revision,
+     verify_loaded_dataset_revision,
+ )
+@@ -782,20 +783,23 @@ def load_dataset_from_hf(
+         console.print("[dim]Using HuggingFace token from config[/]")
+ 
+     try:
+-        resolved_revision = resolve_hf_dataset_revision(
+-            dataset,
+-            effective_revision,
+-            hf_token,
+-            hf_endpoint,
+-        )
+-        # Load the specified split
+-        hf_dataset = load_dataset(
+-            dataset,
+-            split=split,
+-            token=hf_token,
+-            revision=resolved_revision,
+-        )
+-        verify_loaded_dataset_revision(hf_dataset, resolved_revision)
++        resolved_revision = effective_revision
++        hf_dataset = local_full_split(dataset, split, effective_revision)
++        if hf_dataset is None:
++            resolved_revision = resolve_hf_dataset_revision(
++                dataset,
++                effective_revision,
++                hf_token,
++                hf_endpoint,
++            )
++            # Load the specified split
++            hf_dataset = load_dataset(
++                dataset,
++                split=split,
++                token=hf_token,
++                revision=resolved_revision,
++            )
++            verify_loaded_dataset_revision(hf_dataset, resolved_revision)
+         df = pd.DataFrame(hf_dataset)
+ 
+         if "instance_id" not in df.columns:
+diff --git a/featurebench/infer/config.py b/featurebench/infer/config.py
+index 29bb5a5..198d660 100644
+--- a/featurebench/infer/config.py
++++ b/featurebench/infer/config.py
+@@ -36,6 +36,22 @@ def configure_hf_access(env_vars: dict[str, Any]) -> tuple[str | bool | None, st
+     return token, endpoint or None
+ 
+ 
++
++def local_full_split(dataset_name, split, revision):
++    """Use the exact pinned public release for offline solver and scorer setup."""
++    path = os.environ.get("PWS_FEATUREBENCH_FULL_PARQUET")
++    if not path:
++        return None
++    if (dataset_name, split, revision) != ("LiberCoders/FeatureBench", "full", "76b4a4566e04f4bcc13c35125d4f301791efa736"):
++        raise ValueError("Local file is pinned to a different FeatureBench release or split")
++    from hashlib import sha256
++    from datasets import Dataset
++    source = Path(path)
++    if sha256(source.read_bytes()).hexdigest() != "1989012f1d7003bde5e79cb5d6f7b5580c1597ae36d533019a53a1da44b2c160":
++        raise ValueError("Local FeatureBench release digest mismatch")
++    return Dataset.from_parquet(str(source))
++
++
+ def resolve_hf_dataset_revision(
+     dataset: str,
+     revision: str,
+@@ -270,19 +286,22 @@ class DatasetLoader:
+                 "split parameter is required. Please specify --split (e.g., 'lite', 'full')"
+             )
+ 
+-        resolved_revision = resolve_hf_dataset_revision(
+-            dataset_name,
+-            dataset_revision,
+-            hf_token,
+-            hf_endpoint,
+-        )
+-        dataset = load_dataset(
+-            dataset_name,
+-            split=split,
+-            token=hf_token,
+-            revision=resolved_revision,
+-        )
+-        verify_loaded_dataset_revision(dataset, resolved_revision)
++        resolved_revision = dataset_revision
++        dataset = local_full_split(dataset_name, split, dataset_revision)
++        if dataset is None:
++            resolved_revision = resolve_hf_dataset_revision(
++                dataset_name,
++                dataset_revision,
++                hf_token,
++                hf_endpoint,
++            )
++            dataset = load_dataset(
++                dataset_name,
++                split=split,
++                token=hf_token,
++                revision=resolved_revision,
++            )
++            verify_loaded_dataset_revision(dataset, resolved_revision)
+ 
+         all_instances = []
+         seen_instance_ids: set[str] = set()

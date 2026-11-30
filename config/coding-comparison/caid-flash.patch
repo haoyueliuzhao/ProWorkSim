@@ -1,0 +1,23 @@
+diff --git a/core/utils.py b/core/utils.py
+index 9ae050f..e06f976 100644
+--- a/core/utils.py
++++ b/core/utils.py
+@@ -419,6 +419,9 @@ class TeeLogger:
+ 
+ 
+ def cleanup_stale_containers(verbose=True):
++    # Shared project daemon: leave cleanup to each run's own workspace handles.
++    if os.environ.get("PWS_SHARED_DOCKER", "1") == "1":
++        return
+     try:
+         result = subprocess.run(
+             ["docker", "ps", "-a", "--filter", "name=openhands",
+@@ -1105,6 +1108,8 @@ def build_llm_kwargs(model_name):
+         "model": model_name,
+         "api_key": SecretStr(api_key),
+         "base_url": base_url,
++        **({"litellm_extra_body": {"thinking": {"type": "disabled"}}}
++           if model_name == "openai/deepseek-flash" else {}),
+     }
+ 
+ 

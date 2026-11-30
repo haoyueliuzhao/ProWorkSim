@@ -1,0 +1,171 @@
+{
+  "profile": "coding-comparison-preparation-20261130",
+  "shared": {
+    "model": "deepseek-flash",
+    "thinking": "disabled",
+    "api_base": "https://api.deepseek.com",
+    "commercial_search_tools": [],
+    "team_input_plus_output_tokens": 5000000,
+    "team_budget_status": "target; existing ProWorkSim meter enforced in its own harness only",
+    "metrics": [
+      "official_task_success",
+      "provider_input_tokens",
+      "provider_output_tokens",
+      "cost",
+      "wall_time"
+    ],
+    "C_N": false
+  },
+  "primary": [
+    "SWE-bench_Verified",
+    "SWE-bench_Pro/default/test:python",
+    "FeatureBench/full"
+  ],
+  "mechanism": [
+    "CooperBench/all",
+    "AsynCodeBench/v0.4.2"
+  ],
+  "external": {
+    "OpenHands": {
+      "native_control": "artifacts/software-benchmark-v105/nonthinking-sdk-control-r1/summary.json",
+      "benchmark_adapters": [
+        "FeatureBench:openhands",
+        "CooperBench:openhands_sdk",
+        "AsynCodeBench:single"
+      ],
+      "note": "Use native single-agent REF, not managed S1. Do not restart the closed v105 batch."
+    },
+    "mini-SWE-agent": {
+      "config": "mini.yaml",
+      "native": "minisweagent.run.benchmarks.swebench",
+      "verified": "public/SWE-bench_Verified",
+      "featurebench_adapter": "mini_swe_agent",
+      "pro_v2_adapter": "v2/tooling/locked_mini_swe.py"
+    },
+    "Agentless": {
+      "source": "agentless",
+      "overlay": "agentless-flash.patch",
+      "backend": "deepseek",
+      "model": "deepseek-flash",
+      "stages": [
+        "agentless.fl.localize",
+        "agentless.repair.repair",
+        "agentless.repair.rerank"
+      ],
+      "selection": "public tests only; account for all samples"
+    },
+    "HyperAgent": {
+      "source": "hyperagent",
+      "entry": "hyperagent.HyperAgent",
+      "role_factory": "tools/coding_comparison/hyperagent_profile.py",
+      "overlay": "hyperagent-flash.patch",
+      "auxiliary": "HYPERAGENT_MODEL=deepseek-flash",
+      "runtime_requirements": [
+        "task-local Zoekt index/service",
+        "code embedding model under the upstream OpenFileTool protocol",
+        "isolated Jupyter and Docker workspace"
+      ]
+    },
+    "OpenCollab-Duo": {
+      "source": "opencollab-eval",
+      "entry": "oc-eval duo",
+      "config": "opencollab-duo.json",
+      "dry_run": true,
+      "pending": "Bind Pro V2 official task catalog and fresh verifier to Duo's Pro-Lite evaluation adapter before scoring."
+    },
+    "SWE-agent": {
+      "source": "swe-agent",
+      "overlay": "swe-agent.yaml",
+      "entry": "sweagent run-batch"
+    },
+    "MAGIS": {
+      "source": "magis",
+      "entry": "magis.py",
+      "overlay": "magis-flash.patch",
+      "model_args": [
+        "--model_name",
+        "deepseek-flash"
+      ],
+      "environment": {
+        "MAGIS_DIRECT_MODEL": "deepseek-flash",
+        "MAGIS_DISABLE_REDIS": "1"
+      },
+      "input": "local issue checkout, issue text and file candidates derived from public repository only"
+    },
+    "BOAD": {
+      "source": "boad",
+      "discovery_entry": "tool_gen/run_boad.py",
+      "test_entry": "tool_gen/evaluation/run_verified_infer.sh",
+      "base_model_overlay": "swe-agent.yaml",
+      "condition": "freeze a discovered nonempty agent.yaml and subagent.yaml before test; track discovery separately",
+      "pending": "the example generated configuration in this revision contains empty files"
+    },
+    "CAID": {
+      "source": "caid",
+      "entry": "run_infer.py",
+      "model_args": [
+        "--model=openai/deepseek-flash",
+        "--subagent_model=openai/deepseek-flash"
+      ],
+      "overlay": "caid-flash.patch",
+      "env": "LLM_BASE_URL=https://api.deepseek.com",
+      "original_benchmark": "Commit0",
+      "asyn_protocol_analogue": "caid_manager",
+      "dataset_path": "runs/benchmark-intake-20261130/datasets/commit0_combined/caid"
+    },
+    "SWE-Search": {
+      "source": "swe-search",
+      "entry": "moatless/benchmark/run_evaluation.py",
+      "model_args": [
+        "--model",
+        "openai/deepseek-flash"
+      ],
+      "pending": "separate search, indexing, value and candidate-selection costs; verify all model settings before scoring"
+    }
+  },
+  "official_protocols": {
+    "CooperBench": [
+      "solo",
+      "coop",
+      "team"
+    ],
+    "AsynCodeBench": [
+      "single",
+      "serial_specialists",
+      "async_private",
+      "caid_manager",
+      "async_manager"
+    ]
+  },
+  "internal": {
+    "Single": {
+      "members": 1,
+      "condition": "managed single worker"
+    },
+    "Independent Sampling": {
+      "samples": 2,
+      "tokens_per_sample": 2500000,
+      "share_workspaces": false,
+      "selection": "rank by the same fixed public checks passed on each locked version, then by preassigned sample order; scorer feedback withheld",
+      "status": "preregistered configuration; combined runner not exercised"
+    },
+    "Fixed Organization": {
+      "condition": "K",
+      "osa": false
+    },
+    "OSA-Fixed": {
+      "condition": "O-FIXED",
+      "osa_prompt": "P2.2",
+      "membership_change": false
+    },
+    "OSA-Dynamic": {
+      "condition": "O-DYNAMIC",
+      "osa_prompt": "P2.2",
+      "membership_change": true
+    }
+  },
+  "official_protocol_configs": {
+    "CooperBench mini_swe_agent_v2": "cooper-mini.yaml",
+    "AsynCodeBench": "asyncodebench.env"
+  }
+}
