@@ -16,6 +16,13 @@ from verified25_provider import ROOT, RUN
 def score(iid, method, revision, generation=None):
     if generation is None:
         generation = "r1" if revision in {"r1", "r2"} else revision
+    bounded_pylint = revision == "osa-coverage-v1-pylint-pytest-as1g"
+    if bounded_pylint and (
+        iid != "pylint-dev__pylint-4970"
+        or generation != "osa-coverage-v1"
+        or method not in {"gold", "empty", "current", "coverage"}
+    ):
+        raise ValueError("Outside bounded Pylint rescore")
     out = RUN / "scores" / revision / method / iid
     out.mkdir(parents=True, exist_ok=False)
     os.chdir(out)
@@ -30,6 +37,12 @@ def score(iid, method, revision, generation=None):
     assert all(target[k] == row[k] for k in ("base_commit", "patch", "test_patch"))
     row.update({k: target[k] for k in ("FAIL_TO_PASS", "PASS_TO_PASS")})
     spec = make_test_spec(row)
+    if bounded_pylint:
+        target_command = "pytest -rA tests/checkers/unittest_similar.py"
+        if spec.eval_script_list.count(target_command) != 1:
+            raise ValueError("Unrecognized official Pylint test invocation")
+        index = spec.eval_script_list.index(target_command)
+        spec.eval_script_list[index] = "(ulimit -v 1048576 && " + target_command + ")"
     spec.image = next(
         r["image_name"]
         for r in json.loads(

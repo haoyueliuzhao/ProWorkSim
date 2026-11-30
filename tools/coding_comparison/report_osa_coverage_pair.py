@@ -1,5 +1,6 @@
 """Audit actual shared-state branch identity, independent endpoints and physical charges."""
 
+from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
@@ -13,6 +14,21 @@ ART = ROOT / "artifacts" / VERSION
 
 def read(p):
     return json.loads(p.read_bytes()) if p.is_file() else {}
+
+
+def score_path(iid, method):
+    original = RUN / "scores" / VERSION / method / iid / "score.json"
+    if iid != "pylint-dev__pylint-4970" or method.split("-")[0] not in {"current", "coverage"}:
+        return original
+    evidence = read(ART / "pylint-memory-rescore.json")
+    if not evidence:
+        return original
+    prediction = read(OUT / method / iid / "prediction.json")
+    arm = method.removesuffix("-delivery")
+    digest = sha256(prediction["model_patch"].encode()).hexdigest()
+    if digest != evidence["patch_sha256"][method] or digest != evidence["patch_sha256"][arm]:
+        raise ValueError("Rescore prediction identity mismatch")
+    return ROOT / evidence["scores"][arm]["receipt"]
 
 
 def report():
@@ -51,11 +67,11 @@ def report():
                     decisions=res.get("decisions", []),
                     prefix_tokens=res.get("prefix_tokens"),
                     lifecycle=len(events),
-                    official_code=read(RUN / "scores" / VERSION / arm / iid / "score.json").get(
+                    official_code=read(score_path(iid, arm)).get(
                         "resolved"
                     ),
                     delivery=read(
-                        RUN / "scores" / VERSION / (arm + "-delivery") / iid / "score.json"
+                        score_path(iid, arm + "-delivery")
                     ).get("resolved"),
                 )
             ids = {case[x]["checkpoint"] for x in ("current", "coverage") if case[x]["checkpoint"]}

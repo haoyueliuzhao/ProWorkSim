@@ -3,7 +3,7 @@
 from hashlib import sha256
 import json
 from pathlib import Path
-from report_osa_coverage_pair import ART, OUT, RUN, ROOT, VERSION, report
+from report_osa_coverage_pair import ART, OUT, RUN, ROOT, VERSION, report, score_path
 from trace_osa_products import summarize
 
 
@@ -49,9 +49,9 @@ def seal():
                 candidate_lock=locked,
                 decisions=result["decisions"],
                 product_receipts=summarize(episode),
-                code_score=reference(RUN / "scores" / VERSION / arm / iid / "score.json"),
+                code_score=reference(score_path(iid, arm)),
                 delivery_score=reference(
-                    RUN / "scores" / VERSION / (arm + "-delivery") / iid / "score.json"
+                    score_path(iid, arm + "-delivery")
                 ),
             )
         case["identical_code_patch"] = (
