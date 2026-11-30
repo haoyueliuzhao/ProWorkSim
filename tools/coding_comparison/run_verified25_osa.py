@@ -16,9 +16,14 @@ VERSION = "r3"
 
 
 class SharedMeter:
-    def __init__(self, iid, index):
+    def __init__(self, iid, index, *, version=VERSION, method=METHOD):
         self.iid = iid
-        self.slot = f"r3:{index}:O-DYNAMIC"
+        self.label = f"{version}/{method}"
+        self.slot = (
+            f"{version}:{index}:O-DYNAMIC"
+            if method == METHOD
+            else f"{version}:{method}:{index}:O-DYNAMIC"
+        )
 
     def admit(self, slot, limit):
         if slot != self.slot or limit != LIMIT:
@@ -34,14 +39,14 @@ class SharedMeter:
             db.execute("BEGIN IMMEDIATE")
             used = db.execute(
                 "select coalesce(sum(tokens),0) from calls where method=? and task=?",
-                (f"r3/{METHOD}", self.iid),
+                (self.label, self.iid),
             ).fetchone()[0]
             cash = db.execute("select coalesce(sum(amount),0) from calls").fetchone()[0]
             if used + upper > LIMIT or cash + 8000 * upper > CAP:
                 raise RuntimeError("Shared budget admission limit")
             db.execute(
                 "insert into calls values(?,?,?,'pending',?,?,NULL)",
-                (rid, f"r3/{METHOD}", self.iid, upper, upper * 8000),
+                (rid, self.label, self.iid, upper, upper * 8000),
             )
 
     def settle(self, rid, body):
@@ -70,7 +75,7 @@ class SharedMeter:
             )
 
 
-def generate(row):
+def generate(row, *, version=VERSION, method=METHOD, execution=None):
     import run_prompt_panel_v248_9 as panel
     from types import SimpleNamespace
     from proworksim.software_benchmark_candidates_v054 import read_episode_candidates, checked
@@ -95,12 +100,19 @@ def generate(row):
             ),
         }
     )
+    meter = SharedMeter(row["instance_id"], row["index"], version=version, method=method)
     fn = repair.clone_function(
         first.generate,
-        {**vars(first), "M": module, "patch": panel.policy, "slot": lambda i, a: f"r3:{i}:{a}"},
+        {
+            **vars(first),
+            "M": module,
+            "patch": panel.policy,
+            "slot": lambda i, a: meter.slot,
+            "Execution": execution or first.Execution,
+        },
     )
     iid = row["instance_id"]
-    root = RUN / "generation" / VERSION / METHOD / iid
+    root = RUN / "generation" / version / method / iid
     out = root / "episode"
     if not out.exists():
         try:
@@ -109,7 +121,7 @@ def generate(row):
                 "O-DYNAMIC",
                 out,
                 fresh_task=row,
-                shared_meter=SharedMeter(iid, row["index"]),
+                shared_meter=meter,
             )
         finally:
             timing.save(root / "local-timing.json")
@@ -122,10 +134,10 @@ def generate(row):
     pair = read_episode_candidates(json.loads((out / "candidate-lock.json").read_text()))
     baseline = json.loads((out / "actor/initial-tree.json").read_text())
     for endpoint, label in (
-        ("terminal_code", METHOD),
-        ("last_legal_delivery", METHOD + "-delivery"),
+        ("terminal_code", method),
+        ("last_legal_delivery", method + "-delivery"),
     ):
-        folder = RUN / "generation" / VERSION / label / iid
+        folder = RUN / "generation" / version / label / iid
         folder.mkdir(parents=True, exist_ok=True)
         patch = ""
         if pair[endpoint] is None and endpoint == "terminal_code":
