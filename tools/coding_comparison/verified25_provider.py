@@ -12,7 +12,7 @@ CAP = 400_000_000_000
 LIMIT = 5_000_000
 
 
-def completion(method, iid, config):
+def completion(method, iid, config, *, cap_nanoyuan=CAP):
     body = {**config, "model": "deepseek-flash", "thinking": {"type": "disabled"}}
     if any(t.get("type") != "function" for t in body.get("tools", [])) or body.get("n", 1) != 1:
         raise ValueError("This text transport accepts one answer with no server tools")
@@ -31,7 +31,7 @@ def completion(method, iid, config):
         used = db.execute(
             "SELECT coalesce(sum(tokens),0) FROM calls WHERE method=? AND task=?", (method, iid)
         ).fetchone()[0]
-        if cash + hold > CAP or used + upper_in + out > LIMIT:
+        if cash + hold > cap_nanoyuan or used + upper_in + out > LIMIT:
             raise RuntimeError("Budget admission limit")
         db.execute(
             "INSERT INTO calls VALUES(?,?,?,'pending',?,?,NULL)",

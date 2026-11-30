@@ -2,7 +2,7 @@
 
 import concurrent.futures, json, os, subprocess, time, uuid, sys
 from pathlib import Path
-from verified25_provider import ROOT, RUN, completion
+from verified25_provider import CAP, ROOT, RUN, completion
 
 CACHE = ROOT / "runs/benchmark-intake-20261130"
 DOCKER = ["docker", "-H", "unix://" + str(ROOT / "runs/software-panel-v053/docker/docker.sock")]
@@ -21,7 +21,7 @@ def docker(*args, **kw):
     ).stdout
 
 
-def episode(iid, method, revision):
+def episode(iid, method, revision, *, cap_nanoyuan=CAP):
     if revision in {"r1", "r2"}:
         raise ValueError("Use a new revision name for repaired generation and scoring")
     dst = RUN / "generation" / revision / method / iid
@@ -130,7 +130,9 @@ def episode(iid, method, revision):
                         raise ValueError("Invalid request ID")
                     path = "/tmp/pws/" + file
                     config = json.loads(docker("exec", uid, "cat", path))
-                    answer = completion(f"{revision}/{method}", iid, config)
+                    answer = completion(
+                        f"{revision}/{method}", iid, config, cap_nanoyuan=cap_nanoyuan
+                    )
                     docker(
                         "exec",
                         "-i",
