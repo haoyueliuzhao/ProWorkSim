@@ -76,13 +76,22 @@ def generate(row):
     from proworksim.software_benchmark_candidates_v054 import read_episode_candidates, checked
     from proworksim.software_benchmark_snapshot_recovery_v061 import export_utf8_patch
 
+    from verified25_osa_timing import EpisodeTiming
+
     first, repair = panel.first, panel.repair
+    timing = EpisodeTiming()
     module = SimpleNamespace(
         **{
             **vars(first.M),
-            "Actor": repair.Actor,
+            "Actor": timing.actor(repair.Actor),
+            "load_official_content_counter": timing.content_loader(
+                first.M.load_official_content_counter
+            ),
             "substrate": SimpleNamespace(
-                **{**vars(first.M.substrate), "prepare_case": repair.prepare_case}
+                **{
+                    **vars(first.M.substrate),
+                    "prepare_case": timing.wrap("workspace_prepare", repair.prepare_case),
+                }
             ),
         }
     )
@@ -94,13 +103,16 @@ def generate(row):
     root = RUN / "generation" / VERSION / METHOD / iid
     out = root / "episode"
     if not out.exists():
-        fn(
-            dict(index=row["index"], initial=2),
-            "O-DYNAMIC",
-            out,
-            fresh_task=row,
-            shared_meter=SharedMeter(iid, row["index"]),
-        )
+        try:
+            fn(
+                dict(index=row["index"], initial=2),
+                "O-DYNAMIC",
+                out,
+                fresh_task=row,
+                shared_meter=SharedMeter(iid, row["index"]),
+            )
+        finally:
+            timing.save(root / "local-timing.json")
     result = json.loads((out / "result.json").read_text())
     if result["status"] != "closed":
         (root / "status.json").write_text(
@@ -141,37 +153,20 @@ def generate(row):
 
 if __name__ == "__main__":
     rows = json.loads(PLAN.read_text())["rows"]
-    if len(sys.argv) == 2:
-        generate(rows[int(sys.argv[1])])
+    from verified25_osa_queue import HANDOFF, run_queue
+
+    if len(sys.argv) == 2 and sys.argv[1].isdigit():
+        index = int(sys.argv[1])
+        if HANDOFF.exists() and index in json.loads(HANDOFF.read_text())["indices"]:
+            # The original live coordinator skips its synchronous score on a nonzero exit.
+            sys.exit(75)
+        generate(rows[index])
+    elif len(sys.argv) == 3 and sys.argv[1] == "--assigned":
+        index = int(sys.argv[2])
+        if index not in json.loads(HANDOFF.read_text())["indices"]:
+            raise ValueError("Task is outside the upgraded queue")
+        generate(rows[index])
+    elif len(sys.argv) == 1:
+        run_queue(rows)
     else:
-        from concurrent.futures import ThreadPoolExecutor
-        import subprocess
-        from run_verified25_retest import score
-
-        def run(row):
-            iid = row["instance_id"]
-            base = RUN / "generation" / VERSION / METHOD / iid
-            base.mkdir(parents=True, exist_ok=True)
-            with (base / "launcher.log").open("ab") as stream:
-                subprocess.run(
-                    [
-                        ROOT / ".venv/bin/python",
-                        ROOT / "tools/run_offline_scorer_v096.py",
-                        __file__,
-                        str(row["index"]),
-                    ],
-                    stdout=stream,
-                    stderr=subprocess.STDOUT,
-                    check=True,
-                )
-            for label in (METHOD, METHOD + "-delivery"):
-                score(RUN / "generation" / VERSION / label / iid / "prediction.json")
-
-        def isolated(row):
-            try:
-                run(row)
-            except Exception as exc:
-                print(row["instance_id"], repr(exc), flush=True)
-
-        with ThreadPoolExecutor(2) as pool:
-            list(pool.map(isolated, rows))
+        sys.exit("Unexpected queue arguments")
