@@ -13,7 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verified25_provider import ROOT, RUN
 
 
-def score(iid, method, revision):
+def score(iid, method, revision, generation=None):
+    if generation is None:
+        generation = "r1" if revision in {"r1", "r2"} else revision
     out = RUN / "scores" / revision / method / iid
     out.mkdir(parents=True, exist_ok=False)
     os.chdir(out)
@@ -35,7 +37,7 @@ def score(iid, method, revision):
         )["rows"]
         if r["instance_id"] == iid
     )
-    if revision == "r2" and iid == "astropy__astropy-7606":
+    if revision != "r1" and iid == "astropy__astropy-7606":
         proof = json.loads((RUN / "astropy-parameter.json").read_text())
         if (
             proof["empty_positions"] != [0]
@@ -51,7 +53,9 @@ def score(iid, method, revision):
     pred = (
         dict(instance_id=iid, model_name_or_path=method, model_patch=row["patch"])
         if method in {"gold", "empty"}
-        else json.loads((RUN / "generation" / "r1" / method / iid / "prediction.json").read_text())
+        else json.loads(
+            (RUN / "generation" / generation / method / iid / "prediction.json").read_text()
+        )
     )
     client = docker.DockerClient(base_url=socket, timeout=1800)
     owned = []
@@ -73,12 +77,12 @@ def score(iid, method, revision):
                 mem_limit="8g",
                 pids_limit=512,
             )
-            if revision == "r2" and iid != "astropy__astropy-7606":
+            if revision != "r1" and iid in {"psf__requests-2317", "pylint-dev__pylint-4661"}:
                 from verified25_grader_fixtures import options
 
                 kw.update(options(iid))
             c = client.containers.create(**kw)
-            if revision == "r2" and iid != "astropy__astropy-7606":
+            if revision != "r1" and iid in {"psf__requests-2317", "pylint-dev__pylint-4661"}:
                 from verified25_grader_fixtures import install
 
                 start = c.start

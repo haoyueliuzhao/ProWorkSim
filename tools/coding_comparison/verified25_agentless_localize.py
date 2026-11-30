@@ -26,7 +26,7 @@ def worker(iid):
     sys.argv = [
         "agentless.fl.localize",
         "--output_folder",
-        str(RUN / "Agentless" / iid / "loc"),
+        str(RUN / "Agentless-v2" / iid / "loc"),
         "--target_id",
         iid,
         "--file_level",
@@ -45,18 +45,18 @@ def worker(iid):
 
 def launch(row):
     iid = row["instance_id"]
-    folder = RUN / "Agentless" / iid
+    folder = RUN / "Agentless-v2" / iid
     folder.mkdir(exist_ok=True, parents=True)
     log = folder / "localization.log"
     if log.exists():
         return
     for _ in range(300):
-        if (RUN / "structures" / (iid + ".json")).exists():
+        if (RUN / "structures-v2" / (iid + ".json")).exists():
             break
         time.sleep(2)
     env = dict(
         os.environ,
-        PROJECT_FILE_LOC=str(RUN / "structures"),
+        PROJECT_FILE_LOC=str(RUN / "structures-v2"),
         PWS_AGENTLESS_PUBLIC_DATASET=str(CACHE / "public/SWE-bench_Verified"),
         HF_HOME=str(CACHE / "state/hf"),
         HF_HUB_OFFLINE="1",

@@ -53,11 +53,30 @@ def oh():
         tools=get_default_tools(enable_browser=False, enable_sub_agents=False),
         condenser=get_default_condenser(model),
     )
+    from verified25_evidence import snapshot, changes
+
+    before = snapshot("/testbed")
     session = Conversation(agent=agent, workspace="/testbed")
     session.send_message(row["problem_statement"])
-    session.run()
-    subprocess.run(["git", "add", "-N", "."], cwd="/testbed", check=True)
-    return subprocess.check_output(["git", "diff", "HEAD", "--binary"], cwd="/testbed").decode()
+    try:
+        session.run()
+    finally:
+        status = session.state.execution_status
+        after = snapshot("/testbed")
+        (P / "termination.json").write_text(
+            json.dumps(
+                {
+                    "before": before,
+                    "after": after,
+                    "execution_status": getattr(status, "value", status),
+                }
+            )
+        )
+        patch = changes("/testbed", before, after)
+        (P / "last-worktree.patch").write_bytes(patch.encode("utf-8", "surrogateescape"))
+    if status not in {"finished", "stuck"}:
+        raise RuntimeError(f"Unexpected OpenHands stop: {status}")
+    return patch
 
 
 def agentless():
@@ -104,7 +123,11 @@ def agentless():
         str(P / "selected.jsonl"),
     ]
     runpy.run_module("agentless.repair.rerank", run_name="__main__")
-    return json.loads((P / "selected.jsonl").read_text())["model_patch"]
+    from verified25_evidence import voting_record
+
+    selected = json.loads((P / "selected.jsonl").read_text())["model_patch"]
+    (P / "votes.json").write_text(json.dumps(voting_record(out, selected, iid)))
+    return selected
 
 
 def magis():
@@ -207,7 +230,8 @@ def magis():
 
 
 if __name__ == "__main__":
+    method = sys.argv[1]
     patch = {"OpenHands-Single": oh, "Agentless": agentless, "MAGIS": magis}[sys.argv[1]]()
     (P / "prediction.json").write_text(
-        json.dumps(dict(instance_id=iid, model_patch=patch, model_name_or_path=sys.argv[1]))
+        json.dumps(dict(instance_id=iid, model_patch=patch, model_name_or_path=method))
     )

@@ -22,6 +22,8 @@ def docker(*args, **kw):
 
 
 def episode(iid, method, revision):
+    if revision in {"r1", "r2"}:
+        raise ValueError("Use a new revision name for repaired generation and scoring")
     dst = RUN / "generation" / revision / method / iid
     dst.mkdir(parents=True, exist_ok=False)
     uid = "pws-b25-" + uuid.uuid4().hex[:12]
@@ -37,6 +39,7 @@ def episode(iid, method, revision):
         ro(CACHE / "src/asyncode-sdk")
     if method == "Agentless":
         ro(CACHE / "src/agentless")
+    worker_ready = False
     try:
         docker(
             "run",
@@ -63,9 +66,11 @@ def episode(iid, method, revision):
         task.write_text(json.dumps(PUBLIC[iid]))
         for f, to in [
             (Path(__file__).with_name("verified25_worker.py"), "/tmp/pws/worker.py"),
+            (Path(__file__).with_name("verified25_evidence.py"), "/tmp/pws/verified25_evidence.py"),
             (task, "/tmp/pws/task.json"),
         ]:
             docker("cp", f, uid + ":" + to)
+        worker_ready = True
         env = [
             "-e",
             "HF_DATASETS_OFFLINE=1",
@@ -85,11 +90,13 @@ def episode(iid, method, revision):
         if method == "Agentless":
             docker(
                 "cp",
-                RUN / "structures" / (iid + ".json"),
+                RUN / "structures-v2" / (iid + ".json"),
                 uid + ":/tmp/pws/structures/" + iid + ".json",
             )
             docker(
-                "cp", RUN / "Agentless" / iid / "loc/loc_outputs.jsonl", uid + ":/tmp/pws/loc.jsonl"
+                "cp",
+                RUN / "Agentless-v2" / iid / "loc/loc_outputs.jsonl",
+                uid + ":/tmp/pws/loc.jsonl",
             )
             docker("cp", task, uid + ":/tmp/pws/public/test.jsonl")
             env += ["-e", "PYTHONPATH=" + str(CACHE / "src/agentless")]
@@ -137,15 +144,38 @@ def episode(iid, method, revision):
             if child.returncode:
                 raise RuntimeError("Worker exit " + str(child.returncode))
         pred = json.loads(docker("exec", uid, "cat", "/tmp/pws/prediction.json"))
-        assert pred["instance_id"] == iid
-        (dst / "prediction.json").write_text(json.dumps(pred))
+        if pred["instance_id"] != iid or pred["model_name_or_path"] != method:
+            raise ValueError("Prediction identity mismatch")
+        (dst / "candidate-backup.json").write_text(json.dumps(pred))
         status = "candidate_locked"
     except Exception as e:
         status = "technical_unknown: " + str(e)[:400]
     finally:
+        if worker_ready:
+            try:
+                with (dst / "evidence.partial").open("wb") as stream:
+                    subprocess.run(
+                        [
+                            *DOCKER,
+                            "exec",
+                            uid,
+                            str(CACHE / "venvs" / v / "bin/python"),
+                            "/tmp/pws/verified25_evidence.py",
+                            method,
+                        ],
+                        stdout=stream,
+                        check=True,
+                    )
+                (dst / "evidence.partial").rename(dst / "evidence.tar.gz")
+            except (OSError, subprocess.SubprocessError) as error:
+                status += "; evidence export failed: " + str(error)
+                if status.startswith("candidate_locked"):
+                    status = "technical_unknown: " + status
         subprocess.run(
             [*DOCKER, "rm", "-f", uid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
+    if status == "candidate_locked":
+        (dst / "candidate-backup.json").replace(dst / "prediction.json")
     (dst / "status.json").write_text(json.dumps(status))
     print(iid, method, status, flush=True)
 

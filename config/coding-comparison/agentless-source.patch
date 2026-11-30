@@ -1,0 +1,40 @@
+diff --git a/get_repo_structure/get_repo_structure.py b/get_repo_structure/get_repo_structure.py
+index 65054cf..798489d 100644
+--- a/get_repo_structure/get_repo_structure.py
++++ b/get_repo_structure/get_repo_structure.py
+@@ -97,20 +97,23 @@ def parse_python_file(file_path, file_content=None):
+     :param file_path: Path to the Python file.
+     :return: Class names, function names, and file contents
+     """
++    import tokenize
+     if file_content is None:
+         try:
+-            with open(file_path, "r") as file:
+-                file_content = file.read()
+-                parsed_data = ast.parse(file_content)
+-        except Exception as e:  # Catch all types of exceptions
+-            print(f"Error in file {file_path}: {e}")
+-            return [], [], ""
+-    else:
+-        try:
+-            parsed_data = ast.parse(file_content)
+-        except Exception as e:  # Catch all types of exceptions
+-            print(f"Error in file {file_path}: {e}")
+-            return [], [], ""
++            with tokenize.open(file_path) as stream:
++                file_content = stream.read()
++        except (SyntaxError, UnicodeError) as exc:
++            print(f"Invalid declared encoding {file_path}: {exc}; showing source without symbols")
++            with open(file_path, "rb") as stream:
++                return [], [], stream.read().decode("utf-8-sig", errors="backslashreplace").splitlines()
++        except OSError as exc:
++            print(f"Unreadable source {file_path}: {exc}")
++            return [], [], []
++    try:
++        parsed_data = ast.parse(file_content)
++    except (SyntaxError, ValueError, RecursionError) as exc:
++        print(f"Unindexed symbols {file_path}: {exc}")
++        return [], [], file_content.splitlines()
+ 
+     class_info = []
+     function_names = []

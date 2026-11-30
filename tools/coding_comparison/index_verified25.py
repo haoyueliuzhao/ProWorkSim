@@ -14,7 +14,7 @@ from get_repo_structure.get_repo_structure import create_structure, repo_to_top_
 
 if __name__ == "__main__":
     run = ROOT / "runs/coding-baselines-25-20261130"
-    out = run / "structures"
+    out = run / "structures-v2"
     out.mkdir(exist_ok=True)
     for row in json.loads((ROOT / "artifacts/coding-baselines-25-20261130/panel.json").read_text())[
         "rows"

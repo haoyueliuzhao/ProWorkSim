@@ -1,0 +1,166 @@
+diff --git a/manager.py b/manager.py
+index 7a7b776..ac006d0 100644
+--- a/manager.py
++++ b/manager.py
+@@ -422,6 +422,7 @@ class Manager:
+                 logger.error("Finally, Implement error:")
+                 logger.error(e)
+                 db_manager.add_action(self.task_index, "Failed to Implement the Python Script for Team Work ...")
++                raise
+ 
+     def merge_code_change(self):
+         patch = ""
+@@ -430,12 +431,12 @@ class Manager:
+             patch_dir = os.path.join(config.exp_result_save_path, self.project_name, member.username)
+             if not os.path.exists(os.path.join(patch_dir, "gen.patch")):
+                 logger.error(f"Patch file does not exist: {os.path.join(patch_dir, 'gen.patch')}")
+-                continue
++                raise FileNotFoundError(patch_dir)
+             with open(os.path.join(patch_dir, "gen.patch")) as f:
+                 patch += f.read() + '\n'
+             if not os.path.exists(os.path.join(patch_dir, "gen_0.patch")):
+                 logger.error(f"Patch file does not exist: {os.path.join(patch_dir, 'gen.patch')}")
+-                continue
++                raise FileNotFoundError(patch_dir)
+             with open(os.path.join(patch_dir, "gen_0.patch")) as f:
+                 before_review_patch += f.read() + '\n'
+         return patch, before_review_patch
+\ No newline at end of file
+diff --git a/member.py b/member.py
+index 92ca8d4..0786610 100644
+--- a/member.py
++++ b/member.py
+@@ -1,5 +1,7 @@
+ import json
+ import os
++import subprocess
++from pathlib import Path
+ 
+ from operate import *
+ from chat_with_LLM import chat
+@@ -12,6 +14,15 @@ from quality_assurance import CodeReviewer
+ logger = log(__name__).get_log_obj()
+ 
+ 
++def extract_edit(response):
++    lines = response.splitlines()
++    start = next((i for i, line in enumerate(lines) if line.lstrip().startswith("```")), None)
++    end = next((i for i in reversed(range(len(lines))) if lines[i].strip() == "```"), None)
++    if start is None or end is None or end <= start:
++        raise ValueError("Missing fenced replacement")
++    return "\n".join(lines[start + 1:end])
++
++
+ # Team Member
+ class Member:
+     def __init__(self, role_system_prompt, file_path, requirement, task_description, project_name, \
+@@ -137,6 +148,17 @@ class Member:
+             reviewer = CodeReviewer(self.task_description, pl=get_lexer_for_filename(self.file_path).name,
+                                     model_name=self.model_name, use_cache=self.use_cache, 
+                                     db_manager=self.db_manager, task_index=self.task_index, issue_bkgrd=self.requirement_text)
++        root = Path(self.project_path).resolve()
++        target = (root / self.file_path).resolve()
++        if not target.is_relative_to(root) or target == root:
++            raise ValueError(f"Invalid member target {self.file_path!r}")
++        def git(*args):
++            return subprocess.check_output(["git", "--literal-pathspecs", *args], cwd=root)
++        if not hasattr(self, "_edit_baseline"):
++            if target.exists():
++                git("add", "-A", "--", self.file_path)
++            self._edit_baseline = git("write-tree").decode().strip()
++        baseline = self._edit_baseline
+         for try_i in range(max_try_times):
+             try:
+                 if add_review is not None:
+@@ -186,8 +208,9 @@ class Member:
+                                             f"{self.name} is Changing the Code of {self.file_path} between Line {begin_line_number} and Line {end_line_number} ...")
+ 
+                     # replace the code in the range (begin_line_number, end_line_number) with TODO
+-                    current_file_content = get_file_content(os.path.join(self.project_path, self.file_path))
+-                    old_version_clean_code = current_file_content.split(f"```{get_lexer_for_filename(self.file_path).name}\n", 1)[1].split('\n```')[0] # suppose there is no ``` in the code
++                    old_version_clean_code = target.read_text()
++                    if not 1 <= begin_line_number <= end_line_number <= len(old_version_clean_code.splitlines()):
++                        raise ValueError(f"Invalid edit range {begin_line_number}..{end_line_number}")
+                     before_modify_code = "\n".join(old_version_clean_code.split("\n")[:begin_line_number-1])
+                     after_modify_code = "\n".join(old_version_clean_code.split("\n")[end_line_number:])
+                     old_part_code = "\n".join(old_version_clean_code.split("\n")[begin_line_number-1:end_line_number])
+@@ -218,7 +241,7 @@ class Member:
+                     self.db_manager.add_action(self.task_index, f"{self.name} changed the code of {self.file_path} shown below")
+ 
+                     new_version_file_content = \
+-                        new_file_content_response.split(f"```{get_lexer_for_filename(self.file_path).name}\n", 1)[1].split('\n```')[0]
++                        extract_edit(new_file_content_response)
+                     logger.info(f"new_version_file_content:\n{new_version_file_content}\n")
+                     first_line_space_count = len(new_version_file_content.split("\n")[0]) - len(new_version_file_content.split("\n")[0].lstrip(' '))
+                     if first_line_space_count == 0:
+@@ -228,7 +251,7 @@ class Member:
+ 
+                     logger.info(f"self.user_path:{self.user_path}")
+                     logger.info(f"os.path.join(self.user_path, self.project_name):{os.path.join(self.user_path, self.project_name)}")
+-                    revised_file_path = os.path.join(self.user_path, self.project_name, self.file_path)
++                    revised_file_path = target
+                     logger.info(f"Revising the file saved in {revised_file_path}...")
+                     new_version_file_content = f"{before_modify_code}\n{new_version_file_content}\n{after_modify_code}"
+                     with open(revised_file_path, "w") as f:
+@@ -251,23 +274,24 @@ class Member:
+                     logger.debug(f"\nfile_path: {self.file_path}\nnew content:\n{new_file_content_response}\n")
+                     self.db_manager.add_action(self.task_index, f"{self.name} changed the code of {self.file_path} shown below")
+                     new_version_file_content = \
+-                        new_file_content_response.split(f"```{get_lexer_for_filename(self.file_path).name}\n", 1)[1].split('\n```')[0]
++                        extract_edit(new_file_content_response)
+                     logger.info(f"new_version_file_content:\n{new_version_file_content}\n")
+ 
+                     logger.info(f"self.user_path:{self.user_path}")
+                     logger.info(f"os.path.join(self.user_path, self.project_name):{os.path.join(self.user_path, self.project_name)}")
+-                    revised_file_path = os.path.join(self.user_path, self.project_name, self.file_path)
++                    revised_file_path = target
+                     logger.info(f"Adding the file saved in {revised_file_path}...")
+                     os.makedirs(os.path.dirname(revised_file_path), exist_ok=True)
+                     with open(revised_file_path, "w") as f:
+                         f.write(new_version_file_content)
+-                    self.operator_linux_env.bash(f"git add {self.file_path}", self.project_path)
+ 
+-            except:
+-                self.db_manager.add_action(self.task_index, f"{self.name} failed to change the code of {self.file_path}")
+-                logger.error("Nothing changed.")
++            except Exception as exc:
++                logger.exception(f"Member edit failed member={self.username} file={self.file_path} attempt={try_i}")
++                raise RuntimeError(f"Member edit failed {self.username} {self.file_path}: {exc}") from exc
+ 
+-            code_diff = self.operator_linux_env.bash(f"git diff {self.file_path}", self.project_path).stdout
++            git("add", "-A", "--", self.file_path)
++            code_diff = git("diff", "--cached", "--binary", "--full-index", "--no-ext-diff",
++                            baseline, "--", self.file_path).decode()
+             logger.info(f"git diff result ({try_i+1}-th time):\n" + code_diff)
+             self.db_manager.add_action(self.task_index, (f"<div class='code-diff'>"
+                                                         f"    <div class='header'>{try_i+1}-th Time Code Diff by {self.name}</div>"
+diff --git a/process.py b/process.py
+index 53496af..fb8a81d 100644
+--- a/process.py
++++ b/process.py
+@@ -75,10 +75,17 @@ def main(args):
+         if args.only_find_file_list:
+             return args.candidate_file_path_list
+         
++        if not args.candidate_file_path_list:
++            logger.info("No viable files after custodian filtering")
++            return "", ""
++
+         # Step 1: prepare team members
+         manager = Manager(args.requirement_file_path, args.repo_local_path, \
+                           model_name=args.model_name, candidate_file_path_list = args.candidate_file_path_list, \
+                           granularity=args.granularity, prepare_member_folder=False, version=args.version, hints_text=args.hints_text)
++        if not manager.team_member_list:
++            logger.info("No assigned team members")
++            return "", ""
+         # ## Step 2: group meeting (double check each one's plan for the whole requirement on this project)
+         kick_off_meeting_target = ( "1. Verify if the combination of instructions received by all team members is sufficient to resolve the Issue."
+                                     "2. Evaluate whether the tasks assigned to each member can be executed simultaneously."
+@@ -105,6 +112,7 @@ def main(args):
+         logger.error("Main program error:")
+         logger.error(e)
+         logger.error(traceback.format_exc())
++        raise
+ 
+ if __name__ == "__main__":
+     parser = argparse.ArgumentParser()
