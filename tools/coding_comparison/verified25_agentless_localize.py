@@ -20,7 +20,7 @@ def worker(iid):
     from agentless.util import model
 
     def call(config, logger, **kw):
-        return ChatCompletion.model_validate(completion("Agentless", iid, config))
+        return ChatCompletion.model_validate(completion("r3/Agentless", iid, config))
 
     model.request_chatgpt_engine = call
     sys.argv = [

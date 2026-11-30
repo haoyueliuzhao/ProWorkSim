@@ -130,7 +130,7 @@ def episode(iid, method, revision):
                         raise ValueError("Invalid request ID")
                     path = "/tmp/pws/" + file
                     config = json.loads(docker("exec", uid, "cat", path))
-                    answer = completion(method, iid, config)
+                    answer = completion(f"{revision}/{method}", iid, config)
                     docker(
                         "exec",
                         "-i",

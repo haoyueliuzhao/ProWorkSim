@@ -222,7 +222,7 @@ class Signals:
         return {}
 
 
-def generate(case, arm, out):
+def generate(case, arm, out, *, fresh_task=None, shared_meter=None):
     out.mkdir(parents=True, exist_ok=False)
     os.environ.update(
         OH_PERSISTENCE_DIR=str(out / "sdk-settings"),
@@ -230,13 +230,13 @@ def generate(case, arm, out):
         OPENHANDS_SUPPRESS_BANNER="1",
         HF_HUB_OFFLINE="1",
     )
-    task = next(r for r in read_json(BANK)["rows"] if r["index"] == case["index"])
+    task = fresh_task or next(r for r in read_json(BANK)["rows"] if r["index"] == case["index"])
     i = case["index"]
     common = arm == "COMMON"
     cp = RUN / str(i) / "COMMON/checkpoint"
-    prefix = 0 if common else read_json(cp / "manifest.json")["prefix_tokens"]
-    test_calls = 0 if common else read_checkpoint(cp)[0]["public_test_calls"]
-    meter = PairedLedger.load(AUTH)
+    prefix = 0 if common or fresh_task else read_json(cp / "manifest.json")["prefix_tokens"]
+    test_calls = 0 if common or fresh_task else read_checkpoint(cp)[0]["public_test_calls"]
+    meter = shared_meter or PairedLedger.load(AUTH)
     name = slot(i, arm)
     rt = actor = None
     admitted = False
@@ -358,7 +358,9 @@ def generate(case, arm, out):
             decision_records.append({**rec, "tokens": used, "opportunity": rt.opportunities})
             save(dest / "decision.json", decision_records[-1])
 
-        if common:
+        if common or fresh_task:
+            if fresh_task:
+                w.freeze_worker_graph()
             for m in rt.labels:
                 rt.policies[m].conversation.send_message(
                     f"Initial active team size {case['initial']}. Begin the original issue. Share public findings, coordinate naturally and deliver explicitly."
