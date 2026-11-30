@@ -32,8 +32,9 @@ def main():
         paid = next(
             (r for r in data["ledger"] if r["method"] == method and r["status"] == "settled"), {}
         )
+        rate = f"{4 * ok}%" if not unknown else f"{4 * ok}%–{4 * (ok + unknown)}%"
         lines.append(
-            f"| {method} | {ok} | {failed} | {unknown} | {4 * ok}%–{4 * (ok + unknown)}% | {paid.get('tokens', 0) / 25:,.0f} | ¥{paid.get('nanoyuan', 0) / 1e9:.2f} |"
+            f"| {method} | {ok} | {failed} | {unknown} | {rate} | {paid.get('tokens', 0) / 25:,.0f} | ¥{paid.get('nanoyuan', 0) / 1e9:.2f} |"
         )
     lines.extend(
         [
