@@ -16,14 +16,19 @@ from proworksim.software_organization_intent_v248_6 import compile_intent
 from proworksim.software_benchmark_deepseek_api_v055 import load_api_key
 from proworksim.software_benchmark_deepseek_api_v203_2_3 import DirectHTTPS
 
-BOUND = "--v256-2" in sys.argv
+PREFLIGHT = "--v256-3" in sys.argv
+BOUND = "--v256-2" in sys.argv or PREFLIGHT
 REVISION = "--v256-1" in sys.argv or BOUND
 if REVISION:
     from proworksim import software_osa_verification_v255_1 as new
 if BOUND:
     from proworksim import software_osa_bound_choice_v255_2 as new
+if PREFLIGHT:
+    from proworksim import software_osa_preflight_v255_3 as new
 V = (
-    "osa-verification-v256-2"
+    "osa-verification-v256-3"
+    if PREFLIGHT
+    else "osa-verification-v256-2"
     if BOUND
     else "osa-verification-v256-1"
     if REVISION
@@ -62,11 +67,19 @@ def freeze():
             plan["amendment"] = (
                 "Separate regression run after v256.1: pre-bound legal choices. Same 12 states, fresh A and B replicates; original gates."
             )
+        if PREFLIGHT:
+            plan["amendment"] = (
+                "First-tool permission and scalar-oracle preflight. Same state panel, fresh paired replicates, original gates."
+            )
         controls = read(
-            (parent.with_name("osa-verification-v256-1") / "sdk-dispatch-bound.json")
+            (queue.ROOT / "artifacts/osa-preflight-v256-3/regression.json")
+            if PREFLIGHT
+            else (parent.with_name("osa-verification-v256-1") / "sdk-dispatch-bound.json")
             if BOUND
             else parent / "sdk-dispatch-revision.json"
         )
+        if PREFLIGHT:
+            controls = controls["sdk"]["actual_worker_steps"]
         assert {r["choice"] for r in controls} == {"CHANGE", "KEEP", "ABSTAIN"}
         for case in plan["cases"]:
             task = case["task"]
