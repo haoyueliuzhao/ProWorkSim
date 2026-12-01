@@ -16,7 +16,19 @@ from proworksim.software_organization_intent_v248_6 import compile_intent
 from proworksim.software_benchmark_deepseek_api_v055 import load_api_key
 from proworksim.software_benchmark_deepseek_api_v203_2_3 import DirectHTTPS
 
-V = "osa-verification-v256"
+BOUND = "--v256-2" in sys.argv
+REVISION = "--v256-1" in sys.argv or BOUND
+if REVISION:
+    from proworksim import software_osa_verification_v255_1 as new
+if BOUND:
+    from proworksim import software_osa_bound_choice_v255_2 as new
+V = (
+    "osa-verification-v256-2"
+    if BOUND
+    else "osa-verification-v256-1"
+    if REVISION
+    else "osa-verification-v256"
+)
 ART = queue.ROOT / "artifacts" / V
 OUT = queue.RUN / "generation" / V
 read = lambda f: json.loads(f.read_bytes())
@@ -34,6 +46,45 @@ def digest(obj):
 def freeze():
     if (ART / "protocol.json").exists():
         raise ValueError("Already frozen")
+    if REVISION:
+        original = "osa-verification-v256"
+        parent = queue.ROOT / "artifacts" / original
+        plan = read(parent / "protocol.json")
+        plan.update(
+            version=V,
+            source_protocol=original,
+            amendment="Fresh paired replicates; unchanged public packets, order, original gates and baseline. B uses v255.1.",
+            policy_sha256={
+                m.__name__: sha256(Path(m.__file__).read_bytes()).hexdigest() for m in (new, old)
+            },
+        )
+        if BOUND:
+            plan["amendment"] = (
+                "Separate regression run after v256.1: pre-bound legal choices. Same 12 states, fresh A and B replicates; original gates."
+            )
+        controls = read(
+            (parent.with_name("osa-verification-v256-1") / "sdk-dispatch-bound.json")
+            if BOUND
+            else parent / "sdk-dispatch-revision.json"
+        )
+        assert {r["choice"] for r in controls} == {"CHANGE", "KEEP", "ABSTAIN"}
+        for case in plan["cases"]:
+            task = case["task"]
+            state = read(queue.RUN / "generation" / original / task / "state.json")
+            assert digest(state) == case["state_hash"]
+            save(OUT / task / "state.json", state)
+            wires = {a: p.wire(state) for a, p in (("A", old), ("B", new))}
+            assert digest(wires["A"]) == case["specs"]["A"]["hash"]
+            assert wires["A"]["messages"][-1] == wires["B"]["messages"][-1]
+            for arm, w in wires.items():
+                case["specs"][arm] = dict(
+                    hash=digest(w),
+                    bound=len(json.dumps(w, ensure_ascii=False).encode()) + w["max_tokens"] + 2048,
+                )
+                save(OUT / task / (arm + "-wire.json"), w)
+        save(ART / "sdk-dispatch.json", controls)
+        save(ART / "protocol.json", plan)
+        return
     records = read(queue.ROOT / "artifacts/osa-decision-v254-2/protocol.json")["cases"]
     d = queue.RUN / "generation"
     rows = [

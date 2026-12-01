@@ -11,10 +11,12 @@ from run_dynamic_panel_v248 import Signals
 from proworksim import software_osa_verification_v255 as policy
 
 
-def run(revision=False):
+def run(revision=False, bound=False):
     from proworksim import software_osa_verification_v255_1 as updated
 
     implementation = updated if revision else policy
+    if bound:
+        from proworksim import software_osa_bound_choice_v255_2 as implementation
     calls = []
 
     def worker(m, wire):
@@ -81,7 +83,12 @@ def run(revision=False):
                 work_plan=plan,
             )
             actor = plan["first_actor"]
-            if revision:
+            if bound:
+                binding = (key, plan.pop("target"), plan.pop("recipient"))
+                args["choice"] = next(
+                    k for k, v in implementation.options(st).items() if v == binding
+                )
+            if revision or bound:
                 del plan["first_actor"]
             r = implementation.apply(w, rt, st, args)
             assert implementation.apply(w, rt, st, args) == r
@@ -104,10 +111,11 @@ def run(revision=False):
         rows = exercise(Path(tmp), graph_control=check, scripted_action=worker)
     print(rows)
     name = "sdk-dispatch-revision.json" if revision else "sdk-dispatch.json"
-    (HERE.parents[1] / "artifacts/osa-verification-v256" / name).write_text(
-        json.dumps(rows, indent=2) + "\n"
-    )
+    version = "osa-verification-v256-1" if bound else "osa-verification-v256"
+    if bound:
+        name = "sdk-dispatch-bound.json"
+    (HERE.parents[1] / "artifacts" / version / name).write_text(json.dumps(rows, indent=2) + "\n")
 
 
 if __name__ == "__main__":
-    run("--revision" in sys.argv)
+    run("--revision" in sys.argv, "--bound" in sys.argv)
