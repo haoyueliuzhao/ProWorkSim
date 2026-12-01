@@ -11,7 +11,10 @@ from run_dynamic_panel_v248 import Signals
 from proworksim import software_osa_verification_v255 as policy
 
 
-def run():
+def run(revision=False):
+    from proworksim import software_osa_verification_v255_1 as updated
+
+    implementation = updated if revision else policy
     calls = []
 
     def worker(m, wire):
@@ -25,7 +28,7 @@ def run():
         return "read_file", {"path": "sample.py"}
 
     def check(w, rt, root):
-        ob = policy.Observer(None, "coverage", 5)
+        ob = implementation.Observer(None, "coverage", 5)
         ob.attach(
             w,
             rt,
@@ -77,13 +80,16 @@ def run():
                 ),
                 work_plan=plan,
             )
-            r = policy.apply(w, rt, st, args)
-            assert policy.apply(w, rt, st, args) == r
+            actor = plan["first_actor"]
+            if revision:
+                del plan["first_actor"]
+            r = implementation.apply(w, rt, st, args)
+            assert implementation.apply(w, rt, st, args) == r
             rt.select_next()
             outcome = rt.step()
             assert (
                 "decision" in outcome
-                and outcome["worker_id"] == calls[-1] == plan["first_actor"]
+                and outcome["worker_id"] == calls[-1] == actor
                 and outcome["decision"]["action"] == "read_file"
                 and outcome["response"]["ok"]
             ), outcome
@@ -97,10 +103,11 @@ def run():
     with TemporaryDirectory() as tmp:
         rows = exercise(Path(tmp), graph_control=check, scripted_action=worker)
     print(rows)
-    (HERE.parents[1] / "artifacts/osa-verification-v256/sdk-dispatch.json").write_text(
+    name = "sdk-dispatch-revision.json" if revision else "sdk-dispatch.json"
+    (HERE.parents[1] / "artifacts/osa-verification-v256" / name).write_text(
         json.dumps(rows, indent=2) + "\n"
     )
 
 
 if __name__ == "__main__":
-    run()
+    run("--revision" in sys.argv)

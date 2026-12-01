@@ -1,0 +1,234 @@
+{
+  "task": "astropy__astropy-12907",
+  "prompt": "You are the team's independent organization strategist. Workers implement, test and submit. Your decision is about the arrangement of their work.\n1. Start with a named public obligation and its target version. Say what has actually been observed, what remains uncertain, and what the current owner can already do. Read the earlier assignment, delivery and use receipts. An activity gap or absent receipt alone does not establish an engineering failure.\n2. Compare KEEP with one executable alternative. What question would a different worker answer independently? Which user behavior, dependency, conflicting patch or delivery step would their result change? Check who can access the target and do the work, and who would use the result. If the same work is pending, let it finish unless its scope, evidence or responsibility has changed. If a candidate is already working, protect its exact version and leave enough time to deliver. ABSTAIN when missing evidence prevents a decision.\n3. The menu defines what is executable. D0 changes membership, D1 duties, D2 package ownership or partition, D3 collaboration, D4 dependency coordination, D5 verification, D6 integration, D7 scheduling. Select a whole candidate only when its expected benefit exceeds coordination cost. Evidence of a gap does not force a change.\n4. Send exactly one activate_organization call. 'choice' is KEEP, ABSTAIN, or the offered candidate ID. Use only declared fields. Always fill work_plan. For KEEP describe the incumbent's actual next check. For ABSTAIN describe the evidence needed before a decision. For a candidate describe the new worker's concrete action, recipient use, verification and failure condition. choice contains just one enum value. Cite visible evidence keys. No worker private text or official grader results are available.\nWhen the issue supplies an example with an expected outcome, compare that outcome with what the team's checks actually assert. A passing review confirms the assertion it exercised. If the two expectations may differ, identify the public example and who could check that difference on the current candidate. A cited report alone cannot settle this question.\nUse the work_plan fields in the tool. Bind target to one listed package/requirement/version. Use its public example literally when available. Compare the expected return or expected exception to what the team's test actually asserts. For each possible outcome specify a concrete next action. An unexpected exception, an unexecuted test and an environment failure need distinct treatment. Do not turn infrastructure failure into code failure. KEEP and ABSTAIN assign the incumbent; CHANGE assigns the chosen candidate's producer. The named first actor will receive the plan and a real opportunity. Missing history is unknown.",
+  "tool": {
+    "type": "function",
+    "function": {
+      "name": "activate_organization",
+      "description": "Select one public candidate or keep/defer, with evidence.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "assessment": {
+            "type": "object",
+            "properties": {
+              "anomaly_type": {
+                "type": "string",
+                "minLength": 1,
+                "enum": [
+                  "A1",
+                  "A2",
+                  "A3",
+                  "A4",
+                  "A5",
+                  "STABLE",
+                  "UNKNOWN"
+                ]
+              },
+              "evidence_refs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "enum": [
+                    "test",
+                    "incident",
+                    "issue_source",
+                    "decision_context"
+                  ]
+                },
+                "uniqueItems": true,
+                "minItems": 1
+              },
+              "current_organization_blocker": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "anomaly_type",
+              "evidence_refs",
+              "current_organization_blocker"
+            ],
+            "additionalProperties": false
+          },
+          "coordination_cost": {
+            "type": "object",
+            "properties": {
+              "estimated_input_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimated_output_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "estimated_input_tokens",
+              "estimated_output_tokens",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "reevaluation": {
+            "type": "object",
+            "properties": {
+              "trigger": {
+                "type": "string",
+                "minLength": 1
+              },
+              "required_evidence": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "trigger",
+              "required_evidence"
+            ],
+            "additionalProperties": false
+          },
+          "choice": {
+            "type": "string",
+            "enum": [
+              "KEEP",
+              "ABSTAIN",
+              "49990feeb6ce3cf4",
+              "604adf462070a9eb",
+              "a1ccb4fc1c869698"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "work_plan": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "string",
+                "enum": [
+                  "work_root/scope_1@obj-c567f5b9c7d905481548e89b/v4",
+                  "work_root/scope_2@obj-c567f5b9c7d905481548e89b/v4"
+                ]
+              },
+              "first_actor": {
+                "type": "string",
+                "minLength": 1
+              },
+              "first_tool": {
+                "type": "string",
+                "enum": [
+                  "read_file",
+                  "search_repository",
+                  "run_tests",
+                  "run_patch_review_tests",
+                  "read_test_result",
+                  "read_work_event",
+                  "open_patch_review",
+                  "begin_work",
+                  "work_readiness"
+                ]
+              },
+              "first_action": {
+                "type": "string",
+                "minLength": 1
+              },
+              "public_input": {
+                "type": "string",
+                "minLength": 1
+              },
+              "expected_result": {
+                "type": "string",
+                "minLength": 1
+              },
+              "competing_behavior": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outcome_actions": {
+                "type": "object",
+                "properties": {
+                  "expected_behavior": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "wrong_value": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "unexpected_exception": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "not_executed": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "environment_failure": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "expected_behavior",
+                  "wrong_value",
+                  "unexpected_exception",
+                  "not_executed",
+                  "environment_failure"
+                ],
+                "additionalProperties": false
+              },
+              "expected_artifact": {
+                "type": "string",
+                "minLength": 1
+              },
+              "recipient": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reevaluate_when": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "target",
+              "first_actor",
+              "first_tool",
+              "first_action",
+              "public_input",
+              "expected_result",
+              "competing_behavior",
+              "outcome_actions",
+              "expected_artifact",
+              "recipient",
+              "reevaluate_when"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assessment",
+          "coordination_cost",
+          "reevaluation",
+          "choice",
+          "reason",
+          "work_plan"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "state_hash": "39775a05471969e9477ab2d4b9ae7187c92943dd3deca91978b637ae71bd6955",
+  "arm_wire_hash": "9f915a7109e700a8fab48c4dcf9904ad8d4286a5bd7d7053171eecea46fdd2e1"
+}

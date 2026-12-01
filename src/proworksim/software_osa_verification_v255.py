@@ -228,6 +228,13 @@ def intent(state, args):
     c = state["candidates"].get(args["choice"])
     actor = c["producer"] if c else t["owner"]
     recipient = c["consumer"] if c else t["owner"]
+    return compile_assignment(state, args, actor, recipient)
+
+
+def compile_assignment(state, args, actor, recipient):
+    p = args["work_plan"]
+    t = targets(state)[p["target"]]
+    c = state["candidates"].get(args["choice"])
     if (p["first_actor"], p["recipient"]) != (actor, recipient):
         raise ValueError("Plan roles do not match obligation or chosen candidate")
     if (
@@ -249,7 +256,10 @@ def intent(state, args):
 
 
 def apply(world, rt, state, args):
-    normalized = intent(state, args)
+    return dispatch(world, rt, state, args, intent(state, args))
+
+
+def dispatch(world, rt, state, args, normalized):
     key = state["decision_key"]
     p = args["work_plan"]
     actor = p["first_actor"]
