@@ -44,11 +44,11 @@ def score(iid, method, revision, generation=None):
             raise ValueError("Unrecognized official Pylint test invocation")
         index = spec.eval_script_list.index(target_command)
         spec.eval_script_list[index] = "(ulimit -v 1048576 && " + target_command + ")"
+    panel_path = (ROOT / "artifacts/osa-yield-v250/protocol.json" if revision == "osa-yield-v250"
+                  else ROOT / "artifacts/coding-baselines-25-20261130/panel.json")
     spec.image = next(
         r["image_name"]
-        for r in json.loads(
-            (ROOT / "artifacts/coding-baselines-25-20261130/panel.json").read_text()
-        )["rows"]
+        for r in json.loads(panel_path.read_bytes())["rows"]
         if r["instance_id"] == iid
     )
     if revision != "r1" and iid == "astropy__astropy-7606":

@@ -27,30 +27,31 @@ def db():
     return sqlite3.connect(RUN / "cash.sqlite", timeout=60)
 
 
-def hold(iid):
-    return VERSION + "/hold/" + iid
+def hold(iid, version=VERSION):
+    return version + "/hold/" + iid
 
 
-def admit_block(iid):
+def admit_block(iid, *, arms=2, version=VERSION, cap=None):
     with db() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        if conn.execute("select 1 from calls where id=?", (hold(iid),)).fetchone():
+        if conn.execute("select 1 from calls where id=?", (hold(iid, version),)).fetchone():
             raise ValueError("Attempt identity already consumed")
-        amount = 2 * LIMIT * 8000
-        if conn.execute("select coalesce(sum(amount),0) from calls").fetchone()[0] + amount > CAP:
+        amount = arms * LIMIT * 8000
+        if conn.execute("select coalesce(sum(amount),0) from calls").fetchone()[0] + amount > (CAP if cap is None else cap):
             return False
         conn.execute(
             "insert into calls values(?,?,?,'block_hold',0,?,NULL)",
-            (hold(iid), VERSION + "/hold", iid, amount),
+            (hold(iid, version), version + "/hold", iid, amount),
         )
     return True
 
 
 class Meter(SharedMeter):
-    def __init__(self, row, arm, limit):
+    def __init__(self, row, arm, limit, *, version=VERSION, cap=CAP):
         super().__init__(
-            row["instance_id"], row["index"], version=VERSION, method=arm, cap_nanoyuan=CAP
+            row["instance_id"], row["index"], version=version, method=arm, cap_nanoyuan=cap
         )
+        self.hold_id = hold(self.iid, version)
         self.limit = limit
 
     def admit(self, slot, limit):
@@ -70,7 +71,7 @@ class Meter(SharedMeter):
             if (
                 conn.execute(
                     "update calls set amount=amount-? where id=? and status='block_hold' and amount>=?",
-                    (upper * 8000, hold(self.iid), upper * 8000),
+                    (upper * 8000, self.hold_id, upper * 8000),
                 ).rowcount
                 != 1
             ):
@@ -97,7 +98,7 @@ class Meter(SharedMeter):
             )
             conn.execute(
                 "update calls set amount=amount+? where id=?",
-                (reserved[0] - u["total_tokens"] * 8000, hold(self.iid)),
+                (reserved[0] - u["total_tokens"] * 8000, self.hold_id),
             )
         return u
 
@@ -109,7 +110,7 @@ class Meter(SharedMeter):
             ).fetchone()
             if not row:
                 raise ValueError("Missing request")
-            conn.execute("update calls set amount=amount+? where id=?", (row[0], hold(self.iid)))
+            conn.execute("update calls set amount=amount+? where id=?", (row[0], self.hold_id))
             conn.execute(
                 "update calls set status='http_error',amount=0,tokens=0 where id=?", (rid,)
             )

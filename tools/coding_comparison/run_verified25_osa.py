@@ -129,8 +129,8 @@ def generate(
     if not out.exists():
         try:
             fn(
-                dict(index=row["index"], initial=2),
-                "COMMON" if experiment and experiment.common else "O-DYNAMIC",
+                dict(index=row["index"], initial=getattr(experiment, "initial", 2)),
+                "COMMON" if experiment and experiment.common else getattr(experiment, "arm", "O-DYNAMIC"),
                 out,
                 fresh_task=row,
                 shared_meter=meter,
