@@ -91,7 +91,7 @@ def answer(state, key, action="CHANGE"):
     )
 
 
-def exercise(root, source=None):
+def exercise(root, source=None, graph_control=None):
     sys.path.insert(0, str(live.ROOT / "tests"))
     import test_role_baseline_world_v141 as fixture
 
@@ -196,6 +196,12 @@ def exercise(root, source=None):
     M.native.set_native_limit(rt, 5000000)
     execution.runtime = rt
     execution.bind_recorder(rt)
+
+    if graph_control is not None:
+        try:
+            return graph_control(w, rt, root)
+        finally:
+            M.native.close_runtime(rt)
 
     if source is not None:
         from proworksim import software_sdk_resume_v203_3_4 as resume

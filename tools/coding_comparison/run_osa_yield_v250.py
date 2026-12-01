@@ -1,6 +1,7 @@
 """Fund complete K/Current/Coverage blocks sharing a prospective checkpoint."""
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from hashlib import sha256
 import fcntl
 import json
 import os
@@ -14,7 +15,10 @@ sys.path.insert(0, str(HERE))
 import run_osa_coverage_pair as paired
 from verified25_provider import ROOT, RUN, LIMIT
 
-VERSION = "osa-yield-v250"
+NEXT = sys.argv[1:2] == ["--v252"]
+if NEXT:
+    del sys.argv[1]
+VERSION = "osa-contract-v252" if NEXT else "osa-yield-v250"
 PLAN = json.loads((ROOT / "artifacts" / VERSION / "protocol.json").read_bytes())
 OUT = RUN / "generation" / VERSION
 ROWS = {r["instance_id"]: r for r in PLAN["rows"]}
@@ -26,9 +30,20 @@ def read(p):
 
 
 def child(row, arm):
-    from proworksim import software_osa_yield_v250 as policy
+    if NEXT:
+        from proworksim import software_osa_contract_v251 as policy
+    else:
+        from proworksim import software_osa_yield_v250 as policy
     from proworksim.software_osa_delivery_ready import DeliveryReadyExecution
 
+    if NEXT:
+        digests = {
+            name: sha256((ROOT / name).read_bytes()).hexdigest() for name in PLAN["source_sha256"]
+        }
+        if digests != PLAN["source_sha256"]:
+            raise ValueError("Frozen protocol source changed before dispatch")
+        dest = OUT / arm / row["instance_id"] / "source-attestation.json"
+        dest.write_text(json.dumps(digests, indent=2) + "\n")
     cp = OUT / "checkpoints" / row["instance_id"] / "checkpoint"
     common = arm == "prefix"
     remaining = (
@@ -53,7 +68,12 @@ def invoke(iid, arm):
     dest = OUT / arm / iid
     dest.mkdir(parents=True, exist_ok=False)
     with (dest / "launch.log").open("wb") as log:
-        subprocess.run([*paired.LOADER, __file__, iid, arm], stdout=log, stderr=log, check=True)
+        subprocess.run(
+            [*paired.LOADER, __file__, *(["--v252"] if NEXT else []), iid, arm],
+            stdout=log,
+            stderr=log,
+            check=True,
+        )
     return read(dest / "episode/result.json")["status"]
 
 

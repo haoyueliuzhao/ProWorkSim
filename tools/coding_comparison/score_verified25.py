@@ -37,15 +37,20 @@ def score(iid, method, revision, generation=None):
     assert all(target[k] == row[k] for k in ("base_commit", "patch", "test_patch"))
     row.update({k: target[k] for k in ("FAIL_TO_PASS", "PASS_TO_PASS")})
     spec = make_test_spec(row)
-    bounded_retest = revision == generation == "osa-coverage-fail12-v1" and iid == "pylint-dev__pylint-4970"
+    bounded_retest = (
+        revision == generation == "osa-coverage-fail12-v1" and iid == "pylint-dev__pylint-4970"
+    )
     if bounded_pylint or bounded_retest:
         target_command = "pytest -rA tests/checkers/unittest_similar.py"
         if spec.eval_script_list.count(target_command) != 1:
             raise ValueError("Unrecognized official Pylint test invocation")
         index = spec.eval_script_list.index(target_command)
         spec.eval_script_list[index] = "(ulimit -v 1048576 && " + target_command + ")"
-    panel_path = (ROOT / "artifacts/osa-yield-v250/protocol.json" if revision == "osa-yield-v250"
-                  else ROOT / "artifacts/coding-baselines-25-20261130/panel.json")
+    panel_path = (
+        ROOT / "artifacts" / revision / "protocol.json"
+        if revision in {"osa-yield-v250", "osa-contract-v252"}
+        else ROOT / "artifacts/coding-baselines-25-20261130/panel.json"
+    )
     spec.image = next(
         r["image_name"]
         for r in json.loads(panel_path.read_bytes())["rows"]
