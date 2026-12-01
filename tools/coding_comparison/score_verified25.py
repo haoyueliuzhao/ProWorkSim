@@ -48,7 +48,7 @@ def score(iid, method, revision, generation=None):
         spec.eval_script_list[index] = "(ulimit -v 1048576 && " + target_command + ")"
     panel_path = (
         ROOT / "artifacts" / revision / "protocol.json"
-        if revision in {"osa-yield-v250", "osa-contract-v252"}
+        if revision in {"osa-yield-v250", "osa-contract-v252", "osa-evidence-v254"}
         else ROOT / "artifacts/coding-baselines-25-20261130/panel.json"
     )
     spec.image = next(

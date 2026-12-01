@@ -258,7 +258,10 @@ class Observer(previous.Observer):
             "executed test. Independent test design may cite a source read. Normal work and delivery remain available. "
             + json.dumps(contract)
         )
-        self.rt.policies[c["recipient"]].conversation.send_message(
+        self.rt.policies[c["recipient"]].conversation.send_message(self.recipient_guidance())
+
+    def recipient_guidance(self):
+        return (
             "If you actually use a structured evidence message, you may reply to its producer for the same task "
             "with JSON containing uses_message (sequence), decision_key, and action_id of your own subsequent "
             "successful edit or test that used it. Acknowledgment alone is not adoption."

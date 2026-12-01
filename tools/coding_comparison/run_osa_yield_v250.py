@@ -15,10 +15,11 @@ sys.path.insert(0, str(HERE))
 import run_osa_coverage_pair as paired
 from verified25_provider import ROOT, RUN, LIMIT
 
-NEXT = sys.argv[1:2] == ["--v252"]
+V254 = sys.argv[1:2] == ["--v254"]
+NEXT = V254 or sys.argv[1:2] == ["--v252"]
 if NEXT:
     del sys.argv[1]
-VERSION = "osa-contract-v252" if NEXT else "osa-yield-v250"
+VERSION = "osa-evidence-v254" if V254 else "osa-contract-v252" if NEXT else "osa-yield-v250"
 PLAN = json.loads((ROOT / "artifacts" / VERSION / "protocol.json").read_bytes())
 OUT = RUN / "generation" / VERSION
 ROWS = {r["instance_id"]: r for r in PLAN["rows"]}
@@ -49,12 +50,17 @@ def child(row, arm):
     remaining = (
         PLAN["prefix_limit"] if common else LIMIT - read(cp / "manifest.json")["prefix_tokens"]
     )
-    observer = policy.Observer(cp, arm, 5)
+    condition = arm
+    if V254 and arm in {"prefix", "v3"}:
+        from proworksim import software_osa_evidence_v253 as policy
+    if V254 and arm in {"v2", "v3"}:
+        condition = "coverage"
+    observer = (policy.PrefixObserver if V254 and common else policy.Observer)(cp, condition, 5)
     exp = SimpleNamespace(
         common=common,
         initial=row["initial"],
         arm="K" if arm == "fixed" else "O-DYNAMIC",
-        policy=policy if arm == "coverage" else policy.old.current,
+        policy=policy if condition == "coverage" else policy.old.current,
         meter=paired.Meter(row, arm, remaining, version=VERSION, cap=PLAN["cap_nanoyuan"]),
         prefix_limit=PLAN["prefix_limit"],
         observer=observer,
@@ -69,7 +75,13 @@ def invoke(iid, arm):
     dest.mkdir(parents=True, exist_ok=False)
     with (dest / "launch.log").open("wb") as log:
         subprocess.run(
-            [*paired.LOADER, __file__, *(["--v252"] if NEXT else []), iid, arm],
+            [
+                *paired.LOADER,
+                __file__,
+                *(["--v254" if V254 else "--v252"] if NEXT else []),
+                iid,
+                arm,
+            ],
             stdout=log,
             stderr=log,
             check=True,
