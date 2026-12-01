@@ -91,7 +91,7 @@ def answer(state, key, action="CHANGE"):
     )
 
 
-def exercise(root, source=None, graph_control=None):
+def exercise(root, source=None, graph_control=None, scripted_action=None):
     sys.path.insert(0, str(live.ROOT / "tests"))
     import test_role_baseline_world_v141 as fixture
 
@@ -138,6 +138,8 @@ def exercise(root, source=None, graph_control=None):
         tool, args = plan.pop(0) if m == POOL[2] and plan else ("read_file", dict(path="sample.py"))
         if m == POOL[0] and not plan and not adopted:
             tool, args = "integrate_patch", dict(patch_id="patch-1")
+        if scripted_action is not None:
+            tool, args = scripted_action(m, payload["wire"])
         return dict(
             id=ident,
             model="deepseek-flash",

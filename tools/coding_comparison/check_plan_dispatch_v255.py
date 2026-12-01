@@ -1,0 +1,106 @@
+"""Observe actual SDK selection, worker-visible instruction, tool dispatch and world receipt."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import sys, json
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+from check_membership_v247 import exercise
+from run_dynamic_panel_v248 import Signals
+from proworksim import software_osa_verification_v255 as policy
+
+
+def run():
+    calls = []
+
+    def worker(m, wire):
+        text = json.dumps(wire["messages"])
+        assert (
+            "Verification work order" in text
+            and "sample.py" in text
+            and "unexpected_exception" in text
+        )
+        calls.append(m)
+        return "read_file", {"path": "sample.py"}
+
+    def check(w, rt, root):
+        ob = policy.Observer(None, "coverage", 5)
+        ob.attach(
+            w,
+            rt,
+            {"requirements": [{"id": "behavior", "exact_public_quote": "Read sample.py"}]},
+            root,
+            Signals(),
+            {"problem_statement": "Read sample.py"},
+        )
+        rows = []
+        for n, choice in enumerate(("KEEP", "ABSTAIN", "CHANGE")):
+            st = policy.public_state(
+                w, rt, {"coverage": ob.envelope("control" + str(n))}, "O-DYNAMIC"
+            )
+            # Real independent decision identities at different observed opportunities.
+            if choice == "CHANGE":
+                key, c = next(
+                    (k, c)
+                    for k, c in st["candidates"].items()
+                    if c["operations"][0]["operation"] == "ROLE"
+                )
+            else:
+                key, c = choice, None
+            target = next(iter(policy.targets(st)))
+            t = policy.targets(st)[target]
+            plan = dict(
+                target=target,
+                first_actor=c["producer"] if c else t["owner"],
+                first_tool="read_file",
+                first_action="Read sample.py for behavior",
+                public_input="sample.py",
+                expected_result="sample.py is readable",
+                competing_behavior="missing path",
+                outcome_actions={k: "Record " + k for k in policy.OUTCOMES},
+                expected_artifact="version-bound file evidence",
+                recipient=c["consumer"] if c else t["owner"],
+                reevaluate_when="file receipt",
+            )
+            args = dict(
+                choice=key,
+                reason="Inspect a scoped source",
+                assessment=dict(
+                    anomaly_type="UNKNOWN",
+                    current_organization_blocker="missing evidence",
+                    evidence_refs=["coverage"],
+                ),
+                reevaluation=dict(trigger="file read", required_evidence=["source version"]),
+                coordination_cost=dict(
+                    estimated_input_tokens=10, estimated_output_tokens=5, reason="one check"
+                ),
+                work_plan=plan,
+            )
+            r = policy.apply(w, rt, st, args)
+            assert policy.apply(w, rt, st, args) == r
+            rt.select_next()
+            outcome = rt.step()
+            assert (
+                "decision" in outcome
+                and outcome["worker_id"] == calls[-1] == plan["first_actor"]
+                and outcome["decision"]["action"] == "read_file"
+                and outcome["response"]["ok"]
+            ), outcome
+            ob.track_product(outcome)
+            rows.append(
+                dict(choice=choice, actor=calls[-1], receipt=outcome["response"]["command_id"])
+            )
+        assert len(calls) == 3 and not ob.pending_plans
+        return rows
+
+    with TemporaryDirectory() as tmp:
+        rows = exercise(Path(tmp), graph_control=check, scripted_action=worker)
+    print(rows)
+    (HERE.parents[1] / "artifacts/osa-verification-v256/sdk-dispatch.json").write_text(
+        json.dumps(rows, indent=2) + "\n"
+    )
+
+
+if __name__ == "__main__":
+    run()
