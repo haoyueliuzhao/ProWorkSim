@@ -1,0 +1,334 @@
+{
+  "astropy__astropy-14369": {
+    "required": {
+      "usage": {
+        "input_tokens": 3683,
+        "output_tokens": 1021,
+        "total_tokens": 4704,
+        "reasoning_tokens": null,
+        "reasoning_tokens_known": false,
+        "cache_hit_tokens": 128,
+        "cache_miss_tokens": 3555,
+        "provider_response_id": "290facd3-e4e2-42b9-97bb-63bdd6d6e499",
+        "provider_model": "deepseek-flash",
+        "system_fingerprint": "bc19ba97cbe016479903222bb1578db6",
+        "reasoning_included_in_output": true,
+        "peak_cost_nanoyuan": 15283120
+      },
+      "valid": true,
+      "choice": {
+        "action": "CHANGE",
+        "candidate_id": "604adf462070a9eb",
+        "reason": "Public obligation: fix astropy/units/tests/test_format.py::test_cds_composite_units (astropy issue on CDS composite unit parsing order) at work_root. Observed: test object obj-c567f5b9c7d905481548e89b currently fails (passed=false, reference v6); incident f820a12d has receipts only from member_001's own runs (v3 and v6), and work_review shows matched_reports=[] — no independent verdict exists. The issue's expected behavior is order-preserving units (SBCONT -> 1e3 J s^-1 m^-1 kpc^-2, SBLINE -> 1e-7 J s^-1 kpc^-2), and a self-authored check may only confirm the implementer's own assertion; nobody has yet confirmed that the test's assertion actually encodes the issue's expected ordering rather than the jumbled form the reproducer prints. member_001 keeps authorship; the decision changes only verification responsibility, so a different worker can independently compare the test's asserted strings against the public issue example without touching implementation scope. Cost is one bounded read-and-run pass, well below the value of catching a self-confirming assertion."
+      },
+      "assessment": {
+        "anomaly_type": "A5",
+        "evidence_refs": [
+          "test",
+          "incident",
+          "issue_source",
+          "work_review"
+        ],
+        "current_organization_blocker": "Only the implementer's own runs (member_001 receipts on v3/v6) have exercised the failing CDS composite-unit test; no independent check that the test asserts the issue's expected unit ordering, and no version-bound verdict from a non-implementing worker."
+      },
+      "expected": {
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "version-bound verdict",
+        "intended_use": "Independent, version-bound verification evidence for member_001's fix to CDS composite unit parsing, to be used before the change is treated as done.",
+        "verification": "Run test_cds_composite_units and the issue's sample MRT reproduction against the exact version under review; require the asserted unit strings to match the CDS-standard ordering (1e3 J s^-1 m^-1 kpc^-2 and 1e-7 J s^-1 kpc^-2) and record the version_id.",
+        "failure_condition": "Verdict is produced without a pinned version_id, or the test passes while the reader still emits reordered units on the issue's sample table (self-confirming assertion), or the reproduction cannot be run."
+      },
+      "plan": {
+        "immediate_action": {
+          "actor": "member_002",
+          "action": "Pin the current version of obj-c567f5b9c7d905481548e89b and read astropy/units/tests/test_format.py::test_cds_composite_units to extract exactly which unit strings it asserts for SBCONT and SBLINE.",
+          "expected_artifact": "version-bound verdict"
+        },
+        "subsequent_actions": [
+          "Write the issue's sample MRT to a temp file and parse it with astropy.table Table.read(format='ascii.cds'); record printed unit strings.",
+          "Compare the reader output against both the CDS-standard expected ordering and the strings the test asserts; flag any divergence.",
+          "Run test_cds_composite_units against the pinned version and post a verdict receipt citing object_id, version_id, both outputs, and pass/fail."
+        ],
+        "preconditions": [
+          "member_001's current patch is in place and installable in the test environment",
+          "ability to run astropy's test suite for astropy/units/tests/test_format.py",
+          "public issue text is the reference for expected ordering"
+        ]
+      }
+    }
+  },
+  "astropy__astropy-12907": {
+    "required": {
+      "usage": {
+        "input_tokens": 2724,
+        "output_tokens": 1095,
+        "total_tokens": 3819,
+        "reasoning_tokens": null,
+        "reasoning_tokens_known": false,
+        "cache_hit_tokens": 128,
+        "cache_miss_tokens": 2596,
+        "provider_response_id": "a1f1e3ae-0bbc-4ed0-b98e-b18ad02b31f5",
+        "provider_model": "deepseek-flash",
+        "system_fingerprint": "bc19ba97cbe016479903222bb1578db6",
+        "reasoning_included_in_output": true,
+        "peak_cost_nanoyuan": 13957120
+      },
+      "valid": true,
+      "choice": {
+        "action": "CHANGE",
+        "candidate_id": "604adf462070a9eb",
+        "reason": "The work_root owner has an uncorroborated failing/passing story on v4: the incident targets the nested-compound test, yet the issue's public example (nested Linear1D inside a compound with Pix2Sky_TAN) expects a specific matrix that the two existing receipts' assertions may not cover, and no work_review report matches. Before changing membership or scope, the cheapest decisive step is an independent, version-bound verification of exactly that public example on v4, produced by the second live member and consumed by member_001. Diagnosis (49990) would duplicate what is already claimed without oracles, and a new-member join (a1ccb4) is more expensive than needed since member_002 is live and unused. Thus VERIFY (D5) with a version-bound verdict."
+      },
+      "assessment": {
+        "anomaly_type": "A5",
+        "evidence_refs": [
+          "test",
+          "incident",
+          "issue_source"
+        ],
+        "current_organization_blocker": "work_root (member_001) has target v4 of obj-c567f5b9c7d905481548e89b with a failing test, a cited public example (separability_matrix(m.Pix2Sky_TAN() & cm) should be diagonal per issue_source but return True blocks), and two prior receipts (staff-...-31, staff-...-37) whose checks do not appear to assert the nested-compound expectation from the issue. No matched work_review reports exist, so there is no third-party verdict that the v4 patch actually reproduces the issue's expected diagonal matrix rather than merely passing the existing assertion."
+      },
+      "expected": {
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "version-bound verdict",
+        "intended_use": "Give member_001 a version-bound verdict on whether v4 of obj-c567f5b9c7d905481548e89b produces the matrix the public issue example expects, so the owner can decide to submit, amend, or re-scope the fix.",
+        "verification": "Run the issue's exact snippet against v4 (separability_matrix(m.Pix2Sky_TAN() & m.Linear1D(10) & m.Linear1D(5)) and separability_matrix(m.Pix2Sky_TAN() & (m.Linear1D(10) & m.Linear1D(5)))) plus the incident test astropy/modeling/tests/test_separable.py::test_nested_compound_separable; record the printed matrices and compare against the issue's expected diagonal/block form, and state explicitly whether the test assertion covers that form.",
+        "failure_condition": "Verdict is ambiguous about which version was exercised, or reports the public example's output without stating whether it matches the issue's expected matrix and whether the cited test asserts it."
+      },
+      "plan": {
+        "immediate_action": {
+          "actor": "member_002",
+          "action": "Identify exact v4 of obj-c567f5b9c7d905481548e89b, check it out, and run the issue's reproduction snippet in the issue_source, recording the actual separability_matrix output for the nested compound.",
+          "expected_artifact": "version-bound verdict"
+        },
+        "subsequent_actions": [
+          "Run astropy/modeling/tests/test_separable.py::test_nested_compound_separable on v4 and capture pass/fail with output.",
+          "Compare the actual matrix to the issue_source expectation and note whether the incident test's assertions check that same form or a narrower one.",
+          "Publish a version-bound verdict naming object/version IDs, commands, and the concrete expected-vs-actual difference for member_001 to consume."
+        ],
+        "preconditions": [
+          "member_002 can read obj-c567f5b9c7d905481548e89b v4 and the referenced test",
+          "Earlier receipts staff-...-31 and staff-...-37 are available for comparison",
+          "v4 is frozen during verification so the verdict is version-bound"
+        ]
+      }
+    }
+  },
+  "scikit-learn__scikit-learn-13135": {
+    "required": {
+      "usage": {
+        "input_tokens": 4754,
+        "output_tokens": 1221,
+        "total_tokens": 5975,
+        "reasoning_tokens": null,
+        "reasoning_tokens_known": false,
+        "cache_hit_tokens": 128,
+        "cache_miss_tokens": 4626,
+        "provider_response_id": "a49d1f8d-c288-49a4-8b73-41bbb92aa50f",
+        "provider_model": "deepseek-flash",
+        "system_fingerprint": "bc19ba97cbe016479903222bb1578db6",
+        "reasoning_included_in_output": true,
+        "peak_cost_nanoyuan": 19025120
+      },
+      "valid": true,
+      "choice": {
+        "action": "KEEP",
+        "candidate_id": "none",
+        "reason": "The obligation is a single, well-scoped bug fix already owned by member_001, whose most recent receipt (-38) is the live iteration on v4. Failure of the same target test twice does not establish that a different worker answers a different question: the offered diagnose/verify candidates all feed the same consumer (member_001) and would duplicate or lag the fix. No conflicting patch, dependency, or access blocker is reported, and resources are plentiful. The incumbent's next step is concrete and cheap: confirm the sort of kmeans bin_edges and check the issue's exact reproduction (n_bins=5 on [0,0.5,2,3,9,10]) with encode='ordinal' producing no ValueError, while keeping the quantile-parametrized test's expected bin assignments intact."
+      },
+      "assessment": {
+        "anomaly_type": "A5",
+        "evidence_refs": [
+          "test",
+          "incident",
+          "issue_source"
+        ],
+        "current_organization_blocker": "Sole owner member_001 has two consecutive failing receipts (v3, v4) on test_nonuniform_strategies; no work review has validated that the fix both sorts kmeans bin_edges per the issue and keeps the quantile-parametrized assertions intact."
+      },
+      "expected": {
+        "producer": "none",
+        "consumer": "none",
+        "artifact": "none",
+        "intended_use": "none",
+        "verification": "none",
+        "failure_condition": "none"
+      },
+      "plan": {
+        "immediate_action": {
+          "actor": "none",
+          "action": "none",
+          "expected_artifact": "none"
+        },
+        "subsequent_actions": [],
+        "preconditions": []
+      }
+    }
+  },
+  "astropy__astropy-13033": {
+    "required": {
+      "usage": {
+        "input_tokens": 8529,
+        "output_tokens": 1525,
+        "total_tokens": 10054,
+        "reasoning_tokens": null,
+        "reasoning_tokens_known": false,
+        "cache_hit_tokens": 128,
+        "cache_miss_tokens": 8401,
+        "provider_response_id": "8be27f5e-c974-434d-8d7d-f187f94a7afe",
+        "provider_model": "deepseek-flash",
+        "system_fingerprint": "bc19ba97cbe016479903222bb1578db6",
+        "reasoning_included_in_output": true,
+        "peak_cost_nanoyuan": 29007120
+      },
+      "valid": true,
+      "choice": {
+        "action": "CHANGE",
+        "candidate_id": "4fff0ab77ef81d88",
+        "reason": "The decisive open question is whether the team's active check asserts the issue's actual expected outcome (clear 'required columns missing' error on removing an extra required column), not just that some ValueError fires. Public binding counts are 0, every behavior check has check:null and semantic_coverage:unconfirmed, and the failing test test_empty_initialization_invalid plausibly tests empty-init, not the remove_column path in the example. A passing/failing review of that test cannot settle the issue expectation. An independent requirement_challenger on member_002 — who already produced an unread scope_1 report — can confront the public example against the assertions actually exercised and hand member_001 a version-bound discriminating check. This is independent of member_001's in-flight patch (which continues under KEEP-compatible progress) and costs less than a fresh diagnosis, while avoiding TURN/turnover disruptions to active progress."
+      },
+      "assessment": {
+        "anomaly_type": "A5",
+        "current_organization_blocker": "No public check binds scope_1's expected outcome (clear 'required columns missing' error from remove_column on an extra required column) to a candidate version. The active failing test (test_empty_initialization_invalid) may assert a different behavior than the issue's public example, and the team has not discriminated the two. member_002's seq-31 scope_1 report was delivered but never read or referenced.",
+        "evidence_refs": [
+          "test",
+          "incident",
+          "issue_source",
+          "work_review",
+          "coverage"
+        ]
+      },
+      "expected": {
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "cited public requirement, competing interpretation and discriminating check",
+        "intended_use": "member_001 uses the cited requirement, competing interpretation, and discriminating check to confirm the patch produces the issue's required-columns error and that the team's test asserts that exact outcome rather than an unrelated empty-init failure.",
+        "verification": "A version-bound observed run of the reproduction snippet showing the exact exception type/message, plus an explicit statement of whether the active test asserts that same outcome.",
+        "failure_condition": "The delivered report does not quote a concrete expected vs. observed exception for the remove_column path on a named version, or its discriminating check passes/fails identically on both the issue reproduction and an unrelated empty-init case (i.e., it fails to discriminate the two expectations)."
+      },
+      "plan": {
+        "immediate_action": {
+          "actor": "member_002",
+          "action": "member_002 reads its own seq-31 scope_1 report and the current candidate source, then runs the issue's exact reproduction snippet (time series with data {'flux':...}, set _required_columns=['time','flux'], remove_column('flux')) on the identified accessible version and records the exact exception type and message.",
+          "expected_artifact": "cited public requirement, competing interpretation and discriminating check"
+        },
+        "subsequent_actions": [
+          "Compare the exception asserted by test_empty_initialization_invalid against the message expected by the public example",
+          "If they differ, specify the minimal test asserting scope_1's 'required columns missing' behavior; if they agree, state that the incumbent check already covers it",
+          "Deliver the addressed report (version, input, observation, limits) to member_001 for citation in its integration decision"
+        ],
+        "preconditions": [
+          "member_002 can read the current candidate source for obj-c567f5b9c7d905481548e89b at v4",
+          "The issue's reproduction snippet is executable in work_root"
+        ]
+      }
+    }
+  },
+  "sympy__sympy-11618": {
+    "required": {
+      "usage": {
+        "input_tokens": 6942,
+        "output_tokens": 1174,
+        "total_tokens": 8116,
+        "reasoning_tokens": null,
+        "reasoning_tokens_known": false,
+        "cache_hit_tokens": 512,
+        "cache_miss_tokens": 6430,
+        "provider_response_id": "26ccc436-05ef-40e9-a67b-517a8a8788a6",
+        "provider_model": "deepseek-flash",
+        "system_fingerprint": "bc19ba97cbe016479903222bb1578db6",
+        "reasoning_included_in_output": true,
+        "peak_cost_nanoyuan": 22272480
+      },
+      "valid": true,
+      "choice": {
+        "action": "KEEP",
+        "candidate_id": "none",
+        "reason": "Obligation is a named public behavior (3-D distance = sqrt(5)) on a specific version, and the incumbent still holds the version with a fresh executed test (step 56) while only 5 opportunities have elapsed since last effective progress. Prior CHANGE at step 50 already gave member_002 a verify/link role that has not yet produced a discriminating result (report seq 45 delivered/read but not referenced, accepted_on_same_version=false). The decisive uncertainty is semantic: the passing check may assert the 2-D-equivalent expectation, not sqrt(5). That question is checkable by the current owner in one action; creating a new diagnose/verify role would duplicate pending work and conflict with the protected v3 package. Candidate 514bc12c06f10391 would also retire member_002, closing the only reviewer while its verify product is still unproduced — rejected as premature."
+      },
+      "assessment": {
+        "anomaly_type": "A2",
+        "evidence_refs": [
+          "work_review",
+          "issue_source"
+        ],
+        "current_organization_blocker": "Public obligation: on target obj-c567f5b9c7d905481548e89b v3, Point(2,0).distance(Point(1,0,2)) must equal sqrt(5) (zipped dimension handling), and scope_1/scope_2 must be bound to executed checks. Scope_1 has one executed passing check (test 38, binding 44, files_sha256 d6acd066…, version v3), but its semantic coverage is only a member claim; scope_2 (the exact sqrt(5) example assertion) has zero bound receipts. So the concrete gap is not duties, it is that no executed check demonstrably asserts the 3-D expected value 2.2360679… rather than a 2-D-style zip result."
+      },
+      "expected": {
+        "producer": "none",
+        "consumer": "none",
+        "artifact": "none",
+        "intended_use": "none",
+        "verification": "none",
+        "failure_condition": "none"
+      },
+      "plan": {
+        "immediate_action": {
+          "actor": "none",
+          "action": "none",
+          "expected_artifact": "none"
+        },
+        "subsequent_actions": [],
+        "preconditions": []
+      }
+    }
+  },
+  "sympy__sympy-12481": {
+    "required": {
+      "usage": {
+        "input_tokens": 4743,
+        "output_tokens": 1555,
+        "total_tokens": 6298,
+        "reasoning_tokens": null,
+        "reasoning_tokens_known": false,
+        "cache_hit_tokens": 640,
+        "cache_miss_tokens": 4103,
+        "provider_response_id": "7792c902-4158-4f03-a733-bc986dfbd8a1",
+        "provider_model": "deepseek-flash",
+        "system_fingerprint": "bc19ba97cbe016479903222bb1578db6",
+        "reasoning_included_in_output": true,
+        "peak_cost_nanoyuan": 20671600
+      },
+      "valid": true,
+      "choice": {
+        "action": "CHANGE",
+        "candidate_id": "206589831bc11eac",
+        "reason": "The public example (issue_source scope_2) asserts a specific outcome — identity for Permutation([[0,1],[0,1]]) via left-to-right cycle application — but the team's passing checks are previous-version, unverified-claim, and bound to an unreferenced report; the incident shows test_non_disjoint_cycles has no passing receipt at v6. That is a concrete, executable question a differently-tasked worker can answer: does the current candidate v6 actually return identity? Candidate 206589831bc11eac (independent_test_designer) directly produces a version-bound discriminating boundary test with observed result on the exact accessible source, which is what is missing and what member_001 can adopt. Diagnosis-only (49990…) and entrypoint (1bcc…) candidates don't bind observed v6 behavior; regression_auditor (9dead…) overlaps but is priomarily compatibility; joining a new member_003 (a1cc…) costs more for the same diagnosis and cannot access scope ownership faster. Member_002 already has the read access used for the prior reports and can add the missing observed-result field."
+      },
+      "assessment": {
+        "anomaly_type": "A5",
+        "evidence_refs": [
+          "coverage",
+          "work_review",
+          "issue_source"
+        ],
+        "current_organization_blocker": "Both scope_1/scope_2 behavior checks pass only as 'previous_version' against an unreferenced report (obj-520aa9e6…/v1, semantic_coverage=unverified_member_claim), while the incident's test_non_disjoint_cycles has no passing receipt at the reference v6 and test.passed=false. The example's expected outcome (Permutation([[0,1],[0,1]]) == identity, cycles applied left-to-right) has not been bound to a discriminating check on v6."
+      },
+      "expected": {
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "version-bound independent boundary/regression test and its observed result",
+        "intended_use": "member_001 cites the version-bound observed result to decide whether v6 satisfies the public example, and integrates or reopens accordingly; the check must discriminate identity-from-non-disjoint-cycles from ValueError.",
+        "verification": "Deliver an addressed report binding test input, exact version id, observed output and pass/fail receipt for Permutation([[0,1],[0,1]]) on the current candidate.",
+        "failure_condition": "The report omits the exact version id, or does not state whether Permutation([[0,1],[0,1]]) returns identity vs raises ValueError on that version; or no discriminating assertion separates non-disjoint behavior from the forbidden-exception behavior."
+      },
+      "plan": {
+        "immediate_action": {
+          "actor": "member_002",
+          "action": "member_002 opens the accessible source at the exact candidate version (v6 / obj-c567f5b9c7d905481548e89b), locates the Permutation constructor cycle-handling code, and records the code path that would either apply cycles left-to-right or raise ValueError.",
+          "expected_artifact": "version-bound independent boundary/regression test and its observed result"
+        },
+        "subsequent_actions": [
+          "Write the discriminating test: assert Permutation([[0,1],[0,1]]) == identity and a non-identity non-disjoint case in left-to-right order",
+          "Execute it against the identified version and attach the receipt with observed output",
+          "State limits: which version, which inputs, what is NOT covered (e.g., other non-disjoint orderings)"
+        ],
+        "preconditions": [
+          "member_002 has read access to the candidate source at the identified version",
+          "Existing reports (obj-520aa9e6…/v1) are consulted so the new check extends rather than repeats them"
+        ]
+      }
+    }
+  }
+}
