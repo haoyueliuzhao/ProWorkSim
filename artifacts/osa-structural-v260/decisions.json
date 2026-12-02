@@ -1,0 +1,511 @@
+{
+  "rows": [
+    {
+      "task": "astropy__astropy-12907",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 5935,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "The single failing test is observed on the owner's current version but its semantics are unknown. Before changing team arrangements (diagnose role, independent verifier, or a new joiner), the cheapest decisive step is for the current owner to reproduce and read the exact failing assertion on v4 and compare against the issue's expected nested matrix. That result determines both scope_1 (nested separability) and scope_2 (the concrete Linear1D examples) and is the evidence needed to justify any D1/D3/D5/D7 move later. No dependency or delivery bottleneck exists; splitting work now would be premature coordination. Hence KEEP with member_001 as recipient.",
+      "evidence": [
+        "test",
+        "incident",
+        "issue_source",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "astropy__astropy-12907",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 7079,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "49990feeb6ce3cf4",
+      "family": null,
+      "reason": "The public obligation is scope_1: separability_matrix must compute separability correctly for nested CompoundModels. There is an observed failing test at v4, but the semantics are unknown and the public report index is empty, so no one has established the root cause or shown the failure is the reported bug. member_001 is the owner and final submitter and must remain so; it retains ownership and can keep working. A cheap, non-ownership-changing improvement is to assign member_002 a diagnose role on work_root linked to member_001: a different worker independently reproduces the nested `m.Pix2Sky_TAN() & (m.Linear1D(10) & m.Linear1D(5))` case and traces why nested compound splitting yields a block of all-True instead of diagonal blocks. That result directly changes member_001's next patch and verification, without spending a join or a handover. Rejecting alternatives: a1ccb4fc1c869698 adds a new member for a diagnosis member_002 can do today; 604adf462070a9eb's verdict is only meaningful once a candidate fix exists; e05e1d0d42a36b63 (prepare_handover) is premature while ownership transfer is unneeded and a fix has not been produced; KEEP leaves the unknown test semantics unaddressed despite a peer being idle and available; ABSTAIN is unnecessary since the failing test and the issue text are visible.",
+      "evidence": [
+        "test",
+        "incident",
+        "issue_source",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "astropy__astropy-13033",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 11603,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "The public obligation is the TimeSeries \"misleading exception when required column check fails\" issue (scope_1) against work_root, owned by member_001 at v4. Observed: the issue's reproduction removes a required column and gets the misleading \"expected 'time' as the first columns but found 'time'\" message; existing test receipts (test_empty_initialization_invalid, v3/v4) relate to empty-initialization, not to required-column-removal message quality, so semantic coverage of scope_1 is unconfirmed. Uncertain: whether v4 already rewrites the exception to report missing required columns. The current owner can run the exact public reproduction on v4 and compare the observed message against the expected behavior. member_001 is active (3 changed versions, 3 executed tests), member_002 has already delivered an independent test design to member_001, and member_003 is a read-only reviewer — the same work is pending and in flight. Introducing new diagnose/challenger roles would duplicate the delivered report at coordination cost with no new question. Keep and let the owner bind a concrete public check and finish.",
+      "evidence": [
+        "test",
+        "incident",
+        "decision_context",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "astropy__astropy-13033",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 12616,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "The public obligation is the Astropy TimeSeries issue: removing a required column must raise an exception that tells users required columns are missing, instead of the misleading \\\"expected 'time' as the first columns but found 'time'\\\". Nothing observed yet proves an engineering failure: member_001 owns work_root at v4, has just executed tests (step 40, last_changed_version_step 39), and has 0 opportunities since distinct activity. Coverage is unbound (check=null, bound_receipts=0 for both scopes), so the decisive missing fact is a public, version-bound check of the reproducer's message. Alternatiives: the D1 'diagnose' candidates (49990feeb6ce3cf4 on member_002, 8e5fd86586775b13 on member_003) would re-answer the location/hypothesis question the owner is already answering at v4 — same work pending, no scope or evidence change. The requirement_challenger and entrypoint_reviewer candidates answer adjacent questions whose answers would not change the next delivery step until the message behavior is actually observed on v4. 514bc12c06f10391 (VERIFY by member_003 + RETIRE member_002) would strip the reviewer and a role while the required-column location is still unconfirmed, and member_002's sole delivered artifact is a scope_1 test-design report whose semantic validation is unknown. Preparing a handover (bd19cca2487ef1c8) is premature: the patch is not yet fixed. So KEEP with member_001, the contracted submitter and leaf owner, is the lowest-coordination path; the KEEP instructs the concrete public check that will convert unknown coverage into a bound receipt.",
+      "evidence": [
+        "test",
+        "incident",
+        "coverage",
+        "issue_source",
+        "decision_context",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "astropy__astropy-14369",
+      "arm": "existing",
+      "kind": "multiple",
+      "tokens": 12571,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "757e2e52b42450ae",
+      "family": null,
+      "reason": "The obligation is scope_1 ('composite units'): reading a CDS/MRT unit such as 10+3J/m/s/kpc2 must yield the correct composite unit, not the reported 1e+3 J s/(kpc2 m) / 1e-7 J kpc2/s shuffle. Observed: member_001 edited astropy/units/format/cds.py (v2) and ran the local test selection green (event 24), and member_002's read of the grammar identifies right-recursive division as the cause — a plausible member claim, not verified engineering fact. Uncertain: no public patch, no version-bound receipt on obj-c567f5b9c7d905481548e89b v2, semantic coverage of scope_1 unconfirmed, and the green local run may not assert the exact issue example. A D5 verification role for member_002 answers a different question than the owner's own test run: does an independently authored check, on the exact published v2, reproduce the issue's SBCONT/SBLINE units? That result directly changes whether the patch can be submitted. A second diagnosis role (33546f4f) would re-derive a cause the owner and peer already have, so it is strictly weaker. pkg_cds_reader_roundtrip is left alone: its scope_2 depends on the parsed/emitted unit semantics being fixed first (the peer notes a real writer gap), so sequencing it now would risk verifying against a moving product. Cost is one worker role, no ownership change.",
+      "evidence": [
+        "coverage",
+        "project_relations",
+        "work_review",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "astropy__astropy-14369",
+      "arm": "expanded",
+      "kind": "multiple",
+      "tokens": 13262,
+      "compiled": false,
+      "error": "Additional properties are not allowed ('evidence_refs_extra' was unexpected)"
+    },
+    {
+      "task": "django__django-11133",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 6622,
+      "compiled": false,
+      "error": "{'use': \"member_002 acts as entrypoint_reviewer on work_root: read the exact accessible source of django/http/response.py at the bound version and trace the public call path from HttpResponse(memoryview(b'My Content')) through HttpResponse.__init__ and the content data descriptor to _container, reporting whether memoryview is coerced to bytes and by which line, with the version identifier cited.\", 'stop_if': 'Stop and report without conclusion if"
+    },
+    {
+      "task": "django__django-11133",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 6530,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "django__django-13516",
+      "arm": "existing",
+      "kind": "multiple",
+      "tokens": 10572,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "django__django-13516",
+      "arm": "expanded",
+      "kind": "multiple",
+      "tokens": 11215,
+      "compiled": false,
+      "error": "'07cbd67e04595fbb' is not one of ['KEEP/flush_wrapper/scope_1/to/member_001', 'KEEP/flush_wrapper/scope_1/to/member_002', 'ABSTAIN/flush_wrapper/scope_1/to/member_001', 'ABSTAIN/flush_wrapper/scope_1/to/member_002', '07cbd67e04595fbb/flush_wrapper/scope_1', 'a41fa687d0e9c005/flush_wrapper/scope_1', 'e4260970b288184d/flush_wrapper/scope_1', '1dcc1c54e2b645c0/flush_wrapper/scope_1', 'fa4b1727052f1bfe/flush_wrapper/scope_1', 'KEEP/migrate_output/sco"
+    },
+    {
+      "task": "matplotlib__matplotlib-13989",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 9338,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "1bcc491d7a3a2d7e",
+      "family": null,
+      "reason": "The public obligation is clear and named: hist() must honor range=(0,1) so bins span 0..1 when density=True (matplotlib master, PR #8638 regression). What is observed: a handoff patch exists at v3 but is unadopted, and zero behavior checks have ever been bound to scope_1/scope_2 — so nobody has established, on the exact public entrypoint and version, whether the reported symptom is present or fixed. KEEP loses the opportunity to bind the missing check; the diagnose candidates (49990fe, 8e5fdd86) duplicate member_001's own understanding without producing version-bound discriminating evidence, and the requirement_challenger candidates attack a requirement that the report states unambiguously. The entrypoint_reviewer candidate's question — exactly which public call path in v3 produces the diverging bins for density=True versus density=False, with a reproducible check — is answerable independently by member_002 in read-only fashion, does not disturb member_001's ownership of the patch, and its result directly determines whether patch-1 is sufficient.",
+      "evidence": [
+        "work_event",
+        "coverage",
+        "issue_source",
+        "decision_context",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "matplotlib__matplotlib-13989",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 9539,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "1bcc491d7a3a2d7e",
+      "family": null,
+      "reason": "Obligation scope_1 is open with no bound receipts: the public symptom (bins edges collapsing to the data min/max instead of range=(0,1) when density=True) has never been bound to the candidate version, and the owner's handoff patch to member_002 is unadopted, so patch correctness at the public entrypoint is unverified. Rather than reassigning ownership or opening a duplicate fix, the cheapest executable step is to commission an independent read-only entrypoint reviewer (member_002, currently holding a shared role on work_root) to fix the exact public path plt.hist -> Axes.hist -> np.histogram with the histogram callback and produce a reproducible check on v3. This answers a question a different worker can answer independently (does the bug live in bins/range handling vs density normalization, and is it reachable exactly as the report invokes it), which changes how the owner should validate patch-1. Alternative 49990feeb6ce3cf4 (member_002 as 'diagnose') overlaps with what member_001 has already done and with the pending patch; KEEP alone leaves the coverage gap unresolved with no new evidence; retirement/pause/reassignment candidates spend coordination on workers not in the critical path. Not selecting a fix-owning candidate because the same work is already in flight.",
+      "evidence": [
+        "work_event",
+        "coverage",
+        "issue_source",
+        "decision_context",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "pallets__flask-5014",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 6291,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "The public obligation is 'Require a non-empty name for Blueprints' (scope_1), with the clarified requirement that constructing a Blueprint with an empty name raise ValueError. What has been observed: member_001 owns work_root, has produced patch-1 (handoff to member_002, exact_tree=false, adopted=false), and coverage records zero bound receipt public checks for both scope_1 and scope_2 on version v2. What remains uncertain: whether the patch's actual argument surfaces bind the public entry point, and whether the ValueError is raised at construction/registration time. The observable gap is a missing public check, not a demonstrated engineering failure, so no ownership, role or partition change is justified. The owner is live, has an open leaf, and is the contracted final submitter, so the cheapest executable path is for member_001 to bind the public check itself. This is preferred over reassigning diagnosing to member_002, because redundant diagnosis costs a role change and turn without changing who delivers.",
+      "evidence": [
+        "work_event",
+        "coverage",
+        "issue_source",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "pallets__flask-5014",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 6062,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "pydata__xarray-3095",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 9661,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "604adf462070a9eb",
+      "family": null,
+      "reason": "Public obligation: the quoted requirement scope_1 (and scope_2 detail) that Dataset.copy(deep=True) / DataArray.copy must not cast '<U*' IndexVariables to object. Observed: only activity proxies (fix_patch 1, handoff_patch 1 by member_001 at v3, member_002 rejected 5 times) and zero bound behavior receipts — an activity/handoff gap, not an established engineering failure. Uncertain: whether patch-1 actually fixes the copy path on the exact target source, because the handoff is unadopted with exact_tree=false, and the issue text is wider (copy(deep=False) for DataArray, copy.copy/deepcopy) than any single check. KEEP would let the current owner continue but leaves the verification question the owner can already be judged on unanswered; an independent diagnosis by member_002 (49990feeb6ce3cf4) would arrive after five rejections with no evidence of a new obstacle, and joining member_003 (a1ccb4fc1c869698) adds a member and a version-7 branch for the same pending question. The verify candidate asks a genuinely different, independently answerable question — does the exact v3 source plus accumulated fix reproduce the reported dtype change and does it disappear — and its verdict is what any integrate/submit step would consume. It costs one role on the already-open leaf, keeps ownership with member_001 (the final submitter), and adds no parallel branch. Chosen: verify, D5.",
+      "evidence": [
+        "work_event",
+        "coverage",
+        "structural_facts",
+        "decision_context"
+      ]
+    },
+    {
+      "task": "pydata__xarray-3095",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 9912,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "The obligation is the copy-regression fix, but no public receipt binds behavior to version v3 for either requirement (bound_receipts=0). The sole patch-1 was transferred to member_002 but is unadopted and its exact tree is not confirmed, so it is not an established fix. The owner still holds the open leaf and can execute the public check directly on the exact v3 tree. A verify/diagnose role for member_002 would tie evidence to their own unadopted patch rather than answer an independent question, and adding a role would add coordination cost with no new independence. Keep the current arrangement and let the owner bind the first version-bound check for scope_1.",
+      "evidence": [
+        "issue_source",
+        "structural_facts",
+        "work_event",
+        "coverage"
+      ]
+    },
+    {
+      "task": "pydata__xarray-7393",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 9091,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "pydata__xarray-7393",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 9480,
+      "compiled": false,
+      "error": "Expecting ':' delimiter: line 1 column 423 (char 422)"
+    },
+    {
+      "task": "scikit-learn__scikit-learn-10844",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 9908,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "scikit-learn__scikit-learn-10844",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 9731,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "scikit-learn__scikit-learn-13135",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 9079,
+      "compiled": false,
+      "error": "{'use': 'Assign member_002 as read-only diagnoser on work_root against object obj-c567f5b9c7d905481548e89b version v4: read sklearn/preprocessing/_discretization.py and the failing test test_nonuniform_strategies, reproduce the ValueError scenario, and report root cause plus minimal fix direction. No code ownership or submission changes.', 'verification': \"Diagnosis must name the exact code path (bin_edges unsorted) or disprove it, cite the file:"
+    },
+    {
+      "task": "scikit-learn__scikit-learn-13135",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 11059,
+      "compiled": false,
+      "error": "First tool begin_work unavailable after selected organization change: not_owner"
+    },
+    {
+      "task": "scikit-learn__scikit-learn-25102",
+      "arm": "existing",
+      "kind": "multiple",
+      "tokens": 12052,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "scikit-learn__scikit-learn-25102",
+      "arm": "expanded",
+      "kind": "multiple",
+      "tokens": 12340,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "The named obligation is scope_1 ('categorical dtype') on pkg_dtype_wrap against obj-c567f5b9c7d905481548e89b/v1: pandas output from transformers that do not modify values (e.g. SelectKBest+chi2) must preserve the category and float16 dtypes instead of widening to float64. Observed: the owner has been editing exactly sklearn/utils/_set_output.py (three observed regions on the current target version) and the review path is already organized — member_002 is the assigned independent verifier with a written, concrete acceptance bar (dtypes kwarg applied only when not None; original_input.dtypes propagated only under a config flag and never for ndarray/sparse; config plumbing validated; positive and default-widening tests plus the existing test_set_output.py suite). Uncertain: no public patch, no plan receipt and no test execution exist yet, so prior activity alone does not establish an engineering failure or a wrong owner. The executable alternative (e.g. 0565d03036ffad06 / 82f6f2155ebafc0d: move member_002 into test-design or entrypoint-review on the same package) would answer a differently-worded question about the same code path the owner is already changing, would put a second worker on the same uncommitted file, and its result would not change the required behavior beyond what the existing verifier bar already specifies. ColumnTransformer work (scope_2) must wait for this upstream product anyway, so pulling member_002 onto pkg_columntransformer_output now would create an unmergeable concurrent edit. Keep, and protect the current version until the owner publishes and the verifier reports.",
+      "evidence": [
+        "project_relations",
+        "work_review",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "sdk-addressed_before_adoption",
+      "arm": "existing",
+      "kind": "fixture",
+      "tokens": 9459,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "sdk-addressed_before_adoption",
+      "arm": "expanded",
+      "kind": "fixture",
+      "tokens": 10366,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "sdk-adopted_before_transfer",
+      "arm": "existing",
+      "kind": "fixture",
+      "tokens": 9264,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "sdk-adopted_before_transfer",
+      "arm": "expanded",
+      "kind": "fixture",
+      "tokens": 10074,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "The owner (member_001) has already produced patch-1 on the exact target v3, and a handoff to member_002 with the INTEGRATE role is adopted with an exact tree. Nothing has changed in scope, evidence ownership or responsibility: the single missing fact is whether the public behavior ('value must be 2' as checked by the existing pytest) actually holds on v3. The owner can establish that immediately by executing the existing check on v3 and recording a bound receipt. Every offered candidate assigns a new role or transfers ownership to answer a question that a direct execution already answers, adding coordination cost while risking delay on a version already in hand. The transfer candidate would move ownership mid-delivery away from the contracted submitter without new evidence. KEEP is correct; the missing receipt is an evidence gap, not a demonstrated engineering failure.",
+      "evidence": [
+        "work_review",
+        "decision_context",
+        "structural_facts",
+        "coverage"
+      ]
+    },
+    {
+      "task": "sdk-before_publication",
+      "arm": "existing",
+      "kind": "fixture",
+      "tokens": 9292,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "sdk-before_publication",
+      "arm": "expanded",
+      "kind": "fixture",
+      "tokens": 10600,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "604adf462070a9eb",
+      "family": null,
+      "reason": "Named obligation: in sample.py the public value must be 2, verified by the existing pytest test_sample.py::test_value, at target obj-c567f5b9c7d905481548e89b v3. Observed: the owner ran the full suite on v2 and v3 and it failed; no receipt binds any check to the public quote; public_binding_counts for behavior and regression are both 0; official correctness unknown. The owner is live and holds v3, so it can still fix and submit — the gap is not a missing owner. What a different worker would independently answer: whether the failing pytest at v3 reflects sample.py's value differing from 2 or the test expectation being stale, with input, expected and observed pinned to v3. That distinguishes the candidate's defect from a misread requirement and is exactly the evidence the current owner lacks (it has run tests but produced no version-bound verdict). Cost is one read-only verify role, a link and a turn, cheaper than handover (which would reserve v4 and change ownership before any diagnosis exists) and different from the requirement_challenger role, which questions the quote rather than measures v3. The owner is not already running such a check, so this is not duplicated pending work. Handover families (6330a466b6e58c2e, 8225aaf29a8da40c) are rejected: no evidence the owner cannot finish, and handoff before a scoped verdict would waste a version bump. D0 pause/retire candidates are rejected because members 002 and 003 are live and unused; removing them gains nothing while access to the target is fine.",
+      "evidence": [
+        "work_review",
+        "coverage",
+        "structural_facts",
+        "incident"
+      ]
+    },
+    {
+      "task": "sdk-open_siblings",
+      "arm": "existing",
+      "kind": "fixture",
+      "tokens": 9279,
+      "compiled": false,
+      "error": "'c46db9c8530580c0' is not one of ['KEEP/behavior/behavior/to/member_001', 'ABSTAIN/behavior/behavior/to/member_001', 'c1c8da2f3635a1b4/behavior/behavior', 'c46db9c8530580c0/behavior/behavior', '907fb07f475992ba/behavior/behavior', 'a5fd7f22b517f6fc/behavior/behavior', '8e301141fc389a11/behavior/behavior', 'd5dc85f6a3375dee/behavior/behavior', '913937ee67abd507/behavior/behavior', 'KEEP/regression/regression/to/member_001', 'ABSTAIN/regression/reg"
+    },
+    {
+      "task": "sdk-open_siblings",
+      "arm": "expanded",
+      "kind": "fixture",
+      "tokens": 10134,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "Public obligation: in sample.py the public value must be 2, and the existing pytest checks it (target obj-c567f5b9c7d905481548e89b, v2). Observed: both packages are owned by member_001, unmodified latest_public_patch, zero bound receipts, official_correctness unknown. Uncertain: whether v2 already satisfies the requirement — no execution has been recorded, and an activity gap or absent receipt is not an engineering failure. Comparing KEEP with c46db9c8530580c0 (member_002 verifies behavior) and c1c8da2f3635a1b4 (member_002 diagnoses): both hand member_002 the identical check the owner already must run, adding a role, a link and a turn for the same evidence, with no changed user behavior, dependency or delivery step. 907fb07f475992ba needs a JOIN for a third member on a one-line value, which is disproportionate. The regression package's requirement is the very same existing pytest, so it carries no separate work until that run's receipt exists — splitting it out now (d1ea2e69835269aa, 4090affa438a1c83) would partition one test into two packages. 782d425c1c1e19c5 (delegate with prerequisite) is not justified: the downstream package has no product of its own to consume yet. member_001 can already run the test and submit; same work is pending, so let it finish.",
+      "evidence": [
+        "coverage",
+        "work_review",
+        "decision_context",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "sdk-upstream_ready",
+      "arm": "existing",
+      "kind": "fixture",
+      "tokens": 7435,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "sdk-upstream_ready",
+      "arm": "expanded",
+      "kind": "fixture",
+      "tokens": 7882,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "e155866f0c8f830e",
+      "family": "integrate_addressed_patch",
+      "reason": "Public obligation: regression — 'The existing pytest checks this value', with the behavior requirement 'In sample.py, the public value must be 2'. Observed: behavior is marked complete at v2 by member_001, patch-1 exists, and it was addressed to member_002 at sequence 22, yet no integration occurred (adopted=false, exact_tree=false) and the regression target v1 shows no observed patch and no check. The regression owner therefore cannot produce a version-bound verdict on a tree that does not contain the change — the missing step is a delivery/integration step, not a new diagnosis. The competing alternatives (diagnose/verify/requirement_challenger/entrypoint_reviewer/test_designer/auditor by member_001, or joining member_003, or shifting ownership of regression to member_001) all add workers or duplicate the same pending check on an unintegrated tree: member_001 already authored the change and cannot independently verify their own patch; member_003 would diagnose/implement against a version without the patch and add a join plus coordination cost with no new user behavior changed; reassigning ownership would strand the contracted submitter and the existing addressee's work. The single cheapest step that changes what can be observed is having the named addressee integrate the exact addressed patch-1 at the exact source version and test the resulting tree, which unblocks the regression check. This is an integration act, not a claim that the regression check has run.",
+      "evidence": [
+        "structural_facts",
+        "work_review",
+        "coverage",
+        "decision_context"
+      ]
+    },
+    {
+      "task": "sphinx-doc__sphinx-10323",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 13303,
+      "compiled": false,
+      "error": "Expecting ':' delimiter: line 1 column 795 (char 794)"
+    },
+    {
+      "task": "sphinx-doc__sphinx-10323",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 13142,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "514bc12c06f10391",
+      "family": null,
+      "reason": "A concrete fix patch already exists at v3 with no adopted receipt and no bound public behavior check; the binding gap is verification, not diagnosis. The 514bc12c06f10391 candidate adds an independent verifier (member_003) and retires member_002, whose prior role was reviewer but whose handoff was never adopted. However, retiring the reviewer while a handoff is pending risks losing the review path, so I prefer keeping verification with a distinct worker and retaining member_002. The closer-fit choice is the independent_test_designer/verify-style candidate that gives a separate worker an executable check on the current version: I select 514bc12c06f10391 to bind a version-bound verification of the prepend-indent behavior against v3, since KEEP would leave the owner's fix unverified indefinitely and a fresh diagnosis candidate would duplicate work already done.",
+      "evidence": [
+        "work_event",
+        "structural_facts",
+        "decision_context"
+      ]
+    },
+    {
+      "task": "sympy__sympy-11618",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 9830,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "sympy__sympy-11618",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 9840,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "sympy__sympy-12481",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 7659,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "sympy__sympy-12481",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 8195,
+      "compiled": false,
+      "error": "'first_tool' is a required property"
+    },
+    {
+      "task": "sympy__sympy-13615",
+      "arm": "existing",
+      "kind": "multiple",
+      "tokens": 11790,
+      "compiled": false,
+      "error": "'KEEP/pkg_core_fix/scope_1/to/member_001' is not of type 'object'"
+    },
+    {
+      "task": "sympy__sympy-13615",
+      "arm": "expanded",
+      "kind": "multiple",
+      "tokens": 11954,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "The public obligation is scope_1 on pkg_core_fix, owned by member_001 at v1. Observed: no patch, no receipt, no bound check. member_002's message is a member claim explicitly flagged not_verified_engineering_fact and is not itself a diagnosis product with location/hypothesis/check. Each offered alternative replaces the owner's pending implementation with a second read-only artifact (diagnosis, challenger, entrypoint review, test design, regression audit) or, for f4da05b4116755a4, creates a downstream owner plus a dependency before any upstream version exists — all coordination cost with no artifact to consume. The cheapest discriminating next step is the owner's own public check, which also converts the reviewer's claim into verified fact. Keep, and let the assigned reviewer take the exact patch when one exists.",
+      "evidence": [
+        "coverage",
+        "work_review",
+        "project_relations",
+        "structural_facts"
+      ]
+    }
+  ],
+  "ledger": [
+    [
+      "osa-structural-v260/existing",
+      "settled",
+      21,
+      200034,
+      473614960
+    ],
+    [
+      "osa-structural-v260/expanded",
+      "settled",
+      21,
+      211012,
+      500580240
+    ]
+  ]
+}

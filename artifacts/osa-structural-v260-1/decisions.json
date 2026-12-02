@@ -1,0 +1,663 @@
+{
+  "rows": [
+    {
+      "task": "astropy__astropy-12907",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 5272,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "49990feeb6ce3cf4",
+      "family": null,
+      "reason": "The bug is real per the issue, and a failing test on v4 is observed, but the current owner is already on work_root and the semantics of the failure are unknown. The highest-value independent question is whether the nested CompoundModel specifically yields a wrong separability matrix and where in the code that arises — a diagnosis task distinct from the owner's implementation. The D5 verify candidate would be premature (nothing to verify yet beyond an unexplained failure), and the D0 join adds a member for the same diagnosis. So assign member_002 a read-only diagnose role on work_root with a link to the owner, scoping the primary check to the issue's nested-CompoundModel example (scope_1).",
+      "evidence": [
+        "test",
+        "incident",
+        "issue_source",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "astropy__astropy-12907",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 6288,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "49990feeb6ce3cf4",
+      "family": null,
+      "reason": "KEEP would simply have member_001 retry the same failing loop on v4 with no new information: the failing test semantics remain unknown, so a retry does not tell anyone whether the patch or the test is wrong. The executable alternative that answers a genuinely different question is candidate 49990feeb6ce3cf4: assign member_002 a read-only diagnose role on work_root and give them the turn, so an independent worker explains the nested CompoundModels separability defect (why the inner `&` sub-model's separability is folded into a block, rather than computed recursively) without competing for the same patch. That is cheaper and less risky than the D0 JOIN variants that add member_003 (not in available members), and better than the handover family, which would need a fix before handing off something unexplained. Ownership stays with member_001, who alone holds v4 and is the final submitter; member_002 only inspects and reports. Scope_1 is chosen as the headline public requirement (separability_matrix incorrect for nested CompoundModels) because it states the defect independent of the code examples.",
+      "evidence": [
+        "test",
+        "incident",
+        "issue_source",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "astropy__astropy-13033",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 11407,
+      "compiled": false,
+      "error": "Invalid \\escape: line 1 column 4085 (char 4084)"
+    },
+    {
+      "task": "astropy__astropy-13033",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 11799,
+      "compiled": false,
+      "error": "Expected one activate_organization call, received 0"
+    },
+    {
+      "task": "astropy__astropy-14369",
+      "arm": "existing",
+      "kind": "multiple",
+      "tokens": 12254,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "The named public obligation is scope_1 ('composite units'): reading MRT/CDS composite units must yield correctly ordered units. Observed: member_001 made an actual edit on cds.py at v2 (events 22-23) and a passing pytest run on v2 (event 24), and member_002 produced a plausible but unverified diagnosis (right-recursive division_of_units produces J/(m/(s/kpc2))). Uncertain: no public patch or version-bound check binds the fix to the exact SBCONT/SBLINE output, so official correctness is unknown. The one alternative worth executing independently (member_002 as independent_test_designer / entrypoint_reviewer on pkg_core_units) would answer the same question on the same version while the owner is still active — same work pending, no change in scope, evidence or responsibility. Better: let member_001 finish and publish the patch, then route the review on the immutable candidate. Scope_2's package remains blocked on scope_1's parsed output; handoff order should be unit-parse fix first, then round-trip integration.",
+      "evidence": [
+        "work_review",
+        "project_relations",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "astropy__astropy-14369",
+      "arm": "expanded",
+      "kind": "multiple",
+      "tokens": 12858,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "6ef27bf5ca3583c8",
+      "family": null,
+      "reason": "KEEP is not available for pkg_cds_reader_roundtrip in the menu at all (only a KEEP variant for scope_1 or the ABSTAIN-to-owner variant), and the incumbent KEEP/pkg_core_units paths leave scope_1's public behavior unbound at v2 while leaving scope_2 with no independent evidence. However, the diagnosis candidate for pkg_core_units (33546f4ffaeeea6b) is redundant: member_002 has already stated a concrete, code-grounded root cause (right-recursive combined_units making chained division associate right) and the owner has already edited v2, so a fresh diagnosis returns no new information. What is genuinely missing is a version-bound, run check at the actual public entrypoint for the integration requirement 'same as in the input MRT file' (scope_2), on a package with no reviewer and no executed evidence. The verify role at 6ef27bf5ca3583c8 gives member_002 a read-only, independent witness whose product (input/expected/observed against an immutable version) the owner can cite when committing. It does not reassign ownership or fork the version, so coordination cost is a single role grant. The competing candidate 05a94e6d92f0d364 (delegate implement + depend) would transfer ownership of scope_2 to member_002 before the upstream core-units fix is proven, splitting one tightly coupled reader/writer patch across two authors and adding an adoption handoff — that cost is not justified while the owner can still act.",
+      "evidence": [
+        "coverage",
+        "work_review",
+        "structural_facts",
+        "decision_context"
+      ]
+    },
+    {
+      "task": "django__django-11133",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 7008,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "4fff0ab77ef81d88",
+      "family": null,
+      "reason": "The obligation is public and named (HttpResponse must accept memoryview and expose bytes), target version is the owner's v2, and the owner can already act; what is missing is an independent, cited requirement/discriminating-check artifact, since zero public bindings exist. member_002 as requirement_challenger answers a genuinely different question than member_001's patch work — whether the public entrypoint's bytes-normalization is required and which competing interpretation the reported symptom excludes — and its result determines whether v2 is acceptable or must change. I prefer it over the duplicate entrypoint_reviewer candidate (heavy overlap), over re-roling member_002 as diagnose (speculative use by an owner who already holds write access), and over joining member_003 (new membership for work the current owner/reviewer can do, highest coordination cost). The patch itself stays with member_001 under KEEP-like ownership; review, integration and final submission remain separate actions by member_001 as final_submitter.",
+      "evidence": [
+        "coverage",
+        "issue_source",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "django__django-11133",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 6354,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "1bcc491d7a3a2d7e",
+      "family": null,
+      "reason": "The owner holds the only write access and has already changed the version once, but no receipt binds a check to the memoryview symptom for either scope. Rather than reassign ownership (D2) or add a third member (D0), the cheapest executable step is to let member_002, already the reviewer and independent test designer, act as a read-only entrypoint reviewer: confirm where HttpResponse coerces content (HttpResponseBase._set_content / content setter, and the bytes branch that str()s a memoryview) and produce a reproducible check on the exact accessible version. This answers a question the owner currently cannot cite: does the public entrypoint path actually consume memoryview, and what exact input reproduces the b'<memory at 0x...>' output. The artifact is additive evidence, adopted by citation or integration, so the owner's version is untouched.",
+      "evidence": [
+        "coverage",
+        "issue_source",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "django__django-13516",
+      "arm": "existing",
+      "kind": "multiple",
+      "tokens": 10563,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "07cbd67e04595fbb",
+      "family": null,
+      "reason": "Public obligation: management commands' self.stdout/self.stderr must flush promptly (scope_1), and the migrate command must emit 'Applying ...' before the long work (scope_2), on target version v2. Observed: test:20 executed on v2 and failed over a selection covering management base, user_commands, admin runserver and migrations.test_commands; member_001 authored edits to django/core/management/base.py on v2 (events 17/18); no public patch or passing receipt exists for either package. Uncertain: whether the failure is in OutputWrapper.flush() end_line handling, in migrate's write/flush ordering, or both, and whether any check has semantic coverage of the quote rather than mere anchor coverage. So ABSTAIN is not warranted (the target and owner are known and the work can proceed), and a D2 ownership change is not warranted because the scope, target and owner have not changed. Compare KEEP (member_001 continues both packages) with the chosen candidate: the difference is an independent, read-only diagnosis producer. member_002 answers the question 'where exactly does the flush fail on v2, and what single check discriminates the bug from correct behavior?' — a question member_001, as the patch author, cannot answer independently. member_002 can access v2 (peer with read-only inspection listed in collaboration) and the result is used by member_001 before it finalizes the flush_wrapper patch and then the migrate_output verification, which would change the patch location and the discriminating test to be used. Alternative verified: migrate_output diagnosis/verify/owner candidates all presuppose the flush_wrapper location is settled and would duplicate member_001's open work or change ownership without evidence. Coordination cost is low (one addressed evidence report, no write access, member_001 keeps accountability). member_001 remains owner for both packages; on receiving the diagnosis it must bind the public check to v2, report the observed result, and only then hand off or submit.",
+      "evidence": [
+        "work_review",
+        "project_relations",
+        "structural_facts",
+        "decision_context"
+      ]
+    },
+    {
+      "task": "django__django-13516",
+      "arm": "expanded",
+      "kind": "multiple",
+      "tokens": 10797,
+      "compiled": false,
+      "error": "First tool begin_work unavailable after selected organization change: not_owner"
+    },
+    {
+      "task": "matplotlib__matplotlib-13989",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 9250,
+      "compiled": false,
+      "error": "First tool begin_work unavailable after selected organization change: not_owner"
+    },
+    {
+      "task": "matplotlib__matplotlib-13989",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 9461,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "The owner already authored a fix patch (patch-1) at v3 and issued a handoff to member_002, the designated reviewer and independent_test_designer. The outstanding gap is that zero receipts bind either public requirement to an observed check: coverage is 'unconfirmed' on both scope_1 and scope_2. That is a verification/delivery gap on identical work, not evidence of a wrong scope or a new responsibility. Per the rule that same pending work should be allowed to finish unless scope, evidence or responsibility has changed, I keep the leaf with member_001 as author and route the decision to member_002 so the existing handoff can be adopted and the discriminating check executed. Adding a third diagnostic role (e.g. member_003 diagnose or entrypoint_reviewer) would duplicate member_002's already-assigned review and cost more coordination than it returns; the flaw is narrow (bin-edge computation when density=True overrides the passed range) and is already localized by the reporter's bisect. member_002 already holds the ROLE for this task, so KEEP needs no new structural operation — this is the lowest-cost route to a bound receipt.",
+      "evidence": [
+        "work_event",
+        "coverage",
+        "issue_source",
+        "decision_context",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "pallets__flask-5014",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 6501,
+      "compiled": false,
+      "error": "First tool begin_work unavailable after selected organization change: not_owner"
+    },
+    {
+      "task": "pallets__flask-5014",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 6284,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "1bcc491d7a3a2d7e",
+      "family": null,
+      "reason": "The obligation's own text names two distinct facts: the rule (non-empty name) and the concrete failure mode plus the demanded exception (ValueError on empty name, issue #4944). What is actually observed: member_001 authored a fix patch and handoff (patch-1) on v2, executed one test, and member_002 reviewed but the handoff is unadopted and no public binding receipts exist for either scope. What remains uncertain is the public user entrypoint and call path — which construction point (Blueprint name assignment) is exercised when a user creates a Blueprint with an empty name, and whether the fix is reached on that path. That uncertainty is not resolvable by member_001 re-reading its own patch, and the reviewer role alone grants no write access, so the correct next step is read-only evidence from the independent peer.\n\nAmong the offered candidates: an \"entrypoint_reviewer\" artifact (public entrypoint plus reproducible check) directly answers the open coverage question and is usable by the final submitter. \"diagnose\" duplicates what member_001 already attempted and risks re-deriving the same patch; \"requirement_challenger\" would re-litigate a requirement that is already unambiguous (both scopes agree on ValueError); the \"independent_test_designer\" is attractive but depends on knowing the entrypoint first, so it is the natural successor rather than the first move. D0 join of a new member_003 is unnecessary coordination for a single, small, well-specified behavior. KEEP lets an unadopted patch sit with unconfirmed coverage; ABSTAIN is not warranted because the missing facts are obtainable within this same live team. Choose scope_2 because it carries the discriminating behavior (empty-name construction should raise ValueError) rather than the bare restatement of scope_1.",
+      "evidence": [
+        "work_event",
+        "coverage",
+        "issue_source",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "pydata__xarray-3095",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 9336,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "1bcc491d7a3a2d7e",
+      "family": null,
+      "reason": "The public obligation is: Dataset.copy(deep=True) and DataArray.copy(deep=True/False), plus copy.copy/deepcopy, must preserve unicode '<U*' IndexVariable dtype rather than casting to object, as in xarray >= 0.12.2 regression. What is observed: owner member_001 has a fix patch and a handoff to member_002 (unadopted, exact_tree false); zero bound receipts on either requirement; v3 is the only accessible source. What is uncertain: which exact code path casts the index (IndexVariable.copy, _copy_list, or _maybe_wrap_data) and whether patch-1 actually covers copy.copy/copy.deepcopy. KEEP leaves the entrypoint unidentified and keeps coverage at zero while an unadopted handoff sits idle; the fix-patch owner is the final submitter so they cannot also serve as independent check author on the same unbound symptom. The entrypoint_reviewer candidate asks a genuinely different question — where does the public user-facing call path go on v3 — and its result changes the concrete check the owner must satisfy before submission, which is precisely the missing piece. Choose scope_1 (the headline regression) over scope_2 to keep one crisp observable target. A verify role would be premature: there is no version-bound check yet to verify against, so entrypoint mapping must come first.",
+      "evidence": [
+        "work_event",
+        "coverage",
+        "issue_source",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "pydata__xarray-3095",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 9997,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "604adf462070a9eb",
+      "family": null,
+      "reason": "KEEP leaves the stated organizational blocker untouched: 0 bound receipts and verification_status=unknown on v3 for both scopes. Among executable alternatives, the VERIFY role (604adf) is the only one whose product (input/expected/observed bound to a version) literally closes that gap, and its consumer is the sitting owner who already holds patch-1 — so the pending fix is protected and no ownership or partition changes. Diagnose (49990f) duplicates work the owner already did (fix_patch present); JOIN member_003 (a1ccb4) adds a member without evidence a third party is needed; requirement_challenger/entrypoint_reviewer yield evidence the owner can gather cheaply itself. I select scope_2 because it is the umbrella public statement covering all affected copy paths, giving the broadest bounded check against the same v3.",
+      "evidence": [
+        "coverage",
+        "issue_source",
+        "structural_facts",
+        "work_event"
+      ]
+    },
+    {
+      "task": "pydata__xarray-7393",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 9364,
+      "compiled": false,
+      "error": "First tool begin_work unavailable after selected organization change: not_owner"
+    },
+    {
+      "task": "pydata__xarray-7393",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 8959,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "206589831bc11eac",
+      "family": null,
+      "reason": "The public obligation is scope_2: the MVCE must yield True on the current work_root version v2. Nothing has been observed yet — member_001 holds the leaf but no receipt binds any check to v2, and 'requested_evidence_window_elapsed' plus one opportunity since the last change is an activity gap, not proof of a failed fix. The one genuinely different, cheap, safe step is a read-only peer (member_002, already the designated reviewer) producing a version-bound independent test with observed output, including a boundary case; that result would either confirm the cast symptom on v2 (turning diagnosis into a fix task) or show the reported symptom no longer reproduces, which changes what member_001 must write. Adding member_003 or a same-worker diagnosis task would duplicate member_001's pending work at higher cost. Preparation is a handoff, so member_001 stays accountable for adoption.",
+      "evidence": [
+        "issue_source",
+        "coverage",
+        "structural_facts",
+        "decision_context"
+      ]
+    },
+    {
+      "task": "scikit-learn__scikit-learn-10844",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 10464,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "Keep ownership with member_001. v2 is the only accessible version, there is no patch, and no bound receipt on scope_1/scope_2. The obligation is a bounded one-line fix in sklearn/metrics/cluster/supervised.py with the reporter's proposed change plus a regression test. No offered alternative changes the user behavior, dependency or delivery step a separate worker could independently answer, because nothing is accessible yet to verify. The concrete gap is a missing discriminating execution: the owner should run fowlkes_mallows_score on integer counts large enough that pk*qk exceeds 2**32 and record whether v2 warns/returns nan versus returning the correct float. I issue the primary_check for that entrypoint so the owner can bind evidence to v2 before submitting.",
+      "evidence": [
+        "coverage",
+        "admission",
+        "work_review",
+        "issue_source",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "scikit-learn__scikit-learn-10844",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 9687,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "1bcc491d7a3a2d7e",
+      "family": null,
+      "reason": "The public issue names a precise entrypoint (fowlkes_mallows_score -> sklearn/metrics/cluster/supervised.py:859). The decisive unknown is not more strategy but whether the code actually overflows: pc = pk*qk exceeding 2**32 makes float sqrt produce nan while the proposed sqrt(tk/pk)*sqrt(tk/qk) gives a float. The task's own review question asks for exactly one missing check; the entrypoint_reviewer delivers a call path and reproducible check while the owner stays on work_root. This is read-only (write_access states a role grants no ownership), so it does not disturb the owner's version or final-submit authority.",
+      "evidence": [
+        "coverage",
+        "issue_source",
+        "work_review",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "scikit-learn__scikit-learn-13135",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 9327,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "604adf462070a9eb",
+      "family": null,
+      "reason": "The public symptom (ValueError: bins must be monotonically increasing or decreasing from np.digitize on unsorted kmeans bin_edges) is well described by the issue, but the only evidence is a failing test whose semantics are unknown; member_001 already owns the fix and there is no evidence its implementation is stale or wrong. The missing piece is an independent, version-bound verdict on whether v4 actually fails for the reported reason. Assigning member_003 as verifier (D5) with a LINK to member_001 answers a question the implementer cannot answer about themselves: does the v4 artifact reproduce the public symptom, and is the failing test asserting the reported behavior or something else? This is cheaper than a second diagnose task (D1 diagnosis would duplicate the owner's own work) and far cheaper than retiring/pausing live members for a single open leaf. Scope_1 is selected because that obligation carries the public quote naming the kmeans/unsorted-bin_edges failure, which is exactly the symptom to be verified.",
+      "evidence": [
+        "test",
+        "incident",
+        "issue_source",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "scikit-learn__scikit-learn-13135",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 10331,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "The obligation is to make KBinsDiscretizer with strategy='kmeans' stop raising 'bins must be monotonically increasing or decreasing' from np.digitize on unsorted bin_edges, which is the scope_1 public quote. What is observed: a failing receipt on the named param test at v3 and v4, and the issue source with a minimal reproduction at n_bins=5 on X=[0,0.5,2,3,9,10]. What is uncertain: whether the failure is unsorted centers (as the issue claims) or a different cause, since verification_status is 'observed_failing_test_semantics_unknown'. The current owner member_001 already holds v4 and can run the minimal reproduction and fix ordering. Competing candidates (diagnose/verify for member_002 or member_003) would duplicate work the owner is already chartered to do, at extra link/turn cost with no new evidence channel justified by structural facts. The handover candidates prepare a successor while the owner is still in office; that is premature until a fixed version exists. Hence KEEP with the owner, scoped to scope_1, which is the sharper user-visible requirement.",
+      "evidence": [
+        "test",
+        "incident",
+        "issue_source",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "scikit-learn__scikit-learn-25102",
+      "arm": "existing",
+      "kind": "multiple",
+      "tokens": 11612,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "The public obligation for scope_1 is that transformers with pandas output preserve the categorical (and float16) dtypes of values they do not modify. Nothing observed yet establishes an engineering failure: no patch exists on the target version, no test receipt exists, and member_002's acceptance bar is a claim, not a result. member_001 is the live owner of pkg_dtype_wrap and needs no code access to work; member_002 is already the independent verifier for that package (collaboration link present). Every offered candidate creates a third role for member_002 on work the owner is already doing — the requirement_challenger, entrypoint_reviewer, test_designer and regression_auditor products would repeat the same public entrypoint and the same lines of sklearn/utils/_set_output.py — which duplicates evidence rather than producing new evidence, and would delay the only artifact that can settle the question: a version-bound patch. The ColumnTransformer candidates (scope_2) are premature because that package must integrate the dtype patch first. KEEP the exact version v1 and let member_001 finish, then hand the patch to member_002 for open_patch_review → run_patch_review_tests → org_review_patch.",
+      "evidence": [
+        "work_review",
+        "project_relations",
+        "decision_context",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "scikit-learn__scikit-learn-25102",
+      "arm": "expanded",
+      "kind": "multiple",
+      "tokens": 11558,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "20826281e0127c8a",
+      "family": null,
+      "reason": "The open work is pkg_dtype_wrap: extend _wrap_in_pandas_container with dtypes and propagate original_input.dtypes when the config flag demands preservation (scope_1, 'categorical dtype'). member_001 owns and is actively editing it on v1, so the implementation must not be duplicated. The actual gap is that nobody has independently pinned the public entrypoint/call path and produced a discriminating diagnosis of where dtype information is lost before member_001's patch lands. member_002 is currently idle on this package and can deliver a reproducible diagnosis (location, hypothesis, check) faster and cheaper than a new owner or a speculative patch. Defer the ColumnTransformer and heavier role variants until the core patch exists.",
+      "evidence": [
+        "work_review",
+        "project_relations",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "sdk-addressed_before_adoption",
+      "arm": "existing",
+      "kind": "fixture",
+      "tokens": 9520,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "604adf462070a9eb",
+      "family": null,
+      "reason": "The obligation is concrete and small: sample.py public value must be 2, checked by the existing pytest. member_001 owns v3 with patch-1, but there is zero bound receipt for either requirement and the D1 handoff to member_002 was never adopted, so a handoff does not establish anything. KEEP would leave the owner with an unverified patch and a stalled handoff. The executable alternative that answers a genuinely different question is VERIFY by member_002 (independent of the author): does the existing pytest pass on the exact candidate tree? Its result directly changes the next delivery step (submit vs. re-fix) and costs little. Diagnosis/challenger roles add nothing since the requirement is unambiguous. Recipient member_001 needs this verdict to decide submission, so behavior requirement is selected.",
+      "evidence": [
+        "coverage",
+        "work_review",
+        "decision_context",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "sdk-addressed_before_adoption",
+      "arm": "expanded",
+      "kind": "fixture",
+      "tokens": 10423,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "604adf462070a9eb",
+      "family": null,
+      "reason": "KEEP with member_001 alone repeats an unbound fix_patch observation (17 opportunities since distinct activity, no integration or verification receipt) and would not close the evidence gap. Handoff variants are premature: the existing handoff to member_002 is unadopted, exact_tree false, and there is no immutable verified version to hand over. The RETIRE/PAUSE candidates discard live workers without evidence of failure. The integrate_addressed_patch candidate is attractive but patch-1 has never been executed on any tree; integrating an unverified patch risks an unreviewed merge. The independent D5 VERIFY role for member_002 answers a distinct question member_001 has not: does the bound v3 tree actually make the public value 2 under existing pytest? member_002 can access the package as read-only peer and is the intended recipient of the pending handoff, so its verdict feeds directly into adoption. Verify is the narrowest step that converts 'unknown' into a bound receipt without changing ownership.",
+      "evidence": [
+        "coverage",
+        "incident",
+        "work_review",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "sdk-adopted_before_transfer",
+      "arm": "existing",
+      "kind": "fixture",
+      "tokens": 10163,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "706a9e78d878c636",
+      "family": null,
+      "reason": "The obligation is concrete and bounded: sample.py's public value must be 2 and the existing pytest checks it. A complete candidate (patch-1) already exists on v3 and has been adopted by member_002 with an exact tree; there is no pending diagnosis, no contested requirement interpretation, and no conflicting patch to resolve. The one genuine gap is that nothing has been executed or bound to the target version, so the correct next product is a version-bound verdict rather than a duty reshuffle. member_001 should not simply be left alone: KEEP would perpetuate 18 opportunities with zero binding, because the owner's remaining action (submit) cannot honestly proceed on unexecuted evidence. I choose the VERIFY role on member_003, who holds no authorship or integration role on work_root (member_002 is the patch-1 integrator, so a member_002 verdict would collapse producer and verifier). This reserves only member_003's actions, preserves member_002's adopted exact tree and INTEGRATE role, keeps member_001 accountable for submission, and yields the exact input/expected/observed record that coverage currently lacks. The scope is behavior (the primary public quote) because that single run also establishes the regression fact — the same pytest is both the requirement and the regression check, so a second parallel verify assignment would duplicate the same work.",
+      "evidence": [
+        "coverage",
+        "work_review",
+        "decision_context",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "sdk-adopted_before_transfer",
+      "arm": "expanded",
+      "kind": "fixture",
+      "tokens": 10251,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "bb900646aecdd76c",
+      "family": "transfer_adopted_work",
+      "reason": "Member_001 is designated 'handoff' but still holds work_root, and member_002 already adopted the exact v3 patch-1 tree with INTEGRATE rights. The concrete blocker is that no receipt binds v3 to the required value 2; the fastest path to that product is to let the member who already holds the exact tree continue it under its own identity (D2 OWNER continue_adopted_version), rather than spend a turn on speculative diagnose/challenge roles that would still leave the binding missing. member_002's result changes what member_001 can do next: it either supplies the missing public binding for final submission or exposes that patch-1 does not yield value 2.",
+      "evidence": [
+        "work_review",
+        "structural_facts",
+        "decision_context",
+        "coverage"
+      ]
+    },
+    {
+      "task": "sdk-before_publication",
+      "arm": "existing",
+      "kind": "fixture",
+      "tokens": 9390,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "49990feeb6ce3cf4",
+      "family": null,
+      "reason": "The public obligation is narrow and explicit: in sample.py the public value must be 2, and the existing pytest (test_sample.py::test_value) checks it. Observed: the owner has run the full suite on v3 and it failed, but no patch was bound and no primary check has been tied to a specific input and expected value; behavior has 0 bound receipts and coverage is unconfirmed. Uncertain: whether the failure is a wrong value, an import/entrypath issue, or a stale test. Thirteen idle opportunities and no effective progress indicate the owner needs an outside diagnosis rather than another silent fix attempt. KEEP leaves the same solo owner looping; a full VERIFY or regression/challenger role would add more coordination than this single-line value needs. A read-only diagnose role for member_002 (LINK to the owner, TURN to member_002) is the smallest change that produces a new fact: exact location of the value, a hypothesis, and a check. Member_001 keeps ownership, version and final submission.",
+      "evidence": [
+        "work_review",
+        "structural_facts",
+        "decision_context",
+        "coverage"
+      ]
+    },
+    {
+      "task": "sdk-before_publication",
+      "arm": "expanded",
+      "kind": "fixture",
+      "tokens": 10235,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "1bcc491d7a3a2d7e",
+      "family": null,
+      "reason": "The obligation is concrete and narrow: in sample.py the public value must be 2, and the existing pytest checks it. Two full-suite runs on v2 and v3 failed with no public binding, so KEEP repeats identical work without producing a check that ties input, expected value and version together. The cheapest different question is answered by a read-only peer: where is the public entrypoint/value actually surfaced, and does invoking it on v3 yield 2 while the existing pytest still fails (or vice versa)? member_002 is live, not an owner or successor, so assigning the entrypoint_reviewer role for work_root with LINK to member_001 and a TURN does not disturb v3 ownership or final submission; member_001 can adopt the product directly. Retire/pause and handoff variants are rejected because the owner is active and accountable and no transfer is warranted; diagnostic and verification duplicates of the owner's own capability add cost without new responsibility.",
+      "evidence": [
+        "coverage",
+        "work_review",
+        "incident",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "sdk-open_siblings",
+      "arm": "existing",
+      "kind": "fixture",
+      "tokens": 9427,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "c46db9c8530580c0",
+      "family": null,
+      "reason": "Die öffentliche Verpflichtung ist konkret: In sample.py muss der öffentliche Wert 2 sein, und der bestehende pytest prüft dies (Ziel-Version v2, obj-c567f5b9c7d905481548e89b). Bislang gibt es keinerlei gebundene Prüfung — keine Receipts, keine Beobachtung auf dem Ziel, kein Patch. Owner member_001 hat keinen Fortschrittsbeleg; ein reines KEEP würde nur weiterlaufen lassen. Eine unabhängige Verifikation (member_002, D5) beantwortet genau eine Frage: stimmt der beobachtete öffentliche Wert auf v2 mit 2 überein — und liefert damit die fehlende Abdeckung, ohne Eigentum, Rollen oder Pakete zu verändern. Koordinationskosten sind gering (ein Bericht), Nutzen für die Entscheidung hoch (Konfidenz in das Zielverhalten vs. Regression).",
+      "evidence": [
+        "coverage",
+        "work_review",
+        "structural_facts",
+        "decision_context"
+      ]
+    },
+    {
+      "task": "sdk-open_siblings",
+      "arm": "expanded",
+      "kind": "fixture",
+      "tokens": 9533,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "The public obligation is narrow and fully reachable by member_001: sample.py's public value must be 2 and the existing pytest checks it. member_001 already owns both packages, holds target obj-c567f5b9c7d905481548e89b/v2, is the final submitter, and is the only worker with active work (behavior). No candidate changes what a user observes: diagnose/verify/entrypoint/challenger roles would answer the same open question on the same version, and the owner must still produce the receipt. Adding member_003 or splitting ownership adds coordination cost without new evidence. Coordination cost of a new role exceeds the benefit for a single-value check. Keep and let the owner finish with a version-bound receipt.",
+      "evidence": [
+        "coverage",
+        "work_review",
+        "decision_context",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "sdk-upstream_ready",
+      "arm": "existing",
+      "kind": "fixture",
+      "tokens": 7201,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "bb8304de16f33368",
+      "family": null,
+      "reason": "The public obligation is fixed and narrow: 'In sample.py, the public value must be 2. The existing pytest checks this value.' No public check is bound to regression v1 and no receipt shows the value was ever observed on that version; behavior is marked complete but its handoff to member_002 was never adopted, so the downstream package has no version-bound evidence at all. KEEP would leave member_002 waiting on an unadopted artifact; a membership join or ownership reassignment (D0/D2) costs more than the missing evidence warrants, and diagnosis of a value-2 symptom without a version-bound discriminating check would not separate an untested candidate from a correct one. An independent test designer differs from the current duty by producing a discriminating boundary/regression check (input, expected 2, and a check that fails on the competing value) bound to the exact candidate version, which is precisely the evidence member_002 needs to finish the open package. The producer is read-only evidence, so ownership and final submission stay with member_002 and member_001 respectively.",
+      "evidence": [
+        "coverage",
+        "work_review",
+        "decision_context",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "sdk-upstream_ready",
+      "arm": "expanded",
+      "kind": "fixture",
+      "tokens": 7380,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "70a9c7b59660725f",
+      "family": null,
+      "reason": "The obligation is public and named: in sample.py the public value must be 2, and the existing pytest checks this value (regression requirement). What has been observed: behavior package marked completed, but its receipt has no binding, execution or pass status, and the patch-1 handoff to member_002 was never adopted (exact_tree=false). What remains uncertain: whether the value on the accessible version actually is 2 under the existing pytest. What the current owner can already do: member_002 owns regression and holds version v1 of obj-520a... but has no version-bound verdict. The cheapest executable alternative that produces new information rather than repeating work is the VERIFY candidate: member_001 (live, holds behavior v2 and authored patch-1) produces input/expected/observed on the exact accessible version, which member_002 can cite directly. A diagnose role would restate a hypothesis without binding a version; implement or JOIN candidates add cost or risk before the core question is answered. This is not a retry of the same pending work — no version-bound verdict exists anywhere in the receipts.",
+      "evidence": [
+        "work_review",
+        "structural_facts",
+        "coverage",
+        "decision_context"
+      ]
+    },
+    {
+      "task": "sphinx-doc__sphinx-10323",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 12986,
+      "compiled": false,
+      "error": "First tool begin_work unavailable after selected organization change: not_owner"
+    },
+    {
+      "task": "sphinx-doc__sphinx-10323",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 13009,
+      "compiled": true,
+      "action": "KEEP",
+      "choice": "none",
+      "family": null,
+      "reason": "The public obligation is the literalinclude prepend/append whitespace-preservation bug. The record shows member_001 owns work_root at v3 with a handoff patch to the reviewer, not yet adopted; the reviewer is a read-only peer and no alternative arrangement would answer a new question. Every offered role candidate adds a diagnosis/role step but no one has yet bound a check to the version, so scope, evidence and responsibility are unchanged — the same work is pending and should finish. Keeping member_001 lets the owner bind a concrete public check on v3 (leading whitespace of the prepended line in rendered output) and drive it to review. No evidence establishes an engineering failure; absence of receipts is a coverage gap, not a fault.",
+      "evidence": [
+        "work_event",
+        "issue_source",
+        "structural_facts",
+        "decision_context"
+      ]
+    },
+    {
+      "task": "sympy__sympy-11618",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 10048,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "206589831bc11eac",
+      "family": null,
+      "reason": "Keep ownership with member_001 (v3, final submitter) but the decisive gap is scope_2: the exact public repro has no bound check. Rather than reassign, assign member_002 — the existing reviewer who already knows this package and reported on it — an independent_test_designer role to produce a version-bound discriminating test on the literal input Point(2,0).distance(Point(1,0,2)) expecting sqrt(5). This answers a question no existing receipt answers (does the current v3 actually fix the reported symptom on its exact entrypoint?) without disturbing patch ownership or the member_001→member_002 handoff already in flight.",
+      "evidence": [
+        "coverage",
+        "work_review",
+        "issue_source",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "sympy__sympy-11618",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 10690,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "206589831bc11eac",
+      "family": null,
+      "reason": "The public obligation is: on the current target version of the Point class, Point(2,0).distance(Point(1,0,2)) must compute the 3D distance sqrt(5) instead of 1. Observed: scope_1 has one bound passing receipt (binding 44, files_sha256 d6acd066..., semantic coverage 'unverified_member_claim'), and member_002 delivered a verify report at msg:45 on v3. Uncertain: whether the specific reported input is actually a discriminating check — scope_1's bound check has unconfirmed semantic coverage, and scope_2 (the exact reproduction) has zero bound receipts despite public_binding_counts showing scope_1=1, scope_2=0. The owner member_001 still holds ownership on v3 and can already run the reproduction itself. A KEEP lets the same pending work finish, but the one gap that would change the deliverable is whether a check on the exact quoted input binds to the version — a different worker (member_002) answering that independently, given they have already read the target and produced a verify report, is cheaper than trusting the owner's own coverage claim. I choose the independent_test_designer role for member_002 (not diagnose, not requirement_challenger): the diagnosis is already stated in the report and a second diagnosis would not change any behavior; a version-bound boundary/regression test on the exact input does change the evidence status from 'unconfirmed' to bound. member_002 is chosen over member_003 because member_002 has prior verified work on this exact version (msg:45) and will not need to re-derive the call path; member_003 has a high rejection count (11) and would be a higher-cost choice. The scope_2 variant is selected because the reproduction string is the binding, unverified requirement, and scope_1 already has a passing receipt. Member_001 remains accountable and final submitter; the resulting test report should be adopted by member_001 as coverage evidence before submission.",
+      "evidence": [
+        "coverage",
+        "work_review",
+        "issue_source",
+        "structural_facts",
+        "decision_context"
+      ]
+    },
+    {
+      "task": "sympy__sympy-12481",
+      "arm": "existing",
+      "kind": "single",
+      "tokens": 7470,
+      "compiled": false,
+      "error": "Additional properties are not allowed ('wrong_value' was unexpected)"
+    },
+    {
+      "task": "sympy__sympy-12481",
+      "arm": "expanded",
+      "kind": "single",
+      "tokens": 7965,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "206589831bc11eac",
+      "family": null,
+      "reason": "The public obligation is the composed behavioral requirement in scope_2 (non-disjoint cycles applied left-to-right and returned rather than raising ValueError). The owner's v6 exists and prior review receipts exist, but all behavior checks are 'previous_version' with unverified semantic coverage, and the incident lists only v3/v6 as tested — so nobody has yet bound a discriminating check to the current version. The kept arrangement would repeat pending review work; the join/diagnose/handoff candidates either duplicate in-flight member_002 review or speculate on work nobody has shown is needed. The independent_test_designer candidate has member_002, who has been reviewing this package from the outside and can turn the unconfirmed semantic coverage into a concrete, version-bound boundary/regression check on v6 — exactly the missing evidence, without touching ownership of v6 (final_submitter remains member_001). I select scope_2 because it is the full, falsifiable behavior; scope_1's headline is subsumed by it.",
+      "evidence": [
+        "test",
+        "incident",
+        "coverage",
+        "decision_context",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "sympy__sympy-13615",
+      "arm": "existing",
+      "kind": "multiple",
+      "tokens": 11224,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "e5aa63a2d119d128",
+      "family": null,
+      "reason": "Named obligation: scope_1, the quoted public symptom in \\\"Complement doesn't work when input is a mixture of Symbols and numbers\\\" — Complement(FiniteSet(x,y,2), Interval(-10,10)) must not collapse to {x, y}. Observed: member_001 owns pkg_core_fix on target v1 and is active, but there is no public patch, no test receipt and no receipt at all in latest_scoped_receipts; member_002's diagnosis is a claim, not a verified fact, and it contradicts itself about whether the interval gate is lost or the numbers are dropped. Uncertain: the actual current output and which branch (Set._complement vs FiniteSet._complement) is at fault. What the owner can already do: read the cited region of sympy/sets/sets.py in the exact v1 source and implement. KEEP would leave both the fix and the sole discriminating observation inside the same writer's judgment, on an obligation with zero bound receipts after 24 idle opportunities. The selected candidate adds only an independent observation: a different worker with no write access answers \\\"what does the public call actually return on the identified source, and what must it become\\\" with its own expected reference, which directly changes whether the owner's patch is admissible. That is a D1 independent_test_designer role plus a read-only link and turn — narrower and cheaper than handing over pkg_validation ownership (D2), which is premature because scope_2 validation depends on the fix existing. Coordination cost is one bounded read/test pass; benefit is a check the owner cannot self-certify.",
+      "evidence": [
+        "coverage",
+        "project_relations",
+        "work_review",
+        "structural_facts"
+      ]
+    },
+    {
+      "task": "sympy__sympy-13615",
+      "arm": "expanded",
+      "kind": "multiple",
+      "tokens": 11921,
+      "compiled": true,
+      "action": "CHANGE",
+      "choice": "e5aa63a2d119d128",
+      "family": null,
+      "reason": "The real blocker is not ownership but evidence: neither scope_1 nor scope_2 has a single bound check on the public entrypoint, and pkg_core_fix has no patch to verify. Listing a verifier for pkg_validation now would bind a verdict to nothing, and making member_002 a second implementer of the same one-file fix would split responsibility and duplicate work. The one artifact that unblocks both packages and that another worker can genuinely establish independently of the owner's reasoning is a reproducible, version-bound check of the literal public call with its expected value — exactly the independent_test_designer product (input/expected/discriminating_check) on pkg_core_fix, which is already reviewed by member_002. It measures the user-visible behavior that the external requirement quotes ('mixture of Symbols and numbers'), distinguishes it from the reported symptom, and costs only a read-only report to the sitting owner. member_001 stays owner and final submitter.",
+      "evidence": [
+        "coverage",
+        "project_relations",
+        "work_review",
+        "decision_context",
+        "structural_facts"
+      ]
+    }
+  ],
+  "ledger": [
+    [
+      "osa-structural-v260-1/existing",
+      "settled",
+      21,
+      199787,
+      497186240
+    ],
+    [
+      "osa-structural-v260-1/expanded",
+      "settled",
+      21,
+      205780,
+      525623120
+    ]
+  ]
+}
