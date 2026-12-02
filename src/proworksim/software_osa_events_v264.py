@@ -295,6 +295,9 @@ class Observer(previous.Observer):
 
     def feedback(self, facts, receipt, proposal):
         trig = facts.get("trigger")
+        if trig and self.mode == "O1":
+            # A dispatched one-shot decision consumes its opportunity even if activation was rejected.
+            self.first = self.first or trig["id"]
         if trig and receipt["status"] in {"KEEP", "CHANGE", "ABSTAIN"}:
             self.assessed.add(trig["id"])
             self.first = self.first or trig["id"]

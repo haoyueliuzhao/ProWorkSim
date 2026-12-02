@@ -3,7 +3,7 @@
 from . import software_osa_decision_v263 as initial
 from .software_fixed_organization_clone_v131 import clone_function
 
-snapshot, public_state, apply = initial.snapshot, initial.public_state, initial.apply
+snapshot, public_state = initial.snapshot, initial.public_state
 TOOLS = (
     "read_file",
     "list_files",
@@ -66,8 +66,35 @@ def selections(state, c):
     return sorted(refs), sorted(tools)
 
 
+def target_access(state, actor):
+    project = state["project_graph"]
+    final = project.get("candidate_validation") or {}
+    source = final.get("source_reference") or {}
+    if not source:
+        return {}
+    addressed = [
+        r
+        for r in (project.get("structural_facts") or {}).get("handoffs", [])
+        if r["recipient"] == actor and r["source"] == source
+    ]
+    return dict(
+        owner=final["target_member"],
+        version=source["object_id"] + "/" + source["version_id"],
+        tree_hash=final.get("tree_hash"),
+        published_patch=final.get("patch_id"),
+        addressed_patches=[r["patch"] for r in addressed],
+        can_test_in_own_workspace=(
+            actor == final["target_member"] or any(r.get("exact_tree") for r in addressed)
+        ),
+    )
+
+
 def packet(state):
     p = initial.packet(state)
+    p["final_test_access_by_producer"] = {
+        actor: target_access(state, actor)
+        for actor in sorted({c["producer"] for c in state["candidates"].values()})
+    }
     for key, row in p["choices"].items():
         refs, tools = selections(state, state["candidates"][key])
         row.update(source_ids=refs, possible_first_tools=tools)
@@ -93,6 +120,21 @@ def checked(state, d):
             raise ValueError(
                 "product: copy the source ID and tool name from this selected candidate"
             )
+        plan = d["product"]
+        access = target_access(state, c["producer"])
+        targets = {access.get("version"), access.get("tree_hash"), access.get("published_patch")}
+        if (
+            access
+            and plan["kind"] in {"validation", "counterexample", "integration"}
+            and plan["source"] in targets
+            and plan["first_tool"] == "run_tests"
+            and not access["can_test_in_own_workspace"]
+        ):
+            raise ValueError(
+                "product: run_tests runs in the producer's current workspace. "
+                "Request publication or open the exact published review target first. "
+                "An independent baseline check can use a requirement as its source."
+            )
     return c
 
 
@@ -102,9 +144,10 @@ ctx = {
     "schema": schema,
     "checked": checked,
     "PROMPT": initial.PROMPT
-    + " Cite formal IDs without appending explanations. Copy product.source and product.first_tool verbatim from the selected candidate's source_ids and possible_first_tools; put reasoning in new_finding or independent_basis. Preserve unaffected fields in repairs.",
+    + " Cite formal IDs without appending explanations. Copy product.source and product.first_tool verbatim from the selected candidate's source_ids and possible_first_tools. A tree hash or private version identifies the target but grants no access. Consult final_test_access_by_producer: an independent reader may inspect public code, ask the owner to publish and address a patch, or review an accessible patch. run_tests alone runs that member's own workspace. Put reasoning in new_finding or independent_basis. Preserve unaffected fields in repairs.",
 }
 compile_choice = clone_function(initial.compile_choice, ctx)
+apply = clone_function(initial.apply, {**vars(initial), "compile_choice": compile_choice})
 wire = clone_function(initial.wire, ctx)
 assess = clone_function(
     initial.assess,

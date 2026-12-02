@@ -1,6 +1,7 @@
 """Content-addressed public test receipts and explicit candidate readiness for managed teams."""
 
 from copy import deepcopy
+from pathlib import PurePosixPath
 from . import software_coding_workflow as previous
 from . import software_workflow_v261 as workflow
 from .software_organization_patch_v247 import sha
@@ -34,6 +35,24 @@ def configure_risks(world, task):
             raise ValueError(
                 "A required behavioral oracle needs its public input and expected result"
             )
+        if r["kind"] == "integration":
+            nodes = r.get("test_nodes")
+            if (
+                not isinstance(nodes, list)
+                or not nodes
+                or any(
+                    not isinstance(node, str)
+                    or "::" not in node
+                    or not node.partition("::")[0].strip()
+                    or not node.rsplit("::", 1)[-1].strip()
+                    or PurePosixPath(node.partition("::")[0]).is_absolute()
+                    or ".." in PurePosixPath(node.partition("::")[0]).parts
+                    for node in nodes
+                )
+            ):
+                raise ValueError(
+                    "A scoped integration risk needs named public tests before generation"
+                )
     world.review_risks = deepcopy(declared)
     world.public_requirements = requirements
 
@@ -81,7 +100,7 @@ def definitions(rows):
             }
             spec["required"] = ["task_id", "recipient"]
             tool["description"] += (
-                " To request an organization change use recipient organization_strategy, task_id and organization_request. Requests are public. The strategist decides. A peer message requires body."
+                " To request an organization change use recipient organization_strategy, task_id and organization_request. An optional body is a public note. The strategist decides. A peer message requires body."
             )
     return rows
 
@@ -197,6 +216,38 @@ class World(previous.World):
         data["tests"][str(seq)] = row
         return row
 
+    def _integration_coverage(self, current, risk):
+        """Use the latest observed outcome for each named node on the exact integrated version."""
+        needed = set(risk["test_nodes"])
+        seen = {}
+        receipts = self.audit_state()["tests"]
+        for event in self.state["software_events"]:
+            if event.get("kind") != "test":
+                continue
+            receipt = receipts.get(str(event["sequence"]))
+            if (
+                not receipt
+                or not same_source(receipt, current)
+                or receipt["execution_status"] == "NOT_EXECUTED"
+            ):
+                continue
+            if any(self.epoch(t) != n for t, n in receipt["work_epochs"].items()):
+                continue
+            for group in event.get("groups", {}).values():
+                for test in group.get("tests", []):
+                    node = test.get("test_id")
+                    if node in needed:
+                        passed = (
+                            test.get("passed") is True
+                            and not test.get("skipped")
+                            and test.get("outcome", "passed") in {"passed", "pass"}
+                        )
+                        seen[node] = {"passed": passed, "sequence": event["sequence"]}
+        return {
+            "checks": seen,
+            "missing": sorted(n for n in needed if not seen.get(n, {}).get("passed")),
+        }
+
     def patch_hash(self, patch):
         # Covers modes, additions/deletions and binaries through both content digests.
         return sha(
@@ -249,28 +300,9 @@ class World(previous.World):
                         and exact_assertion(bundle["files"][path], node, risk["input"], wanted)
                     ):
                         claim["oracle_verified"] = True
-        quote = getattr(self, "public_requirements", {}).get(claim["requirement_id"], "")
-        wanted = literal(claim["expected_result"])
-        if (
-            wanted is not None
-            and claim["public_input"] in quote
-            and claim["expected_result"] in quote
-            and receipt["execution_status"] == "PASSED"
-        ):
-            _, _, bundle = self._bundle(actor, reference=receipt["source_reference"])
-            for group in event.get("groups", {}).values():
-                for test in group.get("tests", []):
-                    path, sep, node = test.get("test_id", "").partition("::")
-                    if (
-                        sep
-                        and path == claim["check_path"]
-                        and test.get("passed") is True
-                        and exact_assertion(
-                            bundle["files"][path], node, claim["public_input"], wanted
-                        )
-                    ):
-                        claim["oracle_verified"] = True
         receipt["requirement_claims"].append(claim)
+        if claim.get("oracle_verified"):
+            receipt["semantic_status"] = "VERIFIED_FOR_RECORDED_CLAIM"
         return {**result, "versioned_test": deepcopy(receipt)}
 
     def _review_needed(self, tid):
@@ -327,9 +359,17 @@ class World(previous.World):
                     if "independent_current_review" not in missing:
                         missing.append("independent_current_review")
             for risk in risks:
-                if risk["requirement"] not in p["scope"] or risk["kind"] != "counterexample":
+                if risk["requirement"] not in p["scope"]:
                     continue
                 identity = self.org_current_identity(FINAL)
+                if risk["kind"] == "integration":
+                    coverage = self._integration_coverage(identity, risk)
+                    p.setdefault("public_integration_checks", {})[risk["requirement"]] = coverage
+                    if coverage["missing"]:
+                        missing.append("scoped_integration_test")
+                    continue
+                if risk["kind"] != "counterexample":
+                    continue
                 authors = self.dynamic()["work"][p["task_id"]]["authors"]
                 # A member claim alone cannot close a contractually required behavioral counterexample.
                 match = any(
@@ -337,7 +377,10 @@ class World(previous.World):
                     and same_source(r, identity)
                     and r["execution_status"] == "PASSED"
                     and any(
-                        c["requirement_id"] == risk["requirement"] and c.get("oracle_verified")
+                        c["requirement_id"] == risk["requirement"]
+                        and c["public_input"] == risk["input"]
+                        and c["expected_result"] == risk["expected"]
+                        and c.get("oracle_verified")
                         for c in r["requirement_claims"]
                     )
                     for r in self.audit_state()["tests"].values()
@@ -390,6 +433,18 @@ class World(previous.World):
             semantic_status="UNVERIFIED",
             stale_own_test_count=len(old_own),
         )
+        verified = sorted(
+            {
+                c["requirement_id"]
+                for r in applicable
+                if r["execution_status"] == "PASSED"
+                for c in r["requirement_claims"]
+                if c.get("oracle_verified")
+            }
+        )
+        if verified:
+            view["verified_requirement_claims"] = verified
+            view["semantic_status"] = "VERIFIED_FOR_RECORDED_CLAIMS"
         if detailed:
             view["own_recent_tests"] = [
                 {
@@ -538,10 +593,11 @@ class World(previous.World):
         if tool == "send_message" and arguments.get("recipient") == OSA:
             self._guard(actor, project_id)
             self._validate_arguments(tool, arguments)
-            if not arguments.get("organization_request") or set(arguments) != {
+            if not arguments.get("organization_request") or set(arguments) - {
                 "recipient",
                 "task_id",
                 "organization_request",
+                "body",
             }:
                 self.org_reject(
                     "Use the public blocker, needed_change and expected_product fields.",
@@ -556,8 +612,9 @@ class World(previous.World):
             key = sha([actor, task, self.control()["version"], self.epoch(task), req])[:20]
             store = self.audit_state()["requests"]
             if key not in store:
+                note = {"note": arguments["body"]} if arguments.get("body") else {}
                 e = self._event_dynamic(
-                    actor, "organization_request", task_id=task, request_id=key, **req
+                    actor, "organization_request", task_id=task, request_id=key, **req, **note
                 )
                 store[key] = dict(
                     id=key,
@@ -567,6 +624,7 @@ class World(previous.World):
                     status="pending",
                     event_sequence=e["sequence"],
                     **req,
+                    **note,
                 )
             return {"strategy_request": deepcopy(store[key]), "organization_changed": False}
         if tool == "send_message" and (
