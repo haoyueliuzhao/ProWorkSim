@@ -11,6 +11,7 @@ from .software_context_builder_v230 import compact, identity, object_text
 from .software_fixed_organization_clone_v131 import clone_function
 from .software_membership_v247 import INSTRUCTION as MEMBER_PREFIX
 from .software_workflow_v261 import World as EpisodeWorld, install as original_install
+from .storage import atomic_write, json_bytes
 
 OLD = display.OLD
 public_state, snapshot = policy.public_state, policy.snapshot
@@ -82,6 +83,9 @@ def project(raw, actor, role, version, history, peers, full):
             and isinstance(data.get("role_task"), str)
         ):
             role_task = current_role_text(data["role_task"], actor, current)
+            if role_task == data["role_task"] and role_task.startswith((OLD, MEMBER_PREFIX)):
+                # An unrecognized preamble may be issue text. Keep it verbatim under current guidance.
+                role_task = current + "\n\n" + role_task
             if role_task != data["role_task"]:
                 msg["content"] = prefix + compact({**data, "role_task": role_task})
     shown, meta = display.project(wire, actor, role, version, history, peers, full)
@@ -91,8 +95,81 @@ def project(raw, actor, role, version, history, peers, full):
     return shown, meta
 
 
+READ_ONLY_INSPECTIONS = frozenset(
+    {
+        "dynamic_status",
+        "list_files",
+        "read_file",
+        "search_repository",
+        "locate_work",
+        "read_test_result",
+        "read_work_event",
+        "public_check_status",
+    }
+)
+
+
+def one_inspection(body, definitions):
+    """Keep the model's first read; never select among mixed writes or synthesize later reads."""
+    choices = body.get("choices") or []
+    if len(choices) != 1:
+        return body, None
+    msg = choices[0].get("message") or {}
+    calls = msg.get("tool_calls") or []
+    if len(calls) < 2:
+        return body, None
+    schemas = {t["function"]["name"]: t["function"]["parameters"] for t in definitions}
+    entries = []
+    for call in calls:
+        function = call.get("function") or {}
+        name = function.get("name")
+        if (
+            call.get("type") != "function"
+            or name not in READ_ONLY_INSPECTIONS
+            or name not in schemas
+            or not call.get("id")
+        ):
+            return body, None
+        try:
+            args = json.loads(function["arguments"])
+        except (ValueError, TypeError, KeyError):
+            return body, None
+        if not Draft202012Validator(schemas[name]).is_valid(args):
+            return body, None
+        entries.append({"id": call["id"], "tool": name, "arguments": args})
+    if len({e["id"] for e in entries}) != len(entries):
+        return body, None
+    reply = {**body, "choices": [{**choices[0], "message": {**msg, "tool_calls": calls[:1]}}]}
+    return reply, {
+        "selected": entries[0],
+        "deferred": entries[1:],
+        "provider_response_sha256": identity(body),
+    }
+
+
 class Execution(display.Execution):
     __init__ = clone_function(display.Execution.__init__, {**vars(display), "project": project})
+
+    def post(self, route, payload):
+        body = super().post(route, payload)
+        if route != "/chat/completions" or payload.get("usage_id") != "agent" or not self.runtime:
+            return body
+        w = self.runtime.prepared.world
+        if not w.protocol().get("graph_control"):
+            return body
+        member = payload["member_id"]
+        if not hasattr(w, "pending_inspections"):
+            w.pending_inspections = {}
+        w.pending_inspections.pop(member, None)
+        reply, record = one_inspection(body, payload["wire"].get("tools", []))
+        if record:
+            record.update(member=member, request_id=payload["request_id"])
+            path = (
+                self.folder / "read-turns" / (identity([member, payload["request_id"]]) + ".json")
+            )
+            atomic_write(path, json_bytes(record))
+            w.pending_inspections[member] = record
+        return reply
 
 
 def wire(state):
@@ -136,6 +213,24 @@ class Observer(policy.Observer):
 
 
 class World(EpisodeWorld):
+    def _tool_project_action(self, actor, project_id, tool, arguments, interface_profile=None):
+        pending = getattr(self, "pending_inspections", {}).pop(actor, None)
+        result = super()._tool_project_action(actor, project_id, tool, arguments, interface_profile)
+        if (
+            pending
+            and pending["selected"]["tool"] == tool
+            and pending["selected"]["arguments"] == arguments
+        ):
+            result = {
+                **result,
+                "inspection_turn": {
+                    "executed": tool,
+                    "deferred": pending["deferred"],
+                    "next_action": "Only the first inspection ran. Request a deferred inspection on a later turn if it is still useful.",
+                },
+            }
+        return result
+
     def _request_link(self, actor, tool, args):
         response = super()._request_link(actor, tool, args)
         r = self.control()["channel_requests"][response["channel_request"]["id"]]

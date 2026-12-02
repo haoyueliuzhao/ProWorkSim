@@ -91,7 +91,7 @@ def answer(state, key, action="CHANGE"):
     )
 
 
-def exercise(root, source=None, graph_control=None, scripted_action=None):
+def exercise(root, source=None, graph_control=None, scripted_action=None, *, execution_factory=None, recorded_response=None):
     sys.path.insert(0, str(live.ROOT / "tests"))
     import test_role_baseline_world_v141 as fixture
 
@@ -133,6 +133,10 @@ def exercise(root, source=None, graph_control=None, scripted_action=None):
         if route.startswith("/tokenize"):
             return count.post(route, payload)
         m = payload["member_id"]
+        if recorded_response is not None:
+            recorded = recorded_response(m, payload)
+            if recorded is not None:
+                return recorded
         calls.append(m)
         ident = f"sdk-{len(calls)}"
         tool, args = plan.pop(0) if m == POOL[2] and plan else ("read_file", dict(path="sample.py"))
@@ -173,7 +177,7 @@ def exercise(root, source=None, graph_control=None, scripted_action=None):
 
     from proworksim.software_organization_v232 import OrganizationExecution
 
-    execution = OrganizationExecution(
+    execution = (execution_factory or OrganizationExecution)(
         worker, root / "telemetry", "fixture", "cpu", content_counter=content
     )
     owner = M.native.build_team_owner(
