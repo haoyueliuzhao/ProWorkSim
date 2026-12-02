@@ -41,15 +41,24 @@ def replay():
                 and exe["source_reference"] == locked["source_reference"]
                 and event["files_sha256"] == locked["files_sha256"]
             )
-            rows.append(dict(
-                step=event["step"], member=event["member"], version=exe["source_reference"],
-                tested_tree=exe["input_tree_sha256"], matches_final=matches,
-                passed=res["passed"], receipt=str(path.relative_to(ROOT)),
-            ))
+            rows.append(
+                dict(
+                    step=event["step"],
+                    member=event["member"],
+                    version=exe["source_reference"],
+                    tested_tree=exe["input_tree_sha256"],
+                    matches_final=matches,
+                    passed=res["passed"],
+                    receipt=str(path.relative_to(ROOT)),
+                )
+            )
         result[task] = dict(
-            final_tree=locked["tree_sha256"], final_version=locked["source_reference"],
-            public_runs=len(rows), exact_passing=sum(r["matches_final"] and r["passed"] for r in rows),
-            rows=rows, official_code=originals["code_score"]["resolved"],
+            final_tree=locked["tree_sha256"],
+            final_version=locked["source_reference"],
+            public_runs=len(rows),
+            exact_passing=sum(r["matches_final"] and r["passed"] for r in rows),
+            rows=rows,
+            official_code=originals["code_score"]["resolved"],
         )
     dest = ROOT / "artifacts/osa-contract-v262/archive-version-replay.json"
     dest.write_text(json.dumps(result, indent=2) + "\n")

@@ -514,7 +514,7 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
                 status="qualified" if (cp / "manifest.json").is_file() else "no_eligible_state",
                 tokens=owner.adapter.ledger.actual,
             )
-        else:
+        elif end is not None:
             M.native.close_runtime(rt)
             rt = None
             save(
