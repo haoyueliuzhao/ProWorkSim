@@ -104,7 +104,7 @@ def export_utf8_patch(baseline, terminal, path, *, policy=None):
     before, after = _native_tree(baseline, policy), _native_tree(terminal, policy)
     forced = _forced_paths(baseline, terminal)
     path = Path(path)
-    with tempfile.TemporaryDirectory(prefix="proworksim-v061-original-export-") as temp:
+    with tempfile.TemporaryDirectory(dir=path.resolve().parent, prefix=".pws-score-export-") as temp:
         repo, payloads = Path(temp) / "git", Path(temp) / "payloads"
         repo.mkdir()
         payloads.mkdir()

@@ -88,10 +88,13 @@ def documented_site(cp, kind, package):
             t: w["authors"] for t, w in work.items() if not w["children"] and w["authors"]
         }
         assert len({m for members in leaf_authors.values() for m in members}) >= 2
-        return dict(
-            type="neutral_watch",
-            independent_authors=leaf_authors,
-            opportunity=meta["opportunities"],
+        return prior.events.trigger_from_snapshot(
+            {},
+            "neutral_watch",
+            dict(
+                independent_authors=leaf_authors,
+                opportunity=meta["opportunities"],
+            ),
         )
     author = sw["tasks"][package]["owner"]
     reviewer = work[package]["reviewer"]
@@ -228,6 +231,12 @@ class Watch(prior.events.Observer):
     def resume(self, facts):
         self.start_step = self.rt.opportunities
         self.start_tokens = self.rt.owner.adapter.ledger.actual
+        marker = facts.get("trigger") or {}
+        if marker.get("type") == "neutral_watch" and "id" not in marker:
+            facts = {
+                **facts,
+                "trigger": prior.events.trigger_from_snapshot({}, "neutral_watch", marker),
+            }
         return super().resume(facts)
 
     def after_event(self, prepared, rt, outcome, osa_tokens):
@@ -340,6 +349,9 @@ def launch(c, action, arm, kind=None, output=None):
     if kind:
         args.extend([kind, str(output)])
     command, env = prior.launch_spec(args)
+    scratch = OUT / "scratch"
+    scratch.mkdir(mode=0o700, exist_ok=True)
+    env["TMPDIR"] = str(scratch)
     root.mkdir(parents=True, exist_ok=True)
     log = root / (output.name + ".log" if kind else "launch.log")
     with log.open("ab") as stream:

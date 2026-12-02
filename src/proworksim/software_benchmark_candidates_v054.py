@@ -119,7 +119,7 @@ def export_git_patch(baseline, candidate, path, *, policy=None, gitlinks=None):
     """
     before_manifest, after_manifest = _tree(baseline, policy), _tree(candidate, policy)
     path = Path(path)
-    with tempfile.TemporaryDirectory(prefix="proworksim-v054-candidate-") as temporary:
+    with tempfile.TemporaryDirectory(dir=path.resolve().parent, prefix=".pws-candidate-") as temporary:
         temporary = Path(temporary)
         repo, payloads = temporary / "git", temporary / "payloads"
         repo.mkdir()

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from collections import Counter
+from dataclasses import dataclass
 from decimal import Decimal
 import json, sys, mmap
 
@@ -54,7 +55,7 @@ def state_piece(ep):
 
 
 def tally(ep, tokenize):
-    costs = Counter()
+    costs = Counter(new_tokens=0, physical_calls=0)
     buckets = Counter()
     manifests = {
         m["request_id"]: m
@@ -285,14 +286,17 @@ def products(ep, instance, arm, outcome, allocation):
     return dec, memory, stats
 
 
-def report():
-    mf = ROOT / "runs/software-benchmark-v055/tokenizer-r1/manifest.json"
-    M = main.prior.harness.base.repair.first.M
-    tokenize, _ = M.load_official_content_counter(
-        mf, manifest_sha256=main.sha256(mf.read_bytes()).hexdigest()
-    )
-    rows = []
-    experience = []
+@dataclass
+class ReportPanel:
+    groups: list
+    versions: list
+    opening: Decimal
+    observation_only: list
+    unstarted: list
+    output: Path
+
+
+def historical_panel():
     watch = []
     primary = read(main.ART / "outcomes.json")
     groups = [(main.OUT, main.V, primary["rows"])]
@@ -302,8 +306,23 @@ def report():
             (supplement.OUT, supplement.V, {k: v["arms"] for k, v in extras.items() if "arms" in v})
         )
         watch = [dict(task=k, **v) for k, v in extras.items() if "arms" not in v]
+    versions=[main.V,supplement.V,"osa-decision-v263","osa-decision-v263-r1",
+              "osa-decision-v263-r2","osa-decision-v263-adjudication"]
+    opening=Decimal(read(ROOT / "artifacts/osa-v260-v261-audit/evidence.json")["closing_balance_cny"])
+    return ReportPanel(groups,versions,opening,watch,primary["unstarted"],main.ART)
+
+
+def report(panel=None):
+    panel=panel or historical_panel()
+    mf = ROOT / "runs/software-benchmark-v055/tokenizer-r1/manifest.json"
+    M = main.prior.harness.base.repair.first.M
+    tokenize, _ = M.load_official_content_counter(
+        mf, manifest_sha256=main.sha256(mf.read_bytes()).hexdigest()
+    )
+    rows = []
+    experience = []
     with main.cash.db() as db:
-        for root, version, out in groups:
+        for root, version, out in panel.groups:
             for t, arms in out.items():
                 for a, v in arms.items():
                     ep = root / t / a / "episode"
@@ -320,7 +339,8 @@ def report():
                     )
                     dec, mem, ful = products(ep, t, a, v, cost)
                     experience.extend(mem)
-                    raw = read(ep / "result.json") if (ep / "result.json").exists() else {}
+                    generation = ep.parent / v.get("generation_receipt", "episode/result.json")
+                    raw = read(generation) if generation.exists() else {}
                     if v["status"] == "closed":
                         assert raw["logical_tokens"] == raw["prefix_tokens"] + cost["new_tokens"]
                     rows.append(
@@ -341,22 +361,26 @@ def report():
                             fulfillment=ful,
                         )
                     )
+        placeholders=",".join("?" for _ in panel.versions)
         totals = db.execute(
-            "select method,status,count(*),sum(tokens),sum(amount) from calls where method like 'osa-react-v264%' or method like 'osa-decision-v263%' group by method,status"
+            "select method,status,count(*),sum(tokens),sum(amount) from calls "
+            f"where substr(method,1,instr(method,'/')-1) in ({placeholders}) group by method,status",
+            panel.versions,
         ).fetchall()
         balance = main.CAP - db.execute("select coalesce(sum(amount),0) from calls").fetchone()[0]
-    opening = Decimal(read(ROOT / "artifacts/osa-v260-v261-audit/evidence.json")["closing_balance_cny"])
+    opening = panel.opening
     charged = [r for r in totals if r[1] == "settled"]
     paid = Decimal(sum(r[4] for r in charged)) / 10**9
     actor_receipts = [
         read(path)
-        for root in (main.OUT, supplement.OUT)
+        for root, _, _ in panel.groups
         for path in root.glob("*/*/episode/actor/cleanup.json")
     ]
     grade_receipts = [
         read(path)
-        for root in (main.OUT, supplement.OUT)
-        for path in root.glob("*/*/score-*/receipt.json")
+        for root, _, _ in panel.groups
+        for area in ("score-*","retry-*","project-disk-score-*")
+        for path in root.glob(f"*/*/{area}/receipt.json")
     ]
     summary = {}
     for arm in main.ARMS:
@@ -427,14 +451,14 @@ def report():
             )
         )
     save(
-        main.ART / "results.json",
+        panel.output / "results.json",
         dict(
             arms=summary,
             task_pairs=pairs,
             paired_first_decisions=first_decisions,
             rows=rows,
-            primary_not_admitted=primary["unstarted"],
-            observation_only=watch,
+            primary_not_admitted=panel.unstarted,
+            observation_only=panel.observation_only,
             settlement=totals,
             budget=dict(opening_cny=str(opening), paid_cny=str(paid),
                         paid_calls=sum(r[2] for r in charged), new_tokens=sum(r[3] for r in charged),
@@ -449,7 +473,7 @@ def report():
                          grade_cleanup_errors=sum(len(x.get("cleanup_errors", [])) for x in grade_receipts)),
         ),
     )
-    save(main.ART / "organization-experience.json", experience)
+    save(panel.output / "organization-experience.json", experience)
     print(summary, pairs, cny(balance))
 
 

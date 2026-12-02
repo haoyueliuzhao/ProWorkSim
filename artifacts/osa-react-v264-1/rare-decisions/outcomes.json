@@ -1,0 +1,106 @@
+[
+  {
+    "task": "sphinx-doc__sphinx-9229",
+    "category": "conflict_or_regression",
+    "identity": "2177c65ed50e17ba8c4a67aebbc1ed6830f587e09127787051116ed7206f1bec",
+    "activated": false,
+    "independent_review": {
+      "verdict": "eligible",
+      "evidence": [
+        "trigger",
+        "candidate_validation",
+        "recent_public_test_receipts",
+        "work_review",
+        "structural_facts",
+        "decision_context",
+        "coverage",
+        "organization_requests"
+      ],
+      "alternatives": [
+        "3692658f54f0d2c5",
+        "5867c583658fc9d4",
+        "fa622e192cb64bb5",
+        "fd1231d0c5583da7",
+        "89a7ce08d3882014",
+        "b050064929e3a407",
+        "03022ab2b01eb12b",
+        "d0bee849cb7c8a56",
+        "2fe3eecc8dcbbd56",
+        "20f9c79483cc0e56"
+      ],
+      "reason": "Concrete evidence supports a regression KEEP of the owner but leaves clearly independent diagnostic work another worker (member_002, already live, and optionally member_003 via JOIN) can perform without touching the owner's source tree.\n\nTrigger: real regression on member_001, step 43, target test_autodoc_GenericAlias, previous status passed on v3 (step 37) and FAILED on v5 (step 43). This is an actual behavioral change, not a dependency-edge inference.\n\nCandidate validation: stage CANDIDATE_CREATED on obj-c567f5b9c7d905481548e89b/v5, tree hash 48f062..., patch_id/patch_hash null, exact_final_test null, semantic_status UNVERIFIED, stale_own_test_count 2. So the current candidate is unverified and there is no final test bound — the fix is unproven.\n\nRecent public test receipts: seq 31 FAILED (keyword generic or data or alias, v2), seq 35 PASSED (generic or alias or data_doc or attribute, v3), seq 44 FAILED on the exact regression target on v5. Narrowed passing/failing history exists and gives a concrete discriminating surface — that is actionable evidence, not a generic missing test.\n\nWork review: pkg_autodoc_fix (scopes 1-3) and pkg_render_verify (scope 4) both owned by member_001, official_correctness unknown, no latest_public_patch, observed_on_target false. All four behavior_checks have bound_receipts 0 and semantic_coverage unconfirmed, so the public quotes (ScaffoldOpts, FileContents, FileOp, rendered HTML) have no receipt-bound verification — another worker can produce exactly that missing check.\n\nStructural facts: no dependencies on either obligation, so no edge-based blockage exists; member_002 is live and named reviewer in both collaboration pairs; resources are ample (2,641,593 tokens, 468 attempts, 468 decisions) to run execution, validation, and delivery concurrently.\n\nDifferences in actions are genuine: pkg_autodoc_fix needs a reproducible diagnosis of why only some multiline type-alias docstrings are dropped (autodoc GenericAlias handling, cf. #4422 / alias-of default text), while pkg_render_verify needs a rendered-HTML verification of all three alias docstrings. Independent test designer vs entrypoint reviewer vs requirement challenger vs regression auditor are distinct artifacts, not duplicates.\n\nNormal KEEP alone is insufficient because the current candidate is UNVERIFIED with zero receipt-bound coverage and two stale own tests, so real work remains that does not require changing the owner. KEEP is preserved as the baseline; the alternatives are additional read/diagnose/test/audit roles for member_002 (and JOIN/ROLE for member_003) that consume only the published tree 48f062... and produce version-bound checks, not source edits to v5.\n\nCaveat recorded: member_002 and member_003 cannot test in their own workspace (can_test_in_own_workspace false, published_patch null, addressed_patches empty), so their artifacts will be diagnosis, boundary tests, and rendered-HTML observations scoped to the given tree hash; the owner still performs any edit and final binding. This does not justify declaring the work blocked, only constraining what the peer can deliver."
+    },
+    "public_packet_sha256": "7e2a7ff90622c3b19b6fc592b4e7660eade964d50ef019abb4305a59dbbaadfc",
+    "status": "decision_checked",
+    "selection": {
+      "choice": "ABSTAIN",
+      "assessment": {
+        "event": "Unresolved critique or deterministic failure after at most one field repair.",
+        "evidence": [
+          "coverage"
+        ],
+        "confidence": "low"
+      },
+      "current_path": {
+        "actor": "member_001",
+        "next_action": "Inspect current work and published version",
+        "obligation": "Existing open work",
+        "blocker": "Unresolved critique or deterministic failure after at most one field repair."
+      },
+      "comparison": "Unresolved critique or deterministic failure after at most one field repair.",
+      "reevaluate": {
+        "trigger": "New public evidence",
+        "evidence": "Executable source-bound organization plan"
+      }
+    },
+    "phases": [
+      {
+        "phase": "draft",
+        "error": "Unterminated string starting at: line 1 column 1353 (char 1352)"
+      },
+      {
+        "phase": "targeted_repair",
+        "reply": {
+          "choice": "fd1231d0c5583da7",
+          "assessment": {
+            "event": "Trigger regression on tests/test_ext_autodoc.py::test_autodoc_GenericAlias: previously passed at v3 (seq 37), now failing at v5 (seq 44). Candidate at v5 is CANDIDATE_CREATED with semantic_status UNVERIFIED, no exact_final_test, and stale_own_test_count=2. Public receipts show no bound requirement checks (scope_1/scope_2/scope_3 have 0 bound receipts). The task is to fix autodoc rendering of multiline docstrings on type aliases so docstrings show instead of 'alias of ...'. Current evidence is insufficient to declare correctness; a version-bound independent test is the highest-value missing check.",
+            "evidence": [
+              "trigger",
+              "candidate_validation",
+              "recent_public_test_receipts",
+              "work_review",
+              "decision_context"
+            ],
+            "confidence": "medium"
+          },
+          "comparison": "The owner (member_001) has a candidate at v5 but it exhibits a fresh regression on the exact regression target and lacks any bound requirement check. Rather than shifting ownership or adding a parallel diagnosis, the most diagnostic next step is an independent, version-bound boundary/regression test designed by member_002 (the reviewer) against the identified candidate — this directly addresses the unconfirmed semantic coverage for scope_1/2/3 and the failing GenericAlias target. Other choices (diagnose, requirement_challenger, entrypoint_reviewer, regression_auditor) overlap or are less specific; JOIN options add a member without independent workspace access.",
+          "current_path": {
+            "actor": "member_001",
+            "next_action": "Keep building the fix on obj-c567f5b9c7d905481548e89b/v5 until the exact regression target test_autodoc_GenericAlias passes while preserving docstrings for ScaffoldOpts, FileContents, and FileOp",
+            "obligation": "pkg_autodoc_fix must produce a scoped public-behavior result covering scope_1, scope_2, scope_3 bound to v5",
+            "blocker": "Candidate at v5 regresses test_autodoc_GenericAlias and has no bound receiving checks; scope_1/2/3 coverage unconfirmed"
+          },
+          "reevaluate": {
+            "trigger": "When member_002 delivers the version-bound independent test and its observed result, or when the candidate at v5 changes",
+            "evidence": "A new version-bound test receipt bound to a specific source version showing whether the GenericAlias regression is fixed and whether all three multiline alias docstrings are rendered"
+          }
+        }
+      },
+      {
+        "phase": "controller_abstention",
+        "unresolved": [
+          {
+            "field": "product",
+            "reason": "CHANGE needs product and cost"
+          },
+          {
+            "field": "cost",
+            "reason": "CHANGE needs product and cost"
+          }
+        ]
+      }
+    ],
+    "controller_abstention": true,
+    "physical_tokens": 26562
+  }
+]

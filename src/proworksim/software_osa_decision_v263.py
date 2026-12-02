@@ -402,11 +402,35 @@ def critic_wire(state, d):
 
 def repair_wire(state, d, findings):
     fields = {f["field"] for f in findings}
-    spec = schema(state)["properties"]
+    full_schema = schema(state)
+    message = REPAIR
+    if not d:
+        # An unparseable first answer has no fields to preserve. A new CHANGE must be
+        # expressible together with its product and cost in the single allowed repair.
+        repair_schema = full_schema
+        repair_schema["allOf"] = [
+            {
+                "if": {
+                    "properties": {"choice": {"not": {"enum": ["KEEP", "ABSTAIN"]}}},
+                    "required": ["choice"],
+                },
+                "then": {"required": ["product", "cost"]},
+            }
+        ]
+        message += (
+            " The first answer could not be parsed. Return one complete decision. "
+            "Use one short sentence per explanation. For CHANGE include both product and cost; "
+            "for KEEP or ABSTAIN omit both."
+        )
+    else:
+        if "choice" in fields:
+            fields.update(("product", "cost"))
+            message += " A changed choice may entail its product and cost fields."
+        repair_schema = obj({k: v for k, v in full_schema["properties"].items() if k in fields}, [])
     return request(
-        REPAIR,
+        message,
         {"state": packet(state), "draft": d, "findings": findings},
-        obj({k: spec[k] for k in spec if k in fields}, []),
+        repair_schema,
     )
 
 
