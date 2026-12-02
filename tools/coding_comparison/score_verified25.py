@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verified25_provider import ROOT, RUN
 
 
-def score(iid, method, revision, generation=None):
+def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False):
     if generation is None:
         generation = "r1" if revision in {"r1", "r2"} else revision
     bounded_pylint = revision == "osa-coverage-v1-pylint-pytest-as1g"
@@ -40,7 +40,9 @@ def score(iid, method, revision, generation=None):
     bounded_retest = (
         revision == generation == "osa-coverage-fail12-v1" and iid == "pylint-dev__pylint-4970"
     )
-    if bounded_pylint or bounded_retest:
+    if bounded_pylint_retry and iid != "pylint-dev__pylint-4970":
+        raise ValueError("The offline memory control applies only to Pylint-4970")
+    if bounded_pylint or bounded_retest or bounded_pylint_retry:
         target_command = "pytest -rA tests/checkers/unittest_similar.py"
         if spec.eval_script_list.count(target_command) != 1:
             raise ValueError("Unrecognized official Pylint test invocation")
