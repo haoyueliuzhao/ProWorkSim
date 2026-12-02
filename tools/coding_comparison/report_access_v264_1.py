@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_react_access_v264_1 as batch
 import report_react_v264 as common
 import recover_access_watch_v264_1 as watch_recovery
+from proworksim.software_benchmark_candidates_v054 import checked
 
 
 def software_events(world):
@@ -43,6 +44,31 @@ def score_detail(arm_dir, task, expected):
             },
         )
     return dict(status="no_known_code_grade")
+
+
+def endpoint_identity(arm_dir, row):
+    ep=(arm_dir/row.get("generation_receipt","episode/result.json")).parent
+    locked=batch.read(checked(batch.read(ep/"candidate-lock.json")))
+    ref=batch.read(checked(locked["close_claim"]))
+    out=dict(terminal_source=ref["terminal_source_reference"],
+             delivered_source=ref["delivery_source_reference"],
+             same_tree=locked["same_tree"],terminal_world_member=ref["designated_delivery_member"])
+    for key, label in (("code","terminal_code"),("delivery","last_legal_delivery")):
+        target=batch.read(checked(locked[label]))["tree_sha256"] if locked[label] else None
+        grade=row[key]
+        if grade["resolved"] is not None:
+            assert grade.get("candidate_tree_sha256")==target
+        out[key]=target
+    verified=arm_dir/"endpoint-recovery/verified.json"
+    if verified.exists():
+        receipt=batch.read(verified)
+        out["export_recovery"]=dict(boundary_sha256=receipt["raw_boundary"]["sha256"],
+            original_world_sha256=receipt["original_world"]["sha256"],
+            original_claim_sha256=(receipt.get("existing_close_claim") or {}).get("sha256"),
+            delayed_export=bool(receipt.get("deferred_export")),
+            partial_bundle_matched=receipt["agrees_with_first_partial_bundle"],
+            new_model_calls=receipt["new_model_calls"])
+    return out
 
 
 def chain(task, arm, cut, graded):
@@ -175,6 +201,7 @@ def chain(task, arm, cut, graded):
         fork_last_seq=start_sequence,
         public_patches=table,
         code_score=score_detail(root.parent, task, graded.get("code", {})),
+        endpoint_identity=endpoint_identity(root.parent,graded),
         successful_tools=successful,
         refused=denials,
         requests=requests,
@@ -207,10 +234,17 @@ def main():
     others.append(dict(task=watch_recovery.TASK, stage=watch_recovery.V, **recovered_watch))
     opening = Decimal(plan["opening_nanoyuan"]) / 10**9
     rare_plan = batch.read(batch.ART / "rare-decisions/protocol.json")
-    repair_plan=batch.read(batch.ART/"repair-replay/protocol.json")
+    repair_plan = batch.read(batch.ART / "repair-replay/protocol.json")
+    critic_plan = batch.read(batch.ART / "evidence-critic/protocol.json")
     panel = common.ReportPanel(
         [(batch.OUT, batch.V, groups), (watch_recovery.OUT, watch_recovery.V, {})],
-        [batch.V, watch_recovery.V, rare_plan["version"],repair_plan["version"]],
+        [
+            batch.V,
+            watch_recovery.V,
+            rare_plan["version"],
+            repair_plan["version"],
+            critic_plan["version"],
+        ],
         opening,
         others,
         out["not_started"],

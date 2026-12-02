@@ -5,6 +5,7 @@ import json
 from jsonschema import Draft202012Validator, ValidationError
 from . import software_organization_patch_v262 as graph
 from . import software_coding_workflow as incumbent
+from .software_public_test_history import named_outcome_comparison
 
 snapshot = graph.snapshot
 TEXT = {"type": "string", "minLength": 1}
@@ -64,6 +65,9 @@ def public_state(w, rt, evidence, arm):
     state["project_graph"]["organization_requests"] = [
         deepcopy(r) for r in w.audit_state()["requests"].values() if r["status"] == "pending"
     ]
+    comparison = named_outcome_comparison(w.state["software_events"], evidence.get("trigger") or {})
+    if comparison:
+        state["project_graph"]["test_outcome_comparison"] = comparison
     if previous:
         state["project_graph"]["previous_adjustment"] = {
             k: deepcopy(previous[k]) for k in ("status", "expected", "fulfillment") if k in previous
@@ -91,6 +95,7 @@ def packet(state):
             "trigger",
             "candidate_validation",
             "recent_public_test_receipts",
+            "test_outcome_comparison",
             "previous_adjustment",
             "organization_requests",
             "work_review",
