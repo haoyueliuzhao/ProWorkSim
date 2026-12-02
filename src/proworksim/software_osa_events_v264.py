@@ -4,6 +4,7 @@ from copy import deepcopy
 from .software_organization_patch_v247 import sha
 from . import software_evidence_v262 as contract
 from . import software_coding_workflow as previous
+from .software_public_test_history import root_pytest_nodes
 
 TESTS = {"run_tests", "run_patch_review_tests"}
 EDITS = {"write_file", "replace_file", "create_file", "rename_file", "delete_file"}
@@ -42,6 +43,29 @@ class Events:
             return None
         self.seen.add(event_id)
         return dict(type=kind, id=event_id, **facts)
+
+    def restore_public_comparisons(self, events):
+        """Resume only attested comparison history. Historical observations do not trigger new decisions."""
+        for e in events:
+            if e.get("kind") != "test" or not e.get("executed"):
+                continue
+            ex = (e.get("public_execution") or {}).get("execution") or {}
+            ref = e.get("source_reference")
+            if not ref or not ex.get("command_executed") or ex.get("hidden_evaluator"):
+                continue
+            scope = e["actor_id"], ref["object_id"]
+            previous_run = dict(
+                source=deepcopy(ref),
+                command=e.get("operation_id"),
+                public_test_sequence=e["sequence"],
+            )
+            for node, status in root_pytest_nodes(e).items():
+                self.test_history[(*scope, node)] = dict(previous_run, status=status)
+            selected = e.get("public_test_selection") or {}
+            if selected.get("targets") and (ex.get("counts") or {}).get("tests_run", 0) > 0:
+                self.test_history[(*scope, "selection", sha(selected))] = dict(
+                    previous_run, status="passed" if e["passed"] else "failed"
+                )
 
     def observe(self, step, outcome, work=None):
         who = outcome.get("worker_id")
@@ -125,7 +149,8 @@ class Events:
                 )
         if tool in TESTS and v.get("executed") and ref:
             fired = []
-            for target, status in named_tests(v).items():
+            nodes = {**named_tests(v), **(work or {}).get("executed_public_nodes", {})}
+            for target, status in nodes.items():
                 scope = (who, ref.get("object_id"), target)
                 prior = self.test_history.get(scope)
                 if prior and prior["source"] != ref and status == "failed":
@@ -176,7 +201,9 @@ class Events:
                 )
             if fired:
                 self.last_progress = step
-                return fired[0]
+                # One model opportunity per public execution, including a new regression when
+                # the same run also reconfirms an existing failure.
+                return next((t for t in fired if t["type"] == "regression"), fired[0])
         if tool == "fix_patch" and v.get("patch_id") and work and work.get("needs_validation"):
             return event(
                 "verification",
@@ -251,6 +278,7 @@ class Observer(previous.Observer):
         return {"coverage": self.envelope(t["type"]), "trigger": t, "event_id": t["id"]}
 
     def resume(self, facts):
+        self.gate.restore_public_comparisons(self.w.state["software_events"])
         for m in self.rt.members:
             self.rt.policies[m].conversation.send_message(
                 "Resume the public task in your own workspace. Inspect dynamic_status for your work and the final verification target."
@@ -281,6 +309,19 @@ class Observer(previous.Observer):
             "task": w.dynamic()["active_work"].get(source),
             "needs_validation": not bool(view["exact_final_test"]),
         }
+        if (outcome.get("decision") or {}).get("action") in TESTS:
+            result = (outcome.get("response") or {}).get("result") or {}
+            seq = (result.get("versioned_test") or {}).get("test_sequence")
+            if seq is not None:
+                event = next(
+                    (
+                        e
+                        for e in reversed(w.state["software_events"])
+                        if e["sequence"] == seq and e["actor_id"] == source
+                    ),
+                    {},
+                )
+                work["executed_public_nodes"] = root_pytest_nodes(event)
         if job and not job[1].get("fulfillment", {}).get("formed"):
             work["unmet_order"] = {
                 "key": job[0],
