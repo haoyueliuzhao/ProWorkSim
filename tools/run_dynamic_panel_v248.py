@@ -242,6 +242,10 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
         if common or (fresh_task and not resume)
         else read_json(cp / "manifest.json")["prefix_tokens"]
     )
+    inherited_strategy = 0
+    if resume and getattr(paired,"account_prefix_strategy",False):
+        inherited_strategy=read_json(cp.parent/"eligibility.json").get("prefix_osa_tokens",0)
+        prefix+=inherited_strategy
     test_calls = (
         0 if common or (fresh_task and not resume) else read_checkpoint(cp)[0]["public_test_calls"]
     )
@@ -328,7 +332,7 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
         if paired is not None:
             paired.attach(w, rt, task, out, signals, cfg["public_task"])
         seen = set()
-        osa_tokens = 0
+        osa_tokens = inherited_strategy
         decision_records = []
 
         def propose(facts):
@@ -336,6 +340,41 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
             state = patch.public_state(w, rt, facts, arm)
             key = state["decision_key"]
             if key in seen:
+                return
+            if hasattr(patch, "assess"):
+                dest = out / "decisions" / f"{rt.opportunities:04d}"
+                save(dest / "state.json", state)
+                physical = []
+                class DecisionBudget(Exception):
+                    pass
+                def ask(wire, phase):
+                    nonlocal osa_tokens
+                    estimate = counter.measure(wire)["prompt_tokens"] + wire["max_tokens"]
+                    if estimate > rt.team_budget.snapshot()["available_tokens"]:
+                        raise DecisionBudget(phase)
+                    body = controller.post("/chat/completions", dict(team_slot_id=name,
+                        request_id=name+":osa:"+key+":"+phase,member_id=POOL[0],usage_id="agent",wire=wire))
+                    tokens=body["usage"]["total_tokens"]
+                    osa_tokens += tokens
+                    rt.team_budget.native_allocation = LIMIT - osa_tokens
+                    physical.append(dict(phase=phase,wire_sha256=old.digest(json.dumps(wire,sort_keys=True).encode()),usage=body["usage"]))
+                    save(dest/"phase-usage.json",physical)
+                    return body
+                p = {}
+                try:
+                    p, trace = patch.assess(state,ask)
+                    save(dest/"proposal.json",p)
+                    save(dest/"assessment.json",trace)
+                    rec=patch.apply(w,rt,state,p)
+                    ex.current["graph"]=w.control()["version"]
+                except DecisionBudget as exc:
+                    rec=dict(status="unassessed_budget",phase=str(exc))
+                except (ValueError,KeyError,TypeError,ValidationError) as exc:
+                    rec=dict(status="rejected",error=str(exc)[:700])
+                seen.add(key)
+                decision_records.append({**rec,"tokens":sum(v["usage"]["total_tokens"] for v in physical),"opportunity":rt.opportunities})
+                save(dest/"decision.json",decision_records[-1])
+                if paired is not None:paired.feedback(facts,rec,p)
                 return
             request = patch.wire(state)
             estimate = counter.measure(request)["prompt_tokens"] + request["max_tokens"]
@@ -390,6 +429,7 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
             proof = restore_runtime(prepared, rt, cp)
             actor.bind_deadline(rt.deadline)
             w.freeze_worker_graph()
+            rt.team_budget.native_allocation=LIMIT-osa_tokens
             facts = read_json(cp.parent / "eligibility.json")
             save(
                 out / "fork.json",
@@ -410,6 +450,11 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
             facts = signals.observe(w, rt.opportunities, o)
             if paired is not None:
                 facts = paired.observe(o, facts)
+                if hasattr(paired, "after_event"):
+                    action=paired.after_event(prepared,rt,o,osa_tokens)
+                    if action:
+                        metaresult.update(status=action,logical_tokens=owner.adapter.ledger.actual+osa_tokens,osa_tokens=osa_tokens)
+                        raise Window
                 if common and paired.qualified:
                     save_checkpoint(prepared, rt, cp, control_state=paired.checkpoint_state(facts))
                     save(cp.parent / "eligibility.json", facts)

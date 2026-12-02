@@ -1,0 +1,416 @@
+"""Detect evidence changes that warrant a strategy opportunity. Ordinary work never forces CHANGE."""
+
+from copy import deepcopy
+from .software_organization_patch_v247 import sha
+from . import software_evidence_v262 as contract
+from . import software_coding_workflow as previous
+
+TESTS = {"run_tests", "run_patch_review_tests"}
+EDITS = {"write_file", "replace_file", "create_file", "rename_file", "delete_file"}
+
+
+def named_tests(result):
+    from .software_failure_graph_v246 import failure_targets
+
+    failed, passed = failure_targets(result)
+    targets = {node: "passed" for node in passed}
+    targets.update({node: "failed" for _, node in failed})
+    targets.pop("model-selected-public-entrypoint", None)
+    for group in result.get("directory", []):
+        for row in group.get("entries", []):
+            target = row.get("test_id")
+            if (
+                target
+                and target not in {"model-selected-public-entrypoint", "public-repository-tests"}
+                and row.get("status") in {"passed", "failed"}
+            ):
+                targets[target] = row["status"]
+    return targets
+
+
+class Events:
+    def __init__(self):
+        self.seen = set()
+        self.test_history = {}
+        self.last_progress = 0
+        self.stall_window = 0
+        self.last_event = None
+
+    def unique(self, kind, identity, **facts):
+        event_id = sha([kind, identity])
+        if event_id in self.seen:
+            return None
+        self.seen.add(event_id)
+        return dict(type=kind, id=event_id, **facts)
+
+    def observe(self, step, outcome, work=None):
+        who = outcome.get("worker_id")
+        d = outcome.get("decision") or {}
+        r = outcome.get("response") or {}
+        args = d.get("arguments") or {}
+        tool = d.get("action")
+        v = r.get("result") or {}
+        command = r.get("command_id")
+        if not command:
+            return None
+        ref = v.get("source_reference") or {}
+
+        def event(kind, ident, **data):
+            return self.unique(kind, ident, step=step, member=who, command=command, **data)
+
+        if not r.get("ok"):
+            rej = (r.get("error") or {}).get("rejection") or {}
+            code = rej.get("code")
+            ready = rej.get("context", {}).get("readiness", {})
+            gaps = [x for x in ready.get("gaps", []) if "upstream" in x.get("kind", "")]
+            if gaps or code in {
+                "dynamic_dependency_not_ready",
+                "structural_merge_conflict",
+                "unresolved_integration_conflict",
+            }:
+                typ = (
+                    "dependency"
+                    if gaps or code == "dynamic_dependency_not_ready"
+                    else "integration"
+                )
+                return event(
+                    typ,
+                    [who, args.get("task_id"), code, gaps, (work or {}).get("source")],
+                    task=args.get("task_id"),
+                    reason=code,
+                    gaps=gaps,
+                    source=(work or {}).get("source"),
+                )
+            if tool == "submit_integration" and code in {
+                "work_test_missing",
+                "work_test_stale",
+                "work_test_failed",
+                "final_test_required",
+            }:
+                return event(
+                    "verification",
+                    [who, (work or {}).get("source"), code],
+                    reason=code,
+                    source=(work or {}).get("source"),
+                )
+            return None
+        if tool in ("work_readiness", "dynamic_status") and v.get("ready") is False:
+            gaps = [g for g in v.get("gaps", []) if g.get("kind", "").startswith("upstream_")]
+            if gaps and (v.get("owner") or who) == who:
+                return event(
+                    "dependency",
+                    [who, args.get("task_id"), gaps, (work or {}).get("source")],
+                    task=args.get("task_id"),
+                    gaps=gaps,
+                    reason="Owner inspected actual blocked work readiness",
+                    source=(work or {}).get("source"),
+                )
+        if tool == "integrate_patch" and v.get("conflict_count", 0) > 0:
+            return event(
+                "integration",
+                [who, v.get("patch_id"), ref],
+                patch=v.get("patch_id"),
+                source=ref,
+                conflicts=v.get("conflicts", []),
+            )
+        if v.get("strategy_request") or v.get("channel_request"):
+            req = v.get("strategy_request") or v["channel_request"]
+            if req.get("status") == "pending":
+                return event(
+                    "workload",
+                    [req["id"], req.get("version")],
+                    request=req["id"],
+                    task=req.get("task"),
+                    reason="addressed worker request",
+                )
+        if tool in TESTS and v.get("executed") and ref:
+            fired = []
+            for target, status in named_tests(v).items():
+                scope = (who, ref.get("object_id"), target)
+                prior = self.test_history.get(scope)
+                if prior and prior["source"] != ref and status == "failed":
+                    kind = "failure" if prior["status"] == "failed" else "regression"
+                    change = event(
+                        kind,
+                        [scope, prior["source"], ref],
+                        target=target,
+                        previous=prior,
+                        source=ref,
+                        task=(work or {}).get("task"),
+                    )
+                    if change:
+                        fired.append(change)
+                self.test_history[scope] = dict(
+                    status=status, source=deepcopy(ref), command=command, step=step
+                )
+            sel = (v.get("selection_normalization") or {}).get("executed") or args.get("selection")
+            if (
+                sel
+                and sel.get("targets")
+                and v.get("command_executed", True)
+                and ((v.get("counts") or {}).get("tests_run") or 0) > 0
+            ):
+                scope = (who, ref.get("object_id"), "selection", sha(sel))
+                prev = self.test_history.get(scope)
+                if (
+                    prev
+                    and prev["status"] == "passed"
+                    and prev["source"] != ref
+                    and v.get("passed") is False
+                ):
+                    item = event(
+                        "regression",
+                        [scope, prev["source"], ref],
+                        target=sel,
+                        previous=prev,
+                        source=ref,
+                        reason="Same selected public test command changed from pass to fail; node-level history is not inferred",
+                    )
+                    if item:
+                        fired.append(item)
+                self.test_history[scope] = dict(
+                    status="passed" if v.get("passed") else "failed",
+                    source=deepcopy(ref),
+                    command=command,
+                    step=step,
+                )
+            if fired:
+                self.last_progress = step
+                return fired[0]
+        if tool == "fix_patch" and v.get("patch_id") and work and work.get("needs_validation"):
+            return event(
+                "verification",
+                [v["patch_id"], ref],
+                patch=v["patch_id"],
+                source=ref,
+                reason="published candidate is missing applicable verification",
+            )
+        if tool == "submit_integration" and v.get("submitted") is False and work:
+            return event(
+                "delivery",
+                [work.get("source"), v.get("package_chain", {}).get("packages")],
+                source=work.get("source"),
+                reason="explicit closeout returned unresolved package obligations",
+            )
+        if (
+            tool in EDITS
+            or tool in TESTS
+            and v.get("executed")
+            or v.get("handoff_sequence")
+            or v.get("evidence_id")
+            or tool == "integrate_patch"
+        ):
+            self.last_progress = step
+            self.stall_window = 0
+        # A recorded deadline on a concrete, still-unfulfilled OSA product can expire after real opportunities.
+        active = (work or {}).get("unmet_order")
+        if (
+            active
+            and step - max(self.last_progress, active["step"]) >= 6
+            and self.stall_window != active["key"]
+        ):
+            self.stall_window = active["key"]
+            return event(
+                "stalled",
+                [active["key"], active.get("source")],
+                order=active["key"],
+                reason="named product did not arrive in its six-opportunity window",
+            )
+        return None
+
+
+def trigger_from_snapshot(state, cls, evidence):
+    """Called only with observations attested at the exact branch cut."""
+    return {"type": cls, "id": sha([cls, evidence]), **evidence}
+
+
+class Observer(previous.Observer):
+    account_prefix_strategy = True
+
+    def __init__(self, checkpoint, condition, mode):
+        super().__init__(checkpoint, condition, 6)
+        self.mode = mode
+        self.gate = Events()
+        self.assessed = set()
+        self.first = None
+
+    def attach(self, w, rt, task, out, signals, public_task):
+        super().attach(w, rt, task, out, signals, public_task)
+        contract.configure_risks(w, task)
+        self.out = out
+
+    def fold(self, t):
+        if (
+            not t
+            or self.mode == "K"
+            or self.mode == "O1"
+            and self.first is not None
+            or t["id"] in self.assessed
+        ):
+            return {}
+        return {"coverage": self.envelope(t["type"]), "trigger": t, "event_id": t["id"]}
+
+    def resume(self, facts):
+        for m in self.rt.members:
+            self.rt.policies[m].conversation.send_message(
+                "Resume the public task in your own workspace. Inspect dynamic_status for your work and the final verification target."
+            )
+        self.gate.last_progress = self.rt.opportunities
+        initial = facts.get("trigger")
+        if initial:
+            self.gate.seen.add(initial["id"])
+        return self.fold(initial if initial and initial["type"] != "normal" else None)
+
+    def observe(self, outcome, facts):
+        self.track_product(outcome)
+        update_products(self.w, outcome)
+        self.last_qualified = None
+        w = self.w
+        if w.protocol()["terminal"]:
+            return {}
+        self.progress.observe(self.rt.opportunities, outcome)
+        d = w.audit_state()["patch_journal"]
+        job = next(
+            ((k, v) for k, v in reversed(d.items()) if v["status"] == "CHANGE" and "decision" in v),
+            None,
+        )
+        view = w.final_validation("member_001")
+        source = outcome.get("worker_id")
+        work = {
+            "source": view["source_reference"],
+            "task": w.dynamic()["active_work"].get(source),
+            "needs_validation": not bool(view["exact_final_test"]),
+        }
+        if job and not job[1].get("fulfillment", {}).get("formed"):
+            work["unmet_order"] = {
+                "key": job[0],
+                "step": job[1]["opportunity"],
+                "source": view["source_reference"],
+            }
+        event = self.gate.observe(self.rt.opportunities, outcome, work)
+        self.last_qualified = event
+        if event:
+            self.record("V264_QUALIFIED_EVENT", event=event, policy=self.mode)
+        return self.fold(event)
+
+    def feedback(self, facts, receipt, proposal):
+        trig = facts.get("trigger")
+        if trig and receipt["status"] in {"KEEP", "CHANGE", "ABSTAIN"}:
+            self.assessed.add(trig["id"])
+            self.first = self.first or trig["id"]
+            self.record(
+                "V264_ASSESSED",
+                event=trig["id"],
+                decision=receipt["status"],
+                opportunity=self.rt.opportunities,
+            )
+
+
+def update_products(world, outcome):
+    """Join real public artifacts to the active order. A common test pass does not certify behavior."""
+    r = outcome.get("response") or {}
+    if not r.get("ok"):
+        return
+    v = r.get("result") or {}
+    d = outcome.get("decision") or {}
+    tool = d.get("action")
+    a = d.get("arguments") or {}
+    if tool not in {
+        "fix_patch",
+        "handoff_patch",
+        "integrate_patch",
+        "run_tests",
+        "run_patch_review_tests",
+        "org_review_patch",
+    }:
+        return
+    with world.store.lock():
+        world.state = world.store.load()
+        j = world.audit_state()["patch_journal"]
+        actor = outcome["worker_id"]
+        changed = False
+        for key, entry in reversed(j.items()):
+            if entry.get("status") != "CHANGE" or not entry.get("decision"):
+                continue
+            plan = entry["decision"].get("product") or {}
+            kind = plan.get("kind")
+            producer = entry["expected"]["producer"]
+            consumer = entry["expected"]["consumer"]
+            scopes = {o["task"] for o in entry["patch"]["operations"] if "task" in o}
+            record = entry.get("fulfillment", {})
+            pid = v.get("patch_id") or a.get("patch_id")
+            if pid and pid in world._software()["patches"]:
+                p = world._patch(pid)
+                if not scopes.intersection(p["task_snapshots"]):
+                    continue
+            else:
+                p = None
+            if (
+                tool == "fix_patch"
+                and p
+                and actor == producer
+                and kind == "code"
+                and not record.get("formed")
+            ):
+                record.update(
+                    formed=True,
+                    patch_id=pid,
+                    source_reference=p["source_reference"],
+                    command=r["command_id"],
+                    validated=False,
+                )
+            elif (
+                tool == "integrate_patch"
+                and p
+                and actor == producer
+                and kind == "integration"
+                and v.get("conflict_count") == 0
+                and any(
+                    o.get("patch") == pid or o.get("role") == "integrate:" + pid
+                    for o in entry["patch"]["operations"]
+                )
+            ):
+                record.update(
+                    formed=True,
+                    patch_id=pid,
+                    source_reference=v.get("source_reference"),
+                    command=r["command_id"],
+                    validated=False,
+                )
+            elif (
+                record.get("patch_id")
+                and pid == record["patch_id"]
+                and tool == "handoff_patch"
+                and actor == producer
+                and v.get("recipient") == consumer
+                and v.get("handoff_sequence")
+            ):
+                record["delivered"] = v["handoff_sequence"]
+            elif (
+                record.get("patch_id")
+                and pid == record["patch_id"]
+                and tool == "integrate_patch"
+                and actor == consumer
+                and v.get("conflict_count") == 0
+            ):
+                record["adopted"] = True
+                record["adoption_command"] = r["command_id"]
+            elif (
+                tool in TESTS
+                and kind == "integration"
+                and record.get("formed")
+                and v.get("versioned_test")
+                and v["versioned_test"]["source_reference"] == record.get("source_reference")
+                and v["versioned_test"]["execution_status"] == "PASSED"
+            ):
+                record.update(
+                    mechanical_integration_verified=True,
+                    verification_sequence=v["versioned_test"]["test_sequence"],
+                )
+            else:
+                continue
+            entry["fulfillment"] = record
+            changed = True
+            break
+        if changed:
+            world.store.save(world.state)

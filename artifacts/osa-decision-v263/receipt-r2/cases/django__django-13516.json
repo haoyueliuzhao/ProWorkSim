@@ -1,0 +1,130 @@
+{
+  "task": "django__django-13516",
+  "source": "exact_checkpoint",
+  "stratum": "parallel",
+  "independent_review": {
+    "verdict": "eligible",
+    "evidence": [
+      "coverage",
+      "trigger",
+      "work_review",
+      "decision_context",
+      "structural_facts",
+      "candidate_validation",
+      "recent_public_test_receipts",
+      "organization_requests"
+    ],
+    "alternatives": [
+      "07cbd67e04595fbb",
+      "2ccdbff93ff50940",
+      "a41fa687d0e9c005",
+      "e4260970b288184d",
+      "1dcc1c54e2b645c0",
+      "b291a2de15494892",
+      "a75ea79c52fbb0eb",
+      "1733ab78d2139cf8",
+      "fa4b1727052f1bfe",
+      "323d0f081b1fc759",
+      "2b2b9fe786e3453b"
+    ],
+    "reason": "Eligible for differentiated work by the other live member (member_002). Concrete evidence: (1) Trigger shows two distinct public open work packages (flush_wrapper scope_1 \"self.stdout/stderr\", migrate_output scope_2 \"during migrate command\"), both unstarted/unobserved (latest_public_patch empty, observed_on_target false), so real divided work exists. (2) Candidate validation is CANDIDATE_CREATED with semantic_status UNVERIFIED, null exact_final_test, empty exact_peer_test_sequences, and zero bound behavior_checks on either requirement — coverage is unconfirmed, not failed. (3) A genuine recent public receipt (test_sequence 20, tree b41147b2…, matching the target version v2) reports execution_status FAILED with UNVERIFIED semantics — this is a real observed signal of an actual problem, not a generic missing-test artifact, and it is not official correctness. (4) Structural facts give member_002 as the live reviewer on flush_wrapper and give both packages dependency lists that are empty — the dependency edge in alternative fb13379a789e2acf would be newly invented, so no blockage is inferred from edges alone. (5) Resources: 4.3M tokens, 493 attempts/decisions remaining, two live members — enough shared capacity for diagnosis, implementation, validation and delivery. Permissions/differences: member_002 may take diagnose/verify/regression-audit/requirement-challenge roles on either package and could be given ownership of migrate_output (reviewer null there, so no self-review conflict); taking flush_wrapper ownership would conflict with its existing reviewer role, so ownership moves should prefer migrate_output. Alternative IDs listed cover diagnosis, challenger, entrypoint review, independent test design and audit roles on either package plus a version-bound verification. Normal KEEP is not justified because open, unstarted distinct work with a real observed failing public receipt remains, and member_001 already owns both packages with no recorded author progress on either scope."
+  },
+  "status": "decision_checked",
+  "choice": {
+    "assessment": {
+      "confidence": "medium",
+      "event": "Two open packages (flush_wrapper scope_1, migrate_output scope_2) are both owned by member_001 on obj-c567f5b9c7d905481548e89b v2. The public evidence is thin: exactly one public test receipt (sequence 20) with execution_status FAILED and semantic_status UNVERIFIED, stale_own_test_count 0, no latest_public_patch and empty latest_observed on either package (observed_on_target=false). The issue text describes flush() on self.stdout/stderr not working during migrate, with output appearing only at the end. Crucially, obligations already assign reviewer member_002 to flush_wrapper and collaboration pairs member_001/member_002 on that task, so a bounded review path already exists in the current structure; no independent missing product is evidenced.",
+      "evidence": [
+        "trigger",
+        "work_review",
+        "candidate_validation",
+        "recent_public_test_receipts",
+        "decision_context"
+      ]
+    },
+    "current_path": {
+      "actor": "member_001",
+      "next_action": "Attempt to make self.stdout/stderr wrappers flush correctly, but with no differential diagnosis and only a failed receipt (seq 20), the same calls repeat; requires an independent diagnosis of which wrapper class (OutputWrapper) drops flush and how the exact test target exercises it.",
+      "obligation": "flush_wrapper (scope_1) is open, reviewer member_002, with 0 bound receipts and unconfirmed semantic coverage; migrate_output (scope_2) is open with no reviewer and no observed evidence.",
+      "blocker": "No public evidence explaining why receipt 20 FAILED, and no version-bound independent diagnosis of the OutputWrapper flush path; both packages show observed_on_target=false."
+    },
+    "choice": "KEEP",
+    "comparison": "The draft's own product/comparison/choice/cost findings are accepted as correct, so the chosen 07cbd67e is withdrawn. 07cbd67e would grant member_002 a diagnose role on flush_wrapper while member_002 is ALREADY the designated reviewer of that same package (obligations.flush_wrapper.reviewer and collaboration pairs), conflating review with diagnosis and serializing a handoff whose unmet dependency cannot be shown in the public graph. That fails the very test the draft used to reject the alternatives. Against the alternatives: OWNER moves (a08e9d, f59f2a6e, fb13379a) transfer implementation before any diagnosis and discard member_001's author context; VERIFY/regression-auditor patches (2b2b9fe7, fa4b1727, 323d0f08) presuppose a candidate patch to verify, but latest_public_patch is empty for both packages; test-designer/entrypoint/challenger products (1dcc1c54, e4260970, a41fa687, b291a2de, a75ea79c, 1733ab78) all rest on the same unverified root-cause hypothesis the findings correctly flag as imported prior knowledge (OutputWrapper is not named in the supplied fields); third-member JOUIN variants (cfd6fcf0, d88ccf3d, f59f2a6e) add a member without evidencing distinct useful work when member_001 already holds both packages. KEEP is the only option that does not manufacture permission, a source, or a role change on evidence the state does not contain; it preserves owners and author history and lets the existing reviewer relationship on flush_wrapper serve as the bounded check the work_review question asks for.",
+    "reevaluate": {
+      "trigger": "Any public receipt on obj-c567f5b9c7d905481548e89b v2 showing a passing scoped test, a submitted patch, or member_001 hand-off of scope_1/scope_2.",
+      "evidence": "A new recent_public_test_receipts entry with execution_status SUCCEEDED bound to a requirement of scope_1 or scope_2, or a latest_public_patch on either package with observed_on_target=true."
+    }
+  },
+  "phases": [
+    "draft",
+    "critic",
+    "targeted_repair"
+  ],
+  "proposal": {
+    "decision": {
+      "action": "KEEP",
+      "candidate_id": "none",
+      "reason": "The draft's own product/comparison/choice/cost findings are accepted as correct, so the chosen 07cbd67e is withdrawn. 07cbd67e would grant member_002 a diagnose role on flush_wrapper while member_002 is ALREADY the designated reviewer of that same package (obligations.flush_wrapper.reviewer and collaboration pairs), conflating review with diagnosis and serializing a handoff whose unmet dependency cannot be shown in the public graph. That fails the very test the draft used to reject the alternatives. Against the alternatives: OWNER moves (a08e9d, f59f2a6e, fb13379a) transfer implementation before any diagnosis and discard member_001's author context; VERIFY/regression-auditor patches (2b2b9fe7, fa4b1727, 323d0f08) presuppose a candidate patch to verify, but latest_public_patch is empty for both packages; test-designer/entrypoint/challenger products (1dcc1c54, e4260970, a41fa687, b291a2de, a75ea79c, 1733ab78) all rest on the same unverified root-cause hypothesis the findings correctly flag as imported prior knowledge (OutputWrapper is not named in the supplied fields); third-member JOUIN variants (cfd6fcf0, d88ccf3d, f59f2a6e) add a member without evidencing distinct useful work when member_001 already holds both packages. KEEP is the only option that does not manufacture permission, a source, or a role change on evidence the state does not contain; it preserves owners and author history and lets the existing reviewer relationship on flush_wrapper serve as the bounded check the work_review question asks for."
+    },
+    "assessment": {
+      "anomaly_type": "UNKNOWN",
+      "evidence_refs": [
+        "trigger",
+        "work_review",
+        "candidate_validation",
+        "recent_public_test_receipts",
+        "decision_context"
+      ],
+      "current_organization_blocker": "No public evidence explaining why receipt 20 FAILED, and no version-bound independent diagnosis of the OutputWrapper flush path; both packages show observed_on_target=false."
+    },
+    "reevaluation": {
+      "trigger": "Any public receipt on obj-c567f5b9c7d905481548e89b v2 showing a passing scoped test, a submitted patch, or member_001 hand-off of scope_1/scope_2.",
+      "required_evidence": [
+        "A new recent_public_test_receipts entry with execution_status SUCCEEDED bound to a requirement of scope_1 or scope_2, or a latest_public_patch on either package with observed_on_target=true."
+      ]
+    },
+    "membership_decision": {
+      "action": "KEEP_SIZE",
+      "current_active_members": 2,
+      "proposed_active_members": 2,
+      "members_to_activate": [],
+      "members_to_retire": []
+    },
+    "organization_patch": {
+      "base_graph_version": 0,
+      "base_hash": "e84a71edaee8e9d681dc21f4dcf4c597743dda8dc0914dfdbab9989efd1ce7f9",
+      "target_graph_version": 0,
+      "operations": []
+    },
+    "expected_contribution": {
+      "producer": "none",
+      "consumer": "none",
+      "artifact": "none",
+      "intended_use": "none",
+      "verification": "none",
+      "failure_condition": "none"
+    },
+    "execution_plan": {
+      "immediate_action": {
+        "actor": "none",
+        "action": "none",
+        "expected_artifact": "none"
+      },
+      "subsequent_actions": [],
+      "preconditions": []
+    },
+    "resource_plan": {
+      "team_token_limit": 5000000,
+      "reserved_worker_actions": [],
+      "coordination_cost": {
+        "estimated_input_tokens": 0,
+        "estimated_output_tokens": 0,
+        "reason": "No new coordination requested."
+      }
+    }
+  },
+  "source_of_decision": "model",
+  "activation": "not_executed_in_archived_decision",
+  "worker_product": null,
+  "tokens": 26075
+}

@@ -11,10 +11,10 @@ from proworksim.software_benchmark_baseline_v054 import validate_mapping
 ROOT=Path(__file__).resolve().parents[1]
 def save(p,v):p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(json_bytes(v))
 
-def main(a):
+def main(a, *, task_row=None):
  out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
  rows=json.loads((ROOT/'artifacts/software-benchmark-v222/protocol-r1/candidate-tasks.json').read_text())['rows']
- row=next(r for r in rows if r["index"]==a.index);cfg=json.loads(checked(row['configuration']).read_bytes());s=cfg['scorer_request_base']
+ row=task_row if task_row is not None else next(r for r in rows if r["index"]==a.index);cfg=json.loads(checked(row['configuration']).read_bytes());s=cfg['scorer_request_base']
  receipt={'version':'v203.3.3-official-score-r1','instance_id':row['instance_id'],'kind':a.kind,'status':'technical_unknown','resolved':None,'model_calls':0,'feedback_to_solver':False}
  client=None;owned=[];token=uuid.uuid4().hex;labels={'proworksim.v222.score':token}
  try:
