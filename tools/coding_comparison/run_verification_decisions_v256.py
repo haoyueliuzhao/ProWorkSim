@@ -24,6 +24,7 @@ POLICIES = {
     "v256-4": "software_osa_verification_v255_4",
     "v256-5": "software_osa_reference_v255_5",
     "v256-5-1": "software_osa_source_binding_v255_5_1",
+    "v256-6": "software_osa_primary_v256_6",
 }
 selectors = [a.removeprefix("--") for a in sys.argv[2:]]
 if len(selectors) > 1 or (selectors and selectors[0] not in POLICIES):
@@ -68,7 +69,19 @@ def freeze():
             plan["amendment"] = (
                 "First-tool permission and scalar-oracle preflight. Same state panel, fresh paired replicates, original gates."
             )
-        if release in {"v256-4", "v256-5", "v256-5-1"}:
+        if release == "v256-6":
+            plan["amendment"] = (
+                "Primary behavioral check, finite source selector, isolated optional controls and version-bound executed public evidence."
+            )
+            plan["secondary_analysis"] = (
+                "Old formal compile gate counts only complete plans with no deferred checks. "
+                "Report primary dispatchability, deferred rows, typed sources, costs and every failure separately. "
+                "Review the primary check of all 36 B replies against the public issue for direction, same input "
+                "and independent comparator, including non-compiling replies when legible. SDK fixture execution "
+                "and decision-only model outputs are distinct endpoints."
+            )
+            controls = read(ART / "regression.json")["sdk"]
+        elif release in {"v256-4", "v256-5", "v256-5-1"}:
             plan["amendment"] = (
                 "Pair each input with a public quotation or pending independent reference; the controller binds "
                 "the verification deliverable for all choices. Same states, original gates, fresh paired decisions."
@@ -300,8 +313,22 @@ def run_case(args):
                 raise ValueError("Wrong tool")
             proposal = json.loads(call["function"]["arguments"])
             z["answer"] = proposal
-            compiled = compile_intent(state, (old if arm == "A" else new).intent(state, proposal))
-            z.update(valid=True, action=compiled["decision"]["action"])
+            if release == "v256-6" and arm == "B":
+                normalized, contract = new.prepare(state, proposal)
+                compiled = compile_intent(state, new.preflight.intent(state, normalized))
+                z.update(
+                    valid=not contract["deferred"],
+                    dispatchable=True,
+                    action=compiled["decision"]["action"],
+                    contract=contract,
+                )
+                if contract["deferred"]:
+                    z["error"] = "Auxiliary checks deferred; strict plan incomplete"
+            else:
+                compiled = compile_intent(
+                    state, (old if arm == "A" else new).intent(state, proposal)
+                )
+                z.update(valid=True, action=compiled["decision"]["action"])
         except Exception as error:
             z["error"] = str(error).splitlines()[0][:500]
         save(dest / "result.json", z)
