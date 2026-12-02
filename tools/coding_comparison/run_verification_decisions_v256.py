@@ -3,6 +3,7 @@
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
+from importlib import import_module
 import json
 from pathlib import Path
 import sys
@@ -10,30 +11,26 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import run_osa_coverage_pair as queue
-from proworksim import software_osa_verification_v255 as new
 from proworksim import software_osa_plan_v254_2 as old
 from proworksim.software_organization_intent_v248_6 import compile_intent
 from proworksim.software_benchmark_deepseek_api_v055 import load_api_key
 from proworksim.software_benchmark_deepseek_api_v203_2_3 import DirectHTTPS
 
-PREFLIGHT = "--v256-3" in sys.argv
-BOUND = "--v256-2" in sys.argv or PREFLIGHT
-REVISION = "--v256-1" in sys.argv or BOUND
-if REVISION:
-    from proworksim import software_osa_verification_v255_1 as new
-if BOUND:
-    from proworksim import software_osa_bound_choice_v255_2 as new
-if PREFLIGHT:
-    from proworksim import software_osa_preflight_v255_3 as new
-V = (
-    "osa-verification-v256-3"
-    if PREFLIGHT
-    else "osa-verification-v256-2"
-    if BOUND
-    else "osa-verification-v256-1"
-    if REVISION
-    else "osa-verification-v256"
-)
+POLICIES = {
+    "v256": "software_osa_verification_v255",
+    "v256-1": "software_osa_verification_v255_1",
+    "v256-2": "software_osa_bound_choice_v255_2",
+    "v256-3": "software_osa_preflight_v255_3",
+    "v256-4": "software_osa_verification_v255_4",
+    "v256-5": "software_osa_reference_v255_5",
+    "v256-5-1": "software_osa_source_binding_v255_5_1",
+}
+selectors = [a.removeprefix("--") for a in sys.argv[2:]]
+if len(selectors) > 1 or (selectors and selectors[0] not in POLICIES):
+    raise SystemExit("Choose exactly one registered v256 protocol")
+release = selectors[0] if selectors else "v256"
+new = import_module("proworksim." + POLICIES[release])
+V = "osa-verification-" + release
 ART = queue.ROOT / "artifacts" / V
 OUT = queue.RUN / "generation" / V
 read = lambda f: json.loads(f.read_bytes())
@@ -51,7 +48,7 @@ def digest(obj):
 def freeze():
     if (ART / "protocol.json").exists():
         raise ValueError("Already frozen")
-    if REVISION:
+    if release != "v256":
         original = "osa-verification-v256"
         parent = queue.ROOT / "artifacts" / original
         plan = read(parent / "protocol.json")
@@ -63,23 +60,41 @@ def freeze():
                 m.__name__: sha256(Path(m.__file__).read_bytes()).hexdigest() for m in (new, old)
             },
         )
-        if BOUND:
+        if release == "v256-2":
             plan["amendment"] = (
                 "Separate regression run after v256.1: pre-bound legal choices. Same 12 states, fresh A and B replicates; original gates."
             )
-        if PREFLIGHT:
+        if release == "v256-3":
             plan["amendment"] = (
                 "First-tool permission and scalar-oracle preflight. Same state panel, fresh paired replicates, original gates."
             )
-        controls = read(
-            (queue.ROOT / "artifacts/osa-preflight-v256-3/regression.json")
-            if PREFLIGHT
-            else (parent.with_name("osa-verification-v256-1") / "sdk-dispatch-bound.json")
-            if BOUND
-            else parent / "sdk-dispatch-revision.json"
-        )
-        if PREFLIGHT:
-            controls = controls["sdk"]["actual_worker_steps"]
+        if release in {"v256-4", "v256-5", "v256-5-1"}:
+            plan["amendment"] = (
+                "Pair each input with a public quotation or pending independent reference; the controller binds "
+                "the verification deliverable for all choices. Same states, original gates, fresh paired decisions."
+            )
+            controls = read(ART / "regression.json")["sdk"]
+            if release in {"v256-5", "v256-5-1"}:
+                plan["amendment"] += (
+                    " Select the public expected-behavior section by line ID or give an independent derivation."
+                )
+                plan["secondary_analysis"] = (
+                    "All 12 states, all first responses. Compare states with and without selectable "
+                    "source passages, count reference types, assess same-input independent checks and "
+                    "report mixed valid/invalid rows separately from the unchanged whole-plan gate."
+                )
+                if release == "v256-5-1":
+                    plan["amendment"] += (
+                        " The wire is identical to v256.5. Resolve exact menu labels as the same source; unbound citations remain invalid."
+                    )
+        elif release == "v256-3":
+            controls = read(queue.ROOT / "artifacts/osa-preflight-v256-3/regression.json")["sdk"][
+                "actual_worker_steps"
+            ]
+        elif release == "v256-2":
+            controls = read(parent.with_name("osa-verification-v256-1") / "sdk-dispatch-bound.json")
+        else:
+            controls = read(parent / "sdk-dispatch-revision.json")
         assert {r["choice"] for r in controls} == {"CHANGE", "KEEP", "ABSTAIN"}
         for case in plan["cases"]:
             task = case["task"]
