@@ -63,10 +63,10 @@ class SoftwareCollaborationWorld(previous.SoftwareCollaborationWorld):
    if not w or w['children'] or w['completion']:self.org_reject('No unfinished leaf offered','dynamic_transfer_scope')
    if w['reviewer']==actor:self.org_reject('Reassign independent verification before accepting implementation','dynamic_verifier_owner_conflict')
   if tool=='send_message' and arguments['task_id']!='root_goal':
-   if [arguments['task_id'],actor,arguments['recipient']] not in d['collaboration']:self.org_reject('Open an actual work-bound collaboration edge first','dynamic_collaboration_required')
+   if not self._work_link(arguments['task_id'],actor,arguments['recipient']):self.org_reject('Open an actual work-bound collaboration edge first','dynamic_collaboration_required')
   if tool=='handoff_patch':
    patch=self._patch(arguments['patch_id']);tasks=list(patch['task_snapshots'])
-   if not tasks or any([tid,actor,arguments['to_member']] not in d['collaboration'] for tid in tasks):self.org_reject('Open work-bound collaboration before handing off its patch','dynamic_collaboration_required')
+   if not tasks or any(not self._work_link(tid,actor,arguments['to_member']) for tid in tasks):self.org_reject('Open work-bound collaboration before handing off its patch','dynamic_collaboration_required')
   if tool=='fix_patch':
    if not arguments['task_ids']:self.org_reject('Bind real work package(s), or use all completed packages for final integration','dynamic_patch_scope_required')
    for tid in arguments['task_ids']:
@@ -74,9 +74,7 @@ class SoftwareCollaborationWorld(previous.SoftwareCollaborationWorld):
   if tool=='org_review_patch':
    patch=self._patch(arguments['patch_id']);tasks=list(patch['task_snapshots'])
    if not tasks:self.org_reject('Review an actual work-bound candidate','dynamic_patch_scope_required')
-   for tid in tasks:
-    w=d['work'][tid]
-    if w['reviewer']!=actor or actor in w['authors']:self.org_reject('Actual non-author assigned verifier required','dynamic_self_review')
+   self._require_patch_review_assignment(actor,patch)
   new=tool in {t['name'] for t in NEW_TOOLS}
   result=WorldCore._tool_project_action(self,actor,project_id,tool,arguments,interface_profile) if new else super()._tool_project_action(actor,project_id,tool,arguments,interface_profile)
   if tool in EDIT_TOOLS:
@@ -85,6 +83,12 @@ class SoftwareCollaborationWorld(previous.SoftwareCollaborationWorld):
    self._event_dynamic(actor,'work_performed',task_id=d['active_work'][actor],tool=tool,source_reference=self.org_current_identity(actor)['source_reference'])
   self._assert_responsibility()
   return result
+ def _work_link(self,tid,actor,peer):
+  return [tid,actor,peer] in self.dynamic()['collaboration']
+ def _require_patch_review_assignment(self,actor,patch):
+  for tid in patch['task_snapshots']:
+   w=self.dynamic()['work'][tid]
+   if w['reviewer']!=actor or actor in w['authors']:self.org_reject('Actual non-author assigned verifier required','dynamic_self_review')
  def _assert_responsibility(self):
   for tid in self.dynamic()['work']:
    if self._task(tid)['owner'] not in self.live_members():raise ValueError('Unaccountable unfinished package')

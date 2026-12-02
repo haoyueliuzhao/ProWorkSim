@@ -377,12 +377,15 @@ class SoftwareCollaborationWorld(previous.SoftwareCollaborationWorld):
         self._event(actor, "patch_fixed", **patch)
         return _patch_summary(patch)
 
+    def _integration_base_reference(self, actor, patch):
+        return patch["base_reference"]
+
     def _action_integrate_patch(self, actor, project_id, patch_id):
         patch = self._patch(patch_id)
         artifact, version, bundle = self._bundle(actor, write=True)
         if patch_id in bundle["included_patch_ids"]:
             raise ValueError("That fixed patch is already included")
-        _, _, baseline = self._bundle(actor, reference=patch["base_reference"])
+        _, _, baseline = self._bundle(actor, reference=self._integration_base_reference(actor, patch))
         _, _, incoming = self._bundle(actor, reference=patch["source_reference"])
         after, conflicts = copy.deepcopy(bundle), []
 
