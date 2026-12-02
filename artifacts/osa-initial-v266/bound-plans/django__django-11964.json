@@ -1,0 +1,81 @@
+{
+  "task": "django__django-11964",
+  "project_hash": "0bc6829b88b3d6474fbb39751d769beb7d9f07ba510e1e0a10e2a3680f34d2d8",
+  "original_proposal": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "enum_value_fix",
+        "scope": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "owner": "member_001",
+        "product": "Source fix (django/db/models/enums.py __str__/value handling, and field getter in fields/__init__.py if needed) so a TextChoices/IntegerChoices-valued model field returns a plain str/int rather than the enum member, for both a freshly created instance and a re-fetched one; committed with a regression test built from the issue's MyChoice/MyObject model asserting isinstance(value, str) and str(value) == 'first'.",
+        "verify_behavior": "New regression test creates MyObject(my_str_value=MyChoice.FIRST_CHOICE) in memory and via ORM re-fetch, asserting type is str and str() equals 'first'; run affected modules via tests/runtests.py --noinput --parallel 1, plus tests/model_forms/test_modelchoicefield.py for choice display.",
+        "support_role": "none",
+        "reviewer": "member_002",
+        "collaborate": true,
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "F1",
+          "F2",
+          "F3"
+        ]
+      },
+      {
+        "id": "independent_audit",
+        "scope": [],
+        "owner": "member_002",
+        "product": "Independent audit of the fix: probe IntegerChoices fields, unsaved-instance assignment, and get_FOO_display()/choices label rendering; deliver a written findings note (pass/fail plus any counterexamples) to member_001 without touching the fix package's files unless asked.",
+        "verify_behavior": "Runs the owner's regression test plus ad-hoc probes for IntegerChoices and display behavior via runtests.py --noinput --parallel 1; reports concrete counterexample values (types and str output) to the owner.",
+        "support_role": "diagnose",
+        "reviewer": "none",
+        "collaborate": true,
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2",
+          "F2",
+          "F5"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "enum_value_fix",
+        "downstream": "independent_audit",
+        "kind": "coordinate",
+        "evidence": "F2"
+      }
+    ],
+    "final_signer": "member_001",
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "coordination_cost": "One behavior surface, one handoff. member_001 owns the fix and regression test under the ordinary final test contract; member_002 reads the resulting change and probes IntegerChoices/display edges, reporting findings back. No wait is required: confirmed_prerequisites is empty and only static imports (F1/F2/F3) connect the touched source, so both can start immediately. Total coordination is a single findings message and one review pass by member_002.",
+    "simpler_alternative": "A single package owned by member_001 covering R1-R3, with member_002 doing only an optional final read-through and no separate product. I kept the second package anchor-free (audit-only) because the fix is narrow but the enum/display edges are a real regression risk, and it uses both active workers without duplicating accountability for any anchor.",
+    "staffing_interest": "retain_two"
+  },
+  "source_response": {
+    "path": "runs/coding-baselines-25-20261130/generation/osa-initial-v266/planning/django__django-11964/builder/api/a81fe195-24b8-48b1-8e0f-787b8529f561/response.json",
+    "sha256": "c6a50c6d2742d64d9e648ed7925ac4deda3708ced75007d7d9ba6ec332606a72"
+  },
+  "planning_usage": {
+    "settled": {
+      "calls": 2,
+      "tokens": 11320,
+      "nanoyuan": 30917680
+    }
+  },
+  "status": "graph_rejected",
+  "reason": "[] should be non-empty"
+}

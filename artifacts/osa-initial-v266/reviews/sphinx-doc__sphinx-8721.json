@@ -1,0 +1,48 @@
+{
+  "task": "sphinx-doc__sphinx-8721",
+  "status": "eligible",
+  "planned_label": "B",
+  "review": {
+    "A": {
+      "executable": "usable",
+      "coverage": "concern",
+      "decomposition": "concern",
+      "dependencies": "adequate",
+      "responsibility": "concern",
+      "verification": "concern",
+      "resources": "adequate",
+      "complexity": "adequate",
+      "reason": "Single-owner package covering R1/R2 with verification described as running relevant public checks on the final tree. It is runnable: one member edits sphinx/ext/viewcode.py and runs pytest. Weaknesses: no separate regression-test obligation is decomposed out (R2 is only checked indirectly), no explicit builder-dependent gating described, member_002 has no defined duty, so roles and verification are diffuse though not unsafe. No invalid blocking edges; team size 2 is fine for this small fix.",
+      "evidence": [
+        "R1",
+        "R2",
+        "F2"
+      ]
+    },
+    "B": {
+      "executable": "usable",
+      "coverage": "adequate",
+      "decomposition": "adequate",
+      "dependencies": "adequate",
+      "responsibility": "adequate",
+      "verification": "adequate",
+      "resources": "adequate",
+      "complexity": "adequate",
+      "reason": "B maps both obligations to concrete products: gate viewcode epub emission on the executing builder rather than a value cached from the first builder, so the html pass keeps module pages while the epub pass skips them by default. It also adds a regression test building html+epub in one app asserting no _modules pages in epub by default, opt-in still works, and html-only unchanged. Explicit verify_behavior names those three scenarios plus existing ext.viewcode pytest tests, matching the provided test entry (F2). A designated independent test designer with collaboration gives clear role separation; no cyclic or invalid blocking edges, coordination overhead modest for two members.",
+      "evidence": [
+        "R1",
+        "R2",
+        "F2"
+      ]
+    },
+    "preference": "B",
+    "tradeoff": "Both are runnable for this small fix. A is leaner but under-specifies: R2's regression test is not a distinct product, the builder-dependent gating is implicit, member_002 has no duty, and verification is a vague 'relevant public checks'. B costs slightly more coordination but explicitly separates test design, states a builder-aware gating fix, and verifies the default-skip, opt-in, and html-only scenarios plus existing viewcode pytest tests. Prefer B for clearer coverage and verification; neither is unsafe."
+  },
+  "usage": {
+    "settled": {
+      "calls": 2,
+      "tokens": 8427,
+      "nanoyuan": 21578960
+    }
+  }
+}

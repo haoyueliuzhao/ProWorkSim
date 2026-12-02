@@ -1,0 +1,448 @@
+{
+  "task": "scikit-learn__scikit-learn-25747",
+  "repo": "scikit-learn/scikit-learn",
+  "base_commit": "2c867b8f822eb7a684f0d5c4359e4426e1c9cfe0",
+  "base_tree": "c4f90e69ae1687e39715193e01f56a7cf83d2bc2",
+  "issue": "FeatureUnion not working when aggregating data and pandas transform output selected\n### Describe the bug\n\nI would like to use `pandas` transform output and use a custom transformer in a feature union which aggregates data. When I'm using this combination I got an error. When I use default `numpy` output it works fine.\n\n### Steps/Code to Reproduce\n\n```python\r\nimport pandas as pd\r\nfrom sklearn.base import BaseEstimator, TransformerMixin\r\nfrom sklearn import set_config\r\nfrom sklearn.pipeline import make_union\r\n\r\nindex = pd.date_range(start=\"2020-01-01\", end=\"2020-01-05\", inclusive=\"left\", freq=\"H\")\r\ndata = pd.DataFrame(index=index, data=[10] * len(index), columns=[\"value\"])\r\ndata[\"date\"] = index.date\r\n\r\n\r\nclass MyTransformer(BaseEstimator, TransformerMixin):\r\n    def fit(self, X: pd.DataFrame, y: pd.Series | None = None, **kwargs):\r\n        return self\r\n\r\n    def transform(self, X: pd.DataFrame, y: pd.Series | None = None) -> pd.DataFrame:\r\n        return X[\"value\"].groupby(X[\"date\"]).sum()\r\n\r\n\r\n# This works.\r\nset_config(transform_output=\"default\")\r\nprint(make_union(MyTransformer()).fit_transform(data))\r\n\r\n# This does not work.\r\nset_config(transform_output=\"pandas\")\r\nprint(make_union(MyTransformer()).fit_transform(data))\r\n```\n\n### Expected Results\n\nNo error is thrown when using `pandas` transform output.\n\n### Actual Results\n\n```python\r\n---------------------------------------------------------------------------\r\nValueError                                Traceback (most recent call last)\r\nCell In[5], line 25\r\n     23 # This does not work.\r\n     24 set_config(transform_output=\"pandas\")\r\n---> 25 print(make_union(MyTransformer()).fit_transform(data))\r\n\r\nFile ~/.local/share/virtualenvs/3e_VBrf2/lib/python3.10/site-packages/sklearn/utils/_set_output.py:150, in _wrap_method_output.<locals>.wrapped(self, X, *args, **kwargs)\r\n    143 if isinstance(data_to_wrap, tuple):\r\n    144     # only wrap the first output for cross decomposition\r\n    145     return (\r\n    146         _wrap_data_with_container(method, data_to_wrap[0], X, self),\r\n    147         *data_to_wrap[1:],\r\n    148     )\r\n--> 150 return _wrap_data_with_container(method, data_to_wrap, X, self)\r\n\r\nFile ~/.local/share/virtualenvs/3e_VBrf2/lib/python3.10/site-packages/sklearn/utils/_set_output.py:130, in _wrap_data_with_container(method, data_to_wrap, original_input, estimator)\r\n    127     return data_to_wrap\r\n    129 # dense_config == \"pandas\"\r\n--> 130 return _wrap_in_pandas_container(\r\n    131     data_to_wrap=data_to_wrap,\r\n    132     index=getattr(original_input, \"index\", None),\r\n    133     columns=estimator.get_feature_names_out,\r\n    134 )\r\n\r\nFile ~/.local/share/virtualenvs/3e_VBrf2/lib/python3.10/site-packages/sklearn/utils/_set_output.py:59, in _wrap_in_pandas_container(data_to_wrap, columns, index)\r\n     57         data_to_wrap.columns = columns\r\n     58     if index is not None:\r\n---> 59         data_to_wrap.index = index\r\n     60     return data_to_wrap\r\n     62 return pd.DataFrame(data_to_wrap, index=index, columns=columns)\r\n\r\nFile ~/.local/share/virtualenvs/3e_VBrf2/lib/python3.10/site-packages/pandas/core/generic.py:5588, in NDFrame.__setattr__(self, name, value)\r\n   5586 try:\r\n   5587     object.__getattribute__(self, name)\r\n-> 5588     return object.__setattr__(self, name, value)\r\n   5589 except AttributeError:\r\n   5590     pass\r\n\r\nFile ~/.local/share/virtualenvs/3e_VBrf2/lib/python3.10/site-packages/pandas/_libs/properties.pyx:70, in pandas._libs.properties.AxisProperty.__set__()\r\n\r\nFile ~/.local/share/virtualenvs/3e_VBrf2/lib/python3.10/site-packages/pandas/core/generic.py:769, in NDFrame._set_axis(self, axis, labels)\r\n    767 def _set_axis(self, axis: int, labels: Index) -> None:\r\n    768     labels = ensure_index(labels)\r\n--> 769     self._mgr.set_axis(axis, labels)\r\n    770     self._clear_item_cache()\r\n\r\nFile ~/.local/share/virtualenvs/3e_VBrf2/lib/python3.10/site-packages/pandas/core/internals/managers.py:214, in BaseBlockManager.set_axis(self, axis, new_labels)\r\n    212 def set_axis(self, axis: int, new_labels: Index) -> None:\r\n    213     # Caller is responsible for ensuring we have an Index object.\r\n--> 214     self._validate_set_axis(axis, new_labels)\r\n    215     self.axes[axis] = new_labels\r\n\r\nFile ~/.local/share/virtualenvs/3e_VBrf2/lib/python3.10/site-packages/pandas/core/internals/base.py:69, in DataManager._validate_set_axis(self, axis, new_labels)\r\n     66     pass\r\n     68 elif new_len != old_len:\r\n---> 69     raise ValueError(\r\n     70         f\"Length mismatch: Expected axis has {old_len} elements, new \"\r\n     71         f\"values have {new_len} elements\"\r\n     72     )\r\n\r\nValueError: Length mismatch: Expected axis has 4 elements, new values have 96 elements\r\n```\n\n### Versions\n\n```shell\nSystem:\r\n    python: 3.10.6 (main, Aug 30 2022, 05:11:14) [Clang 13.0.0 (clang-1300.0.29.30)]\r\nexecutable: /Users/macbookpro/.local/share/virtualenvs/3e_VBrf2/bin/python\r\n   machine: macOS-11.3-x86_64-i386-64bit\r\n\r\nPython dependencies:\r\n      sklearn: 1.2.1\r\n          pip: 22.3.1\r\n   setuptools: 67.3.2\r\n        numpy: 1.23.5\r\n        scipy: 1.10.1\r\n       Cython: None\r\n       pandas: 1.4.4\r\n   matplotlib: 3.7.0\r\n       joblib: 1.2.0\r\nthreadpoolctl: 3.1.0\r\n\r\nBuilt with OpenMP: True\r\n\r\nthreadpoolctl info:\r\n       user_api: blas\r\n   internal_api: openblas\r\n         prefix: libopenblas\r\n       filepath: /Users/macbookpro/.local/share/virtualenvs/3e_VBrf2/lib/python3.10/site-packages/numpy/.dylibs/libopenblas64_.0.dylib\r\n        version: 0.3.20\r\nthreading_layer: pthreads\r\n   architecture: Haswell\r\n    num_threads: 4\r\n\r\n       user_api: openmp\r\n   internal_api: openmp\r\n         prefix: libomp\r\n       filepath: /Users/macbookpro/.local/share/virtualenvs/3e_VBrf2/lib/python3.10/site-packages/sklearn/.dylibs/libomp.dylib\r\n        version: None\r\n    num_threads: 8\r\n\r\n       user_api: blas\r\n   internal_api: openblas\r\n         prefix: libopenblas\r\n       filepath: /Users/macbookpro/.local/share/virtualenvs/3e_VBrf2/lib/python3.10/site-packages/scipy/.dylibs/libopenblas.0.dylib\r\n        version: 0.3.18\r\nthreading_layer: pthreads\r\n   architecture: Haswell\r\n    num_threads: 4\n```\n\n",
+  "repository_roots": [
+    "sklearn",
+    "examples",
+    "doc",
+    "build_tools",
+    "benchmarks",
+    ".github",
+    "asv_benchmarks",
+    "maint_tools",
+    ".binder",
+    ".circleci",
+    ".cirrus.star",
+    ".codecov.yml",
+    ".coveragerc",
+    ".git-blame-ignore-revs",
+    ".gitignore",
+    ".mailmap",
+    ".pre-commit-config.yaml",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    "COPYING"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "sklearn/utils/_set_output.py",
+      "sha256": "88a5e6f47c8dee8e072724e1ddd002a3a291279e77f901d8204eea07556fe515",
+      "symbols": [
+        {
+          "name": "_wrap_in_pandas_container",
+          "line": 10,
+          "declaration": "def _wrap_in_pandas_container("
+        },
+        {
+          "name": "_wrap_data_with_container",
+          "line": 99,
+          "declaration": "def _wrap_data_with_container(method, data_to_wrap, original_input, estimator):"
+        },
+        {
+          "name": "_wrap_method_output",
+          "line": 137,
+          "declaration": "def _wrap_method_output(f, method):"
+        },
+        {
+          "name": "wrapped",
+          "line": 141,
+          "declaration": "def wrapped(self, X, *args, **kwargs):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "sklearn/pipeline.py",
+      "sha256": "cddfef966f9280405fe50b5c1d40c85499b2c83cb2cf8d423215ce9e20605e8f",
+      "symbols": [
+        {
+          "name": "FeatureUnion",
+          "line": 931,
+          "declaration": "class FeatureUnion(TransformerMixin, _BaseComposition):"
+        },
+        {
+          "name": "make_union",
+          "line": 1328,
+          "declaration": "def make_union(*transformers, n_jobs=None, verbose=False):"
+        },
+        {
+          "name": "fit_transform",
+          "line": 424,
+          "declaration": "def fit_transform(self, X, y=None, **fit_params):"
+        },
+        {
+          "name": "transform",
+          "line": 651,
+          "declaration": "def transform(self, X):"
+        },
+        {
+          "name": "get_feature_names_out",
+          "line": 754,
+          "declaration": "def get_feature_names_out(self, input_features=None):"
+        },
+        {
+          "name": "get_feature_names_out",
+          "line": 1146,
+          "declaration": "def get_feature_names_out(self, input_features=None):"
+        },
+        {
+          "name": "fit_transform",
+          "line": 1198,
+          "declaration": "def fit_transform(self, X, y=None, **fit_params):"
+        },
+        {
+          "name": "transform",
+          "line": 1254,
+          "declaration": "def transform(self, X):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "sklearn/base.py",
+      "sha256": "7147cbf43dd6950a93389919358a06df39edd810f672edae6072793effb0fc5e",
+      "symbols": [
+        {
+          "name": "BaseEstimator",
+          "line": 125,
+          "declaration": "class BaseEstimator:"
+        },
+        {
+          "name": "TransformerMixin",
+          "line": 858,
+          "declaration": "class TransformerMixin(_SetOutputMixin):"
+        },
+        {
+          "name": "fit_transform",
+          "line": 870,
+          "declaration": "def fit_transform(self, X, y=None, **fit_params):"
+        },
+        {
+          "name": "get_feature_names_out",
+          "line": 911,
+          "declaration": "def get_feature_names_out(self, input_features=None):"
+        },
+        {
+          "name": "get_feature_names_out",
+          "line": 948,
+          "declaration": "def get_feature_names_out(self, input_features=None):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "sklearn/compose/_column_transformer.py",
+      "sha256": "98ca444d34c4cb2d6c5ec9f56f128c8132fe7b4a983df1ac6418fe1c147d4d2c",
+      "symbols": [
+        {
+          "name": "get_feature_names_out",
+          "line": 492,
+          "declaration": "def get_feature_names_out(self, input_features=None):"
+        },
+        {
+          "name": "fit_transform",
+          "line": 705,
+          "declaration": "def fit_transform(self, X, y=None):"
+        },
+        {
+          "name": "transform",
+          "line": 762,
+          "declaration": "def transform(self, X):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "sklearn/utils/tests/test_set_output.py",
+      "sha256": "8722bbd7bcd06440bf62b077fdc5f7315b656bbdc20d727b82074f15fedb319f",
+      "symbols": [
+        {
+          "name": "transform",
+          "line": 53,
+          "declaration": "def transform(self, X, y=None):"
+        },
+        {
+          "name": "transform",
+          "line": 62,
+          "declaration": "def transform(self, X, y=None):"
+        },
+        {
+          "name": "get_feature_names_out",
+          "line": 65,
+          "declaration": "def get_feature_names_out(self, input_features=None):"
+        },
+        {
+          "name": "transform",
+          "line": 97,
+          "declaration": "def transform(self, X, y=None):"
+        },
+        {
+          "name": "transform",
+          "line": 183,
+          "declaration": "def transform(self, X, y=None):"
+        },
+        {
+          "name": "transform",
+          "line": 214,
+          "declaration": "def transform(self, X, y=None):"
+        },
+        {
+          "name": "get_feature_names_out",
+          "line": 217,
+          "declaration": "def get_feature_names_out(self, input_features=None):"
+        },
+        {
+          "name": "transform",
+          "line": 249,
+          "declaration": "def transform(self, X):"
+        },
+        {
+          "name": "transform",
+          "line": 256,
+          "declaration": "def transform(self, X):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "sklearn/compose/tests/test_column_transformer.py",
+      "sha256": "0687e0f2aa5c61ad48007fd628eccacd22897ba496c2ef619ed06605561b8fa9",
+      "symbols": [
+        {
+          "name": "transform",
+          "line": 31,
+          "declaration": "def transform(self, X, y=None):"
+        },
+        {
+          "name": "transform",
+          "line": 45,
+          "declaration": "def transform(self, X):"
+        },
+        {
+          "name": "transform",
+          "line": 53,
+          "declaration": "def transform(self, X, y=None):"
+        },
+        {
+          "name": "transform",
+          "line": 62,
+          "declaration": "def transform(self, X, y=None):"
+        },
+        {
+          "name": "transform",
+          "line": 70,
+          "declaration": "def transform(self, X, y=None):"
+        },
+        {
+          "name": "get_feature_names_out",
+          "line": 1541,
+          "declaration": "def get_feature_names_out(self, input_features=None):"
+        },
+        {
+          "name": "transform",
+          "line": 2068,
+          "declaration": "def transform(self, X, y=None):"
+        },
+        {
+          "name": "transform",
+          "line": 257,
+          "declaration": "def transform(self, X, y=None):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "sklearn/utils/_set_output.py",
+      "target": "sklearn/_config.py",
+      "line": 6,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "sklearn/utils/_set_output.py",
+      "target": "sklearn/utils/_available_if.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "sklearn/pipeline.py",
+      "target": "sklearn/utils/_estimator_html_repr.py",
+      "line": 20,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "sklearn/pipeline.py",
+      "target": "sklearn/utils/metaestimators.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "sklearn/pipeline.py",
+      "target": "asv_benchmarks/benchmarks/utils.py",
+      "line": 22,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "sklearn/base.py",
+      "target": "sklearn/_config.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "sklearn/base.py",
+      "target": "asv_benchmarks/benchmarks/utils.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "sklearn/base.py",
+      "target": "sklearn/utils/_set_output.py",
+      "line": 18,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "sklearn/compose/_column_transformer.py",
+      "target": "sklearn/utils/_estimator_html_repr.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "sklearn/compose/_column_transformer.py",
+      "target": "sklearn/pipeline.py",
+      "line": 18,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "sklearn/compose/_column_transformer.py",
+      "target": "asv_benchmarks/benchmarks/utils.py",
+      "line": 20,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "sklearn/utils/tests/test_set_output.py",
+      "target": "sklearn/_config.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "sklearn/utils/tests/test_set_output.py",
+      "target": "sklearn/utils/_set_output.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "sklearn/utils/tests/test_set_output.py",
+      "target": "sklearn/utils/_set_output.py",
+      "line": 9,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E15",
+      "source": "sklearn/compose/tests/test_column_transformer.py",
+      "target": "sklearn/utils/_testing.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E16",
+      "source": "sklearn/compose/tests/test_column_transformer.py",
+      "target": "sklearn/utils/_testing.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E17",
+      "source": "sklearn/compose/tests/test_column_transformer.py",
+      "target": "sklearn/utils/_testing.py",
+      "line": 14,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "use a custom transformer in a feature union which aggregates data"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "When I use default `numpy` output it works fine."
+    },
+    {
+      "id": "R3",
+      "exact_public_quote": "No error is thrown when using `pandas` transform output."
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

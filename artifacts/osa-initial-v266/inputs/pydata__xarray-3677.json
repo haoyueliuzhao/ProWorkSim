@@ -1,0 +1,328 @@
+{
+  "task": "pydata__xarray-3677",
+  "repo": "pydata/xarray",
+  "base_commit": "ef6e6a7b86f8479b9a1fecf15ad5b88a2326b31e",
+  "base_tree": "1fdcd5db73f0c0a52a5567189e11c948f4304586",
+  "issue": "Merging dataArray into dataset using dataset method fails\nWhile it's possible to merge a dataset and a dataarray object using the top-level `merge()` function, if you try the same thing with the `ds.merge()` method it fails.\r\n\r\n```python\r\nimport xarray as xr\r\n\r\nds = xr.Dataset({'a': 0})\r\nda = xr.DataArray(1, name='b')\r\n\r\nexpected = xr.merge([ds, da])  # works fine\r\nprint(expected)\r\n\r\nds.merge(da)  # fails\r\n```\r\n\r\nOutput:\r\n```\r\n<xarray.Dataset>\r\nDimensions:  ()\r\nData variables:\r\n    a        int64 0\r\n    b        int64 1\r\n\r\nTraceback (most recent call last):\r\n  File \"mwe.py\", line 6, in <module>\r\n    actual = ds.merge(da)\r\n  File \"/home/tegn500/Documents/Work/Code/xarray/xarray/core/dataset.py\", line 3591, in merge\r\n    fill_value=fill_value,\r\n  File \"/home/tegn500/Documents/Work/Code/xarray/xarray/core/merge.py\", line 835, in dataset_merge_method\r\n    objs, compat, join, priority_arg=priority_arg, fill_value=fill_value\r\n  File \"/home/tegn500/Documents/Work/Code/xarray/xarray/core/merge.py\", line 548, in merge_core\r\n    coerced = coerce_pandas_values(objects)\r\n  File \"/home/tegn500/Documents/Work/Code/xarray/xarray/core/merge.py\", line 394, in coerce_pandas_values\r\n    for k, v in obj.items():\r\n  File \"/home/tegn500/Documents/Work/Code/xarray/xarray/core/common.py\", line 233, in __getattr__\r\n    \"{!r} object has no attribute {!r}\".format(type(self).__name__, name)\r\nAttributeError: 'DataArray' object has no attribute 'items'\r\n```\r\n\r\n\n",
+  "repository_roots": [
+    "xarray",
+    "doc",
+    "ci",
+    "asv_bench",
+    "licenses",
+    ".github",
+    "properties",
+    ".binder",
+    ".codecov.yml",
+    ".coveragerc",
+    ".gitattributes",
+    ".gitignore",
+    ".landscape.yml",
+    ".pep8speaks.yml",
+    ".pre-commit-config.yaml",
+    "CODE_OF_CONDUCT.md",
+    "HOW_TO_RELEASE.md",
+    "LICENSE",
+    "MANIFEST.in",
+    "README.rst"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "xarray/core/merge.py",
+      "sha256": "ec1114bbc3828a342ab7ce428910bec7215fd4af2b04bf833e3ad89e9ac82088",
+      "symbols": [
+        {
+          "name": "coerce_pandas_values",
+          "line": 369,
+          "declaration": "def coerce_pandas_values(objects: Iterable[\"CoercibleMapping\"]) -> List[\"DatasetLike\"]:"
+        },
+        {
+          "name": "merge_core",
+          "line": 501,
+          "declaration": "def merge_core("
+        },
+        {
+          "name": "merge",
+          "line": 577,
+          "declaration": "def merge("
+        },
+        {
+          "name": "dataset_merge_method",
+          "line": 798,
+          "declaration": "def dataset_merge_method("
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "xarray/core/dataset.py",
+      "sha256": "9754b97e301b12f3933b2287a726535f6203b6940a8a390cac27f8259c84c05f",
+      "symbols": [
+        {
+          "name": "Dataset",
+          "line": 421,
+          "declaration": "class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):"
+        },
+        {
+          "name": "variables",
+          "line": 396,
+          "declaration": "def variables(self) -> Mapping[Hashable, Variable]:"
+        },
+        {
+          "name": "variables",
+          "line": 572,
+          "declaration": "def variables(self) -> Mapping[Hashable, Variable]:"
+        },
+        {
+          "name": "merge",
+          "line": 3548,
+          "declaration": "def merge("
+        },
+        {
+          "name": "compat",
+          "line": 1298,
+          "declaration": "def compat(x: Variable, y: Variable) -> bool:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "xarray/core/common.py",
+      "sha256": "5c7559fee49f47531fc20b2844a989a32abd049e1cda5021fba0dc842cc30ca6",
+      "symbols": [
+        {
+          "name": "__getattr__",
+          "line": 225,
+          "declaration": "def __getattr__(self, name: str) -> Any:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "xarray/core/dataarray.py",
+      "sha256": "540c2a12a434e8ac09425b45e0784d09bfc8f7c00e93337cf4166869ecfda947",
+      "symbols": [
+        {
+          "name": "DataArray",
+          "line": 214,
+          "declaration": "class DataArray(AbstractArray, DataWithCoords):"
+        },
+        {
+          "name": "compat",
+          "line": 2499,
+          "declaration": "def compat(x, y):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "xarray/tests/test_formatting_html.py",
+      "sha256": "4b684e3677e76118fee966c4faad0a3b8f6b2b51595d64af5a4d8002bcee4670",
+      "symbols": [
+        {
+          "name": "dataarray",
+          "line": 12,
+          "declaration": "def dataarray():"
+        },
+        {
+          "name": "dataset",
+          "line": 31,
+          "declaration": "def dataset():"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "xarray/tests/test_dataarray.py",
+      "sha256": "fb757f356a4ad48f3a4af59ea01e27b11b8f7dc3b475794a8be96e68bfcc0260",
+      "symbols": [
+        {
+          "name": "TestDataArray",
+          "line": 37,
+          "declaration": "class TestDataArray:"
+        },
+        {
+          "name": "da",
+          "line": 4095,
+          "declaration": "def da(request):"
+        },
+        {
+          "name": "da_dask",
+          "line": 4115,
+          "declaration": "def da_dask(seed=123):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "xarray/core/merge.py",
+      "target": "xarray/core/alignment.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "xarray/core/merge.py",
+      "target": "xarray/core/duck_array_ops.py",
+      "line": 22,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "xarray/core/merge.py",
+      "target": "xarray/core/variable.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "xarray/core/dataset.py",
+      "target": "xarray/coding/cftimeindex.py",
+      "line": 35,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "xarray/core/dataset.py",
+      "target": "xarray/plot/dataset_plot.py",
+      "line": 36,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "xarray/core/dataset.py",
+      "target": "xarray/core/alignment.py",
+      "line": 49,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "xarray/core/common.py",
+      "target": "xarray/core/arithmetic.py",
+      "line": 23,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "xarray/core/common.py",
+      "target": "xarray/core/npcompat.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "xarray/core/common.py",
+      "target": "xarray/core/options.py",
+      "line": 25,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "xarray/core/dataarray.py",
+      "target": "xarray/plot/plot.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "xarray/core/dataarray.py",
+      "target": "xarray/core/accessor_dt.py",
+      "line": 36,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "xarray/core/dataarray.py",
+      "target": "xarray/core/accessor_str.py",
+      "line": 37,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "xarray/tests/test_dataarray.py",
+      "target": "xarray/coding/times.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "xarray/tests/test_dataarray.py",
+      "target": "xarray/convert.py",
+      "line": 14,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E15",
+      "source": "xarray/tests/test_dataarray.py",
+      "target": "xarray/core/common.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "expected = xr.merge([ds, da])  # works fine"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "ds.merge(da)  # fails"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

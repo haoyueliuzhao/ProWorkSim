@@ -1,0 +1,198 @@
+{
+  "task": "pydata__xarray-6938",
+  "project_hash": "835c4fddfe1531d252373207e6a2ab07733a5db07c23f1692dc6287023c602cc",
+  "original_proposal": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "owner": "member_001",
+        "product": "Patch to Dataset.swap_dims (and any shared helper in xarray/core/variable.py or coordinates.py it relies on) so the swapped variable is re-dimensioned via a copied/new Variable or DataArray instead of mutating the original object in place. After ds2.swap_dims(z='lev'), the original ds2['lev'] keeps dims ('z',) while the returned dataset has 'lev' as a dimension coordinate with dims ('lev',). Includes regression tests replicating the MVCE chain (swap_dims -> rename_dims -> reset_index -> reset_coords -> swap_dims) in xarray/tests/test_dataset.py, plus a Variable-copy sanity test if Variable is touched.",
+        "verify_behavior": "Run `python -m pytest xarray/tests/test_dataset.py -k swap_dims` and `xarray/tests/test_variable.py`. Regression test asserts: after ds2.swap_dims(z='lev'), ds2['lev'].dims == ('z',) unchanged, returned['lev'].dims == ('lev',), and ds2 equals a pre-call copy. Existing swap_dims tests (Dataset, DataArray, multiindex) still pass.",
+        "support_role": "independent_test_designer",
+        "reviewer": "member_002",
+        "collaborate": true,
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "F1",
+          "F2",
+          "F3",
+          "F4",
+          "F5",
+          "F6"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "hypothesis",
+        "evidence": "F1"
+      }
+    ],
+    "final_signer": "member_001",
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "coordination_cost": "Single package, single owner. member_002 acts as independent test designer: writes the MVCE-based regression test against member_001's stated behavioral contract (original untouched, result re-dimensioned) in parallel with the fix, then reviews the diff. One handoff of written tests and one review pass; no shared scratch state and no waits, since confirmed_prerequisites is empty and static imports (F1-F6) do not impose ordering. Estimated overhead: one short written test spec plus one review round — cheap relative to the risk of an owner blind spot on a mutation bug.",
+    "simpler_alternative": "Have member_001 own both the fix and the regression tests alone, with member_002 idle or doing only a final read-through. Lowest coordination cost, but loses the independent test-design check — which matters here because the bug is a subtle in-place mutation that the owner's own reading of swap_dims may be exactly what missed it. Worth one handoff.",
+    "staffing_interest": "retain_two"
+  },
+  "source_response": {
+    "path": "runs/coding-baselines-25-20261130/generation/osa-initial-v266/planning/pydata__xarray-6938/builder/api/9b749111-9a47-4323-a731-06fe973c35ad/response.json",
+    "sha256": "dbceebe8b18a3769f17f9a4b2f819c6cb7d04cd615e5225c99880f53ecdfec80"
+  },
+  "planning_usage": {
+    "settled": {
+      "calls": 2,
+      "tokens": 12665,
+      "nanoyuan": 31716560
+    }
+  },
+  "status": "compiled",
+  "planned": {
+    "graph": {
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "packages": [
+        {
+          "id": "work_root",
+          "scope": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "owner": "member_001",
+          "product": "Patch to Dataset.swap_dims (and any shared helper in xarray/core/variable.py or coordinates.py it relies on) so the swapped variable is re-dimensioned via a copied/new Variable or DataArray instead of mutating the original object in place. After ds2.swap_dims(z='lev'), the original ds2['lev'] keeps dims ('z',) while the returned dataset has 'lev' as a dimension coordinate with dims ('lev',). Includes regression tests replicating the MVCE chain (swap_dims -> rename_dims -> reset_index -> reset_coords -> swap_dims) in xarray/tests/test_dataset.py, plus a Variable-copy sanity test if Variable is touched.",
+          "verify_behavior": "Run `python -m pytest xarray/tests/test_dataset.py -k swap_dims` and `xarray/tests/test_variable.py`. Regression test asserts: after ds2.swap_dims(z='lev'), ds2['lev'].dims == ('z',) unchanged, returned['lev'].dims == ('lev',), and ds2 equals a pre-call copy. Existing swap_dims tests (Dataset, DataArray, multiindex) still pass.",
+          "support_role": "independent_test_designer",
+          "reviewer": "member_002",
+          "collaborate": true,
+          "integrator": "none",
+          "evidence": [
+            "R1",
+            "R2",
+            "R3",
+            "F1",
+            "F2",
+            "F3",
+            "F4",
+            "F5",
+            "F6"
+          ]
+        }
+      ],
+      "relations": [],
+      "final_signer": "member_001",
+      "schedule": [
+        "member_001",
+        "member_002"
+      ],
+      "coordination_cost": "Single package, single owner. member_002 acts as independent test designer: writes the MVCE-based regression test against member_001's stated behavioral contract (original untouched, result re-dimensioned) in parallel with the fix, then reviews the diff. One handoff of written tests and one review pass; no shared scratch state and no waits, since confirmed_prerequisites is empty and static imports (F1-F6) do not impose ordering. Estimated overhead: one short written test spec plus one review round — cheap relative to the risk of an owner blind spot on a mutation bug.",
+      "simpler_alternative": "Have member_001 own both the fix and the regression tests alone, with member_002 idle or doing only a final read-through. Lowest coordination cost, but loses the independent test-design check — which matters here because the bug is a subtle in-place mutation that the owner's own reading of swap_dims may be exactly what missed it. Worth one handoff.",
+      "staffing_interest": "retain_two"
+    },
+    "aliases": {
+      "work_root": "work_root"
+    },
+    "within_package_evidence": [
+      {
+        "package": "work_root",
+        "kind": "hypothesis",
+        "evidence": "F1"
+      }
+    ],
+    "required_channels": [],
+    "operations": [
+      {
+        "dimension": "D1",
+        "operation": "ROLE",
+        "member": "member_002",
+        "task": "work_root",
+        "role": "independent_test_designer"
+      },
+      {
+        "dimension": "D5",
+        "operation": "VERIFY",
+        "member": "member_002",
+        "task": "work_root",
+        "role": "verify"
+      },
+      {
+        "dimension": "D3",
+        "operation": "LINK",
+        "member": "member_001",
+        "peer": "member_002",
+        "task": "work_root"
+      },
+      {
+        "dimension": "D7",
+        "operation": "TURN",
+        "member": "member_001"
+      },
+      {
+        "dimension": "D7",
+        "operation": "TURN",
+        "member": "member_002"
+      }
+    ]
+  },
+  "default": {
+    "graph": {
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "packages": [
+        {
+          "id": "work_root",
+          "scope": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "owner": "member_001",
+          "product": "Repair the original issue and integrate the final version.",
+          "verify_behavior": "Run relevant public checks against the original issue on the final tree.",
+          "support_role": "none",
+          "reviewer": "none",
+          "collaborate": false,
+          "integrator": "none",
+          "evidence": [
+            "R1",
+            "R2",
+            "R3"
+          ]
+        }
+      ],
+      "relations": [],
+      "final_signer": "member_001",
+      "schedule": [],
+      "coordination_cost": "Existing team coordination as needed.",
+      "simpler_alternative": "One accountable root package with ordinary peer communication.",
+      "staffing_interest": "retain_two"
+    },
+    "aliases": {
+      "work_root": "work_root"
+    },
+    "within_package_evidence": [],
+    "required_channels": [],
+    "operations": []
+  },
+  "organization_hash": "398dab6395038475109423b97254b4e93bf636a7a0aae52548bb644d7ce972c5"
+}

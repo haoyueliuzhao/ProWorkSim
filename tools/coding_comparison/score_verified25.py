@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verified25_provider import ROOT, RUN
 
 
-def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False):
+def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False, frozen_panel=None):
     if generation is None:
         generation = "r1" if revision in {"r1", "r2"} else revision
     bounded_pylint = revision == "osa-coverage-v1-pylint-pytest-as1g"
@@ -48,7 +48,7 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False)
             raise ValueError("Unrecognized official Pylint test invocation")
         index = spec.eval_script_list.index(target_command)
         spec.eval_script_list[index] = "(ulimit -v 1048576 && " + target_command + ")"
-    panel_path = (
+    panel_path = frozen_panel or (
         ROOT / "artifacts" / revision / "protocol.json"
         if revision in {"osa-yield-v250", "osa-contract-v252", "osa-evidence-v254"}
         else ROOT / "artifacts/coding-baselines-25-20261130/panel.json"

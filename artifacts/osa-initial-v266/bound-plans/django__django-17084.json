@@ -1,0 +1,160 @@
+{
+  "task": "django__django-17084",
+  "project_hash": "e1a9c666a1be8cfff58511cb36af74985880d0f537d55d83828f94c7be78a156",
+  "original_proposal": {
+    "coordination_cost": "Single package, single owner: no handoff, no review loop, no integration. Only cost is member_001 reading query.py's aggregate/annotation-mask plumbing plus window/comparison function classes and tests/db_functions/window/. Splitting across R1/R2/R3 would force concurrent edits to the same Query.aggregate mask logic and overlapping test files, costing more than it saves for this narrow bug.",
+    "final_signer": "member_001",
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "aggregate_over_window",
+        "scope": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "owner": "member_001",
+        "product": "Fix in django/db/models/query.py (aggregate annotation-mask / contains-over handling) so aggregating over an annotated expression containing Window() no longer emits nested window calls in SQL; regression test in tests/db_functions/window/ covering queryset.annotate(cumul=Coalesce(Window(Sum('x'), order_by=F('date').asc()), 0.0)).aggregate(total=Sum('x'), cumul_total=Sum('cumul')) refusing/accepted behavior verified without 'aggregate function calls cannot contain window function calls'.",
+        "verify_behavior": "Run the targeted test entry (tests/runtests.py --noinput --parallel 1 db_functions.window aggregation) plus the new regression test; confirm the reported example no longer raises the PostgreSQL GroupingError in the generated SQL and existing window/aggregation tests pass.",
+        "support_role": "none",
+        "reviewer": "none",
+        "collaborate": false,
+        "integrator": "none",
+        "evidence": [
+          "F1",
+          "F2",
+          "F3",
+          "F6"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "aggregate_over_window",
+        "downstream": "aggregate_over_window",
+        "kind": "static_reference",
+        "evidence": "F1"
+      }
+    ],
+    "schedule": [
+      "member_001"
+    ],
+    "simpler_alternative": "Single package owned by member_001 with no support role, reviewer, or integrator; member_002 idle standby. This is already the simplest arrangement — splitting offers no benefit since both members would edit the same query.py aggregation path and overlapping tests.",
+    "staffing_interest": "retain_two"
+  },
+  "source_response": {
+    "path": "runs/coding-baselines-25-20261130/generation/osa-initial-v266/planning/django__django-17084/builder/api/10c691ac-15f2-4f9e-9a9c-e0efe242ba62/response.json",
+    "sha256": "df21a13112b6832919feeedb9100e21187a9af065935e5340bd54134ae4fe9d3"
+  },
+  "planning_usage": {
+    "settled": {
+      "calls": 2,
+      "tokens": 8312,
+      "nanoyuan": 20569680
+    }
+  },
+  "status": "compiled",
+  "planned": {
+    "graph": {
+      "coordination_cost": "Single package, single owner: no handoff, no review loop, no integration. Only cost is member_001 reading query.py's aggregate/annotation-mask plumbing plus window/comparison function classes and tests/db_functions/window/. Splitting across R1/R2/R3 would force concurrent edits to the same Query.aggregate mask logic and overlapping test files, costing more than it saves for this narrow bug.",
+      "final_signer": "member_001",
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "packages": [
+        {
+          "id": "work_root",
+          "scope": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "owner": "member_001",
+          "product": "Fix in django/db/models/query.py (aggregate annotation-mask / contains-over handling) so aggregating over an annotated expression containing Window() no longer emits nested window calls in SQL; regression test in tests/db_functions/window/ covering queryset.annotate(cumul=Coalesce(Window(Sum('x'), order_by=F('date').asc()), 0.0)).aggregate(total=Sum('x'), cumul_total=Sum('cumul')) refusing/accepted behavior verified without 'aggregate function calls cannot contain window function calls'.",
+          "verify_behavior": "Run the targeted test entry (tests/runtests.py --noinput --parallel 1 db_functions.window aggregation) plus the new regression test; confirm the reported example no longer raises the PostgreSQL GroupingError in the generated SQL and existing window/aggregation tests pass.",
+          "support_role": "none",
+          "reviewer": "none",
+          "collaborate": false,
+          "integrator": "none",
+          "evidence": [
+            "F1",
+            "F2",
+            "F3",
+            "F6"
+          ]
+        }
+      ],
+      "relations": [],
+      "schedule": [
+        "member_001"
+      ],
+      "simpler_alternative": "Single package owned by member_001 with no support role, reviewer, or integrator; member_002 idle standby. This is already the simplest arrangement — splitting offers no benefit since both members would edit the same query.py aggregation path and overlapping tests.",
+      "staffing_interest": "retain_two"
+    },
+    "aliases": {
+      "aggregate_over_window": "work_root"
+    },
+    "within_package_evidence": [
+      {
+        "package": "work_root",
+        "kind": "static_reference",
+        "evidence": "F1"
+      }
+    ],
+    "required_channels": [],
+    "operations": [
+      {
+        "dimension": "D7",
+        "operation": "TURN",
+        "member": "member_001"
+      }
+    ]
+  },
+  "default": {
+    "graph": {
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "packages": [
+        {
+          "id": "work_root",
+          "scope": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "owner": "member_001",
+          "product": "Repair the original issue and integrate the final version.",
+          "verify_behavior": "Run relevant public checks against the original issue on the final tree.",
+          "support_role": "none",
+          "reviewer": "none",
+          "collaborate": false,
+          "integrator": "none",
+          "evidence": [
+            "R1",
+            "R2",
+            "R3"
+          ]
+        }
+      ],
+      "relations": [],
+      "final_signer": "member_001",
+      "schedule": [],
+      "coordination_cost": "Existing team coordination as needed.",
+      "simpler_alternative": "One accountable root package with ordinary peer communication.",
+      "staffing_interest": "retain_two"
+    },
+    "aliases": {
+      "work_root": "work_root"
+    },
+    "within_package_evidence": [],
+    "required_channels": [],
+    "operations": []
+  },
+  "organization_hash": "ea8ebd9b39ce99ecf730d5968531f112c86d3b98871bf9a690ea388027e50671"
+}

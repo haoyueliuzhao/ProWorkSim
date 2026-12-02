@@ -1,0 +1,262 @@
+{
+  "task": "pytest-dev__pytest-7571",
+  "repo": "pytest-dev/pytest",
+  "base_commit": "422685d0bdc110547535036c1ff398b5e1c44145",
+  "base_tree": "6f2e971616d46923acb4740819a9677ee46f686c",
+  "issue": "caplog fixture doesn't restore log level after test\nFrom the documentation at https://docs.pytest.org/en/6.0.0/logging.html#caplog-fixture, \"The log levels set are restored automatically at the end of the test\".\r\nIt used to work, but looks broken in new 6.0 release. Minimal example to reproduce:\r\n\r\n```\r\ndef test_foo(caplog):\r\n    caplog.set_level(42)\r\n\r\ndef test_bar(caplog):\r\n    print(caplog.handler.level)\r\n```\r\n\r\nIt prints \"0\" for pytest<6, \"42\" after.\n",
+  "repository_roots": [
+    "doc",
+    "testing",
+    "src",
+    "changelog",
+    ".github",
+    "scripts",
+    "bench",
+    "extra",
+    ".coveragerc",
+    ".gitattributes",
+    ".gitblameignore",
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    ".travis.yml",
+    "AUTHORS",
+    "CHANGELOG.rst",
+    "CITATION",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.rst",
+    "LICENSE"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "src/_pytest/logging.py",
+      "sha256": "0df6b074700388ef4fea72a36a10ef9fc97680e46dc66ce8bdd73a39d93928af",
+      "symbols": [
+        {
+          "name": "caplog",
+          "line": 462,
+          "declaration": "def caplog(request: FixtureRequest) -> Generator[LogCaptureFixture, None, None]:"
+        },
+        {
+          "name": "handler",
+          "line": 361,
+          "declaration": "def handler(self) -> LogCaptureHandler:"
+        },
+        {
+          "name": "set_level",
+          "line": 422,
+          "declaration": "def set_level(self, level: Union[int, str], logger: Optional[str] = None) -> None:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "testing/python/fixtures.py",
+      "sha256": "2765042f3c91f5a89fa28e9ca888fe167524ee1f83b37b5980e3823cb3a2c5a3",
+      "symbols": [],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "src/_pytest/fixtures.py",
+      "sha256": "fc7be80bbb137c81fe76714278d3098abc6bfb85c1332cd6ffd1ba72af4b1b4e",
+      "symbols": [
+        {
+          "name": "fixture",
+          "line": 1217,
+          "declaration": "def fixture("
+        },
+        {
+          "name": "fixture",
+          "line": 1235,
+          "declaration": "def fixture(  # noqa: F811"
+        },
+        {
+          "name": "fixture",
+          "line": 1252,
+          "declaration": "def fixture(  # noqa: F811"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "testing/python/metafunc.py",
+      "sha256": "6e696b6c710d62f2c675266c24998835bf603c256cc82561b2a4e22e5ae57ac7",
+      "symbols": [],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "testing/example_scripts/config/collect_pytest_prefix/test_foo.py",
+      "sha256": "e0899bda20b162bbe7999f8a1ed01593e063461d5dc5e8755a32b87a8b03c03a",
+      "symbols": [
+        {
+          "name": "test_foo",
+          "line": 1,
+          "declaration": "def test_foo():"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "testing/example_scripts/warnings/test_group_warnings_by_message.py",
+      "sha256": "3611a106c3e27c7ee2d0d0939fe7c2bd98a61f002087232a48f1e7e66eb90278",
+      "symbols": [
+        {
+          "name": "test_foo",
+          "line": 11,
+          "declaration": "def test_foo(i):"
+        },
+        {
+          "name": "test_bar",
+          "line": 20,
+          "declaration": "def test_bar(i):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "src/_pytest/logging.py",
+      "target": "src/_pytest/capture.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "src/_pytest/logging.py",
+      "target": "src/_pytest/compat.py",
+      "line": 22,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "src/_pytest/logging.py",
+      "target": "src/_pytest/config/argparsing.py",
+      "line": 26,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "testing/python/fixtures.py",
+      "target": "src/_pytest/fixtures.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "testing/python/fixtures.py",
+      "target": "src/_pytest/pathlib.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "testing/python/fixtures.py",
+      "target": "src/_pytest/pytester.py",
+      "line": 9,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "src/_pytest/fixtures.py",
+      "target": "src/_pytest/_code/code.py",
+      "line": 30,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "src/_pytest/fixtures.py",
+      "target": "src/_pytest/_code/code.py",
+      "line": 31,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "src/_pytest/fixtures.py",
+      "target": "src/_pytest/compat.py",
+      "line": 33,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "testing/python/metafunc.py",
+      "target": "src/_pytest/outcomes.py",
+      "line": 22,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "testing/python/metafunc.py",
+      "target": "src/_pytest/pytester.py",
+      "line": 23,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "testing/python/metafunc.py",
+      "target": "src/_pytest/python.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "The log levels set are restored automatically at the end of the test"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "It prints \"0\" for pytest<6, \"42\" after."
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

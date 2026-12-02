@@ -1,0 +1,343 @@
+{
+  "task": "matplotlib__matplotlib-24570",
+  "repo": "matplotlib/matplotlib",
+  "base_commit": "8f0003ae902952372824c9917975fb372c026a42",
+  "base_tree": "0087e1333e1a80de6fc44508bdb6497a1b90050a",
+  "issue": "[Bug]: `align` in `HPacker` is reversed\n### Bug summary\n\nFor the `align` parameter in `HPacker`, the options `top` and `bottom` seems reversed\n\n### Code for reproduction\n\n```python\nimport matplotlib.pyplot as plt\r\nfrom matplotlib.offsetbox import DrawingArea, HPacker, VPacker, AnchoredOffsetbox, TextArea\r\nfrom matplotlib.patches import Rectangle\r\n\r\nda1 = DrawingArea(10, 20)\r\nrect1 = Rectangle((0, 0), 10, 20)\r\nda1.add_artist(rect1)\r\n\r\nda2 = DrawingArea(10, 30)\r\nrect2 = Rectangle((0, 0), 10, 30)\r\nda2.add_artist(rect2)\r\n\r\nalign = \"bottom\"\r\n\r\npack = HPacker(children=[da1, da2], pad=10, sep=10, align=align)\r\ntitle = TextArea(f\"align='{align}'\")\r\npack = VPacker(children=[title, pack], sep=10, pad=10, align=\"center\")\r\n\r\nbox = AnchoredOffsetbox(child=pack, loc=\"center\")\r\n\r\n_, ax = plt.subplots()\r\nax.add_artist(box)\n```\n\n\n### Actual outcome\n\n![download](https://user-images.githubusercontent.com/23433306/200162888-702626bf-ad47-40e2-8751-7dffe91df85c.png)\r\n\n\n### Expected outcome\n\n![download](https://user-images.githubusercontent.com/23433306/200162908-e0e9dfd5-6f8b-4aac-975e-bb363d809c41.png)\r\n\n\n### Additional information\n\n_No response_\n\n### Operating system\n\n_No response_\n\n### Matplotlib Version\n\n3.6.2\n\n### Matplotlib Backend\n\n_No response_\n\n### Python version\n\n_No response_\n\n### Jupyter version\n\n_No response_\n\n### Installation\n\n_No response_\n",
+  "repository_roots": [
+    "lib",
+    "examples",
+    "doc",
+    "extern",
+    "tutorials",
+    "plot_types",
+    "src",
+    ".github",
+    "tools",
+    "LICENSE",
+    "requirements",
+    "ci",
+    ".circleci",
+    ".appveyor.yml",
+    ".coveragerc",
+    ".flake8",
+    ".git-blame-ignore-revs",
+    ".git_archival.txt",
+    ".gitattributes",
+    ".gitignore"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/offsetbox.py",
+      "sha256": "698de6fcddce06c4f98b5cd67dfeec2cc29a3626acc8a97193e6be4d02ed1ab3",
+      "symbols": [
+        {
+          "name": "VPacker",
+          "line": 418,
+          "declaration": "class VPacker(PackerBase):"
+        },
+        {
+          "name": "HPacker",
+          "line": 459,
+          "declaration": "class HPacker(PackerBase):"
+        },
+        {
+          "name": "DrawingArea",
+          "line": 568,
+          "declaration": "class DrawingArea(OffsetBox):"
+        },
+        {
+          "name": "TextArea",
+          "line": 679,
+          "declaration": "class TextArea(OffsetBox):"
+        },
+        {
+          "name": "AnchoredOffsetbox",
+          "line": 884,
+          "declaration": "class AnchoredOffsetbox(OffsetBox):"
+        },
+        {
+          "name": "add_artist",
+          "line": 644,
+          "declaration": "def add_artist(self, a):"
+        },
+        {
+          "name": "add_artist",
+          "line": 823,
+          "declaration": "def add_artist(self, a):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/axes/_base.py",
+      "sha256": "ab24aba2dc65e36996b201eac8c42d560d2a253e0bbc2337901222ff2800047d",
+      "symbols": [
+        {
+          "name": "images",
+          "line": 1548,
+          "declaration": "def images(self):"
+        },
+        {
+          "name": "patches",
+          "line": 1558,
+          "declaration": "def patches(self):"
+        },
+        {
+          "name": "add_artist",
+          "line": 2289,
+          "declaration": "def add_artist(self, a):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/figure.py",
+      "sha256": "6269ffb392be698bcbdbdeb99f411af4e2377ba140659865a6b7f778bd148c55",
+      "symbols": [
+        {
+          "name": "add_artist",
+          "line": 466,
+          "declaration": "def add_artist(self, artist, clip=False):"
+        },
+        {
+          "name": "subplots",
+          "line": 758,
+          "declaration": "def subplots(self, nrows=1, ncols=1, *, sharex=False, sharey=False,"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/pyplot.py",
+      "sha256": "2b6e688ddfb79ab0a54316df54730183c7101e6a6306d3fbe53e1fe044adc91d",
+      "symbols": [
+        {
+          "name": "subplots",
+          "line": 1321,
+          "declaration": "def subplots(nrows=1, ncols=1, *, sharex=False, sharey=False, squeeze=True,"
+        },
+        {
+          "name": "title",
+          "line": 3038,
+          "declaration": "def title(label, fontdict=None, loc=None, pad=None, *, y=None, **kwargs):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/tests/test_arrow_patches.py",
+      "sha256": "9a8dd5d60a2b1d08885385e0970ff051ecab68b8d7a00f877c7a47fecaf1b692",
+      "symbols": [
+        {
+          "name": "draw_arrow",
+          "line": 8,
+          "declaration": "def draw_arrow(ax, t, r):"
+        },
+        {
+          "name": "test_fancyarrow",
+          "line": 15,
+          "declaration": "def test_fancyarrow():"
+        },
+        {
+          "name": "test_boxarrow",
+          "line": 31,
+          "declaration": "def test_boxarrow():"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/tests/test_backend_bases.py",
+      "sha256": "5d0d3efb9abc0a81106b8b558734fcca7e4c6b2a62853548d48c485d772aba5f",
+      "symbols": [
+        {
+          "name": "test_uses_per_path",
+          "line": 22,
+          "declaration": "def test_uses_per_path():"
+        },
+        {
+          "name": "test_canvas_ctor",
+          "line": 62,
+          "declaration": "def test_canvas_ctor():"
+        },
+        {
+          "name": "test_get_default_filename",
+          "line": 66,
+          "declaration": "def test_get_default_filename():"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "lib/matplotlib/offsetbox.py",
+      "target": "lib/matplotlib/font_manager.py",
+      "line": 33,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "lib/matplotlib/offsetbox.py",
+      "target": "lib/matplotlib/image.py",
+      "line": 34,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "lib/matplotlib/offsetbox.py",
+      "target": "lib/matplotlib/patches.py",
+      "line": 35,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "lib/matplotlib/axes/_base.py",
+      "target": "lib/matplotlib/gridspec.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "lib/matplotlib/axes/_base.py",
+      "target": "lib/matplotlib/rcsetup.py",
+      "line": 25,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "lib/matplotlib/figure.py",
+      "target": "lib/matplotlib/artist.py",
+      "line": 27,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "lib/matplotlib/figure.py",
+      "target": "lib/matplotlib/backend_bases.py",
+      "line": 29,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "lib/matplotlib/figure.py",
+      "target": "lib/matplotlib/gridspec.py",
+      "line": 37,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "lib/matplotlib/pyplot.py",
+      "target": "lib/matplotlib/backend_bases.py",
+      "line": 59,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "lib/matplotlib/pyplot.py",
+      "target": "lib/matplotlib/figure.py",
+      "line": 61,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "lib/matplotlib/pyplot.py",
+      "target": "lib/matplotlib/gridspec.py",
+      "line": 62,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "lib/matplotlib/tests/test_arrow_patches.py",
+      "target": "lib/matplotlib/testing/decorators.py",
+      "line": 4,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "lib/matplotlib/tests/test_backend_bases.py",
+      "target": "lib/matplotlib/backend_bases.py",
+      "line": 4,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "lib/matplotlib/tests/test_backend_bases.py",
+      "target": "lib/matplotlib/backend_tools.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E15",
+      "source": "lib/matplotlib/tests/test_backend_bases.py",
+      "target": "lib/matplotlib/figure.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "the options `top` and `bottom` seems reversed"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "pack = HPacker(children=[da1, da2], pad=10, sep=10, align=align)"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

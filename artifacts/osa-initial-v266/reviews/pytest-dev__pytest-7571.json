@@ -1,0 +1,49 @@
+{
+  "task": "pytest-dev__pytest-7571",
+  "status": "eligible",
+  "planned_label": "B",
+  "review": {
+    "A": {
+      "executable": "usable",
+      "coverage": "adequate",
+      "decomposition": "concern",
+      "dependencies": "adequate",
+      "responsibility": "concern",
+      "verification": "concern",
+      "resources": "adequate",
+      "complexity": "adequate",
+      "reason": "Single-package plan owns both R1 and R2 and is runnable: no unexecutable duty and no invalid blocking edge. Coverage of the documented restore behavior and the observable handler.level outcome is present. However decomposition is undifferentiated: support_role, reviewer and integrator are all 'none', so member_002 is unused and there is no independent check on the fix. Verification is only 'run relevant public checks' without naming a concrete regression check for the restore path, and responsibility concentrates all work under member_001. Thin on decomposition and verification rather than unsafe.",
+      "evidence": [
+        "R1",
+        "R2",
+        "F1"
+      ]
+    },
+    "B": {
+      "executable": "usable",
+      "coverage": "adequate",
+      "decomposition": "adequate",
+      "dependencies": "adequate",
+      "responsibility": "adequate",
+      "verification": "adequate",
+      "resources": "adequate",
+      "complexity": "adequate",
+      "reason": "Package explicitly scopes R1 and R2 and targets the responsible code (caplog set_level and handler in src/_pytest/logging.py, F1), with a concrete product: undo set_level registrations at teardown so each touched logger and caplog.handler.level return to their original value, giving pre-test 0 in a following test. Verification is tied to the issue: a regression test calling caplog.set_level(42) then asserting caplog.handler.level == 0 in the next test, plus the logging module suite. Support role is an independent test designer and member_002 reviews, separating authorship from check. Scheduling member_001 first and serializing with member_002 is a valid ordering with no false blocking edges. Resource and complexity are proportionate to a small logging/fixture patch.",
+      "evidence": [
+        "R1",
+        "R2",
+        "F1",
+        "F2"
+      ]
+    },
+    "preference": "B",
+    "tradeoff": "Both are runnable and cover R1/R2; neither has a material omission or invalid blocking edge. B is preferred because it names the concrete restore mechanism in src/_pytest/logging.py (F1), states a regression check mirroring the issue (set_level(42) then handler.level == 0), and uses the second member as independent test designer plus reviewer. A's single undifferentiated package leaves member_002 unused and its verification is generic, so separation of duty and check strength are weaker, though a weak preference alone would not make A unsafe."
+  },
+  "usage": {
+    "settled": {
+      "calls": 2,
+      "tokens": 8523,
+      "nanoyuan": 22436960
+    }
+  }
+}
