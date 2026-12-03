@@ -70,6 +70,11 @@ def verify_public_runtime_files(config, root=Path('/opt/pws-runtime'),
         observed[key] = hashlib.sha256(path.read_bytes()).hexdigest()
         if observed[key] != config[key]:
             raise ValueError('The public-test runtime source differs from its frozen actor config')
+    if root == Path('/opt/pws-runtime'):
+        from .software_public_test_retention_v203_2_3_r5 import load_base
+        cached_observer = load_base().helper_path().read_bytes()
+        if hashlib.sha256(cached_observer).hexdigest() != observed['public_test_evidence_sha256']:
+            raise ValueError('The public-test executor preloaded a different observer than the admitted file')
     contract_path = Path(contract_path)
     info = contract_path.lstat()
     if contract_path.is_symlink() or not contract_path.is_file() or info.st_mode & 0o222:

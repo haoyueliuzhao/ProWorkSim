@@ -28,7 +28,12 @@ def load_base(root=None):
 @lru_cache(maxsize=2)
 def _load_base_cached(key):
     root = Path(key)
-    path = root / "tools/public_test_execution_v175.py"
+    if root == Path("/opt/pws-runtime/project"):
+        # Use the admitted public aliases. Their sibling observer may have been updated
+        # independently of the bundled checkout before the private source is sealed.
+        path = root.parent / "public-test-execution.py"
+    else:
+        path = root / "tools/public_test_execution_v175.py"
     if hashlib.sha256(path.read_bytes()).hexdigest() != BASE_SHA256:
         raise ValueError("Retaining adapter requires the pinned v175 implementation")
     spec = importlib.util.spec_from_file_location("_pws_retention_base_v175", path)
