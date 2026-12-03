@@ -75,6 +75,39 @@ def node_outcomes(event, files):
     return dict(v for k, v in nodes.items() if seen[k] == 1)
 
 
+def baseline_comparisons(tests, target):
+    """A check green on both trees provides regression evidence but does not distinguish this fix."""
+    baseline = {
+        tuple(r.get("test_command") or ()): r
+        for r in tests
+        if r.get("on_baseline_content")
+        and r.get("execution_status") == "PASSED"
+        and r.get("test_command")
+    }
+    comparisons = {}
+    for row in tests:
+        command = tuple(row.get("test_command") or ())
+        old = baseline.get(command)
+        if (
+            not old
+            or row["tree_hash"] != target
+            or row["tree_hash"] == old["tree_hash"]
+            or row["execution_status"] != "PASSED"
+        ):
+            continue
+        named = bool(row.get("named_outcomes_digest")) and row["named_outcomes_digest"] == old.get(
+            "named_outcomes_digest"
+        )
+        comparisons[command] = dict(
+            baseline_test=old["test_sequence"],
+            candidate_test=row["test_sequence"],
+            selection=row["selection"],
+            same_named_results=named,
+            interpretation="Both trees pass this selection. Seek a public input that distinguishes the reported behavior.",
+        )
+    return list(comparisons.values())
+
+
 def paths_for(event, files, nodes):
     selection = event.get("public_test_selection") or {}
     names = {n.partition("::")[0] for n in nodes}

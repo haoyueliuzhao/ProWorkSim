@@ -8,15 +8,16 @@ from . import software_evidence_v262 as core
 from . import software_work_scope as scope
 from . import software_work_notices as notices
 from . import software_work_test_evidence as checks
+from . import software_peer_findings as findings
 from .software_context_builder_v230 import compact, identity
 from .software_fixed_organization_clone_v131 import clone_function
 from .software_graph_controller_v228 import PROJECT
 from .software_organization_patch_v247 import sha
-from .software_public_test_history import root_pytest_nodes
+from .software_public_test_history import root_pytest_nodes, failure_details
 from .software_stable_history_reference import stabilize
 from .software_graph_execution_v230 import CALL_BOUND
 
-VERSION = "assignment-contract-v268"
+VERSION = "assignment-contract-v269"
 EVIDENCE_CLASSES = {
     "patch_fixed": "engineering",
     "test": "evidence",
@@ -312,6 +313,13 @@ def declarations(tools):
             ]
         if fn["name"] == "send_message":
             schema = fn["parameters"]
+            schema["properties"]["finding"] = dict(
+                type="string",
+                minLength=1,
+                maxLength=600,
+                description="Optional public engineering finding for the project graph. State the behavior or counterexample to check.",
+            )
+            schema["properties"]["finding_response"] = deepcopy(findings.RESPONSE)
             schema["properties"]["organization_request"]["properties"]["file_scope"] = dict(
                 type="object",
                 required=["worker", "paths"],
@@ -331,6 +339,8 @@ def declarations(tools):
                 " For file delegation, send organization_request.file_scope with the worker and exact paths. "
                 "A chat agreement requests a decision; check ownership before editing. "
                 "OSA sees the triggering scoped message when it must approve a channel. The peer receives it only after an actual send."
+                " Source-linked technical concerns in delivered work messages are summarized for OSA. "
+                "Use finding_response to report a tested case or explain why a finding is declined."
             )
             # SDK parsing happens before native dispatch. The actor-specific projection
             # narrows these same typed IDs to the objects visible at this opportunity.
@@ -357,7 +367,7 @@ def declarations(tools):
 
 
 class Runtime(core.Profile.runtime_type):
-    def closing_tree(self):
+    def signer_need(self):
         budget = self.team_budget.snapshot()
         if (
             budget["available_tokens"] < 2 * CALL_BOUND
@@ -373,15 +383,49 @@ class Runtime(core.Profile.runtime_type):
                 and not world.protocol()["terminal"]
             ):
                 ready = world._action_delivery_readiness(actor, PROJECT)
-                if ready["ready_to_submit"]:
-                    tree = ready["final_validation"]["tree_hash"]
-                    previous = getattr(self, "_closing_turn", None)
+                final = ready["final_validation"]
+                tree = final.get("tree_hash")
+                if tree and ready["ready_to_submit"]:
+                    return tree
+                if tree and world._editable_packages(actor):
+                    others = world.available_workers().difference(
+                        {actor}, self.stopped, self.work_ended
+                    )
+                    # Preserve real peer work, addressed review and queued duties. A stale
+                    # read-only observer cannot test or repair the signer's current content.
                     if (
-                        previous is None
-                        or previous == (tree, self.roles[actor]["opportunities"])
-                        or previous[0] != tree
+                        others
+                        and not set(world.control().get("priority", ())).intersection(others)
+                        and all(
+                            not world._editable_packages(m)
+                            and world._tree_hash(m, world.org_current_identity(m)) != tree
+                            and not (
+                                final.get("patch_id")
+                                and world._review_scopes(m, world._patch(final["patch_id"]))
+                            )
+                            for m in others
+                        )
                     ):
-                        return tree
+                        latest = next(
+                            (
+                                r["test_sequence"]
+                                for r in reversed(world.audit_state()["tests"].values())
+                                if r["tree_hash"] == tree and r["worker_id"] == actor
+                            ),
+                            None,
+                        )
+                        return (tree, latest, "repair")
+        return None
+
+    def closing_tree(self):
+        key = self.signer_need()
+        previous = getattr(self, "_closing_turn", None)
+        if key and (
+            not previous
+            or previous[0] != key
+            or previous[1] == self.roles[core.FINAL]["opportunities"]
+        ):
+            return key
         return None
 
     def select_next(self):
@@ -398,7 +442,7 @@ class Runtime(core.Profile.runtime_type):
 
     def strategy_allowance(self):
         available = self.team_budget.snapshot()["available_tokens"]
-        return max(0, available - CALL_BOUND) if self.closing_tree() else available
+        return max(0, available - CALL_BOUND) if self.signer_need() else available
 
 
 class Profile(core.Profile):
@@ -537,8 +581,9 @@ class World(core.World):
     create_file_scope = scope.create
 
     def restore_evidence(self):
-        known = self.audit_state()["tests"]
-        migrate = any("executed_case_count" not in row for row in known.values())
+        audit = self.audit_state()
+        known = audit["tests"]
+        migrate = any("named_outcomes_digest" not in row for row in known.values())
         super().restore_evidence()
         if migrate:
             # Rebuild same-tree outstanding cases in execution order when upgrading an older checkpoint.
@@ -547,6 +592,22 @@ class World(core.World):
                 if event.get("kind") == "test" and event.get("executed"):
                     known[str(event["sequence"])].pop("executed_case_count", None)
                     self.test_receipt(event)
+        if "peer_findings" not in audit:
+            restored = audit["peer_findings"] = {}
+            for e in self.state["software_events"]:
+                if e["kind"] == "work_message" and e.get("recipient") and e.get("body"):
+                    report = findings.extract(e["body"])
+                    if report:
+                        restored[str(e["sequence"])] = dict(
+                            sequence=e["sequence"],
+                            sender=e["actor_id"],
+                            recipient=e["recipient"],
+                            task=e.get("task_id"),
+                            sender_version=None,
+                            status="open",
+                            restored_from_public_message=True,
+                            **report,
+                        )
 
     def _test_paths(self, actor, event):
         files = self._bundle(actor, reference=event["source_reference"])[2]["files"]
@@ -557,13 +618,22 @@ class World(core.World):
         if "executed_case_count" not in receipt:
             files = self._bundle(event["actor_id"], reference=event["source_reference"])[2]["files"]
             nodes = checks.node_outcomes(event, files)
+            errors = failure_details(event, nodes)
             receipt.update(
                 executed_case_count=len(nodes),
                 selected_files=checks.paths_for(event, files, nodes),
                 case_evidence="named_cases" if nodes else "selection_and_counts_only",
                 behavior_evidence=receipt.get("behavior_evidence")
                 or ("recorded_claim" if receipt["requirement_claims"] else "no_bound_check"),
+                named_outcomes_digest=sha(sorted(nodes.items())) if nodes else None,
+                named_failures=[dict(node=n, **d) for n, d in list(errors.items())[:4]],
             )
+            if not hasattr(self, "_assignment_baseline_hash"):
+                base = self._bundle(event["actor_id"], baseline=True)[2]
+                self._assignment_baseline_hash = core.tree_manifest(
+                    base["files"], base["entry_metadata"]
+                )["tree_sha256"]
+            receipt["on_baseline_content"] = receipt["tree_hash"] == self._assignment_baseline_hash
             identity_key = receipt["tree_hash"]
             outstanding = (
                 self.audit_state()
@@ -758,6 +828,14 @@ class World(core.World):
             return "Organization duties updated " + compact(
                 dict(graph_version=receipt["version_after"], changes=candidate["operations"])
             )
+        package = next(
+            (o.get("package") or o["task"] for o in candidate["operations"] if o.get("task")), None
+        )
+        first_args = {}
+        if package and plan["first_tool"] in {"dynamic_status", "begin_work"}:
+            first_args = {"task_id": package}
+            if plan["first_tool"] == "dynamic_status":
+                first_args["view"] = "package"
         return "Current work order " + compact(
             dict(
                 assignment_id=state["decision_key"],
@@ -766,24 +844,7 @@ class World(core.World):
                 receiver=candidate["consumer"],
                 source=plan["source"],
                 first_action=plan["first_tool"],
-                **(
-                    {
-                        "first_arguments": {
-                            "view": "package",
-                            "task_id": next(
-                                (
-                                    o.get("package") or o["task"]
-                                    for o in candidate["operations"]
-                                    if o.get("task")
-                                ),
-                                "work_root",
-                            ),
-                        }
-                    }
-                    if plan["first_tool"] == "dynamic_status"
-                    and any(o.get("task") for o in candidate["operations"])
-                    else {}
-                ),
+                **({"first_arguments": first_args} if first_args else {}),
                 expected=plan["expected"],
                 use_if=plan["use_if"],
                 check=plan["verification_input"],
@@ -806,6 +867,7 @@ class World(core.World):
             t: self.dynamic()["work"][t].get("file_scope") or "package scope"
             for t in self._editable_packages(actor)
         }
+        data["peer_findings"] = findings.view(self, actor)
         data["assigned_products"] = [
             dict(
                 assignment_id=k,
@@ -826,6 +888,25 @@ class World(core.World):
             return super()._tool_project_action(
                 actor, project_id, tool, arguments, interface_profile
             )
+        finding_reply = None
+        finding_args = arguments
+        if tool == "send_message" and ("finding" in arguments or "finding_response" in arguments):
+            self._guard(actor, project_id)
+            self._validate_arguments(tool, arguments)
+            if (
+                arguments.get("recipient") == core.OSA
+                or not arguments.get("body")
+                or any(k in arguments for k in ("work_product", "adoption", "organization_request"))
+            ):
+                self.org_reject(
+                    "Send an ordinary addressed project message with the finding.",
+                    "peer_finding_route",
+                )
+            if "finding_response" in arguments:
+                finding_reply = findings.response(self, actor, arguments)
+            arguments = {
+                k: v for k, v in arguments.items() if k not in {"finding", "finding_response"}
+            }
         if tool in scope.EDIT_TOOLS or tool in {"fix_patch", "record_public_check"}:
             self._guard(actor, project_id)
         scope.check_edit(self, actor, tool, arguments)
@@ -925,8 +1006,29 @@ class World(core.World):
             result = super()._tool_project_action(
                 actor, project_id, tool, arguments, interface_profile
             )
+            if tool in scope.EDIT_TOOLS or tool == "integrate_patch":
+                findings.changed_version(self, actor)
             if tool == "send_message":
                 scope.coordination(self, actor, arguments, result)
+                req = result.get("strategy_request")
+                if req and not req.get("file_scope"):
+                    files = scope.file_request(self, req)
+                    if files:
+                        worker, paths = files
+                        match = {"worker": worker, "paths": paths}
+                        self.audit_state()["requests"][req["id"]]["file_scope"] = match
+                        req["file_scope"] = match
+                    elif arguments.get("organization_request"):
+                        req["file_scope_guidance"] = (
+                            "If you seek edit rights, specify file_scope.worker and exact repository-relative paths."
+                        )
+                if result.get("message_sequence"):
+                    if finding_reply:
+                        item, disposition = finding_reply
+                        item.update(status=disposition["status"], resolution=disposition)
+                        result["finding_response"] = {"sequence": item["sequence"], **disposition}
+                    else:
+                        findings.record(self, actor, finding_args, result)
             return result
         self._guard(actor, project_id)
         product = arguments["work_product"]

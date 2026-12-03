@@ -57,14 +57,17 @@ def file_request(world, req):
         return scope["worker"], sorted(scope["paths"])
     if owner == req["sender"]:
         return None
+    change = req.get("needed_change", "")
+    # Inspect the requested change, not paths casually mentioned in the diagnosis.
     if not re.search(
-        r"\b(assign|delegate|transfer|split|writable|edit|ownership)\b|分配|拆分|编辑权限",
-        req.get("needed_change", ""),
+        r"\b(?:assign|delegate|transfer|split|writable|edit|ownership|file[ -]scope|"
+        r"write (?:access|permission)|permission to (?:modify|write))\b|分配|拆分|编辑权限|文件权限",
+        change,
         re.I,
     ):
         return None
     _, _, base = world._bundle(owner, baseline=True)
-    paths = named_files(req.get("needed_change", ""), base["files"])
+    paths = named_files(change, base["files"])
     return (req["sender"], paths) if paths else None
 
 

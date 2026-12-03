@@ -10,17 +10,28 @@ from .software_graph_execution_v230 import CALL_BOUND
 from .software_graph_controller_v228 import PROJECT
 from .software_fixed_organization_clone_v131 import clone_function
 from .software_osa_reference_v255_5 import passages
-from . import software_work_scope
+from . import (
+    software_work_scope,
+    software_peer_findings,
+    software_work_notices,
+    software_work_test_evidence,
+)
 
 snapshot = graph.snapshot
 PROMPT = (
-    writer.PROMPT
+    writer.PROMPT.replace(
+        "product.receiver exactly matches the candidate consumer, ",
+        "the controller fills the selected candidate's receiver, ",
+    )
     + """ Optimize the actual missing user behavior at the project's public entrypoint. A green test is evidence only for the behavior and exact version it exercised. Prefer KEEP if the current owner can run the same discriminating check. Before CHANGE specify the missing observation relative to the owner's evidence, its producer, consumer and minimal reuse or verification step. Public diagnosis, counterexample and a resolved handoff count as products. Background events cannot prove new work. Inspect already assigned products and whether they were adopted before issuing a similar order. Use only the selected candidate's allowed first tools and accessible sources. Preserve the final signer's opportunity to test and submit."""
 )
 PROMPT += (
     " For a CHANGE pick one listed source and first tool from the same entry in that choice's first_steps. "
     "Package and requirement IDs describe work on the producer's workspace; use an accessible patch for peer review. "
     "A file-scoped package changes actual edit rights only for the named files. KEEP next_action and reevaluate go to the named worker."
+    " An agreed requirement can still lack a runnable check. Separate public behavior from implementation choices. "
+    "Consult open peer findings and same-selection baseline comparisons. A closed package must be reopened "
+    "before editing; then test and pin the new version. A recipient has not acted merely because a message was delivered."
 )
 
 
@@ -142,9 +153,7 @@ def public_state(w, rt, evidence, arm):
             continue
         del state["candidates"][key]
         state["candidates"][graph.sha(scheduled)[:16]] = alternative
-    state["decision_key"] = graph.sha(
-        [VERSION, state["decision_key"], sorted(state["candidates"])]
-    )
+    state["decision_key"] = graph.sha([VERSION, state["decision_key"], sorted(state["candidates"])])
     actors = set(w.available_workers()) - set(rt.stopped) - set(rt.work_ended)
     state["execution_access"] = {m: capability(w, rt, m) for m in sorted(actors)}
     for req in state["project_graph"].get("organization_requests", []):
@@ -183,6 +192,13 @@ def public_state(w, rt, evidence, arm):
             )
     final = w.final_validation("member_001")
     tests = list(w.audit_state()["tests"].values())
+    state["project_graph"]["owner_next_steps"] = {
+        a: software_work_notices.work_access(w, a) for a in sorted(actors)
+    }
+    state["project_graph"]["peer_findings"] = software_peer_findings.view(w)
+    state["project_graph"]["same_selection_checks"] = (
+        software_work_test_evidence.baseline_comparisons(tests, final.get("tree_hash"))
+    )
     state["project_graph"]["test_relevance"] = [
         dict(
             sequence=r["test_sequence"],
@@ -192,6 +208,7 @@ def public_state(w, rt, evidence, arm):
             named_cases=r.get("executed_case_count"),
             selected_files=r.get("selected_files", [])[:8],
             behavior_evidence=r.get("behavior_evidence", "no_recorded_judgment"),
+            representative_failures=r.get("named_failures", []),
             on_final_content=(
                 bool(final.get("tree_hash")) and r["tree_hash"] == final["tree_hash"]
             ),
@@ -204,6 +221,20 @@ def public_state(w, rt, evidence, arm):
         for r in tests[-6:]
     ]
     return state
+
+
+def workspace_contains(access, final, source):
+    ref = final.get("source_reference")
+    return bool(
+        source
+        and (
+            source == access.get("workspace")
+            or ref
+            and source == source_key(ref)
+            and final.get("tree_hash")
+            and access.get("workspace_tree") == final["tree_hash"]
+        )
+    )
 
 
 def check_pair(state, c, src, tool):
@@ -223,12 +254,7 @@ def check_pair(state, c, src, tool):
         "fix_patch",
         "submit_integration",
     }:
-        same_contents = (
-            exact_version == target
-            and final.get("tree_hash")
-            and access.get("workspace_tree") == final["tree_hash"]
-        )
-        if exact_version != access.get("workspace") and not same_contents:
+        if not workspace_contains(access, final, exact_version):
             raise ValueError(
                 "product: this action operates on the worker's own workspace; choose its current version or assigned package"
             )
@@ -250,11 +276,7 @@ def check_pair(state, c, src, tool):
         "integrate_patch",
     }:
         if tool == "run_tests":
-            if exact_version != access.get("workspace") and not (
-                exact_version == target
-                and access.get("workspace_tree") == final.get("tree_hash")
-                and bool(final.get("tree_hash"))
-            ):
+            if not workspace_contains(access, final, exact_version):
                 raise ValueError(
                     "product: the producer's test workspace does not contain that exact source"
                 )
@@ -299,11 +321,7 @@ def usable(state, c, plan):
     ):
         access = state["execution_access"].get(c["producer"], {})
         version = source_key(final["source_reference"])
-        exact_workspace = (
-            access.get("workspace") == version
-            or bool(final.get("tree_hash"))
-            and access.get("workspace_tree") == final["tree_hash"]
-        )
+        exact_workspace = workspace_contains(access, final, version)
         reviewable = (
             any(access["published_versions"][p] == version for p in review_grants(access, c))
             if access
@@ -341,6 +359,16 @@ def checked(state, d):
 
 def packet(state):
     p = incumbent.packet(state)
+    final = state["project_graph"].get("candidate_validation") or {}
+    for actor, target in p["final_test_access_by_producer"].items():
+        if target:
+            access = state["execution_access"].get(actor, {})
+            target["can_test_in_own_workspace"] = "run_tests" in access.get(
+                "native_tools", ()
+            ) and workspace_contains(access, final, target["version"])
+    for field in ("peer_findings", "owner_next_steps", "same_selection_checks"):
+        if state["project_graph"].get(field):
+            p["project"][field] = state["project_graph"][field]
     p["project"]["test_relevance"] = state["project_graph"]["test_relevance"]
     if state["project_graph"].get("channel_requests"):
         p["project"]["channel_requests"] = state["project_graph"]["channel_requests"]
@@ -381,28 +409,111 @@ def packet(state):
     return p
 
 
+def schema(state):
+    spec = incumbent.schema(state)
+    product = spec["properties"]["product"]
+    product["required"].remove("receiver")
+    product["properties"]["receiver"] = {
+        **product["properties"]["receiver"],
+        "description": "Optional. Filled from the selected candidate.",
+    }
+    spec["allOf"] = [
+        {
+            "if": {"required": ["choice"], "properties": {"choice": {"enum": ["KEEP", "ABSTAIN"]}}},
+            "then": {"not": {"anyOf": [{"required": ["product"]}, {"required": ["cost"]}]}},
+            "else": {"required": ["product", "cost"]},
+        }
+    ]
+    return spec
+
+
+def bind_decision(state, decision):
+    candidate = (
+        state["candidates"].get(decision.get("choice"))
+        if isinstance(decision.get("choice"), str)
+        else None
+    )
+    if candidate and isinstance(decision.get("product"), dict):
+        return {**decision, "product": {**decision["product"], "receiver": candidate["consumer"]}}
+    return decision
+
+
+def finding_field(field):
+    if "." in field:
+        return field.split(".", 1)[0]
+    return "product" if field in ("receiver", "first_tool", "first_action") else field
+
+
+def critic_wire(state, decision):
+    fields = schema(state)["properties"]
+    labels = list(fields) + ["receiver", "first_action", "first_tool"]
+    labels.extend(
+        parent + "." + item
+        for parent, spec in fields.items()
+        for item in spec.get("properties", {})
+    )
+    spec = writer.obj(
+        {
+            "findings": {
+                "type": "array",
+                "maxItems": 5,
+                "items": writer.obj({"field": {"enum": labels}, "reason": writer.TEXT}),
+            }
+        }
+    )
+    description = (
+        writer.CRITIC
+        + " Judge newly granted scope and same-content test access using the offered first_steps. "
+        "A check can be new evidence for a known requirement. A black-box check need not decide the implementation. "
+        "A composed but undelivered message is unavailable to its recipient. Cite the concrete remaining risk."
+    )
+    return writer.request(description, {"state": packet(state), "decision": decision}, spec)
+
+
 ctx = {
     **vars(writer),
     "PROMPT": PROMPT,
     "checked": checked,
     "packet": packet,
-    "schema": incumbent.schema,
+    "schema": schema,
 }
-compile_choice = clone_function(writer.compile_choice, ctx)
+_compile_choice = clone_function(writer.compile_choice, ctx)
+
+
+def compile_choice(state, decision):
+    return _compile_choice(state, bind_decision(state, decision))
+
+
 wire = clone_function(writer.wire, ctx)
-assess = clone_function(
+_repair_wire = clone_function(writer.repair_wire, ctx)
+
+
+def repair_wire(state, draft, findings):
+    request = _repair_wire(state, draft, findings)
+    props = request["tools"][0]["function"]["parameters"]["properties"]
+    if draft and "choice" not in props:
+        props["choice"] = {"const": "ABSTAIN"}
+    return request
+
+
+_assess = clone_function(
     writer.assess,
     {
         **ctx,
         "wire": wire,
         "compile_choice": compile_choice,
-        "critic_wire": clone_function(writer.critic_wire, ctx),
-        "repair_wire": clone_function(writer.repair_wire, ctx),
+        "critic_wire": critic_wire,
+        "repair_wire": repair_wire,
     },
 )
 
 
+def assess(state, ask):
+    return _assess(state, ask, bind_decision=bind_decision, finding_field=finding_field)
+
+
 def apply(w, rt, state, d):
+    d = bind_decision(state, d)
     proposal = compile_choice(state, d)
     r = graph.activate(w, rt, {**state, "assignment_decision": d}, proposal)
     key = state["decision_key"]

@@ -3,6 +3,22 @@
 from copy import deepcopy
 
 from .software_context_builder_v230 import compact, identity, object_text
+from . import software_work_test_evidence as checks
+
+
+def work_access(world, actor):
+    closed = [
+        tid
+        for tid, w in world.dynamic()["work"].items()
+        if w["completion"] and not w["children"] and world._task(tid)["owner"] == actor
+    ]
+    row = {"writable": world._editable_packages(actor), "completed_owned": closed}
+    if closed:
+        row["to_add_or_change_a_check"] = (
+            "Use reopen_work(task_id, reason) on the relevant owned package first. Edit, run the check on the new version, "
+            "pin its patch and close the package again before submission."
+        )
+    return row
 
 
 def pending(world, actor):
@@ -82,6 +98,26 @@ def present(world, actor, shown, meta):
         packet["new_addressed_evidence"] = incoming
     if advice:
         packet["organization_next_action"] = advice
+    access = work_access(world, actor)
+    if access["completed_owned"]:
+        packet["verification_workflow"] = access
+    pending_findings = [
+        r
+        for r in world.audit_state().get("peer_findings", {}).values()
+        if r["status"] == "open" and r["recipient"] == actor
+    ]
+    if pending_findings:
+        packet["open_peer_findings"] = dict(
+            sequences=[r["sequence"] for r in pending_findings],
+            last_paths=pending_findings[-1]["reported_paths"][:4],
+            follow_up="Use read_work_event for the original. Reply with finding_response after testing or declining.",
+        )
+    tests = list(world.audit_state()["tests"].values())
+    if tests:
+        current = world.org_current_identity(actor)
+        comparison = checks.baseline_comparisons(tests, world._tree_hash(actor, current))
+        if comparison:
+            packet["baseline_test_comparison"] = comparison[-1]
     msg["content"] = compact(packet)
     meta["items"][index]["shown_hash"] = identity(msg)
     delivered = dict(

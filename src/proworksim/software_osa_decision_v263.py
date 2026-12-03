@@ -270,7 +270,9 @@ def checked(state, d):
     }:
         raise ValueError("product.first_tool must be a current Worker tool name")
     own = {t for t in tids if work[t]["owner"] == c["producer"] and not work[t]["completed"]} | {
-        o["task"] for o in ops if o["operation"] in {"OWNER", "SCOPE_WORK"} and o["member"] == c["producer"]
+        o["task"]
+        for o in ops
+        if o["operation"] in {"OWNER", "SCOPE_WORK"} and o["member"] == c["producer"]
     }
     if p["first_tool"] in {"begin_work", "write_file", "replace_file", "complete_work"} and not own:
         raise ValueError("product.first_tool requires ownership of the scoped work")
@@ -446,7 +448,7 @@ def parse(body):
     return json.loads(calls[0]["function"]["arguments"])
 
 
-def assess(state, ask):
+def assess(state, ask, *, bind_decision=None, finding_field=None):
     """Every physical call is supplied by the same metered broker. A transport error is not a decision."""
     trace = []
 
@@ -461,6 +463,10 @@ def assess(state, ask):
         return data
 
     draft = call(wire(state), "draft")
+    if not isinstance(draft, dict):
+        draft = {}
+    if bind_decision:
+        draft = bind_decision(state, draft)
 
     def rules(d):
         try:
@@ -489,7 +495,10 @@ def assess(state, ask):
             Draft202012Validator(req["tools"][0]["function"]["parameters"]).validate(reply)
         except ValidationError:
             return None
-        return reply["findings"]
+        findings = reply["findings"]
+        if finding_field:
+            return [{**f, "field": finding_field(f["field"])} for f in findings]
+        return findings
 
     problems = rules(draft)
     reason_stage = "draft_validation"
@@ -511,6 +520,8 @@ def assess(state, ask):
             if "choice" in edits and edits["choice"] in {"KEEP", "ABSTAIN"}:
                 draft.pop("product", None)
                 draft.pop("cost", None)
+            if bind_decision:
+                draft = bind_decision(state, draft)
             problems = rules(draft)
             reason_stage = "repair_validation"
             if not problems and not critic_done and draft["choice"] not in ("KEEP", "ABSTAIN"):
@@ -535,6 +546,8 @@ def assess(state, ask):
                 trigger="New public evidence", evidence="Executable source-bound organization plan"
             ),
         )
-        trace.append({"phase": "controller_abstention", "reason_stage": reason_stage, "unresolved": problems})
+        trace.append(
+            {"phase": "controller_abstention", "reason_stage": reason_stage, "unresolved": problems}
+        )
     compile_choice(state, draft)
     return draft, trace

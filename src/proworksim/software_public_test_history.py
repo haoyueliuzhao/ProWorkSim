@@ -1,6 +1,63 @@
 """Exact, publicly executed pytest node outcomes suitable for comparing two workspace versions."""
 
 from collections import defaultdict
+from hashlib import sha256
+import re
+
+
+def failure_details(event, nodes):
+    """Attach a diagnostic only when a complete public traceback uniquely names a journal failure."""
+    public = event.get("public_execution") or {}
+    execution = public.get("execution") or {}
+    evidence = execution.get("test_evidence") or {}
+    sessions = evidence.get("sessions") or []
+    if (
+        execution.get("hidden_evaluator")
+        or len(sessions) != 1
+        or evidence.get("partial")
+        or evidence.get("error")
+        or sessions[0].get("framework") != "pytest"
+    ):
+        return {}
+    failed = defaultdict(list)
+    for node, outcome in nodes.items():
+        if outcome == "failed":
+            failed[node.partition("::")[2].replace("::", ".")].append(node)
+    if not failed:
+        return {}
+    output = ((public.get("groups") or {}).get("public_repository_tests") or {}).get("output")
+    if not isinstance(output, str) or sha256(output.encode()).hexdigest() != execution.get(
+        "stdout_sha256"
+    ):
+        return {}
+    observed = defaultdict(list)
+    for title, block in re.findall(
+        r"^_{3,} ([^\n]+?) _{3,}\n([\s\S]*?)(?=^_{3,} |^={3,} |\Z)", output, re.M
+    ):
+        if len(failed.get(title, ())) != 1:
+            continue
+        error = next(
+            (
+                line[1:].strip()
+                for line in block.splitlines()
+                if line.startswith("E ") and line[1:].strip()
+            ),
+            "",
+        )
+        if not error:
+            continue
+        exc = re.match(r"([\w.]+(?:Error|Exception|Failure))\b", error)
+        assertion = error.startswith(("assert ", "AssertionError"))
+        observed[failed[title][0]].append(
+            dict(
+                phase="call",
+                exception="AssertionError" if assertion else exc[1] if exc else "unclassified",
+                assertion_observed=assertion,
+                detail=error[:300],
+                signature=sha256(re.sub(r"0x[\da-fA-F]+", "<address>", error).encode()).hexdigest(),
+            )
+        )
+    return {node: rows[0] for node, rows in observed.items() if len(rows) == 1}
 
 
 def root_pytest_nodes(event):
@@ -69,7 +126,8 @@ def named_outcome_comparison(events, trigger):
         command = e["operation_id"]
         if command in pair:
             return None
-        outcome = root_pytest_nodes(e).get(target)
+        nodes = root_pytest_nodes(e)
+        outcome = nodes.get(target)
         if outcome not in {"passed", "failed"}:
             return None
         evidence = e["public_execution"]["execution"]["test_evidence"]
@@ -79,6 +137,9 @@ def named_outcome_comparison(events, trigger):
             node_outcome=outcome,
             selection=e.get("public_test_selection"),
             journal_evidence_sha256=evidence.get("evidence_sha256"),
+            failure_observation=failure_details(e, nodes).get(target)
+            if outcome == "failed"
+            else None,
         )
     if set(pair) != {before, after}:
         return None
@@ -93,11 +154,20 @@ def named_outcome_comparison(events, trigger):
         or b["node_outcome"] != "failed"
     ):
         return None
+    observed = [r["failure_observation"] for r in (a, b)]
+    relation = "unknown"
+    if all(observed):
+        relation = (
+            "same_observed_error"
+            if observed[0]["signature"] == observed[1]["signature"]
+            else "different_observed_errors"
+        )
     return dict(
         member=actor,
         public_pytest_node=target,
         earlier=a,
         later=b,
+        error_comparison=relation,
         same_recorded_selection=a["selection"] == b["selection"]
         if a["selection"] and b["selection"]
         else None,
