@@ -456,9 +456,9 @@ def assess(state, ask, *, bind_decision=None, finding_field=None):
         body = ask(req, label)
         try:
             data = parse(body)
-        except (ValueError, TypeError, KeyError) as e:
+        except (ValueError, TypeError, KeyError, IndexError) as e:
             trace.append({"phase": label, "error": str(e)[:250]})
-            return {}
+            return None
         trace.append({"phase": label, "reply": deepcopy(data)})
         return data
 
@@ -488,9 +488,9 @@ def assess(state, ask, *, bind_decision=None, finding_field=None):
                 for k in (("product", "cost") if "cost" in str(e) else ("product",))
             ]
 
-    def review(d):
+    def review(d, label="critic"):
         req = critic_wire(state, d)
-        reply = call(req, "critic")
+        reply = call(req, label)
         try:
             Draft202012Validator(req["tools"][0]["function"]["parameters"]).validate(reply)
         except ValidationError:
@@ -508,14 +508,16 @@ def assess(state, ask, *, bind_decision=None, finding_field=None):
         reason_stage = "critic" if problems is not None else "critic_format"
         critic_done = True
     if problems:
+        pending = problems
         req = repair_wire(state, draft, problems)
         edits = call(req, "targeted_repair")
         try:
             Draft202012Validator(req["tools"][0]["function"]["parameters"]).validate(edits)
         except ValidationError:
-            problems = None
+            problems = pending
             reason_stage = "repair_format"
         else:
+            initial = draft
             draft = {**draft, **edits}
             if "choice" in edits and edits["choice"] in {"KEEP", "ABSTAIN"}:
                 draft.pop("product", None)
@@ -524,9 +526,15 @@ def assess(state, ask, *, bind_decision=None, finding_field=None):
                 draft = bind_decision(state, draft)
             problems = rules(draft)
             reason_stage = "repair_validation"
-            if not problems and not critic_done and draft["choice"] not in ("KEEP", "ABSTAIN"):
-                problems = review(draft)
-                reason_stage = "critic" if problems is not None else "critic_format"
+            if not problems and draft["choice"] not in ("KEEP", "ABSTAIN"):
+                if critic_done and draft == initial:
+                    problems, reason_stage = pending, "unchanged_repair"
+                else:
+                    label = "repair_review" if critic_done else "critic"
+                    problems = review(draft, label)
+                    reason_stage = label if problems is not None else label + "_format"
+                    if problems is None:
+                        problems = pending
     if problems is None or problems:
         msg = "Unresolved critique or deterministic failure after at most one field repair."
         actor = next(m for m, s in state["organization_graph"]["members"].items() if s == "live")

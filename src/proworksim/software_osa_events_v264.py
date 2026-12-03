@@ -37,6 +37,7 @@ class Events:
         self.stall_window = 0
         self.repeated_inspections = {}
         self.last_event = None
+        self.product_turns = {}
 
     def unique(self, kind, identity, **facts):
         event_id = sha([kind, identity])
@@ -83,9 +84,34 @@ class Events:
         def event(kind, ident, **data):
             return self.unique(kind, ident, step=step, member=who, command=command, **data)
 
+        active = (work or {}).get("unmet_order")
+        if active and active.get("producer") == who and tool:
+            if r.get("ok") and (
+                tool in EDITS
+                or tool == "integrate_patch"
+                or v.get("executed")
+                or v.get("handoff_sequence")
+                or v.get("evidence_id")
+            ):
+                self.product_turns[active["key"]] = 0
+            else:
+                self.product_turns[active["key"]] = self.product_turns.get(active["key"],0)+1
         if not r.get("ok"):
             rej = (r.get("error") or {}).get("rejection") or {}
             code = rej.get("code")
+            if code == "open_public_failures":
+                context = rej.get("context", {})
+                return event(
+                    "verification",
+                    [
+                        code,
+                        context.get("source"),
+                        (context.get("public_failure_summary") or {}).get("open_group_ids"),
+                    ],
+                    reason="Open public failures need targeted rechecking or a source-bound disposition.",
+                    source=context.get("source"),
+                    task=args.get("task_id"),
+                )
             ready = rej.get("context", {}).get("readiness", {})
             gaps = [x for x in ready.get("gaps", []) if "upstream" in x.get("kind", "")]
             if (work or {}).get("observe_authority") and (
@@ -212,6 +238,31 @@ class Events:
                     command=command,
                     step=step,
                 )
+            receipt = v.get("versioned_test") or {}
+            findings = (receipt.get("public_failure_summary") or {}).get("groups", [])
+            actionable = [g for g in findings if g["classification"] != "also_on_baseline"]
+            if actionable and not receipt.get("on_baseline_content"):
+                primary = actionable[0]
+                typ = "regression" if primary["classification"] == "regression" else "verification"
+                observed = event(
+                    typ,
+                    [
+                        "observed-public-errors",
+                        receipt["tree_hash"],
+                        [
+                            (g["classification"], g["exception"], g["project_site"])
+                            for g in actionable
+                        ],
+                    ],
+                    target=primary["node"],
+                    source=ref,
+                    task=(work or {}).get("task"),
+                    test_sequence=receipt["test_sequence"],
+                    reason="Public failures on changed code; inspect error groups and original-tree evidence.",
+                )
+                if observed:
+                    self.last_progress = step
+                    return observed
             if fired:
                 self.last_progress = step
                 # One model opportunity per public execution, including a new regression when
@@ -253,10 +304,14 @@ class Events:
                              task=work.get("task"), source=ref or work["source"],
                              inspections=sorted(visits), reason="A member without editable work repeated the same inspection three times on unchanged evidence.")
         # A recorded deadline on a concrete, still-unfulfilled OSA product can expire after real opportunities.
-        active = (work or {}).get("unmet_order")
         if (
             active
-            and step - max(self.last_progress, active["step"]) >= 6
+            and (
+                self.product_turns.get(active["key"], 0)
+                if active.get("producer")
+                else step - max(self.last_progress, active["step"])
+            )
+            >= 6
             and self.stall_window != active["key"]
         ):
             self.stall_window = active["key"]
@@ -264,6 +319,7 @@ class Events:
                 "stalled",
                 [active["key"], active.get("source")],
                 order=active["key"],
+                producer=active.get("producer"), producer_turns=self.product_turns.get(active["key"]),
                 reason="named product did not arrive in its six-opportunity window",
             )
         return None
@@ -357,6 +413,7 @@ class Observer(previous.Observer):
                 "key": job[0],
                 "step": job[1]["opportunity"],
                 "source": view["source_reference"],
+                "producer": job[1].get("expected",{}).get("producer"),
             }
         event = self.gate.observe(self.rt.opportunities, outcome, work)
         self.last_qualified = event

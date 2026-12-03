@@ -48,12 +48,21 @@ def failure_details(event, nodes):
             continue
         exc = re.match(r"([\w.]+(?:Error|Exception|Failure))\b", error)
         assertion = error.startswith(("assert ", "AssertionError"))
+        frames = re.findall(r"^([\w./-]+\.py):(\d+):(?: in ([^\n]+))?", block, re.M)
+        local = [
+            (path, line, fn)
+            for path, line, fn in frames
+            if not path.startswith("/") and "site-packages/" not in path
+        ]
+        project = [f for f in local if not (f[0].startswith("tests/") or "/tests/" in f[0])]
+        frame = (project or local or [None])[-1]
         observed[failed[title][0]].append(
             dict(
                 phase="call",
                 exception="AssertionError" if assertion else exc[1] if exc else "unclassified",
                 assertion_observed=assertion,
                 detail=error[:300],
+                project_site=(f"{frame[0]}:{frame[1]}" if frame else None),
                 signature=sha256(re.sub(r"0x[\da-fA-F]+", "<address>", error).encode()).hexdigest(),
             )
         )

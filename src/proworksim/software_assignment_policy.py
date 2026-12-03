@@ -26,6 +26,8 @@ PROMPT = (
     + """ Optimize the actual missing user behavior at the project's public entrypoint. A green test is evidence only for the behavior and exact version it exercised. Prefer KEEP if the current owner can run the same discriminating check. Before CHANGE specify the missing observation relative to the owner's evidence, its producer, consumer and minimal reuse or verification step. Public diagnosis, counterexample and a resolved handoff count as products. Background events cannot prove new work. Inspect already assigned products and whether they were adopted before issuing a similar order. Use only the selected candidate's allowed first tools and accessible sources. Preserve the final signer's opportunity to test and submit."""
 )
 PROMPT += (
+    " For public test failures compare the distinct errors, project locations, and original-tree results. "
+    "Choose a discriminating public check at the user-facing entry before treating a narrow green selection as coverage. "
     " For a CHANGE pick one listed source and first tool from the same entry in that choice's first_steps. "
     "Package and requirement IDs describe work on the producer's workspace; use an accessible patch for peer review. "
     "A file-scoped package changes actual edit rights only for the named files. KEEP next_action and reevaluate go to the named worker."
@@ -454,16 +456,25 @@ def critic_wire(state, decision):
     )
     spec = writer.obj(
         {
+            "verdict": {"enum": ["APPROVE", "REVISE"]},
             "findings": {
                 "type": "array",
                 "maxItems": 5,
                 "items": writer.obj({"field": {"enum": labels}, "reason": writer.TEXT}),
-            }
+            },
         }
     )
+    spec["allOf"] = [
+        {
+            "if": {"properties": {"verdict": {"const": "APPROVE"}}},
+            "then": {"properties": {"findings": {"maxItems": 0}}},
+            "else": {"properties": {"findings": {"minItems": 1}}},
+        }
+    ]
     description = (
         writer.CRITIC
-        + " Judge newly granted scope and same-content test access using the offered first_steps. "
+        + " Return APPROVE with an empty findings array when the plan is acceptable. Return REVISE only for "
+        "actionable objections, with the exact field and correction needed. Judge newly granted scope and same-content test access using the offered first_steps. "
         "A check can be new evidence for a known requirement. A black-box check need not decide the implementation. "
         "A composed but undelivered message is unavailable to its recipient. Cite the concrete remaining risk."
     )
@@ -490,7 +501,9 @@ _repair_wire = clone_function(writer.repair_wire, ctx)
 
 def repair_wire(state, draft, findings):
     request = _repair_wire(state, draft, findings)
-    props = request["tools"][0]["function"]["parameters"]["properties"]
+    spec = request["tools"][0]["function"]["parameters"]
+    spec["minProperties"] = 1
+    props = spec["properties"]
     if draft and "choice" not in props:
         props["choice"] = {"const": "ABSTAIN"}
     return request

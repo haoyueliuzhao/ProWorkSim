@@ -4,6 +4,7 @@ from copy import deepcopy
 
 from .software_context_builder_v230 import compact, identity, object_text
 from . import software_work_test_evidence as checks
+from . import software_public_regressions as regressions
 
 
 def work_access(world, actor):
@@ -115,6 +116,20 @@ def present(world, actor, shown, meta):
     tests = list(world.audit_state()["tests"].values())
     if tests:
         current = world.org_current_identity(actor)
+        final = world.final_validation(actor)
+        if final.get("public_failure_summary"):
+            packet["final_candidate_test_failures"] = dict(
+                source=final["source_reference"],
+                **final["public_failure_summary"],
+                access="Project summary. Original report pages are readable by the tester.",
+            )
+        if (
+            current["source_reference"] != final["source_reference"]
+            and world._tree_hash(actor, current) != final["tree_hash"]
+        ):
+            own_summary = regressions.presentation(regressions.pending(world, actor, current))
+            if own_summary:
+                packet["own_workspace_test_failures"] = own_summary
         comparison = checks.baseline_comparisons(tests, world._tree_hash(actor, current))
         if comparison:
             packet["baseline_test_comparison"] = comparison[-1]

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from types import SimpleNamespace
+import time
 
 import run_dynamic_panel_v248_2 as runtime
 from proworksim import software_assignment_contract as workflow
@@ -10,13 +11,160 @@ from proworksim import software_evidence_v262 as archived_workflow
 from proworksim import software_osa_decision_v264 as archived_policy
 from proworksim.software_osa_events_v264 import Observer
 from proworksim.software_fixed_organization_clone_v131 import clone_function
+from proworksim import software_public_regressions as regressions
+from proworksim.storage import atomic_write, json_bytes, read_json
 
 
 class Actor(runtime.Actor):
     @staticmethod
     def public_unittest_observer(base):
         cases = Path(__file__).with_name("public_test_django_cases.py").read_bytes()
-        return base + b"\n" + cases + b"\ndef _install_unittest():\n    install_django_cases(begin, finish, abandon)\n"
+        return (
+            base
+            + b"\n"
+            + cases
+            + b"\ndef _install_unittest():\n    install_django_cases(begin, finish, abandon)\n"
+        )
+
+
+class ComparedActor(Actor):
+    """Measure a failing worker-selected command on the unmodified public tree in an isolated actor."""
+
+    def test(self, *, files, entry_metadata, request):
+        reply = super().test(files=files, entry_metadata=entry_metadata, request=request)
+        ex = reply["execution"]
+        if (
+            not ex.get("command_executed")
+            or ex.get("timed_out")
+            or ex.get("hidden_evaluator")
+            or ex["input_tree_sha256"] != request["tree_sha256"]
+        ):
+            return reply
+        baseline_tree = self.baseline["tree"]["tree_sha256"]
+        selector = ex["public_test_selection"]
+        observer = (ex.get("test_evidence") or {}).get("observer_sha256")
+        fingerprint = regressions.key(
+            [self.row["image_name"], baseline_tree, observer, selector, ex["argv"]]
+        )
+        folder = self.folder / "baseline-comparisons" / fingerprint
+        cache = folder / "observations.json"
+        original = ex["input_tree_sha256"] == baseline_tree
+        if not original and reply["passed"]:
+            return reply
+        facts = regressions.case_facts(reply, files)
+        reference = dict(
+            candidate_tree=ex["input_tree_sha256"],
+            baseline_tree=baseline_tree,
+            selection=selector,
+            comparison_id=fingerprint,
+        )
+        if original:
+            if facts[0] and not cache.exists():
+                folder.mkdir(parents=True, exist_ok=True)
+                atomic_write(
+                    cache,
+                    json_bytes(
+                        dict(
+                            nodes=facts[0],
+                            errors=facts[1],
+                            stdout=ex["stdout_sha256"],
+                            source="worker_test_on_original_tree",
+                        )
+                    ),
+                )
+            return reply
+        failing_paths = {
+            n.partition("::")[0] for n, s in facts[0].items() if s in {"failed", "error"}
+        }
+        if not any(
+            p in self.baseline["files"] and files.get(p) == self.baseline["files"][p]
+            for p in failing_paths
+        ):
+            reply["baseline_comparison"] = {**reference, "status": "no_unchanged_named_test"}
+            return reply
+        if not cache.exists():
+            root = folder.parent
+            # Controls share the task deadline and run serially; repeated selections reuse their original journal.
+            if (
+                (folder / "attempt.json").exists()
+                or len(list(root.glob("*/attempt.json"))) >= 4
+                or time.monotonic() + 30 >= request["hard_deadline_monotonic"]
+            ):
+                reply["baseline_comparison"] = {**reference, "status": "reference_unavailable"}
+                return reply
+            folder.mkdir(parents=True, exist_ok=True)
+            atomic_write(folder / "attempt.json", json_bytes(reference))
+            other = Actor(self.row, folder / "actor")
+            try:
+                other.start()
+                other.bind_deadline(
+                    SimpleNamespace(hard_at=min(request["hard_deadline_monotonic"], other.hard_at))
+                )
+                other.world = SimpleNamespace(
+                    scheduled_member=request["actor_id"],
+                    live_members=lambda: (request["actor_id"],),
+                )
+                test = {
+                    **request,
+                    "call_index": 1,
+                    "tree_sha256": baseline_tree,
+                    "source_reference": {
+                        "object_id": "original-repository",
+                        "version_id": "baseline",
+                    },
+                    "hard_deadline_monotonic": other.task_deadline,
+                }
+                raw = other.test(
+                    files=other.baseline["files"],
+                    entry_metadata=other.baseline["entry_metadata"],
+                    request=test,
+                )
+                control = raw["execution"]
+                if (
+                    other.baseline["tree"]["tree_sha256"] != baseline_tree
+                    or control["input_tree_sha256"] != baseline_tree
+                    or control.get("hidden_evaluator")
+                    or not control.get("command_executed")
+                    or control.get("timed_out")
+                    or control["argv"] != ex["argv"]
+                    or control.get("public_test_selection") != selector
+                    or (control.get("test_evidence") or {}).get("observer_sha256") != observer
+                ):
+                    raise ValueError("Reference execution differs from the selected public command")
+                nodes, errors = regressions.case_facts(raw, other.baseline["files"])
+                if not nodes:
+                    raise ValueError("Reference run has no complete named cases")
+                atomic_write(
+                    cache,
+                    json_bytes(
+                        dict(
+                            nodes=nodes,
+                            errors=errors,
+                            stdout=control["stdout_sha256"],
+                            source="isolated_original_tree",
+                        )
+                    ),
+                )
+            except Exception as exc:
+                # A failed reference is inconclusive. The actual worker test still has a valid receipt.
+                atomic_write(
+                    folder / "reference-error.json",
+                    json_bytes(dict(error=type(exc).__name__, detail=str(exc)[:600])),
+                )
+            finally:
+                other.close()
+        if cache.exists():
+            recorded = read_json(cache)
+            reply["baseline_comparison"] = {
+                **reference,
+                "status": "compared",
+                "baseline_stdout": recorded["stdout"],
+                "source": recorded["source"],
+                "failures": regressions.compare(recorded, facts, files, self.baseline["files"]),
+            }
+        else:
+            reply["baseline_comparison"] = {**reference, "status": "reference_unavailable"}
+        return reply
 
 
 def generate(
@@ -68,7 +216,7 @@ def generate(
     module = SimpleNamespace(
         **{
             **vars(first.M),
-            "Actor": runtime.Actor if archived_profile else Actor,
+            "Actor": runtime.Actor if archived_profile else ComparedActor,
             "substrate": SimpleNamespace(
                 **{**vars(first.M.substrate), "prepare_case": runtime.prepare_case}
             ),

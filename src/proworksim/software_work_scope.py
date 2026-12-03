@@ -9,11 +9,11 @@ from .software_organization_world_v211 import EDIT_TOOLS
 
 FILE = re.compile(r"(?<![\w./-])(?:[\w.-]+/)*(?:[\w-]+\.)+[\w-]+(?![\w/-])")
 COMMITMENT = re.compile(
-    r"\b(?:my file set|my files?|I (?:will |shall |can )?(?:author|edit|implement|take responsibility for))\b|我(?:负责|将修改)",
+    r"\b(?:my file set|my files?|I(?:'ll| will| shall| can)? (?:own|take|write|author|edit|implement))\b|我(?:负责|将修改)",
     re.I,
 )
 ASSIGNMENT = re.compile(
-    r"(?:^\s*[-*]?\s*you\b|\bplease (?:take|edit|implement)\b|\bconfirmed\b.*\byour\b|由你|请你负责|确认由你)",
+    r"(?:\byou\s+(?:own|take|handle|author|edit|implement)\b|^\s*[-*]?\s*you\b|\bplease (?:take|edit|implement)\b|\bconfirmed\b.*?\byour\b|由你|请你负责|确认由你)",
     re.I,
 )
 
@@ -24,18 +24,25 @@ def named_files(text, files):
 
 def committed_files(body, files):
     proposed = set()
+    follow_list = False
     for line in body.splitlines():
         match = COMMITMENT.search(line)
         if match:
-            proposed.update(named_files(line[match.end() :], files))
+            tail = line[match.end() :]
+            proposed.update(named_files(tail, files))
+            follow_list = not FILE.search(tail)
+        elif follow_list and re.match(r"^\s*[-*]\s+", line):
+            proposed.update(named_files(line, files))
+        else:
+            follow_list = False
     return proposed
 
 
 def offered_files(text, expected, files):
     mentions = set()
     for line in text.splitlines():
-        if ASSIGNMENT.search(line):
-            mentions.update(FILE.findall(line))
+        if match := ASSIGNMENT.search(line):
+            mentions.update(FILE.findall(line[match.end() :]))
     matched = set(expected) & mentions
     for mention in mentions - set(expected):
         if "/" not in mention or mention in files:
@@ -252,28 +259,30 @@ def coordination(world, actor, args, result):
         paths, mentioned = offered_files(event.get("body", ""), proposed, base["files"])
         if not mentioned:
             continue
-        unconfirmed = not paths
-        if unconfirmed:
-            paths = sorted(proposed)
-        key = sha(["file_scope", work, actor, peer, paths, world.epoch(work)])[:20]
-        if key not in requests:
-            requests[key] = dict(
-                id=key,
-                sender=actor,
-                task=work,
-                status="pending",
-                version=world.control()["version"],
-                event_sequence=seq,
-                message_sequences=[event["sequence"], seq],
-                owner_confirmation_required=unconfirmed,
-                file_scope=dict(worker=actor, paths=paths),
-                blocker="The peer agreed to work on files but has no editable package.",
-                needed_change=(
-                    "Ask the owner to confirm the exact file names; their references differ."
-                    if unconfirmed
-                    else "Assess the named files or return the work to its owner."
-                ),
-                expected_product="An authored file change delivered to the owner.",
-            )
-        result["strategy_request"] = dict(requests[key])
-        return
+        confirmed = set(paths) == proposed
+        offer_sequence = event["sequence"]
+        break
+    else:
+        confirmed, offer_sequence = False, None
+    paths = sorted(proposed)
+    key = sha(["file_scope", work, actor, peer, paths, world.epoch(work)])[:20]
+    if key not in requests:
+        requests[key] = dict(
+            id=key,
+            sender=actor,
+            task=work,
+            status="pending" if confirmed else "awaiting_owner_confirmation",
+            version=world.control()["version"],
+            event_sequence=seq,
+            message_sequences=[s for s in (offer_sequence, seq) if s is not None],
+            owner_confirmation_required=not confirmed,
+            file_scope=dict(worker=actor, paths=paths),
+            blocker="The peer agreed to work on files but has no editable package.",
+            needed_change=(
+                "Ask the owner to confirm the exact file names; their references differ."
+                if not confirmed
+                else "Assess the named files or return the work to its owner."
+            ),
+            expected_product="An authored file change delivered to the owner.",
+        )
+    result["strategy_request"] = dict(requests[key])

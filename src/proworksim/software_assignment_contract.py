@@ -9,15 +9,16 @@ from . import software_work_scope as scope
 from . import software_work_notices as notices
 from . import software_work_test_evidence as checks
 from . import software_peer_findings as findings
+from . import software_public_regressions as regressions
 from .software_context_builder_v230 import compact, identity
 from .software_fixed_organization_clone_v131 import clone_function
 from .software_graph_controller_v228 import PROJECT
 from .software_organization_patch_v247 import sha
-from .software_public_test_history import root_pytest_nodes, failure_details
+from .software_public_test_history import root_pytest_nodes
 from .software_stable_history_reference import stabilize
 from .software_graph_execution_v230 import CALL_BOUND
 
-VERSION = "assignment-contract-v269"
+VERSION = "assignment-contract-v270"
 EVIDENCE_CLASSES = {
     "patch_fixed": "engineering",
     "test": "evidence",
@@ -290,6 +291,24 @@ def event_array(sequences):
 def declarations(tools):
     for t in tools:
         fn = t.get("function", t)
+        if fn["name"] in {"complete_work", "complete_evidence", "submit_integration"}:
+            fn["parameters"]["properties"]["failure_disposition"] = {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["groups", "reason"],
+                "properties": {
+                    "groups": {
+                        "type": "array",
+                        "minItems": 1,
+                        "uniqueItems": True,
+                        "items": {"type": "string"},
+                    },
+                    "reason": {"type": "string", "minLength": 1, "maxLength": 600},
+                    "evidence_sequence": {"type": "integer", "minimum": 1},
+                },
+                "description": "Explain specific open failure group IDs on this exact tree. A confirmed regression "
+                "requires a subsequent, requirement-verified passing public check or a successful rerun.",
+            }
         if fn["name"] == "dynamic_status":
             fn["parameters"]["allOf"] = [
                 {
@@ -583,10 +602,8 @@ class World(core.World):
     def restore_evidence(self):
         audit = self.audit_state()
         known = audit["tests"]
-        migrate = any("named_outcomes_digest" not in row for row in known.values())
         super().restore_evidence()
-        if migrate:
-            # Rebuild same-tree outstanding cases in execution order when upgrading an older checkpoint.
+        if set(known) - audit.get("public_case_journals", {}).keys():
             self.audit_state()["failed_public_cases"] = {}
             for event in self.state["software_events"]:
                 if event.get("kind") == "test" and event.get("executed"):
@@ -615,10 +632,11 @@ class World(core.World):
 
     def test_receipt(self, event, patch_id=None, report=None):
         receipt = super().test_receipt(event, patch_id, report)
-        if "executed_case_count" not in receipt:
+        journals = self.audit_state().setdefault("public_case_journals", {})
+        seq = str(receipt["test_sequence"])
+        if seq not in journals:
             files = self._bundle(event["actor_id"], reference=event["source_reference"])[2]["files"]
             nodes = checks.node_outcomes(event, files)
-            errors = failure_details(event, nodes)
             receipt.update(
                 executed_case_count=len(nodes),
                 selected_files=checks.paths_for(event, files, nodes),
@@ -626,7 +644,6 @@ class World(core.World):
                 behavior_evidence=receipt.get("behavior_evidence")
                 or ("recorded_claim" if receipt["requirement_claims"] else "no_bound_check"),
                 named_outcomes_digest=sha(sorted(nodes.items())) if nodes else None,
-                named_failures=[dict(node=n, **d) for n, d in list(errors.items())[:4]],
             )
             if not hasattr(self, "_assignment_baseline_hash"):
                 base = self._bundle(event["actor_id"], baseline=True)[2]
@@ -634,6 +651,27 @@ class World(core.World):
                     base["files"], base["entry_metadata"]
                 )["tree_sha256"]
             receipt["on_baseline_content"] = receipt["tree_hash"] == self._assignment_baseline_hash
+            if report and report.get("report_id"):
+                receipt["test_id"] = report["report_id"]
+            journals[seq] = regressions.journal(event, receipt, files)
+            groups = regressions.summarize(journals[seq]["failed"])
+            receipt["public_failure_summary"] = regressions.presentation(groups)
+            receipt["named_failures"] = [
+                {
+                    "node": g["node"],
+                    "exception": g["exception"],
+                    "detail": g["detail"],
+                    "project_site": g["project_site"],
+                    "count": g["count"],
+                    "classification": g["classification"],
+                }
+                for g in groups[:4]
+            ]
+            comparison = (event.get("public_execution") or {}).get("baseline_comparison")
+            if comparison:
+                receipt["baseline_comparison"] = {
+                    k: v for k, v in comparison.items() if k != "failures"
+                }
             identity_key = receipt["tree_hash"]
             outstanding = (
                 self.audit_state()
@@ -649,13 +687,163 @@ class World(core.World):
 
     def final_validation(self, actor, detailed=False):
         view = super().final_validation(actor, detailed=detailed)
-        failures = self.audit_state().get("failed_public_cases", {}).get(view.get("tree_hash"), {})
-        if failures:
+        groups = regressions.pending(self, core.FINAL, view)
+        if groups:
+            summary = regressions.presentation(groups)
+            view["public_failure_summary"] = summary
             view["still_failing_public_cases"] = {
-                "count": len(failures),
-                "examples": list(failures.items())[:5],
+                "count": sum(g["count"] for g in groups),
+                "examples": [(g["node"], g["test_sequence"]) for g in summary["groups"]],
             }
+            if summary["open_count"]:
+                view.update(stage="PUBLIC_FAILURES_NEED_REVIEW", exact_final_test=None)
+            else:
+                earlier = self._eligible_passing_test(core.FINAL, view, [])
+                if earlier:
+                    view.update(
+                        stage="TESTED_WITH_RECORDED_FAILURES"
+                        if view["stage"] != "SUBMITTED"
+                        else "SUBMITTED",
+                        exact_final_test=earlier["sequence"],
+                    )
         return view
+
+    def _eligible_passing_test(self, actor, identity, tids):
+        cutoff = max((self.dynamic()["reopened_at"].get(t, 0) for t in tids), default=0)
+        for row in sorted(
+            self.audit_state()["tests"].values(), key=lambda r: r["test_sequence"], reverse=True
+        ):
+            if (
+                row["worker_id"] == actor
+                and core.same_source(row, identity)
+                and row["execution_status"] == "PASSED"
+                and row["test_sequence"] > cutoff
+                and all(self.epoch(t) == n for t, n in row["work_epochs"].items())
+            ):
+                return self.state["software_events"][row["test_sequence"] - 1]
+        return None
+
+    def _fresh_test(self, actor, identity, tids, *, must_pass=False):
+        if must_pass:
+            groups = regressions.pending(self, actor, identity)
+            summary = regressions.presentation(groups)
+            if summary.get("open_count"):
+                self.org_reject(
+                    "Rerun the outstanding named checks on the corrected version, or use "
+                    "failure_disposition for a source-bound justification. A narrower green selection did not check these cases.",
+                    "open_public_failures",
+                    source=identity["source_reference"],
+                    public_failure_summary=summary,
+                )
+            if groups and (passed := self._eligible_passing_test(actor, identity, tids)):
+                return passed
+        return super()._fresh_test(actor, identity, tids, must_pass=must_pass)
+
+    def _action_delivery_readiness(self, actor, project_id):
+        result = super()._action_delivery_readiness(actor, project_id)
+        view = result["final_validation"]
+        summary = view.get("public_failure_summary") or {}
+        if summary.get("open_count"):
+            result["ready_to_submit"] = False
+            result["state"] = "PUBLIC_FAILURES_NEED_REVIEW"
+            result["gaps"].append({"kind": "open_public_failures", "count": summary["open_count"]})
+            result["next_actions"] = [
+                {"actor": core.FINAL, "tool": "run_tests", "public_failure_summary": summary},
+                *(
+                    a
+                    for a in result.get("next_actions", [])
+                    if a.get("tool") != "submit_integration"
+                ),
+            ]
+        elif summary and view.get("exact_final_test") and not result.get("terminal"):
+            result["last_public_test"] = result["final_test"]
+            result["final_test"] = self._test_summary(
+                self.state["software_events"][view["exact_final_test"] - 1]
+            )
+            result["gaps"] = [
+                g
+                for g in result["gaps"]
+                if g.get("kind") != "final_tree_public_test_missing_or_failed"
+            ]
+            if not result["gaps"] and result["package_chain"].get("package_chain_ready"):
+                result.update(
+                    ready_to_submit=True,
+                    state="READY_TO_SUBMIT",
+                    next_actions=[{"actor": core.FINAL, "tool": "submit_integration"}],
+                )
+        return result
+
+    def _explain_failures(self, actor, tool, arguments, interface_profile):
+        self._guard(actor, PROJECT)
+        self._validate_arguments(tool, arguments)
+        if tool == "submit_integration" and actor != core.FINAL:
+            self.org_reject("Only the final integrator submits.", "not_final_integrator")
+        if tool != "submit_integration":
+            self._owned_leaf(actor, arguments["task_id"])
+        identity = self.org_current_identity(actor)
+        request = arguments["failure_disposition"]
+        allowed = {
+            g["id"]: g
+            for g in regressions.pending(self, actor, identity, include_nodes=True)
+            if not g["disposition"]
+        }
+        if not request["reason"].strip() or not set(request["groups"]) <= allowed.keys():
+            self.org_reject(
+                "Select current open groups and give a concrete public reason.",
+                "invalid_failure_disposition",
+            )
+        seq = request.get("evidence_sequence")
+        tests = self.audit_state()["tests"]
+        evidence = tests.get(str(seq))
+        if seq is not None and (not evidence or not core.same_source(evidence, identity)):
+            self.org_reject(
+                "Cite a real test on this exact source.", "invalid_disposition_evidence"
+            )
+        for group in (allowed[k] for k in request["groups"]):
+            if group["classification"] == "regression":
+                verified = {
+                    c["requirement_id"]
+                    for c in (evidence or {}).get("requirement_claims", [])
+                    if c.get("oracle_verified") and evidence["execution_status"] == "PASSED"
+                }
+                for node, failed_at in group["node_sequences"].items():
+                    if not (
+                        verified
+                        and seq > failed_at
+                        and any(
+                            c["requirement_id"] in verified
+                            and c.get("matched_nodes", {}).get(node) in {"failed", "error"}
+                            for c in tests[str(failed_at)]["requirement_claims"]
+                        )
+                    ):
+                        self.org_reject(
+                            "This case passed on the original tree. Rerun it, or cite verified evidence "
+                            "for the same public requirement bound to each failed case.",
+                            "regression_requires_evidence",
+                        )
+        entries = (
+            self.audit_state()
+            .setdefault("failure_dispositions", {})
+            .setdefault(regressions.key(identity["source_reference"]), {})
+        )
+        entries.update(
+            {
+                k: dict(actor=actor, reason=request["reason"], evidence_sequence=seq)
+                for k in request["groups"]
+            }
+        )
+        try:
+            return self._tool_project_action(
+                actor,
+                PROJECT,
+                tool,
+                {k: v for k, v in arguments.items() if k != "failure_disposition"},
+                interface_profile,
+            )
+        except Exception:
+            for k in request["groups"]:
+                entries.pop(k, None)
+            raise
 
     def _action_record_public_check(self, actor, project_id, **args):
         result = super()._action_record_public_check(actor, project_id, **args)
@@ -688,10 +876,29 @@ class World(core.World):
         response = super()._request_link(actor, tool, args)
         row = self.control()["channel_requests"][response["channel_request"]["id"]]
         body = args.get("body") or args.get("message") or ""
-        if row.get("content_id") not in {None, sha(body)} and row["status"] in {
-            "declined",
-            "deferred",
-        }:
+        if tool == "handoff_patch":
+            pid, peer = args["patch_id"], args["to_member"]
+            patch = self._patch(pid)
+            if pid in self._bundle(peer)[2]["included_patch_ids"] and all(
+                patch[k] == self.org_current_identity(peer)[k]
+                for k in ("files_sha256", "entry_metadata_sha256")
+            ):
+                row.update(status="artifact_already_integrated", content_id=sha(body))
+                return dict(
+                    channel_request=deepcopy(row),
+                    artifact_already_integrated=True,
+                    delivered=False,
+                    next_action="The receiver already integrated this patch and has its content. Send any new note via root_goal.",
+                )
+        if (
+            tool != "handoff_patch"
+            and row.get("content_id") not in {None, sha(body)}
+            and row["status"]
+            in {
+                "declined",
+                "deferred",
+            }
+        ):
             row["status"] = "pending"
         row.update(routing_excerpt=notices.channel_excerpt(body), content_id=sha(body))
         self.audit_state().setdefault("channel_request_bodies", {})[row["id"]] = body
@@ -888,6 +1095,11 @@ class World(core.World):
             return super()._tool_project_action(
                 actor, project_id, tool, arguments, interface_profile
             )
+        if (
+            tool in {"complete_work", "complete_evidence", "submit_integration"}
+            and "failure_disposition" in arguments
+        ):
+            return self._explain_failures(actor, tool, arguments, interface_profile)
         finding_reply = None
         finding_args = arguments
         if tool == "send_message" and ("finding" in arguments or "finding_response" in arguments):
@@ -1006,6 +1218,16 @@ class World(core.World):
             result = super()._tool_project_action(
                 actor, project_id, tool, arguments, interface_profile
             )
+            if tool in {"run_tests", "run_patch_review_tests", "read_test_result"} and result.get(
+                "report_id"
+            ):
+                report = self._software()["test_reports"][result["report_id"]]
+                seq = report["event_identity"]["test_event_sequence"]
+                row = self.audit_state()["tests"].get(str(seq), {})
+                if row.get("public_failure_summary"):
+                    result["diagnostic_summary"] = regressions.owner_feedback(
+                        report, row["public_failure_summary"]
+                    )
             if tool in scope.EDIT_TOOLS or tool == "integrate_patch":
                 findings.changed_version(self, actor)
             if tool == "send_message":

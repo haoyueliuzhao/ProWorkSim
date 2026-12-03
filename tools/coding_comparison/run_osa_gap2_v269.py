@@ -18,6 +18,18 @@ IDS = ("mwaskom__seaborn-3069", "django__django-11138")
 VERSION, ARM = "osa-gap2-v269", "O2-evidence-v269"
 ART, GEN = ROOT / "artifacts" / VERSION, base.RUN / "generation" / VERSION
 PROTOCOL = ART / "protocol.json"
+EXPECTED_CONTRACT = "assignment-contract-v269"
+HISTORY_KEY = "osa_v268"
+EXTRA_SOURCES = {
+    "src/proworksim/software_public_test_history.py",
+    "src/proworksim/software_peer_findings.py",
+    "src/proworksim/software_public_test_retention_v203_2_3_r5.py",
+}
+CONDITION = (
+    "One independent fresh full task for each v268 code failure. Same original issue, base, model, "
+    "team budget, opening, grader and endpoints. Current O2 assignment, public finding, validation and scheduling corrections. "
+    "No previous solution, failure analysis, historical probe or official acceptance material enters the solver."
+)
 batch = clone_namespace(
     base, __file__=__file__, VERSION=VERSION, ARM=ARM, ART=ART, GEN=GEN, PROTOCOL=PROTOCOL, IDS=IDS
 )
@@ -29,12 +41,7 @@ def freeze():
     failures = tuple(
         r["task"] for r in base.read(results)["rows"] if r["endpoints"]["code"]["resolved"] is False
     )
-    if (
-        failures != IDS
-        or CONTRACT != "assignment-contract-v269"
-        or PROTOCOL.exists()
-        or GEN.exists()
-    ):
+    if failures != IDS or CONTRACT != EXPECTED_CONTRACT or PROTOCOL.exists() or GEN.exists():
         raise ValueError("Unexpected failed-task panel, solver or batch identity")
     rows = [r for r in old["rows"] if r["instance_id"] in IDS]
     with sqlite3.connect(f"file:{ROOT / old['ledger']}?mode=ro", uri=True) as con:
@@ -47,12 +54,7 @@ def freeze():
             raise ValueError("Pending funds or used attempt identity")
     if not paid < old["cash_cap_nanoyuan"] == base.budget.CAP:
         raise ValueError("No available balance under the existing account")
-    files = set(old["code"]) | {
-        str(Path(__file__).resolve().relative_to(ROOT)),
-        "src/proworksim/software_public_test_history.py",
-        "src/proworksim/software_peer_findings.py",
-        "src/proworksim/software_public_test_retention_v203_2_3_r5.py",
-    }
+    files = set(old["code"]) | EXTRA_SOURCES | {str(Path(__file__).resolve().relative_to(ROOT))}
     controls = ART / "replay-controls.json"
     plan = {
         **old,
@@ -64,7 +66,7 @@ def freeze():
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
         ).strip(),
         "contract": CONTRACT,
-        "concurrent_episodes": 2,
+        "concurrent_episodes": len(rows),
         "selector": {
             "path": str(results.relative_to(ROOT)),
             "sha256": base.digest(results),
@@ -75,9 +77,7 @@ def freeze():
             "sha256": base.digest(controls),
         },
         "previous_run": {"path": str(results.relative_to(ROOT)), "sha256": base.digest(results)},
-        "condition": "One independent fresh full task for each v268 code failure. Same original issue, base, model, "
-        "team budget, opening, grader and endpoints. Current O2 assignment, public finding, validation and scheduling corrections. "
-        "No previous solution, failure analysis, historical probe or official acceptance material enters the solver.",
+        "condition": CONDITION,
         "opening_spent_nanoyuan": paid,
         "available_at_start_nanoyuan": old["cash_cap_nanoyuan"] - paid,
         "code": {name: base.digest(ROOT / name) for name in sorted(files)},
@@ -91,7 +91,7 @@ def summarize(plan):
     old = {r["task"]: r for r in base.read(prior.ART / "results.json")["rows"]}
     for row in data["rows"]:
         last = old[row["task"]]
-        row["history"]["osa_v268"] = dict(
+        row["history"][HISTORY_KEY] = dict(
             code=last["endpoints"]["code"]["resolved"],
             delivery=last["endpoints"]["delivery"]["resolved"],
             submitted=last["endpoints"]["delivery"]["tree"] is not None,
@@ -100,8 +100,8 @@ def summarize(plan):
     base.save(ART / "results.json", data)
 
 
-if __name__ == "__main__":
-    action, *args = sys.argv[1:]
+def main(arguments):
+    action, *args = arguments
     if action == "freeze":
         freeze()
     else:
@@ -121,3 +121,7 @@ if __name__ == "__main__":
                 batch["grade"](row)
         else:
             raise ValueError("Unknown batch action")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
