@@ -96,23 +96,24 @@ def apply_text_patch(base, patch):
     return files, meta
 
 
-def probe(row, spec, folder):
+def probe(row, spec, folder, *, locked_label=None, template=None):
     task = row["task"]
     episode = ROOT / row["episode"]
     base = previous.read(episode / "actor/initial-tree.json")
     ref = GEN.parents[1] / "generation/r3/OpenHands-Single" / task / "prediction.json"
-    original = previous.read(episode / "public-test-rpc/test-0001/request.json")
+    original = previous.read(template or episode / "public-test-rpc/test-0001/request.json")
+    if original["instance_id"] != task:
+        raise ValueError("Public diagnostic template belongs to another task")
     if task == SEA:
         path, source = "tests/_core/test_audit_nominal_behavior.py", PLOT_TEST
         selection = {"kind": "pytest", "targets": [path]}
     else:
         path, source = "tests/timezones/test_audit_date_behavior.py", DATE_TEST
         selection = {"kind": "django", "targets": ["timezones.test_audit_date_behavior"]}
-    trees = [
-        ("baseline", ""),
-        ("osa_v268", (episode.parent / "locked.patch").read_text()),
-        ("openhands_single", previous.read(ref)["model_patch"]),
-    ]
+    label = locked_label or "osa_v268"
+    trees = [(label, (episode.parent / "locked.patch").read_text())]
+    if not locked_label:
+        trees = [("baseline", ""), *trees, ("openhands_single", previous.read(ref)["model_patch"])]
     actor = Actor(spec, folder / "actor")
     results = []
     try:
@@ -123,11 +124,24 @@ def probe(row, spec, folder):
             scheduled_member="member_001", live_members=lambda: ("member_001",)
         )
         for index, (name, patch) in enumerate(trees, 1):
-            files, meta = apply_text_patch(base, patch)
+            if locked_label:
+                from proworksim.software_assignment_contract import World
+                from proworksim.software_organization_performance_v214 import BundleCache
+                from proworksim.storage import Store
+
+                world = object.__new__(World)
+                world.store = Store(episode / "prepared/world")
+                world.state = world.store.load()
+                world.bundle_cache = BundleCache()
+                ref_source = row["endpoints"]["code"]["source_reference"]
+                bundle = world._bundle("member_001", reference=ref_source)[2]
+                files, meta = dict(bundle["files"]), dict(bundle["entry_metadata"])
+            else:
+                files, meta = apply_text_patch(base, patch)
             tree = tree_manifest(files, meta)["tree_sha256"]
             expected = {
                 "baseline": base["tree"]["tree_sha256"],
-                "osa_v268": row["endpoints"]["code"]["tree"],
+                label: row["endpoints"]["code"]["tree"],
             }
             if name in expected and expected[name] != tree:
                 raise ValueError("Frozen source tree mismatch")
