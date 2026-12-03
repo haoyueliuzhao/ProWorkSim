@@ -19,6 +19,7 @@ from proworksim.software_public_test_history import root_pytest_nodes
 from proworksim.software_organization_performance_v214 import BundleCache
 from proworksim.software_organization_world_v211 import EDIT_TOOLS
 from proworksim.software_osa_events_v264 import Events
+from proworksim.software_osa_decision_v263 import parse as parse_strategy_response
 from proworksim.storage import Store
 from proworksim.tool_outcomes import ToolRejection
 from verified25_provider import RUN
@@ -76,12 +77,11 @@ def transactions(ep, outcomes):
             if area == "osa-api":
                 key, phase = rid.rsplit(":", 2)[-2:]
                 step = cuts[key][0]
-                calls = response["choices"][0]["message"]["tool_calls"]
-                assert len(calls) == 1 and phase not in strategies[step]
-                arguments = calls[0]["function"]["arguments"]
+                assert phase not in strategies[step]
+                # A paid text-only reply is part of the trace even when the controller rejects it.
                 try:
-                    parsed, parse_error = json.loads(arguments), None
-                except json.JSONDecodeError as error:
+                    parsed, parse_error = parse_strategy_response(response), None
+                except (ValueError, TypeError, KeyError) as error:
                     parsed, parse_error = None, str(error)
                 strategies[step][phase] = dict(
                     wire=wire, id=rid, reply=parsed, parse_error=parse_error,
