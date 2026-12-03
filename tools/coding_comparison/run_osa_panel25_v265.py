@@ -251,7 +251,7 @@ def worker(row, plan):
             episode = base / ("episode" if attempt == 1 else "setup-recovery/episode")
             raw = episode / "result.json"
             if not episode.exists():
-                managed.generate(row, episode, Meter(row, plan, base), mode="O2")
+                managed.generate(row, episode, Meter(row, plan, base), mode="O2", archived_profile=True)
             if not raw.is_file():
                 result = dict(
                     status="technical_unknown", error="Existing episode has no terminal receipt"

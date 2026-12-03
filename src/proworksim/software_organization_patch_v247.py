@@ -711,6 +711,8 @@ def apply(w, rt, state, proposal):
             )
             if c:
                 validate(w, rt, state["condition"], c)
+                if hasattr(w, "preflight_assignment") and "assignment_decision" in state:
+                    w.preflight_assignment(rt, state, c)
             elif w.protocol()["terminal"] or rt.team_budget.snapshot()["held_tokens"]:
                 raise ValueError("Closed or in flight")
             for x in c["operations"] if c else []:
@@ -734,6 +736,14 @@ def apply(w, rt, state, proposal):
                 version_after=w.control()["version"],
                 after=sha(snapshot(w)),
             )
+            if receipt["status"] == "CHANGE" and "assignment_decision" in state:
+                receipt["assignment_cutoff"] = len(w.state["software_events"])
+                target = w.assignment_target(state["assignment_decision"]["product"]["source"])
+                w.audit_state()["patch_journal"][key].update(
+                    decision=deepcopy(state["assignment_decision"]),
+                    opportunity=rt.opportunities, after_sequence=receipt["assignment_cutoff"],
+                    target_reference=target.get("source_reference"),target_files_sha256=target.get("files_sha256"),
+                    target_metadata_sha256=target.get("entry_metadata_sha256"))
             w.control()["receipts"][key] = receipt
             w.store.save(w.state)
     rt.sync_members()
@@ -750,7 +760,10 @@ def apply(w, rt, state, proposal):
             }
         )
         for m in w.organization_active_members():
-            rt.policies[m].conversation.send_message(msg)
+            notice = (w.assignment_notice(m, state, c, receipt) if
+                      hasattr(w, "assignment_notice") and "assignment_decision" in state else msg)
+            if notice:
+                rt.policies[m].conversation.send_message(notice)
     elif receipt.get("status") == "partial":
         # The committed prefix is visible on the next decision; another plan may repair it.
         rt.recorder.record("organization_patch_partial", receipt)

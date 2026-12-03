@@ -159,9 +159,10 @@ def worker(row, arm, *, control_root=None):
         runtime = SimpleNamespace(
             **{**vars(managed.runtime), "first": SimpleNamespace(**{**vars(first), "LIMIT": limit})}
         )
-        workflow = SimpleNamespace(**{**vars(managed.workflow), "Execution": workers.Execution})
+        workflow = SimpleNamespace(**{**vars(managed.archived_workflow), "Execution": workers.Execution})
         generate = clone_function(
-            managed.generate, {**vars(managed), "runtime": runtime, "workflow": workflow}
+            managed.generate, {**vars(managed), "runtime": runtime, "workflow": workflow,
+                               "policy": managed.archived_policy}
         )
         for attempt in (1, 2):
             ep = base / ("episode" if attempt == 1 else "recovered-setup/episode")

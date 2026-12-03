@@ -149,6 +149,7 @@ def branch(c, arm):
         checkpoint=OUT / c["task"] / "source/checkpoint",
         mode=arm,
         observer_type=TrialObserver,
+        archived_profile=True,
     )
 
 

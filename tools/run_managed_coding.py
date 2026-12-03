@@ -4,19 +4,44 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import run_dynamic_panel_v248_2 as runtime
-from proworksim import software_evidence_v262 as workflow
-from proworksim import software_osa_decision_v264 as policy
+from proworksim import software_assignment_contract as workflow
+from proworksim import software_assignment_policy as policy
+from proworksim import software_evidence_v262 as archived_workflow
+from proworksim import software_osa_decision_v264 as archived_policy
 from proworksim.software_osa_events_v264 import Observer
 from proworksim.software_fixed_organization_clone_v131 import clone_function
 
 
 def generate(
-    task, output, meter, *, checkpoint=None, dynamic=True, mode="O2", observer_type=Observer
+    task,
+    output,
+    meter,
+    *,
+    checkpoint=None,
+    dynamic=True,
+    mode="O2",
+    observer_type=Observer,
+    opening=None,
+    archived_profile=False,
 ):
     """The caller owns the task list, restart identity and cash admission. No global defaults are changed."""
     if mode not in {"K", "O1", "O2"}:
         raise ValueError("Unknown strategy condition")
+    execution, decisions = (
+        (archived_workflow, archived_policy) if archived_profile else (workflow, policy)
+    )
+    if archived_profile and opening is not None:
+        raise ValueError("The archived dynamic policy did not generate an initial organization")
     first = runtime.first
+    worker_limit = first.LIMIT
+    planning_tokens = 0
+    if opening is not None:
+        from proworksim.software_opening_planner import planning_debit
+
+        planning_tokens = planning_debit(opening)
+        worker_limit -= planning_tokens
+        if worker_limit <= 0:
+            raise ValueError("The opening exhausted the shared team token allowance")
 
     def restore(prepared, path):
         result = first.restore_world(prepared, path)
@@ -46,16 +71,23 @@ def generate(
         first.generate,
         {
             **vars(first),
+            "LIMIT": worker_limit,
             "M": module,
             "restore_world": restore,
-            "install": workflow.install,
-            "patch": policy,
-            "Execution": workflow.Execution,
+            "install": execution.install,
+            "patch": decisions,
+            "Execution": execution.Execution,
             "slot": lambda index, arm: meter.slot,
         },
     )
+    if opening is not None:
+        if checkpoint:
+            raise ValueError("An opening belongs to the original task before any worker action")
+        from proworksim.software_opening_planner import opening_observer
+
+        observer_type = opening_observer(observer_type, opening)
     observer = observer_type(Path(checkpoint) if checkpoint else None, "coverage", mode)
-    return run(
+    result = run(
         dict(index=task["index"], initial=2),
         "K" if mode == "K" else "O-DYNAMIC" if dynamic else "O-FIXED",
         Path(output),
@@ -63,3 +95,29 @@ def generate(
         shared_meter=meter,
         paired=observer,
     )
+    world = getattr(observer, "w", None)
+    if world is not None and hasattr(world, "assignment_ledger"):
+        from proworksim.storage import atomic_write, json_bytes
+
+        target = Path(output) / "assignment-ledger.json"
+        try:
+            ledger = world.assignment_ledger()
+        except (KeyError, ValueError, TypeError, IndexError) as exc:
+            ledger = {
+                "status": "audit_export_incomplete",
+                "error": str(exc),
+                "source": "prepared/world/control/state.json",
+            }
+        atomic_write(target, json_bytes(ledger))
+    if opening is not None:
+        from proworksim.storage import atomic_write, json_bytes
+        import json
+
+        path = Path(output) / "result.json"
+        ending = json.loads(path.read_bytes())
+        ending["planning_tokens"] = planning_tokens
+        if type(ending.get("logical_tokens")) is int:
+            ending["execution_tokens"] = ending["logical_tokens"]
+            ending["logical_tokens"] += planning_tokens
+        atomic_write(path, json_bytes(ending))
+    return result
