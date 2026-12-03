@@ -3,6 +3,7 @@
 from collections import Counter
 import json
 from pathlib import Path
+import re
 import sys
 from tempfile import TemporaryDirectory
 
@@ -12,6 +13,7 @@ import report_osa_gap3_v268 as previous_report
 from probe_osa_gap2_v268 import probe
 from run_osa_gap2_v269 import ART, ARM, GEN, PROTOCOL, ROOT, base, prior
 from proworksim.software_fixed_organization_clone_v131 import clone_function
+from proworksim.software_public_test_history import failure_details, root_pytest_nodes
 
 
 def report(row):
@@ -49,6 +51,36 @@ def report(row):
             ),
         )
     outcomes = base.read(ep / "boundary.json")["outcomes"]
+    public_runs, submissions = [], []
+    for step, outcome in enumerate(outcomes, 1):
+        action = (outcome.get("decision") or {}).get("action")
+        reply = outcome.get("response") or {}
+        result = reply.get("result") or {}
+        if action == "submit_integration":
+            submissions.append(
+                dict(
+                    step=step,
+                    delivery=result.get("delivery_id"),
+                    submitted=result.get("submitted"),
+                    next_actions=result.get("next_actions"),
+                    error=(reply.get("error") or {}).get("message"),
+                )
+            )
+        ref = (result.get("report_event") or {}).get("sequence")
+        if ref and action in ("run_tests", "run_patch_review_tests"):
+            event = world["software_events"][ref - 1]
+            details = failure_details(event, root_pytest_nodes(event))
+            public_runs.append(
+                dict(
+                    step=step,
+                    actor=outcome["worker_id"],
+                    selection=event.get("public_test_selection"),
+                    version=event.get("source_reference"),
+                    counts=event["public_execution"]["execution"]["counts"],
+                    named_failure_kinds=dict(Counter(v["exception"] for v in details.values())),
+                    examples=list(dict.fromkeys(v["detail"] for v in details.values()))[:5],
+                )
+            )
     reviews = [
         {"step": i, "action": (o.get("decision") or {}).get("action")}
         for i, o in enumerate(outcomes, 1)
@@ -63,6 +95,14 @@ def report(row):
             "handoff_patch",
         )
     ]
+    official_diagnostics = {}
+    if row.get("official_code", {}).get("path"):
+        log = (ROOT / row["official_code"]["path"]).with_name("test_output.txt")
+        if log.is_file():
+            errors = Counter(m[1].strip()[:240] for m in re.finditer(
+                r"^(?:E\s+)?([\w.]+(?:Error|Exception):[^\n]+)$", log.read_text(errors="replace"), re.M))
+            official_diagnostics = dict(path=str(log.relative_to(ROOT)), sha256=base.digest(log),
+                                        printed_errors=errors.most_common(5))
     return dict(
         task=row["task"],
         code=row["endpoints"]["code"]["resolved"],
@@ -81,6 +121,9 @@ def report(row):
         addressed_messages=evidence["addressed_messages"],
         full_text_presented=evidence["full_text_presented"],
         peer_review_actions=reviews,
+        public_test_runs=public_runs,
+        submission_attempts=submissions,
+        official_diagnostics=official_diagnostics,
         finding_status=dict(Counter(r["status"] for r in ctl.get("peer_findings", {}).values())),
         findings=list(ctl.get("peer_findings", {}).values()),
         evidence_in_strategy_requests=dict(sorted(seen.items())),
