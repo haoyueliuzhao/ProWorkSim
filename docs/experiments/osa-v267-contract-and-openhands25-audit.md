@@ -1,5 +1,7 @@
 # 为什么双人 OSA 在同一批 25 题上落后于单 Agent？
 
+后续已用修订版 OSA 单独复测三道仅单 Agent 通过的题。三题代码均未通过，本批实付 ¥8.66。[三题复测与官方结果](osa-gap3-v267.md)
+
 2026 年 12 月 3 日。本文比较原生 OpenHands-Single 和 ProWorkSim 最近一次完整的 25 题动态 OSA 测试（v265），并记录针对 v266 审计完成的 v267.0 工程修订。修订验证使用已付费的历史记录和本地脚本驱动的 OpenHands，没有新增付费评测。v266 的 8 题与这 25 题没有重合，两套面板各自保留。[25 题配对明细](../../artifacts/osa-contract-v267/paired25.json) · [v266 独立审计](osa-v266-consolidated-audit.md)
 
 ## 一、多少差距来自代码，多少来自交付？
