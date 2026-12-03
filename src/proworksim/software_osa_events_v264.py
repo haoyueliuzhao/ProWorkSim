@@ -38,6 +38,7 @@ class Events:
         self.repeated_inspections = {}
         self.last_event = None
         self.product_turns = {}
+        self.product_progress = {}
 
     def unique(self, kind, identity, **facts):
         event_id = sha([kind, identity])
@@ -94,8 +95,9 @@ class Events:
                 or v.get("evidence_id")
             ):
                 self.product_turns[active["key"]] = 0
+                self.product_progress[active["key"]] = command
             else:
-                self.product_turns[active["key"]] = self.product_turns.get(active["key"],0)+1
+                self.product_turns[active["key"]] = self.product_turns.get(active["key"], 0) + 1
         if not r.get("ok"):
             rej = (r.get("error") or {}).get("rejection") or {}
             code = rej.get("code")
@@ -303,26 +305,28 @@ class Events:
                 return event("stalled", ["repeated_inspection", fingerprint, self.last_progress],
                              task=work.get("task"), source=ref or work["source"],
                              inspections=sorted(visits), reason="A member without editable work repeated the same inspection three times on unchanged evidence.")
-        # A recorded deadline on a concrete, still-unfulfilled OSA product can expire after real opportunities.
-        if (
-            active
-            and (
-                self.product_turns.get(active["key"], 0)
-                if active.get("producer")
-                else step - max(self.last_progress, active["step"])
-            )
-            >= 6
-            and self.stall_window != active["key"]
-        ):
-            self.stall_window = active["key"]
-            return event(
-                "stalled",
-                [active["key"], active.get("source")],
-                order=active["key"],
-                producer=active.get("producer"), producer_turns=self.product_turns.get(active["key"]),
-                reason="named product did not arrive in its six-opportunity window",
-            )
-        return None
+        if not active:
+            return None
+        key = active["key"]
+        producer = active.get("producer")
+        if producer:
+            if who != producer or self.product_turns.get(key, 0) < 6:
+                return None
+            # A peer's edits can change the candidate many times during the same wait.
+            identity = [key, producer, self.product_progress.get(key)]
+        else:
+            if step - max(self.last_progress, active["step"]) < 6 or self.stall_window == key:
+                return None
+            self.stall_window = key
+            identity = [key, active.get("source")]
+        return event(
+            "stalled",
+            identity,
+            order=key,
+            producer=producer,
+            producer_turns=self.product_turns.get(key),
+            reason="named product did not arrive in its six-opportunity window",
+        )
 
 
 def trigger_from_snapshot(state, cls, evidence):
