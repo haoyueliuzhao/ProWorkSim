@@ -270,7 +270,7 @@ def checked(state, d):
     }:
         raise ValueError("product.first_tool must be a current Worker tool name")
     own = {t for t in tids if work[t]["owner"] == c["producer"] and not work[t]["completed"]} | {
-        o["task"] for o in ops if o["operation"] == "OWNER" and o["member"] == c["producer"]
+        o["task"] for o in ops if o["operation"] in {"OWNER", "SCOPE_WORK"} and o["member"] == c["producer"]
     }
     if p["first_tool"] in {"begin_work", "write_file", "replace_file", "complete_work"} and not own:
         raise ValueError("product.first_tool requires ownership of the scoped work")
@@ -492,9 +492,11 @@ def assess(state, ask):
         return reply["findings"]
 
     problems = rules(draft)
+    reason_stage = "draft_validation"
     critic_done = False
     if not problems and draft["choice"] not in ("KEEP", "ABSTAIN"):
         problems = review(draft)
+        reason_stage = "critic" if problems is not None else "critic_format"
         critic_done = True
     if problems:
         req = repair_wire(state, draft, problems)
@@ -503,14 +505,17 @@ def assess(state, ask):
             Draft202012Validator(req["tools"][0]["function"]["parameters"]).validate(edits)
         except ValidationError:
             problems = None
+            reason_stage = "repair_format"
         else:
             draft = {**draft, **edits}
             if "choice" in edits and edits["choice"] in {"KEEP", "ABSTAIN"}:
                 draft.pop("product", None)
                 draft.pop("cost", None)
             problems = rules(draft)
+            reason_stage = "repair_validation"
             if not problems and not critic_done and draft["choice"] not in ("KEEP", "ABSTAIN"):
                 problems = review(draft)
+                reason_stage = "critic" if problems is not None else "critic_format"
     if problems is None or problems:
         msg = "Unresolved critique or deterministic failure after at most one field repair."
         actor = next(m for m, s in state["organization_graph"]["members"].items() if s == "live")
@@ -530,6 +535,6 @@ def assess(state, ask):
                 trigger="New public evidence", evidence="Executable source-bound organization plan"
             ),
         )
-        trace.append({"phase": "controller_abstention", "unresolved": problems})
+        trace.append({"phase": "controller_abstention", "reason_stage": reason_stage, "unresolved": problems})
     compile_choice(state, draft)
     return draft, trace

@@ -8,6 +8,7 @@ from .software_organization_patch_v247 import sha, snapshot, op, candidate, PROJ
 
 ctrl = prior.ctrl
 EXTRA = {
+    "SCOPE_WORK": "D2",
     "REMOVE_ROLE": "D1",
     "REMOVE_LINK": "D3",
     "REMOVE_DEPENDENCY": "D4",
@@ -45,6 +46,12 @@ def alternatives(w, rt, arm):
             }
 
     roles = g["roles"]
+    if hasattr(w, "file_scope_offers"):
+        for grant in w.file_scope_offers():
+            producer = grant["member"]
+            owner = g["work"][grant["task"]]["owner"]
+            offer([grant, op("LINK", member=producer, peer=owner, task=grant["package"]),
+                   op("TURN", member=producer)], producer, owner, "fixed patch on the assigned files")
     pending = set(w.control().get("verification_jobs", {}))
     for key, (tid, m, role) in roles.items():
         if tid not in g["work"]:
@@ -188,7 +195,9 @@ def execute(w, o, reason):
     }
     try:
         roles = w.control()["roles"]
-        if name == "REMOVE_ROLE":
+        if name == "SCOPE_WORK":
+            w.create_file_scope(o, reason)
+        elif name == "REMOVE_ROLE":
             del roles[o["key"]]
         elif name == "REMOVE_LINK":
             edges = w.dynamic()["collaboration"]

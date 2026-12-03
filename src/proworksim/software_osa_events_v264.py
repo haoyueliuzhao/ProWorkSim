@@ -35,6 +35,7 @@ class Events:
         self.test_history = {}
         self.last_progress = 0
         self.stall_window = 0
+        self.repeated_inspections = {}
         self.last_event = None
 
     def unique(self, kind, identity, **facts):
@@ -87,6 +88,13 @@ class Events:
             code = rej.get("code")
             ready = rej.get("context", {}).get("readiness", {})
             gaps = [x for x in ready.get("gaps", []) if "upstream" in x.get("kind", "")]
+            if (work or {}).get("observe_authority") and (
+                code in {"file_scope_reserved", "outside_file_scope", "unavailable_file_scope", "dynamic_owner_required"}
+                or tool == "fix_patch" and code == "dynamic_patch_scope_required" and not work.get("owned_packages")
+            ):
+                task = (rej.get("context") or {}).get("task_id") or args.get("task_id") or (args.get("task_ids") or [None])[0] or work.get("task")
+                return event("workload", ["authority", who, task, work.get("graph_version")], task=task,
+                             reason=code, source=work.get("source"))
             if gaps or code in {
                 "dynamic_dependency_not_ready",
                 "structural_merge_conflict",
@@ -119,6 +127,9 @@ class Events:
                 )
             return None
         if tool in ("work_readiness", "dynamic_status") and v.get("ready") is False:
+            if (work or {}).get("observe_authority") and any(g.get("kind") == "not_owner" for g in v.get("gaps", [])):
+                return event("workload", ["authority", who, args.get("task_id"), work.get("graph_version")],
+                             task=args.get("task_id"), owner=v.get("owner"), reason="requested work belongs to another member")
             gaps = [g for g in v.get("gaps", []) if g.get("kind", "").startswith("upstream_")]
             if gaps and (v.get("owner") or who) == who:
                 return event(
@@ -140,12 +151,14 @@ class Events:
         if v.get("strategy_request") or v.get("channel_request"):
             req = v.get("strategy_request") or v["channel_request"]
             if req.get("status") == "pending":
+                scopes = req.get("tasks") or ([req["task"]] if req.get("task") else [])
                 return event(
                     "workload",
-                    [req["id"], req.get("version")],
+                    [req["id"], req.get("version"), req.get("content_id"), req.get("request_basis"), req.get("confirmation_sequence")],
                     request=req["id"],
-                    task=req.get("task"),
-                    reason="addressed worker request",
+                    task=scopes[0] if len(scopes) == 1 else None,
+                    tasks=scopes,
+                    reason="pending channel, message not delivered" if v.get("channel_request") else "addressed worker request",
                 )
         if tool in TESTS and v.get("executed") and ref:
             fired = []
@@ -229,6 +242,16 @@ class Events:
         ):
             self.last_progress = step
             self.stall_window = 0
+            self.repeated_inspections.clear()
+        if ((work or {}).get("observe_authority") and not work.get("owned_packages")
+                and tool in {"read_file", "search_file", "search_repository"} and (ref or work.get("source"))):
+            fingerprint = sha([who, tool, args, ref or work["source"], work["graph_version"]])
+            visits = self.repeated_inspections.setdefault(fingerprint, set())
+            visits.add(command)
+            if len(visits) == 3:
+                return event("stalled", ["repeated_inspection", fingerprint, self.last_progress],
+                             task=work.get("task"), source=ref or work["source"],
+                             inspections=sorted(visits), reason="A member without editable work repeated the same inspection three times on unchanged evidence.")
         # A recorded deadline on a concrete, still-unfulfilled OSA product can expire after real opportunities.
         active = (work or {}).get("unmet_order")
         if (
@@ -309,6 +332,13 @@ class Observer(previous.Observer):
             "task": w.dynamic()["active_work"].get(source),
             "needs_validation": not bool(view["exact_final_test"]),
         }
+        if hasattr(w, "file_scope_offers"):
+            owned = [t for t, row in w.dynamic()["work"].items()
+                     if not row["children"] and not row["completion"] and w._task(t)["owner"] == source]
+            leaves = [t for t, row in w.dynamic()["work"].items() if not row["children"] and not row["completion"]]
+            work.update(observe_authority=True, owned_packages=owned, graph_version=w.control()["version"])
+            if not work["task"] and len(leaves) == 1:
+                work["task"] = leaves[0]
         if (outcome.get("decision") or {}).get("action") in TESTS:
             result = (outcome.get("response") or {}).get("result") or {}
             seq = (result.get("versioned_test") or {}).get("test_sequence")

@@ -5,15 +5,22 @@ from copy import deepcopy
 from . import software_osa_decision_v264 as incumbent
 from . import software_osa_decision_v263 as writer
 from . import software_organization_patch_v262 as graph
-from .software_assignment_contract import administrative, patch_refs, source_key
+from .software_assignment_contract import VERSION, administrative, patch_refs, source_key
 from .software_graph_execution_v230 import CALL_BOUND
 from .software_graph_controller_v228 import PROJECT
 from .software_fixed_organization_clone_v131 import clone_function
+from .software_osa_reference_v255_5 import passages
+from . import software_work_scope
 
 snapshot = graph.snapshot
 PROMPT = (
-    incumbent.ctx["PROMPT"]
+    writer.PROMPT
     + """ Optimize the actual missing user behavior at the project's public entrypoint. A green test is evidence only for the behavior and exact version it exercised. Prefer KEEP if the current owner can run the same discriminating check. Before CHANGE specify the missing observation relative to the owner's evidence, its producer, consumer and minimal reuse or verification step. Public diagnosis, counterexample and a resolved handoff count as products. Background events cannot prove new work. Inspect already assigned products and whether they were adopted before issuing a similar order. Use only the selected candidate's allowed first tools and accessible sources. Preserve the final signer's opportunity to test and submit."""
+)
+PROMPT += (
+    " For a CHANGE pick one listed source and first tool from the same entry in that choice's first_steps. "
+    "Package and requirement IDs describe work on the producer's workspace; use an accessible patch for peer review. "
+    "A file-scoped package changes actual edit rights only for the named files. KEEP next_action and reevaluate go to the named worker."
 )
 
 
@@ -93,7 +100,7 @@ def selections(state, c):
         return [], []
     tools = set(tools) & (set(access["native_tools"]) | {"staff_wait"})
     ops = c["operations"]
-    has_owner = any(o["operation"] == "OWNER" and o["member"] == actor for o in ops)
+    has_owner = any(o["operation"] in {"OWNER", "SCOPE_WORK"} and o["member"] == actor for o in ops)
     owning = set(access["editable"]) & {o.get("task") for o in ops}
     if not owning and not has_owner:
         tools -= {"begin_work", "write_file", "replace_file", "fix_patch", "complete_work"}
@@ -136,10 +143,44 @@ def public_state(w, rt, evidence, arm):
         del state["candidates"][key]
         state["candidates"][graph.sha(scheduled)[:16]] = alternative
     state["decision_key"] = graph.sha(
-        ["assignment-contract-v267", state["decision_key"], sorted(state["candidates"])]
+        [VERSION, state["decision_key"], sorted(state["candidates"])]
     )
     actors = set(w.available_workers()) - set(rt.stopped) - set(rt.work_ended)
     state["execution_access"] = {m: capability(w, rt, m) for m in sorted(actors)}
+    for req in state["project_graph"].get("organization_requests", []):
+        if req.get("owner_confirmation_required"):
+            req["scope_status"] = "Awaiting the owner's exact file confirmation."
+        elif files := software_work_scope.file_request(w, req):
+            worker, paths = files
+            req["scope_status"] = (
+                software_work_scope.scope_conflict(w, req["task"], worker, paths)
+                or "Eligible for a file-scoped assignment."
+            )
+    quotes = getattr(w, "public_requirements", {})
+    excerpts = [
+        dict(
+            source=ref,
+            text=text[:320],
+            requirements=[k for k, v in quotes.items() if text in v.replace("\r\n", "\n")],
+        )
+        for ref, text in passages(state).items()
+    ]
+    if excerpts:
+        state["project_graph"]["public_expectations"] = excerpts[:8]
+    trigger = state["project_graph"].get("trigger") or {}
+    rid = trigger.get("request")
+    channel = w.control().get("channel_requests", {}).get(rid)
+    if channel and channel["status"] == "pending":
+        message = w.audit_state().get("channel_request_bodies", {}).get(rid)
+        if message is not None:
+            state["project_graph"]["triggering_channel_message"] = dict(
+                request=rid,
+                tasks=channel["tasks"],
+                sender=channel["sender"],
+                recipient=channel["recipient"],
+                content=message,
+                delivered=False,
+            )
     final = w.final_validation("member_001")
     tests = list(w.audit_state()["tests"].values())
     state["project_graph"]["test_relevance"] = [
@@ -148,6 +189,9 @@ def public_state(w, rt, evidence, arm):
             by=r["worker_id"],
             selected=r["selection"],
             status=r["execution_status"],
+            named_cases=r.get("executed_case_count"),
+            selected_files=r.get("selected_files", [])[:8],
+            behavior_evidence=r.get("behavior_evidence", "no_recorded_judgment"),
             on_final_content=(
                 bool(final.get("tree_hash")) and r["tree_hash"] == final["tree_hash"]
             ),
@@ -162,13 +206,7 @@ def public_state(w, rt, evidence, arm):
     return state
 
 
-def usable(state, c, plan):
-    if administrative(c["operations"]):
-        return
-    refs, tools = selections(state, c)
-    if plan["first_tool"] not in tools or plan["source"] not in refs:
-        raise ValueError("product: the chosen first tool or source is unavailable to this worker")
-    src = plan["source"]
+def check_pair(state, c, src, tool):
     access = state["execution_access"].get(c["producer"], {})
     final = state["project_graph"].get("candidate_validation") or {}
     target = source_key(final["source_reference"]) if final.get("source_reference") else None
@@ -177,7 +215,31 @@ def usable(state, c, plan):
         exact_version = target
     work = state["organization_graph"]["work"]
     abstract = set(work) | {r for t in work.values() for r in t["scope"]}
-    if src not in abstract and plan["first_tool"] in {
+    if src not in abstract and tool in {
+        "write_file",
+        "replace_file",
+        "begin_work",
+        "complete_work",
+        "fix_patch",
+        "submit_integration",
+    }:
+        same_contents = (
+            exact_version == target
+            and final.get("tree_hash")
+            and access.get("workspace_tree") == final["tree_hash"]
+        )
+        if exact_version != access.get("workspace") and not same_contents:
+            raise ValueError(
+                "product: this action operates on the worker's own workspace; choose its current version or assigned package"
+            )
+    if (
+        tool in {"open_patch_review", "run_patch_review_tests", "integrate_patch", "handoff_patch"}
+        and src in abstract
+    ):
+        raise ValueError("product: select the accessible patch or version for this operation")
+    if tool == "handoff_patch" and src not in access.get("own_patches", ()):
+        raise ValueError("product: handoff requires the producer's own published patch ID")
+    if src not in abstract and tool in {
         "read_file",
         "list_files",
         "locate_work",
@@ -187,7 +249,7 @@ def usable(state, c, plan):
         "run_patch_review_tests",
         "integrate_patch",
     }:
-        if plan["first_tool"] == "run_tests":
+        if tool == "run_tests":
             if exact_version != access.get("workspace") and not (
                 exact_version == target
                 and access.get("workspace_tree") == final.get("tree_hash")
@@ -203,19 +265,53 @@ def usable(state, c, plan):
             raise ValueError(
                 "product: the exact source is not readable; request a publication first"
             )
-        if plan["first_tool"] in {"open_patch_review", "run_patch_review_tests"}:
+        if tool in {"open_patch_review", "run_patch_review_tests"}:
             review_versions = {access["published_versions"][p] for p in review_grants(access, c)}
             if exact_version not in review_versions:
                 raise ValueError("product: the worker has no review grant on the selected version")
-        if plan["first_tool"] == "run_patch_review_tests" and exact_version not in {
+        if tool == "run_patch_review_tests" and exact_version not in {
             access["published_versions"][p] for p in access["opened_reviews"]
         }:
             raise ValueError("product: open this exact review candidate before testing it")
-        if plan["first_tool"] == "integrate_patch" and exact_version not in {
+        if tool == "integrate_patch" and exact_version not in {
             access["published_versions"][p] for p in access["incoming_patches"]
         }:
             raise ValueError(
                 "product: integration needs a readable peer candidate not yet included"
+            )
+
+
+def usable(state, c, plan):
+    refs, tools = selections(state, c)
+    if plan["first_tool"] not in tools or plan["source"] not in refs:
+        raise ValueError(
+            "product: choose a source and tool together from this candidate's first_steps"
+        )
+    check_pair(state, c, plan["source"], plan["first_tool"])
+    if administrative(c["operations"]):
+        return
+    final = state["project_graph"].get("candidate_validation") or {}
+    if (
+        plan.get("kind") in {"validation", "counterexample"}
+        and final.get("source_reference")
+        and plan["source"]
+        in {final.get("patch_id"), final.get("tree_hash"), source_key(final["source_reference"])}
+    ):
+        access = state["execution_access"].get(c["producer"], {})
+        version = source_key(final["source_reference"])
+        exact_workspace = (
+            access.get("workspace") == version
+            or bool(final.get("tree_hash"))
+            and access.get("workspace_tree") == final["tree_hash"]
+        )
+        reviewable = (
+            any(access["published_versions"][p] == version for p in review_grants(access, c))
+            if access
+            else False
+        )
+        if not exact_workspace and not reviewable:
+            raise ValueError(
+                "product: the producer cannot test this exact candidate. Choose an addressed review grant or request publication first."
             )
     ops = c["operations"]
     priority = state["organization_graph"]["priority"] + [
@@ -237,7 +333,7 @@ def usable(state, c, plan):
 
 
 def checked(state, d):
-    c = incumbent.checked(state, d)
+    c = writer.checked(state, d)
     if c:
         usable(state, c, d["product"])
     return c
@@ -246,9 +342,42 @@ def checked(state, d):
 def packet(state):
     p = incumbent.packet(state)
     p["project"]["test_relevance"] = state["project_graph"]["test_relevance"]
+    if state["project_graph"].get("channel_requests"):
+        p["project"]["channel_requests"] = state["project_graph"]["channel_requests"]
+    if "triggering_channel_message" in state["project_graph"]:
+        p["project"]["triggering_channel_message"] = state["project_graph"][
+            "triggering_channel_message"
+        ]
+    if "public_expectations" in state["project_graph"]:
+        p["project"]["public_expectations"] = state["project_graph"]["public_expectations"]
     for key, ch in p["choices"].items():
         c = state["candidates"][key]
-        ch["source_ids"], ch["possible_first_tools"] = selections(state, c)
+        del ch["source_ids"], ch["possible_first_tools"]
+        grouped = {}
+        sources, tools = selections(state, c)
+        for src in sources:
+            allowed = []
+            for tool in tools:
+                try:
+                    check_pair(state, c, src, tool)
+                except ValueError:
+                    continue
+                allowed.append(tool)
+            if allowed:
+                grouped.setdefault(tuple(allowed), []).append(src)
+        ch["first_steps"] = [
+            dict(sources=refs, tools=list(names)) for names, refs in grouped.items()
+        ]
+        access = state["execution_access"].get(c["producer"], {})
+        if access:
+            ch["test_access"] = dict(
+                own_workspace=access["workspace"],
+                writable_packages=access["editable"],
+                new_file_scopes=[
+                    o["paths"] for o in c["operations"] if o["operation"] == "SCOPE_WORK"
+                ],
+                reviewable_patches=sorted(review_grants(access, c)),
+            )
     return p
 
 
@@ -283,9 +412,61 @@ def apply(w, rt, state, d):
         if "decision" not in j:
             cutoff = r.get("assignment_cutoff", len(w.state["software_events"]))
             j.update(decision=deepcopy(d), after_sequence=cutoff, opportunity=rt.opportunities)
+        if r["status"] == "KEEP" and "worker_advice" not in j:
+            fv = state["project_graph"].get("candidate_validation") or {}
+            j["worker_advice"] = dict(
+                **d["current_path"],
+                reevaluate=d["reevaluate"],
+                source=fv.get("source_reference"),
+                recent_tests=state["project_graph"]["test_relevance"][-2:],
+            )
+        request_id = (state["project_graph"].get("trigger") or {}).get("request")
+        selected_requests = {o.get("request") for o in r.get("completed", [])} | {request_id}
         for req in state["project_graph"].get("organization_requests", []):
             row = w.audit_state()["requests"].get(req["id"])
-            if row and row["status"] == "pending":
-                row.update(status="assessed", decision_key=key, choice=d["choice"])
+            if (
+                row
+                and row["status"] == "pending"
+                and req["id"] in selected_requests
+                and r["status"] in {"CHANGE", "KEEP", "ABSTAIN"}
+            ):
+                row.update(
+                    status="assessed", decision_key=key, choice=d["choice"], reason=d["comparison"]
+                )
+        for req in state["project_graph"].get("channel_requests", []):
+            row = w.control().get("channel_requests", {}).get(req["id"])
+            if (
+                not row
+                or req["id"] not in selected_requests
+                or row["status"] != "pending"
+                or row.get("content_id") != req.get("content_id")
+            ):
+                continue
+            if all(w._work_link(t, row["sender"], row["recipient"]) for t in row["tasks"]):
+                row["status"] = "granted"
+            elif r["status"] in {"CHANGE", "KEEP", "ABSTAIN"}:
+                row.update(
+                    status="declined" if r["status"] == "KEEP" else "deferred",
+                    reason=d["comparison"],
+                    reevaluation=d["reevaluate"]["trigger"],
+                )
         w.store.save(w.state)
     return r
+
+
+def decision_provenance(trace, candidates):
+    initial = trace[0].get("reply")
+    choice = initial.get("choice") if isinstance(initial, dict) else None
+    route = "unrecognized"
+    if isinstance(choice, str):
+        if choice in {"KEEP", "ABSTAIN"}:
+            route = choice
+        elif choice in candidates:
+            route = "CHANGE"
+    fallback = trace[-1]["phase"] == "controller_abstention"
+    return dict(
+        initial_choice=route,
+        disposition_source="controller_fallback" if fallback else "model",
+        fallback_stage=trace[-1].get("reason_stage") if fallback else None,
+        fallback_findings=trace[-1].get("unresolved") if fallback else None,
+    )

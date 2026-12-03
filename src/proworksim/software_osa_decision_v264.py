@@ -49,7 +49,7 @@ def selections(state, c):
         refs = set(work) | set(state["project_graph"])
     actor = c["producer"]
     owns = any(work[t]["owner"] == actor and not work[t]["completed"] for t in tids) or any(
-        o["operation"] == "OWNER" and o["member"] == actor for o in ops
+        o["operation"] in {"OWNER", "SCOPE_WORK"} and o["member"] == actor for o in ops
     )
     tools = set(TOOLS)
     if not owns:

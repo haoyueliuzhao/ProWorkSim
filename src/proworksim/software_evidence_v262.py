@@ -607,7 +607,7 @@ class World(previous.World):
             if task not in self.dynamic()["work"]:
                 self.org_reject("Select a current package.", "unknown_work_scope")
             req = arguments["organization_request"]
-            if any(not v.strip() for v in req.values()):
+            if any(not req[k].strip() for k in ("blocker", "needed_change", "expected_product")):
                 self.org_reject("Describe the work gap.", "empty_request")
             key = sha([actor, task, self.control()["version"], self.epoch(task), req])[:20]
             store = self.audit_state()["requests"]

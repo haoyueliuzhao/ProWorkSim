@@ -5,13 +5,18 @@ from collections import defaultdict
 
 from jsonschema import Draft202012Validator
 from . import software_evidence_v262 as core
+from . import software_work_scope as scope
+from . import software_work_notices as notices
+from . import software_work_test_evidence as checks
 from .software_context_builder_v230 import compact, identity
 from .software_fixed_organization_clone_v131 import clone_function
 from .software_graph_controller_v228 import PROJECT
 from .software_organization_patch_v247 import sha
 from .software_public_test_history import root_pytest_nodes
 from .software_stable_history_reference import stabilize
+from .software_graph_execution_v230 import CALL_BOUND
 
+VERSION = "assignment-contract-v268"
 EVIDENCE_CLASSES = {
     "patch_fixed": "engineering",
     "test": "evidence",
@@ -164,6 +169,9 @@ def adoption_link(world, product, event):
 
 def package_ids(j, world):
     work = world.dynamic()["work"]
+    scoped = [o["package"] for o in j["patch"]["operations"] if o["operation"] == "SCOPE_WORK"]
+    if scoped:
+        return scoped
     packages = {o["task"] for o in j["patch"]["operations"] if o.get("task") in work}
     origin = j["decision"]["product"]["source"]
     if origin in work:
@@ -281,8 +289,49 @@ def event_array(sequences):
 def declarations(tools):
     for t in tools:
         fn = t.get("function", t)
+        if fn["name"] == "dynamic_status":
+            fn["parameters"]["allOf"] = [
+                {
+                    "if": {"required": ["view"], "properties": {"view": {"const": "package"}}},
+                    "then": {"required": ["task_id"]},
+                },
+                {
+                    "if": {"required": ["task_id", "view"]},
+                    "then": {"properties": {"view": {"const": "package"}}},
+                },
+                *[
+                    {
+                        "if": {"required": [key]},
+                        "then": {
+                            "required": ["view"],
+                            "properties": {"view": {"const": "organization"}},
+                        },
+                    }
+                    for key in ("after_sequence", "limit")
+                ],
+            ]
         if fn["name"] == "send_message":
             schema = fn["parameters"]
+            schema["properties"]["organization_request"]["properties"]["file_scope"] = dict(
+                type="object",
+                required=["worker", "paths"],
+                additionalProperties=False,
+                properties=dict(
+                    worker={"type": "string"},
+                    paths=dict(
+                        type="array",
+                        minItems=1,
+                        maxItems=16,
+                        uniqueItems=True,
+                        items={"type": "string", "minLength": 1, "maxLength": 512},
+                    ),
+                ),
+            )
+            fn["description"] += (
+                " For file delegation, send organization_request.file_scope with the worker and exact paths. "
+                "A chat agreement requests a decision; check ownership before editing. "
+                "OSA sees the triggering scoped message when it must approve a channel. The peer receives it only after an actual send."
+            )
             # SDK parsing happens before native dispatch. The actor-specific projection
             # narrows these same typed IDs to the objects visible at this opportunity.
             props = {
@@ -307,7 +356,54 @@ def declarations(tools):
     return tools
 
 
+class Runtime(core.Profile.runtime_type):
+    def closing_tree(self):
+        budget = self.team_budget.snapshot()
+        if (
+            budget["available_tokens"] < 2 * CALL_BOUND
+            or min(budget["remaining_attempts"], budget["remaining_decisions"]) <= 1
+        ):
+            self.sync_members()
+            world = self.prepared.world
+            actor = core.FINAL
+            if (
+                actor in world.available_workers()
+                and actor not in self.stopped
+                and actor not in self.work_ended
+                and not world.protocol()["terminal"]
+            ):
+                ready = world._action_delivery_readiness(actor, PROJECT)
+                if ready["ready_to_submit"]:
+                    tree = ready["final_validation"]["tree_hash"]
+                    previous = getattr(self, "_closing_turn", None)
+                    if (
+                        previous is None
+                        or previous == (tree, self.roles[actor]["opportunities"])
+                        or previous[0] != tree
+                    ):
+                        return tree
+        return None
+
+    def select_next(self):
+        tree = self.closing_tree()
+        if tree:
+            actor = core.FINAL
+            self._closing_turn = (tree, self.roles[actor]["opportunities"])
+            self.waiting.pop(actor, None)
+            self._selected = self.schedule.choose({actor})
+            self.cursor = self.labels.index(actor)
+            self.organization_blocked = False
+            return deepcopy(self._selected)
+        return super().select_next()
+
+    def strategy_allowance(self):
+        available = self.team_budget.snapshot()["available_tokens"]
+        return max(0, available - CALL_BOUND) if self.closing_tree() else available
+
+
 class Profile(core.Profile):
+    runtime_type = Runtime
+
     def wire_tools(self):
         return declarations(super().wire_tools())
 
@@ -340,11 +436,35 @@ def bind_patch_parameter(fn, patch_ids):
 
 def restrict_tools(tools, w, actor):
     patches = patch_refs(w, actor)
+    reviewable = {
+        pid
+        for pid in patches
+        if w._artifact_current(w._patch(pid)) and w._review_scopes(actor, w._patch(pid))
+    }
+    opened = {
+        pid
+        for pid, view in w.dynamic().get("review_views", {}).get(actor, {}).items()
+        if pid in reviewable and view["identity"] == w.org_patch_identity(pid)
+    }
+    if not opened:
+        tools[:] = [r for r in tools if r.get("function", r)["name"] != "run_patch_review_tests"]
+    if not any(
+        w._task(t)["owner"] == actor and not row["children"]
+        for t, row in w.dynamic()["work"].items()
+    ):
+        tools[:] = [r for r in tools if r.get("function", r)["name"] != "fix_patch"]
     for row in tools:
         fn = row.get("function", row)
         name = fn["name"]
         params = fn["parameters"]
         props = params["properties"]
+        if name == "record_public_check":
+            props["requirement_id"] = enum(w.dynamic()["requirements"])
+        if name in {"open_patch_review", "run_patch_review_tests"}:
+            props["patch_id"] = {
+                **props["patch_id"],
+                **enum(opened if name == "run_patch_review_tests" else reviewable),
+            }
         bind_patch_parameter(fn, patches)
         if name != "send_message":
             continue
@@ -413,6 +533,138 @@ def restrict_tools(tools, w, actor):
 
 
 class World(core.World):
+    file_scope_offers = scope.offers
+    create_file_scope = scope.create
+
+    def restore_evidence(self):
+        known = self.audit_state()["tests"]
+        migrate = any("executed_case_count" not in row for row in known.values())
+        super().restore_evidence()
+        if migrate:
+            # Rebuild same-tree outstanding cases in execution order when upgrading an older checkpoint.
+            self.audit_state()["failed_public_cases"] = {}
+            for event in self.state["software_events"]:
+                if event.get("kind") == "test" and event.get("executed"):
+                    known[str(event["sequence"])].pop("executed_case_count", None)
+                    self.test_receipt(event)
+
+    def _test_paths(self, actor, event):
+        files = self._bundle(actor, reference=event["source_reference"])[2]["files"]
+        return checks.paths_for(event, files, checks.node_outcomes(event, files))
+
+    def test_receipt(self, event, patch_id=None, report=None):
+        receipt = super().test_receipt(event, patch_id, report)
+        if "executed_case_count" not in receipt:
+            files = self._bundle(event["actor_id"], reference=event["source_reference"])[2]["files"]
+            nodes = checks.node_outcomes(event, files)
+            receipt.update(
+                executed_case_count=len(nodes),
+                selected_files=checks.paths_for(event, files, nodes),
+                case_evidence="named_cases" if nodes else "selection_and_counts_only",
+                behavior_evidence=receipt.get("behavior_evidence")
+                or ("recorded_claim" if receipt["requirement_claims"] else "no_bound_check"),
+            )
+            identity_key = receipt["tree_hash"]
+            outstanding = (
+                self.audit_state()
+                .setdefault("failed_public_cases", {})
+                .setdefault(identity_key, {})
+            )
+            for name, status in nodes.items():
+                if status == "passed":
+                    outstanding.pop(name, None)
+                else:
+                    outstanding[name] = event["sequence"]
+        return receipt
+
+    def final_validation(self, actor, detailed=False):
+        view = super().final_validation(actor, detailed=detailed)
+        failures = self.audit_state().get("failed_public_cases", {}).get(view.get("tree_hash"), {})
+        if failures:
+            view["still_failing_public_cases"] = {
+                "count": len(failures),
+                "examples": list(failures.items())[:5],
+            }
+        return view
+
+    def _action_record_public_check(self, actor, project_id, **args):
+        result = super()._action_record_public_check(actor, project_id, **args)
+        event = self.state["software_events"][result["test_sequence"] - 1]
+        receipt = self.test_receipt(event)
+        files = self._bundle(actor, reference=event["source_reference"])[2]["files"]
+        claim = receipt["requirement_claims"][-1]
+        claim.update(
+            checks.behavior_claim(
+                event,
+                files,
+                claim,
+                getattr(self, "public_requirements", {}),
+                getattr(self, "review_risks", ()),
+            )
+        )
+        receipt["behavior_evidence"] = claim["check_status"]
+        receipt["semantic_status"] = (
+            "VERIFIED_FOR_RECORDED_CLAIM"
+            if any(c.get("oracle_verified") for c in receipt["requirement_claims"])
+            else "UNVERIFIED"
+        )
+        return {
+            **result,
+            **{k: claim[k] for k in ("expectation_basis", "check_status", "matched_nodes")},
+            "versioned_test": deepcopy(receipt),
+        }
+
+    def _request_link(self, actor, tool, args):
+        response = super()._request_link(actor, tool, args)
+        row = self.control()["channel_requests"][response["channel_request"]["id"]]
+        body = args.get("body") or args.get("message") or ""
+        if row.get("content_id") not in {None, sha(body)} and row["status"] in {
+            "declined",
+            "deferred",
+        }:
+            row["status"] = "pending"
+        row.update(routing_excerpt=notices.channel_excerpt(body), content_id=sha(body))
+        self.audit_state().setdefault("channel_request_bodies", {})[row["id"]] = body
+        response["channel_request"] = deepcopy(row)
+        return response
+
+    def _completed_file_contributions(self, actor, task):
+        work = self.dynamic()["work"]
+        if (
+            task not in work
+            or self._task(task)["owner"] != actor
+            or work[task]["authors"]
+            or work[task]["completion"]
+        ):
+            return []
+        parts = [t for t, r in work.items() if r.get("related_task") == task]
+        if not parts or not all(self._completion_current(t) for t in parts):
+            return []
+        included = self._bundle(actor)[2]["included_patch_ids"]
+        patches = []
+        for tid in parts:
+            completion = work[tid]["completion"]
+            if (
+                completion.get("kind") != "code"
+                or completion["patch_id"] not in included
+                or not self._contribution_present(completion, actor)
+            ):
+                return []
+            patches.append(completion["patch_id"])
+        return sorted(set(patches))
+
+    def _action_reopen_work(self, actor, project_id, task_id, reason):
+        work = self.dynamic()["work"]
+        paths = set(work.get(task_id, {}).get("file_scope", ()))
+        if paths and any(
+            t != task_id and not r["completion"] and paths.intersection(r.get("file_scope", ()))
+            for t, r in work.items()
+        ):
+            self.org_reject(
+                "These files are currently assigned to another package.", "file_scope_reserved"
+            )
+        return super()._action_reopen_work(actor, project_id, task_id, reason)
+
     def _tool_definitions(self, project_id):
         rows = super()._tool_definitions(project_id)
         return declarations(rows) if project_id == PROJECT else rows
@@ -514,6 +766,24 @@ class World(core.World):
                 receiver=candidate["consumer"],
                 source=plan["source"],
                 first_action=plan["first_tool"],
+                **(
+                    {
+                        "first_arguments": {
+                            "view": "package",
+                            "task_id": next(
+                                (
+                                    o.get("package") or o["task"]
+                                    for o in candidate["operations"]
+                                    if o.get("task")
+                                ),
+                                "work_root",
+                            ),
+                        }
+                    }
+                    if plan["first_tool"] == "dynamic_status"
+                    and any(o.get("task") for o in candidate["operations"])
+                    else {}
+                ),
                 expected=plan["expected"],
                 use_if=plan["use_if"],
                 check=plan["verification_input"],
@@ -524,10 +794,17 @@ class World(core.World):
 
     def _action_dynamic_status(self, actor, project_id):
         data = super()._action_dynamic_status(actor, project_id)
+        for request in data.get("channel_requests", []):
+            if request["sender"] != actor:
+                request.pop("routing_excerpt", None)
         artifact, version = self._object(actor, PROJECT, alias=actor)
         data["accessible_sources"] = {
             "own": {"object_id": artifact["artifact_id"], "version_id": version},
             "published_patches": patch_refs(self, actor),
+        }
+        data["writable_packages"] = {
+            t: self.dynamic()["work"][t].get("file_scope") or "package scope"
+            for t in self._editable_packages(actor)
         }
         data["assigned_products"] = [
             dict(
@@ -549,6 +826,67 @@ class World(core.World):
             return super()._tool_project_action(
                 actor, project_id, tool, arguments, interface_profile
             )
+        if tool in scope.EDIT_TOOLS or tool in {"fix_patch", "record_public_check"}:
+            self._guard(actor, project_id)
+        scope.check_edit(self, actor, tool, arguments)
+        if tool == "fix_patch" and isinstance(arguments.get("task_ids"), list):
+            for tid in arguments["task_ids"]:
+                if (
+                    isinstance(tid, str)
+                    and tid in self.dynamic()["work"]
+                    and self._task(tid)["owner"] != actor
+                ):
+                    self.org_reject(
+                        "Only the current owner can pin work for this package. Ask OSA for a file scope or send the owner your evidence.",
+                        "dynamic_owner_required",
+                        task_id=tid,
+                        owner=self._task(tid)["owner"],
+                    )
+        if (
+            tool == "record_public_check"
+            and arguments.get("requirement_id") not in self.dynamic()["requirements"]
+        ):
+            self.org_reject(
+                "Select a public requirement ID from this task.",
+                "unknown_public_requirement",
+                available=self.dynamic()["requirements"],
+            )
+        if tool in {"complete_work", "submit_integration"} and not arguments.get("patch_id"):
+            self._guard(actor, project_id)
+            self._validate_arguments(tool, arguments)
+            tids = (
+                [arguments["task_id"]]
+                if tool == "complete_work"
+                else (
+                    [t for t in self.dynamic()["work"] if self._task(t)["owner"] == actor]
+                    if actor == core.FINAL
+                    else []
+                )
+            )
+            for tid in tids:
+                adopted = self._completed_file_contributions(actor, tid)
+                if not adopted:
+                    continue
+                self._fresh_test(actor, self.org_current_identity(actor), [tid], must_pass=True)
+                pinned = self._fixed_for(
+                    actor, [tid], "Pin the tested integration of " + ", ".join(adopted)
+                )
+                completed = self._action_complete_work(actor, project_id, tid, pinned)
+                self.dynamic()["work"][tid]["completion"]["integrated_file_contributions"] = adopted
+                if tool == "complete_work":
+                    return {**completed, "integrated_file_contributions": adopted}
+        if (
+            tool == "send_message"
+            and (req := arguments.get("organization_request"))
+            and "file_scope" in req
+        ):
+            self._guard(actor, project_id)
+            self._validate_arguments(tool, arguments)
+            assignment = req["file_scope"]
+            if problem := scope.scope_conflict(
+                self, arguments.get("task_id"), assignment["worker"], assignment["paths"]
+            ):
+                self.org_reject(problem, "unavailable_file_scope")
         if tool == "send_message" and "adoption" in arguments and "work_product" not in arguments:
             self._guard(actor, project_id)
             claim = arguments["adoption"]
@@ -584,9 +922,12 @@ class World(core.World):
                     published_patch_ids=sorted(patches),
                 )
         if tool != "send_message" or "work_product" not in arguments:
-            return super()._tool_project_action(
+            result = super()._tool_project_action(
                 actor, project_id, tool, arguments, interface_profile
             )
+            if tool == "send_message":
+                scope.coordination(self, actor, arguments, result)
+            return result
         self._guard(actor, project_id)
         product = arguments["work_product"]
         choice = next(
@@ -743,6 +1084,7 @@ def ledger(world):
 def install(prepared, owner):
     world = core.install(prepared, owner)
     world.__class__ = World
+    world.presenting_material = {}
     owner.membership_profile = Profile(True)
     return world
 
@@ -751,7 +1093,9 @@ def worker_view(raw, actor, role, version, history, world, runtime):
     shown, meta = core.worker_view(raw, actor, role, version, history, world, runtime)
     if role == "worker":
         restrict_tools(shown["tools"], world, actor)
+        notices.present(world, actor, shown, meta)
         stabilize(raw, shown, meta, actor)
+        meta["work_contract_revision"] = VERSION
         meta["shown_wire"] = identity(shown)
     return shown, meta
 
@@ -760,3 +1104,19 @@ class Execution(core.Execution):
     __init__ = clone_function(
         core.Execution.__init__, {**core.Execution.__init__.__globals__, "worker_view": worker_view}
     )
+
+    def post(self, route, payload):
+        physical = (
+            route == "/chat/completions"
+            and payload.get("usage_id") == "agent"
+            and payload.get("wire", {}).get("tools")
+            and self.runtime
+        )
+        if physical:
+            self.runtime.prepared.world.presenting_material.pop(payload["member_id"], None)
+        response = super().post(route, payload)
+        if physical and response.get("choices"):
+            notices.acknowledge(
+                self.runtime.prepared.world, payload["member_id"], payload["request_id"]
+            )
+        return response

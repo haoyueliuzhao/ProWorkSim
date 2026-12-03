@@ -350,7 +350,8 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
                 def ask(wire, phase):
                     nonlocal osa_tokens
                     estimate = counter.measure(wire)["prompt_tokens"] + wire["max_tokens"]
-                    if estimate > rt.team_budget.snapshot()["available_tokens"]:
+                    available = rt.strategy_allowance() if hasattr(rt, "strategy_allowance") else rt.team_budget.snapshot()["available_tokens"]
+                    if estimate > available:
                         raise DecisionBudget(phase)
                     body = controller.post("/chat/completions", dict(team_slot_id=name,
                         request_id=name+":osa:"+key+":"+phase,member_id=POOL[0],usage_id="agent",wire=wire))
@@ -361,6 +362,7 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
                     save(dest/"phase-usage.json",physical)
                     return body
                 p = {}
+                trace = []
                 try:
                     p, trace = patch.assess(state,ask)
                     save(dest/"proposal.json",p)
@@ -371,6 +373,8 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
                     rec=dict(status="unassessed_budget",phase=str(exc))
                 except (ValueError,KeyError,TypeError,ValidationError) as exc:
                     rec=dict(status="rejected",error=str(exc)[:700])
+                if trace and hasattr(patch, "decision_provenance"):
+                    rec = {**rec, **patch.decision_provenance(trace, state["candidates"])}
                 seen.add(key)
                 decision_records.append({**rec,"tokens":sum(v["usage"]["total_tokens"] for v in physical),"opportunity":rt.opportunities})
                 save(dest/"decision.json",decision_records[-1])

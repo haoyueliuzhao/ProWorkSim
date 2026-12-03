@@ -54,7 +54,10 @@ class Actor:
             'resume_public_test_calls':self.resume_test_calls}
         if getattr(self, "dynamic_test_pool", False):
             a["public_test_actor_pool_v247"]=["member_001","member_002","member_003"]
-        contract=contract_for_actor(a);a.update(public_test_contract_sha256=digest(json_bytes(contract)),**{k:digest(p.read_bytes()) for k,p in PUBLIC_FILES.items()})
+        public_files = {k: p.read_bytes() for k,p in PUBLIC_FILES.items()}
+        if hasattr(self, "public_unittest_observer"):
+            public_files["public_test_evidence_sha256"] = self.public_unittest_observer(public_files["public_test_evidence_sha256"])
+        contract=contract_for_actor(a);a.update(public_test_contract_sha256=digest(json_bytes(contract)),**{k:digest(data) for k,data in public_files.items()})
         self.client=docker.DockerClient(base_url='unix://'+str(Path(cfg['scorer_request_base']['docker_socket']).resolve()),timeout=180)
         name='pws-v20333-'+self.token
         intent={'name':name,'owner':self.token,'image':mapping['actor_image_id'],'configuration':a,
@@ -102,7 +105,7 @@ class Actor:
         for name in ('software_benchmark_managed_actor_v203_2_3_r5.py','software_benchmark_public_test_evidence_v203_2_3_r5.py','software_public_test_retention_v203_2_3_r5.py'):
             files['/opt/pws-runtime/project/src/proworksim/'+name]=((ROOT/'src/proworksim'/name).read_bytes(),0o444)
         from .software_benchmark_managed_actor_v203_2_3_r5 import PUBLIC_FILE_NAMES
-        for k,p in PUBLIC_FILES.items():files['/opt/pws-runtime/'+PUBLIC_FILE_NAMES[k]]=(p.read_bytes(),0o444)
+        for k,data in public_files.items():files['/opt/pws-runtime/'+PUBLIC_FILE_NAMES[k]]=(data,0o444)
         upload(self.container,files)
         self.err=(self.folder/'actor.stderr').open('xb')
         socket=self.client.api.attach_socket(self.container.id,params={'stdin':1,'stdout':1,'stderr':1,'stream':1})

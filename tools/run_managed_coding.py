@@ -12,6 +12,13 @@ from proworksim.software_osa_events_v264 import Observer
 from proworksim.software_fixed_organization_clone_v131 import clone_function
 
 
+class Actor(runtime.Actor):
+    @staticmethod
+    def public_unittest_observer(base):
+        cases = Path(__file__).with_name("public_test_django_cases.py").read_bytes()
+        return base + b"\n" + cases + b"\ndef _install_unittest():\n    install_django_cases(begin, finish, abandon)\n"
+
+
 def generate(
     task,
     output,
@@ -61,7 +68,7 @@ def generate(
     module = SimpleNamespace(
         **{
             **vars(first.M),
-            "Actor": runtime.Actor,
+            "Actor": runtime.Actor if archived_profile else Actor,
             "substrate": SimpleNamespace(
                 **{**vars(first.M.substrate), "prepare_case": runtime.prepare_case}
             ),

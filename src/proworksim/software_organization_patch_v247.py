@@ -52,6 +52,7 @@ def snapshot(w):
                 scope=list(v["scope"]),
                 children=list(v["children"]),
                 completed=w._completion_current(t),
+                **({"file_scope": list(v["file_scope"]), "related_task": v["related_task"]} if v.get("file_scope") else {}),
             )
             for t, v in w.dynamic()["work"].items()
         },
@@ -358,6 +359,8 @@ def validate(w, rt, arm, c):
         if t and t not in work:
             raise ValueError("Unknown package")
         if kind == "SPLIT":
+            if work[t].get("file_scope"):
+                raise ValueError("A file-scoped package retains its exact write boundary")
             children = x["children"]
             scopes = [s for a in children for s in a["scope"]]
             if (
