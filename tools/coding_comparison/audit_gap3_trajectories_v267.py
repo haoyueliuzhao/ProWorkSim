@@ -78,8 +78,14 @@ def transactions(ep, outcomes):
                 step = cuts[key][0]
                 calls = response["choices"][0]["message"]["tool_calls"]
                 assert len(calls) == 1 and phase not in strategies[step]
+                arguments = calls[0]["function"]["arguments"]
+                try:
+                    parsed, parse_error = json.loads(arguments), None
+                except json.JSONDecodeError as error:
+                    parsed, parse_error = None, str(error)
                 strategies[step][phase] = dict(
-                    wire=wire, id=rid, reply=json.loads(calls[0]["function"]["arguments"])
+                    wire=wire, id=rid, reply=parsed, parse_error=parse_error,
+                    response_file=str(f.relative_to(ROOT)),
                 )
                 role = "osa"
             else:
