@@ -553,7 +553,8 @@ def summarize():
         account = [
             dict(arm=a, status=s, calls=n, tokens=t, nanoyuan=m)
             for a, s, n, t, m in c.execute(
-                "SELECT arm,status,count(*),sum(tokens),sum(amount) FROM calls GROUP BY arm,status"
+                "SELECT arm,status,count(*),sum(tokens),sum(amount) FROM calls "
+                "WHERE arm IN ('K','I','D','ID','PLAN','REVIEW') GROUP BY arm,status"
             )
         ]
     spent = sum(r["nanoyuan"] for r in account if r["status"] == "settled")

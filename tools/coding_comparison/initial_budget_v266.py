@@ -15,20 +15,20 @@ CAP = 200_000_000_000
 TEAM = 5_000_000
 
 
-def db():
-    return sqlite3.connect(GEN / "cash.sqlite", timeout=60)
+def db(path=None):
+    return sqlite3.connect(path or GEN / "cash.sqlite", timeout=60)
 
 
-def create():
-    with db() as c:
+def create(path=None):
+    with db(path) as c:
         c.execute(
             "CREATE TABLE IF NOT EXISTS calls(id TEXT PRIMARY KEY, task TEXT, arm TEXT, status TEXT, tokens INTEGER, amount INTEGER, usage TEXT)"
         )
         c.execute("CREATE INDEX IF NOT EXISTS by_task ON calls(task,arm,status)")
 
 
-def usage(task, arm):
-    with db() as c:
+def usage(task, arm, *, path=None):
+    with db(path) as c:
         return {
             s: dict(calls=n, tokens=t, nanoyuan=v)
             for s, n, t, v in c.execute(
@@ -39,11 +39,13 @@ def usage(task, arm):
 
 
 class Meter:
-    def __init__(self, row, arm, limit):
+    def __init__(self, row, arm, limit, *, path=None, cash_limit=CAP, version=VERSION):
         self.task = row["instance_id"]
         self.arm = arm
         self.limit = limit
-        self.slot = f"{VERSION}:{arm}:{row['index']}"
+        self.path = path
+        self.cash_limit = cash_limit
+        self.slot = f"{version}:{arm}:{row['index']}"
 
     def admit(self, slot, limit):
         if (slot, limit) != (self.slot, self.limit):
@@ -58,7 +60,7 @@ class Meter:
         output = min(32768, upper)
         maximum = (upper - output) * MISS_NANOYUAN + output * OUTPUT_NANOYUAN
         while True:
-            with db() as c:
+            with db(self.path) as c:
                 c.execute("BEGIN IMMEDIATE")
                 used = c.execute(
                     "SELECT coalesce(sum(tokens),0) FROM calls WHERE task=? AND arm=?",
@@ -69,19 +71,19 @@ class Meter:
                 paid, held = c.execute(
                     "SELECT coalesce(sum(CASE WHEN status='settled' THEN amount ELSE 0 END),0),coalesce(sum(CASE WHEN status='pending' THEN amount ELSE 0 END),0) FROM calls"
                 ).fetchone()
-                if paid + held + maximum <= CAP:
+                if paid + held + maximum <= self.cash_limit:
                     c.execute(
                         "INSERT INTO calls VALUES(?,?,?,'pending',?,?,null)",
                         (rid, self.task, self.arm, upper, maximum),
                     )
                     return
-                if paid + maximum > CAP or not held:
-                    raise RuntimeError("v266 batch cash ceiling")
+                if paid + maximum > self.cash_limit or not held:
+                    raise RuntimeError("Batch cash ceiling")
             time.sleep(2)
 
     def settle(self, rid, body):
         u = normalize_usage(body)
-        with db() as c:
+        with db(self.path) as c:
             c.execute("BEGIN IMMEDIATE")
             cur = c.execute(
                 "UPDATE calls SET status='settled',tokens=?,amount=?,usage=? WHERE id=? AND task=? AND arm=? AND status='pending' AND tokens>=? AND amount>=?",
@@ -101,7 +103,7 @@ class Meter:
         return u
 
     def http_error(self, rid):
-        with db() as c:
+        with db(self.path) as c:
             c.execute(
                 "UPDATE calls SET status='http_error',tokens=0,amount=0 WHERE id=? AND task=? AND arm=? AND status='pending'",
                 (rid, self.task, self.arm),
