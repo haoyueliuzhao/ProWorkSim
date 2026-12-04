@@ -119,7 +119,7 @@ def vetted(proposal, sources):
         kind in FAMILIES
         and strategy in ADVICE
         and observation in OBSERVATIONS
-        and 0 < len(signals) <= 3
+        and signals
         and set(signals) <= SIGNALS.keys()
         and refs
     ):
@@ -175,6 +175,10 @@ class Library:
             live = self.rules[key]
             if live["family"] != rule["family"]:
                 raise ValueError("Unrelated family")
+            if change != "EDIT" and (
+                live["advice"] != rule["advice"] or live["when"] != rule["when"]
+            ):
+                raise ValueError("Evidence is about a different conditional practice")
             if change == "EDIT":
                 self.rules[key] = dict(
                     live,
@@ -194,7 +198,7 @@ class Library:
     def digest(self):
         return identity(self.events)
 
-    def retrieve(self, state, *, opening=False, limit=2):
+    def retrieve(self, state, *, opening=False, limit=2, validate_resources=False):
         observed = context(state, opening=opening)
         if (
             state.get("team_tokens", 0)
@@ -207,7 +211,9 @@ class Library:
             options = {"keep", "scope", "diagnose", "verify", "handoff", "schedule"}
         else:
             candidates = [
-                {o["operation"] for o in c["operations"]} for c in state["candidates"].values()
+                {o["operation"] for o in c["operations"]}
+                for c in state["candidates"].values()
+                if not validate_resources or has_opportunity(state, c)
             ]
             options = {
                 key
@@ -240,6 +246,60 @@ class Library:
             )
             for r in eligible[:limit]
         ]
+
+
+def has_opportunity(state, candidate):
+    graph = state["organization_graph"]
+    resources = state["resources"]
+    ops = candidate["operations"]
+    if not ops:
+        return True
+    scheduled = set(candidate.get("reserved_worker_actions") or [])
+    joining = {o.get("member") for o in ops if o["operation"] in {"JOIN", "RESUME"}}
+    live = {m for m, status in graph["members"].items() if status == "live"}
+    if not scheduled <= (live | joining):
+        return False
+    if min(resources.get("remaining_attempts", 0), resources.get("remaining_decisions", 0)) < len(
+        scheduled
+    ):
+        return False
+    needed = candidate.get("reserved_tokens", 0)
+    if type(needed) in (int, float) and needed > resources["available_tokens"]:
+        return False
+    producer = candidate.get("producer")
+    first = candidate.get("next_action") or {}
+    tool = first.get("tool") if isinstance(first, dict) else None
+    access = state.get("execution_access", {}).get(producer, {})
+    if tool and "native_tools" in access and tool not in access["native_tools"]:
+        return False
+    return True
+
+
+def post_task_reflection(rule, exposure, *, closed, matched_facts):
+    """Propose separately stored evidence for the next library revision after a real task closes."""
+    if not closed or rule["id"] not in exposure.get("shown", []):
+        return None
+    if not exposure.get("cited") or not exposure.get("direction_matched"):
+        return None
+    if not exposure.get("decision_receipt") or not matched_facts:
+        return None
+    if rule["advice"] != "keep" and not exposure.get("activation_receipt"):
+        return None
+    observed = set(matched_facts)
+    if "verified" in observed and "adopted" in observed:
+        op = "UPVOTE"
+    elif "tracked_no_product" in observed:
+        op = "CONTRADICT"
+    else:
+        return None
+    return dict(
+        change=op,
+        target=rule["id"],
+        source=exposure["decision_receipt"],
+        observed=sorted(observed),
+        causal_effect=None,
+        disposition="queue_for_next_version_review",
+    )
 
 
 def lifecycle_counts(cases):
