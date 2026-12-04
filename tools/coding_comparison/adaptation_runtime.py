@@ -318,6 +318,8 @@ class Trail:
         )
         if current := getattr(w, "coordination_candidates", ()):
             anchor["coordination_candidates"] = current
+        if last_refusal := getattr(w, "last_public_refusal", None):
+            anchor["last_public_refusal"] = last_refusal
         refs = dict(
             project=identity(anchor), obligations=identity(work), organization=identity(graph)
         )

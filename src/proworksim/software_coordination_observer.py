@@ -52,7 +52,11 @@ def _signals(e):
     }
     observations = {}
     if task:
-        if refused and code == "graph_authority" and tool in KNOWN_AUTHORITY:
+        if (
+            refused
+            and code in {"graph_authority", "dynamic_owner_required"}
+            and tool in KNOWN_AUTHORITY
+        ):
             key = {
                 "assign_verification": ("verification_assignment", task, ()),
                 "offer_joint_arrangement": ("verification_assignment", task, ())
@@ -207,9 +211,9 @@ class CoordinationObserver:
             refs.append(_reference(event, reason))
             if key in self.active or len(refs) < 2:
                 continue
-            if key[0] == "reviewer_contact" and {r["reason"] for r in refs} != {
-                "graph_authority",
-                "dynamic_collaboration_required",
+            if key[0] == "reviewer_contact" and {r["tool"] for r in refs} != {
+                "assign_verification",
+                "send_message",
             }:
                 continue
             # Re-reading one's own status is insufficient. Require a rejected action or corroboration by another member.

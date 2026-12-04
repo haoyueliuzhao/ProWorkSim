@@ -390,10 +390,12 @@ class Observer(previous.Observer):
     def resume(self, facts):
         if self.checkpoint:
             from .software_sdk_resume_v203_3_4 import read
-            saved = read(self.checkpoint)[0]["control_state"].get("coordination_observer")
+            control = read(self.checkpoint)[0]["control_state"]
+            saved = control.get("coordination_observer")
             if saved:
                 self.coordination = CoordinationObserver.restore(saved)
                 self.w.coordination_candidates = self.coordination.current()
+            self.w.last_public_refusal = control.get("last_public_refusal")
         self.gate.restore_public_comparisons(self.w.state["software_events"])
         for m in self.rt.members:
             self.rt.policies[m].conversation.send_message(
@@ -406,10 +408,20 @@ class Observer(previous.Observer):
         return self.fold(initial if initial and initial["type"] != "normal" else None)
 
     def checkpoint_state(self, facts):
-        return {**super().checkpoint_state(facts), "coordination_observer": self.coordination.checkpoint()}
+        return {**super().checkpoint_state(facts), "coordination_observer": self.coordination.checkpoint(),
+                "last_public_refusal": getattr(self.w, "last_public_refusal", None)}
 
     def observe_coordination(self, outcome):
         event = public_action(outcome, self.rt.opportunities)
+        if (event["status"] == "refused" and event["step"] > self.coordination.step
+                and event.get("command_id", event["id"]) not in self.coordination.commands):
+            # Record even an isolated or unclassified refusal; logging a receipt does not call OSA.
+            receipt = {k: event[k] for k in (
+                "id", "step", "command_id", "actor", "tool", "status", "error", "error_source",
+                "exception_family", "rejection_category", "task_id", "patch_id", "owner", "reviewer",
+                "peer", "recipient", "to_member", "work_epoch", "organization_version", "gaps") if k in event}
+            self.w.last_public_refusal = receipt
+            self.record("ADA_TOOL_REFUSED", receipt=receipt)
         transitions = self.coordination.observe(event)
         self.w.coordination_candidates = self.coordination.current()
         for change in transitions:

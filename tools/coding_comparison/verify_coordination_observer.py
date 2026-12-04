@@ -220,7 +220,7 @@ def capture(plan):
     save(store, preds)
 
 
-def review_fresh():
+def review_fresh(*, output=1000):
     plan = freeze()
     capture(plan)
     packets = read(ART / "blind-packets.json")
@@ -237,7 +237,7 @@ def review_fresh():
         material = {"window": packet}
         if opinions:
             material["independent_opinions"] = opinions
-        rec = paid(role, wid, review.PROMPTS[role], material, schema, output=1000)
+        rec = paid(role, wid, review.PROMPTS[role], material, schema, output=output)
         ans = rec.get("answer")
         return ans if ans and ans["id"] == wid and review.validate(ans, packet) else None
 
