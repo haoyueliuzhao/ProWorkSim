@@ -240,7 +240,7 @@ class ComparedActor(Actor):
                 if "reference_tree" in reference
                 else "isolated_original_tree",
             )
-            atomic_write(cache, json_bytes(result))
+            atomic_write(folder / "observations.json", json_bytes(result))
             return result
         except Exception as exc:
             atomic_write(
