@@ -10,6 +10,12 @@
 
 Pylint 和 Scikit-learn 的原始 issue 均未包含至少两个符合此格式的独立代码块。这两题会走与上一版相同的呈现路径，因此复用上次已付费的 Pylint 行为测试和 Scikit-learn 交付回执。此次新增生成数为一。v273.3 逐项对照和本次续跑属于先后进行的开发验证。[路径核对](../../artifacts/osa-issue-example-verification-v273-5/cpu-control.json) · [上轮真实验收](osa-verification-design-v273-3.md)
 
+## 原生团队回合结果
+
+**按事前标准，三项工程验收达到两项。** Pylint 和 Scikit-learn 沿用上轮相同输入路径的真实回执。SymPy 是本轮新跑的一项。成员亲自写出的断言有效，在线测试流程却没有把它的通过结果送回成员。
+
+12 个公开示例的索引出现在 26 个实际已计费的成员请求中，包含 2 条不同的索引消息。负责人获得 27 次行动机会，伙伴获得 20 次。5 次公开测试中，前两次报错，第 3、4 次均在 1,800 秒达到测试时限，第 5 次运行另一个通用测试模块，取得的 17 个命名通过均未验证目标分布的 CDF。最终锁定负责人 v21，产品代码与本轮开局一致。团队在 token 预算边界结束，没有正式提交。此回合共 53 次模型调用，输入 2,953,400、输出 23,700，合计 2,977,100 token，实付 ¥2.7622，无在途预约，运行容器已清理。[逐次请求与用量](../../artifacts/osa-issue-example-verification-v273-5/observations.json) · [断言审阅](../../artifacts/osa-issue-example-verification-v273-5/assertion-review.json) · [工程结论](../../artifacts/osa-issue-example-verification-v273-5/final-verdict.json)
+
 ## 已写出的断言是否有效
 
 本轮第 3 次公开测试使用较宽的关键词，运行 1,800 秒后返回超时，随后模型继续工作。成员在第 4 次公开测试里选择了 v21 上自己编写的单独 Arcsin 测试和另一项覆盖多个分布的测试。对这次实际选择的全部两个用例，另外在隔离容器逐项执行。候选沿用成员的完整快照，原产品只覆盖成员的同一份测试文件。两边均运行原测试解释器。
@@ -31,3 +37,11 @@ Pylint 和 Scikit-learn 的原始 issue 均未包含至少两个符合此格式�
 | 新记录器 | 超时 | Arcsin 已通过，另一项结果仍未知 |
 
 另将 Arcsin 单独运行，候选通过、原产品失败，均取得正常的完整回执。四个容器对照均已完成并清理，全程零模型调用。新的记录器已在真实原生测试进程中验证。这些对照均在在线会话之外运行，65 秒诊断时限只用于尽早复现原问题。正式评分与此前成员实际看到的记录仍按各自原环境解释。[工程对照协议](../../artifacts/osa-issue-example-verification-v273-5/case-progress-control/protocol.json) · [对照结果](../../artifacts/osa-issue-example-verification-v273-5/case-progress-control/results.json)
+
+## 回执能否直接送达成员
+
+原会话中，负责人收到的是分页的工具回复。为避免已完成的结果藏在后续页，新接口把已完成用例、候选版本和整组超时状态放入同一条简短消息，只送给刚才测试的成员。用原始动作和真实回执核对后，负责人收到一次，重复事件和另一名成员均未收到。[发送范围核对](../../artifacts/osa-issue-example-verification-v273-5/member-receipt-replay/routing-control.json)
+
+取原测试返回后负责人实际收到的第一个已计费请求，保留原工具、历史、模型和采样，仅在同一位置增加一条明确标注“来自独立同命令复验”的回执。原回复选择运行通用的 `test_rv.py`。新版真实 API 回复选择阅读 `test_continuous_rv.py` 的第 744 行起 40 行。这一对只有一次新增调用，70,913 token，¥0.0370；原回复只计费一次。新回复没有实际执行工具，故只能确认新信息进入真实请求，无法由这一次选择判断它是否改善后续修复或交付。[事前冻结的差异](../../artifacts/osa-issue-example-verification-v273-5/member-receipt-replay/protocol.json) · [模型的实际选择](../../artifacts/osa-issue-example-verification-v273-5/member-receipt-replay/result.json)
+
+原团队回合、隔离工程对照和单步请求回放分别记录。按预先发布的准入规则，获得真实测试选择、验证到观测器修订、得到一次修订后的模型回复，都不能回填原团队当时缺失的回执。12 题三组正式对照保留全体分母，当前完成 0/36。[三组当前状态](../../artifacts/osa-experience-v275-qualified-view/status.json)
