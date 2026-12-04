@@ -18,7 +18,7 @@ def lines(p):
     return [json.loads(s) for s in p.read_bytes().splitlines()] if p.is_file() else []
 
 
-def account_trace(rec, ep, plan):
+def account_trace(rec, ep, plan, *, actions=None, index_path=None):
     refs = []
     worker_tools = {}
     msg_index = {}
@@ -113,7 +113,12 @@ def account_trace(rec, ep, plan):
         range(cut, len(world["software_events"]))
     )
     acts = []
-    for i, o in enumerate(read(ep / "boundary.json")["outcomes"], 1):
+    if actions is None:
+        actions = [
+            (o, rel(ep / "boundary.json") + "#/outcomes/" + str(i))
+            for i, o in enumerate(read(ep / "boundary.json")["outcomes"])
+        ]
+    for i, (o, raw) in enumerate(actions, 1):
         d = o.get("decision") or {}
         res = o.get("response") or {}
         tid = d.get("model_tool_call_id")
@@ -128,7 +133,7 @@ def account_trace(rec, ep, plan):
                 error=(res.get("error") or {}).get("code")
                 if isinstance(res.get("error"), dict)
                 else None,
-                raw=rel(ep / "boundary.json") + "#/outcomes/" + str(i - 1),
+                raw=raw,
             )
         )
     osa = []
@@ -171,8 +176,9 @@ def account_trace(rec, ep, plan):
                 osa_received=row["summary"]["id"] in strategy_seen,
             )
         )
+    index_path = index_path or ep / "replay-index-v276.json"
     save(
-        ep / "replay-index-v276.json",
+        index_path,
         dict(
             requests=refs,
             actions=acts,
@@ -194,8 +200,8 @@ def account_trace(rec, ep, plan):
         graphs_replay=bool(graph_ok) and versions == list(range(versions[0], versions[-1] + 1)),
         event_replay=bool(ev_ok and complete_events),
         events=len(event_links),
-        replay_index=rel(ep / "replay-index-v276.json"),
-        index_sha256=digest(ep / "replay-index-v276.json"),
+        replay_index=rel(index_path),
+        index_sha256=digest(index_path),
         routed=deliveries,
     )
 

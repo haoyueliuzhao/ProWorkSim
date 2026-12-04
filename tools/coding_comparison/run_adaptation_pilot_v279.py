@@ -36,9 +36,9 @@ from run_offline_scorer_v096 import launch_spec
 from trace_adaptation_admission import VersionTrail
 from qualify_adaptation_helpers_r2 import decorate as helper_feedback
 from public_example_session import with_feedback
+from qualify_adaptation_pilot_release import DEST, qualify
 
-VERSION = "osa-adaptation-pilot-v279"
-DEST = ART / "pilot"
+VERSION = "osa-adaptation-pilot-v279-r1"
 GEN = RUN / "generation" / VERSION
 ARMS = ("K", "OSA-I", "OSA-ID", "OSA-ID-E")
 TEAM = 5_000_000
@@ -61,6 +61,9 @@ def protocol():
     f = DEST / "protocol.json"
     if f.exists():
         return read(f)
+    engineering = qualify()
+    if not engineering["admitted"]:
+        raise ValueError("The original task-specific engineering requirements remain open")
     p = freeze()
     past = read(ART / "history/archives.json")
     costs = [r["outcome"]["nanoyuan"] for r in past.values() if r["batch"] == "osa-full25-v265"]
@@ -86,6 +89,20 @@ def protocol():
         PANEL / "intake.json",
         PANEL / "source-receipts.json",
         PANEL / "environment-controls.json",
+        DEST / "engineering-review.json",
+        ROOT / "tools/run_dynamic_panel_v248.py",
+        ROOT / "tools/coding_comparison/qualify_adaptation_pilot_release.py",
+        ROOT / "tools/coding_comparison/score_verified25.py",
+        ROOT / "tools/coding_comparison/run_experience_panel_v275.py",
+        ROOT / "tools/coding_comparison/run_osa_panel25_v265.py",
+        ROOT / "src/proworksim/software_coordination_observer.py",
+        ROOT / "src/proworksim/software_public_actions.py",
+        ROOT / "src/proworksim/software_osa_events_v264.py",
+        ROOT / "src/proworksim/software_assignment_contract.py",
+        ROOT / "src/proworksim/software_repair_verification.py",
+        ROOT / "src/proworksim/software_public_test_assignment.py",
+        ART / "libraries/topologies/mapping.json",
+        ART / "libraries/topologies/response.json",
     ]
     env = {r["task"]: r["admitted"] for r in read(PANEL / "environment-controls.json")["rows"]}
     blocks = []
@@ -128,7 +145,7 @@ def protocol():
             rounding_yuan=0.5,
         ),
         cash_rule="One active four-arm block. All four arms and both initial plans share its atomic aggregate envelope. Reserve from spendable funds, cap physical calls at this envelope; incomplete funding is censored. Release the unused part when all four are closed, then admit the next block in the prelisted order.",
-        engineering_review=rel(ART / "engineering/admission-review.json"),
+        engineering_review=rel(DEST / "engineering-review.json"),
         decision_review=rel(ART / "decisions/results.json"),
         grade="Official evaluator on uniquely locked final tree and last legal delivery. Empty and absent legal endpoints reported separately. Same-content official code verdict may be used for the identical delivery.",
         differences={
@@ -151,6 +168,36 @@ def protocol():
             "confirmed_new_pattern",
         ],
         uncertainty="Four selected development tasks. Missing/failed execution, cash-limited and unknown results stay on the planned denominators.",
+    )
+    old_path = ART / "pilot/protocol.json"
+    old = read(old_path)
+    unchanged = (
+        "blocks",
+        "arms",
+        "team_tokens",
+        "command_timeout",
+        "libraries",
+        "protected",
+        "cash_ceiling",
+        "ledger",
+        "estimate_per_arm",
+        "whole_block_escrow",
+        "cash_rule",
+        "endpoints",
+    )
+    if any(rule[k] != old[k] for k in unchanged):
+        raise ValueError("Preselected panel, comparison or funding contract changed")
+    overlap = {}
+    for s in ("protocol.json", "r3/protocol.json", "final/protocol.json"):
+        a = read(ROOT / "artifacts/osa-coordination-observer-v277-2" / s)
+        ids = {v["task"] for v in a["fresh"] + a["historical"]}
+        overlap[s] = [b["task"] for b in blocks if b["task"] in ids]
+    rule.update(
+        revision=VERSION,
+        previous_protocol=rel(old_path),
+        previous_sha256=digest(old_path),
+        observer_review_task_overlap=overlap,
+        common_source="Same repaired worker harness, refusal observer, private scoring and frozen libraries in this batch. No card or detector update from pilot outcomes.",
     )
     save(f, rule)
     return rule
@@ -263,6 +310,13 @@ def native_observer(trail, pk, seed, arm, known):
                 raise ValueError("Wrong opening identity")
             super().attach(w, rt, row, out, signals, public_task)
             w.freeze_worker_graph()
+            trail.world, trail.rt = w, rt
+            cut = len(w.state["software_events"])
+            save(
+                out / "trajectory-start.json",
+                dict(cut=cut, organization_version=w.control()["version"]),
+            )
+            trail.snapshot(w, rt.opportunities, "before_opening")
             r = opening.activate(w, rt, pk, seed["graph"])
             with w.store.lock():
                 w.state = w.store.load()
@@ -270,18 +324,6 @@ def native_observer(trail, pk, seed, arm, known):
                 w.store.save(w.state)
             for m in rt.labels:
                 conv = rt.policies[m].conversation
-                deliver = conv.send_message
-
-                def message(body, *args, _send=deliver, **kwargs):
-                    if isinstance(body, str) and body.startswith(
-                        "Initial active team size 2. Begin the original issue."
-                    ):
-                        body = body.replace(
-                            "team size 2.", f"team size {len(w.live_members())}.", 1
-                        )
-                    return _send(body, *args, **kwargs)
-
-                conv.send_message = message
                 conv.send_message(
                     json.dumps(
                         worker_view(pk, seed["graph"], m, r["after"]["version"]), ensure_ascii=False
@@ -475,9 +517,10 @@ def coordinator():
         with (GEN / (a + "-" + t + ".log")).open("ab") as log:
             return subprocess.run(cmd, env=env, stdout=log, stderr=log).returncode
 
-    with (GEN / "coordinator.lock").open("a") as owned:
+    with (GEN / "coordinator.lock").open("a") as owned, ThreadPoolExecutor(2) as grades:
         fcntl.flock(owned, fcntl.LOCK_EX | fcntl.LOCK_NB)
         history = []
+        scores = []
         for b in p["blocks"]:
             t = b["task"]
             f = GEN / "blocks" / (t + ".json")
@@ -504,24 +547,24 @@ def coordinator():
                     dict(task=t, status="opening_technical_unknown", reason=repr(e)[:300])
                 )
                 continue
-            with ThreadPoolExecutor(4) as gen, ThreadPoolExecutor(2) as grades:
+            with ThreadPoolExecutor(4) as gen:
                 futures = {gen.submit(invoke, t, a): a for a in ARMS}
-                scores = []
                 for fut in as_completed(futures):
                     a = futures[fut]
                     try:
                         code = fut.result()
                         if code == 0:
-                            scores.append((a, grades.submit(score, t, a)))
+                            scores.append((t, a, grades.submit(score, t, a)))
                         history.append(dict(task=t, arm=a, process_exit=code))
                     except Exception as e:
                         history.append(dict(task=t, arm=a, error=repr(e)[:220]))
-                for a, sc in scores:
-                    try:
-                        sc.result()
-                    except Exception as e:
-                        history.append(dict(task=t, arm=a, grade_error=repr(e)[:220]))
             save(DEST / "queue.json", history)
+        for t, a, sc in scores:
+            try:
+                sc.result()
+            except Exception as e:
+                history.append(dict(task=t, arm=a, grade_error=repr(e)[:220]))
+        save(DEST / "queue.json", history)
         launched = sum(
             (GEN / a / b["task"] / "started.json").is_file() for a in ARMS for b in p["blocks"]
         )

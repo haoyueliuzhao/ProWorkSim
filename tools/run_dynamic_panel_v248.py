@@ -425,7 +425,7 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
                 w.freeze_worker_graph()
             for m in rt.labels:
                 rt.policies[m].conversation.send_message(
-                    f"Initial active team size {case['initial']}. Begin the original issue. Share public findings, coordinate naturally and deliver explicitly."
+                    f"Initial active team size {len(w.live_members())}. Begin the original issue. Share public findings, coordinate naturally and deliver explicitly."
                 )
         else:
             restore_world(prepared, cp)
