@@ -10,8 +10,9 @@ ART = ROOT / "artifacts/osa-organization-v273"
 PLAN = ART / "gate-protocol.json"
 
 
-def evaluate(task, spec):
-    run = read(ART / "autonomous" / (task + ".json"))
+def evaluate(task, spec, *, run=None):
+    if run is None:
+        run = read(ART / "autonomous" / (task + ".json"))
     ep = ROOT / run["episode"]
     start = read(ep / "engineering-start.json")
     b = read(ep / "boundary.json")
