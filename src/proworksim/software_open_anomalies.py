@@ -58,6 +58,11 @@ def seeds(events):
     return out
 
 
+def actionable_seeds(events):
+    """Readiness alone is logged. The scoped observer checks corroboration and recovery."""
+    return [(kind, ids) for kind, ids in seeds(events) if kind != "A2"]
+
+
 def matches(pattern, events):
     lin = pattern["sequence"]
     result = []

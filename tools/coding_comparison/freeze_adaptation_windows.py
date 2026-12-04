@@ -4,7 +4,6 @@ from collections import Counter, defaultdict
 import itertools
 from pathlib import Path
 import sys
-from proworksim.software_public_actions import public_action as action  # noqa: F401 -- used by the live pilot
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adaptation_campaign import (
@@ -20,6 +19,7 @@ from adaptation_campaign import (
     repo,
     save,
 )
+from proworksim.software_public_actions import public_action as action  # noqa: F401 -- current archive consumers
 
 HIST = ART / "history"
 RUNDIR = GEN / "windows"

@@ -130,6 +130,18 @@ def public_action(outcome, step):
     elif result.get("message_sequence") or result.get("handoff_sequence"):
         event["delivered"] = True
     if ok is True:
+        if name in {"accept_transfer", "begin_work", "work_readiness"} and isinstance(
+            result.get("owner"), str
+        ):
+            event["observed_owner"] = result["owner"]
+        if name == "integrate_patch":
+            event["patch_adopted"] = (
+                type(result.get("conflict_count")) is int
+                and result["conflict_count"] == 0
+                or result.get("artifact_already_integrated") is True
+            )
+        if name == "org_review_patch" and result.get("review_id"):
+            event["review_executed"] = True
         if name == "add_collaboration" and result.get("message_and_handoff_enabled") is True:
             event["channel_opened"] = True
         if (

@@ -169,3 +169,73 @@ def test_stale_and_isolated_observations_stay_separate():
         ]
         == "published_input"
     )
+
+
+def test_adoption_is_tied_to_reviewer_and_patch_and_requires_real_integration():
+    def blocked(n, patch="p", actor="B"):
+        return event(
+            n, "org_review_patch", actor=actor, patch_id=patch, code="review_requires_adoption"
+        )
+
+    def integrate(n, conflicts=0, actor="B"):
+        return event(
+            n, "integrate_patch", actor=actor, patch_id="p", result={"conflict_count": conflicts}
+        )
+
+    assert not run(blocked(1), blocked(2, patch="other"))
+    assert not run(blocked(1), blocked(2, actor="A"))
+    assert not run(blocked(1), integrate(2), blocked(3))
+    assert run(blocked(1), integrate(2, 1), blocked(3))[0]["pattern"] == "review_adoption"
+    states = run(blocked(1), blocked(2), integrate(3, actor="A"), integrate(4))
+    assert [(x["status"], x.get("closing_receipt")) for x in states] == [
+        ("candidate", None),
+        ("recovered", "e4"),
+    ]
+
+
+def test_known_owner_gets_a_real_turn_but_cannot_hold_the_opportunity_forever():
+    start = [
+        event(1, "accept_transfer", actor="B", result={"owner": "B", "event_sequence": 1}),
+        event(2, "send_message", recipient="B", code="dynamic_collaboration_required"),
+        event(3, "add_collaboration", peer="B", code="dynamic_owner_required"),
+    ]
+    assert [r["status"] for r in run(*start)] == ["awaiting_owner"]
+    recovered = run(
+        *start,
+        event(
+            4,
+            "add_collaboration",
+            actor="B",
+            peer="A",
+            result={"message_and_handoff_enabled": True},
+        ),
+    )
+    assert [r["status"] for r in recovered] == ["awaiting_owner", "recovered"]
+    assert recovered[-1]["prior_status"] == "awaiting_owner"
+    assert run(*start, event(4, "read_file", actor="B"))[-1]["status"] == "candidate"
+    assert (
+        run(*start, event(4, "read_file", actor="C"), event(5, "read_file", actor="C"))[-1][
+            "escalation_receipt"
+        ]
+        == "e5"
+    )
+    observer = CoordinationObserver()
+    for e in start:
+        observer.observe(e)
+    resumed = CoordinationObserver.restore(json.loads(json.dumps(observer.checkpoint())))
+    assert not resumed.current()
+    assert resumed.observe(event(4, "read_file", actor="B"))[0]["status"] == "candidate"
+
+
+def test_single_upstream_readiness_is_logged_and_becomes_an_alert_on_corroboration():
+    from proworksim.software_open_anomalies import actionable_seeds, seeds
+
+    gap = event(
+        1,
+        "work_readiness",
+        result={"ready": False, "gaps": [{"kind": "upstream_patch_not_adopted"}]},
+    )
+    assert seeds([gap]) == [("A2", ["e1"])] and not actionable_seeds([gap])
+    assert not run(gap, event(2, "work_readiness", result={"ready": True}))
+    hits = run(gap, event(2, "begin_work", code="dynamic_dependency_not_ready"))
+    assert hits[0]["pattern"] == "dependency" and hits[0]["observed"] == ["e1", "e2"]

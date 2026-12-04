@@ -63,7 +63,11 @@ def run():
             case["row"],
             root,
             Signals(),
-            {"problem_statement": "\n".join(r["exact_public_quote"] for r in case["row"]["requirements"])},
+            {
+                "problem_statement": "\n".join(
+                    r["exact_public_quote"] for r in case["row"]["requirements"]
+                )
+            },
         )
         trail = runtime.Trail(root)
         args = dict(

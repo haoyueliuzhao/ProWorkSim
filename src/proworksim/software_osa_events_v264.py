@@ -6,7 +6,7 @@ from . import software_evidence_v262 as contract
 from . import software_coding_workflow as previous
 from .software_public_test_history import root_pytest_nodes
 from .software_public_actions import public_action
-from .software_coordination_observer import CoordinationObserver
+from .software_coordination_observer import CoordinationObserver, KNOWN_AUTHORITY
 
 TESTS = {"run_tests", "run_patch_review_tests"}
 EDITS = {"write_file", "replace_file", "create_file", "rename_file", "delete_file"}
@@ -119,7 +119,8 @@ class Events:
             ready = rej.get("context", {}).get("readiness", {})
             gaps = [x for x in ready.get("gaps", []) if "upstream" in x.get("kind", "")]
             if (work or {}).get("observe_authority") and (
-                code in {"file_scope_reserved", "outside_file_scope", "unavailable_file_scope", "dynamic_owner_required"}
+                code in {"file_scope_reserved", "outside_file_scope", "unavailable_file_scope"}
+                or code == "dynamic_owner_required" and tool not in KNOWN_AUTHORITY
                 or tool == "fix_patch" and code == "dynamic_patch_scope_required" and not work.get("owned_packages")
             ):
                 task = (rej.get("context") or {}).get("task_id") or args.get("task_id") or (args.get("task_ids") or [None])[0] or work.get("task")
@@ -156,20 +157,8 @@ class Events:
                     source=(work or {}).get("source"),
                 )
             return None
-        if tool in ("work_readiness", "dynamic_status") and v.get("ready") is False:
-            if (work or {}).get("observe_authority") and any(g.get("kind") == "not_owner" for g in v.get("gaps", [])):
-                return event("workload", ["authority", who, args.get("task_id"), work.get("graph_version")],
-                             task=args.get("task_id"), owner=v.get("owner"), reason="requested work belongs to another member")
-            gaps = [g for g in v.get("gaps", []) if g.get("kind", "").startswith("upstream_")]
-            if gaps and (v.get("owner") or who) == who:
-                return event(
-                    "dependency",
-                    [who, args.get("task_id"), gaps, (work or {}).get("source")],
-                    task=args.get("task_id"),
-                    gaps=gaps,
-                    reason="Owner inspected actual blocked work readiness",
-                    source=(work or {}).get("source"),
-                )
+        # Looking up another owner's readiness is permitted. The scoped observer checks
+        # actual work denials, unresolved prerequisites, and the owner's next opportunity.
         if tool == "integrate_patch" and v.get("conflict_count", 0) > 0:
             return event(
                 "integration",

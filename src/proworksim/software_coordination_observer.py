@@ -89,6 +89,13 @@ def _signals(e):
                 observations["work_assignment", task, ()] = "not_owner"
     if refused and code == "unknown_published_patch" and e.get("patch_id"):
         observations["published_input", e["patch_id"], (e["actor"],)] = code
+    if (
+        refused
+        and code == "review_requires_adoption"
+        and tool == "org_review_patch"
+        and e.get("patch_id")
+    ):
+        observations["review_adoption", e["patch_id"], (e["actor"],)] = code
     return observations
 
 
@@ -96,6 +103,12 @@ def _recovered(key, e):
     if e["status"] != "ok" or e.get("request_status") == "pending" or e.get("delivered") is False:
         return False
     kind, scope, who = key
+    if kind == "review_adoption":
+        return (
+            e.get("patch_id") == scope
+            and (e["actor"],) == who
+            and (e.get("patch_adopted") is True or e.get("review_executed") is True)
+        )
     if kind == "published_input":
         return (
             e.get("patch_id") == scope
@@ -163,6 +176,7 @@ class CoordinationObserver:
         self.pending = {}
         self.active = {}
         self.commands = {}
+        self.owners = {}
         self.step = 0
 
     def observe(self, event):
@@ -174,6 +188,9 @@ class CoordinationObserver:
         self.commands = {k: n for k, n in self.commands.items() if step - n < WINDOW}
         duplicate = command in self.commands
         self.commands[command] = step
+        self.owners = {k: v for k, v in self.owners.items() if step - v[1] < WINDOW}
+        if not duplicate and event.get("observed_owner") and _task(event):
+            self.owners[_task(event)] = [event["observed_owner"], step]
         signals = {} if duplicate else _signals(event)
         transitions = []
         for key, refs in list(self.pending.items()):
@@ -201,11 +218,31 @@ class CoordinationObserver:
                             else "expired",
                             "at": step,
                             "closing_receipt": event["id"] if recovered or changed else None,
+                            "prior_status": prior["status"],
                         }
                     )
                 del self.pending[key]
             else:
                 self.pending[key] = [e for e in refs if step - e["step"] < WINDOW]
+                item = self.active.get(key)
+                if (
+                    not duplicate
+                    and item
+                    and item["status"] == "awaiting_owner"
+                    and (
+                        event["actor"] == item["expected_actor"]
+                        and event["status"] in {"ok", "refused"}
+                        or step - item["step"] >= 2
+                    )
+                ):
+                    alert = {
+                        **item,
+                        "status": "candidate",
+                        "step": step,
+                        "escalation_receipt": event["id"],
+                    }
+                    self.active[key] = alert
+                    transitions.append(alert)
         for key, reason in signals.items():
             refs = self.pending.setdefault(key, [])
             refs.append(_reference(event, reason))
@@ -240,17 +277,30 @@ class CoordinationObserver:
                 observed=[r["id"] for r in refs],
                 receipts=list(refs),
             )
+            owner = self.owners.get(scope)
+            if (
+                kind == "collaboration_channel"
+                and owner
+                and owner[0] in members
+                and owner[0] != event["actor"]
+                and event.get("error") == "dynamic_owner_required"
+            ):
+                data.update(status="awaiting_owner", expected_actor=owner[0])
             self.active[key] = data
             transitions.append(data)
         return transitions
 
     def current(self):
-        return sorted(self.active.values(), key=lambda r: (r["step"], r["id"]))
+        return sorted(
+            (r for r in self.active.values() if r["status"] == "candidate"),
+            key=lambda r: (r["step"], r["id"]),
+        )
 
     def checkpoint(self):
         return dict(
             step=self.step,
             commands=dict(self.commands),
+            owners=dict(self.owners),
             scopes=[
                 dict(
                     pattern=k[0],
@@ -268,6 +318,7 @@ class CoordinationObserver:
         instance = cls()
         instance.step = saved["step"]
         instance.commands.update(saved["commands"])
+        instance.owners.update(saved.get("owners", {}))
         for row in saved["scopes"]:
             key = row["pattern"], row["scope"], tuple(row["members"])
             instance.pending[key] = list(row["receipts"])

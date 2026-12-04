@@ -27,7 +27,7 @@ import adaptation_runtime as stream
 import grade_experience_panel_v275 as grader
 import run_experience_panel_v275 as former
 import validate_adaptation_decisions as choice
-from freeze_adaptation_windows import action
+from proworksim.software_public_actions import public_action as action
 from initial_budget_v266 import Meter, usage
 from proworksim import software_adaptive_opening as opening
 from proworksim import software_open_anomalies as ada
@@ -305,7 +305,7 @@ def native_observer(trail, pk, seed, arm, known):
             e = action(o, self.rt.opportunities)
             self.events.append(e)
             self.events = self.events[-8:]
-            hits = ada.seeds(self.events)
+            hits = ada.actionable_seeds(self.events)
             for h in known:
                 hits.extend((h["key"], s) for s in ada.matches(h["pattern"], self.events))
             report = []
