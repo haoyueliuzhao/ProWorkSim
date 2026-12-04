@@ -1,0 +1,138 @@
+{
+  "task": "pylint-dev__pylint-4970",
+  "actor": "member_001",
+  "at": 16,
+  "source": {
+    "object_id": "obj-c567f5b9c7d905481548e89b",
+    "version_id": "v26"
+  },
+  "tree": "b13d67c1dffec8730594a4afc8007e461b0870279258b065da7d719ee97b6890",
+  "changed_paths": [
+    "tests/checkers/test_repair_ca2610c03478.py"
+  ],
+  "product_unchanged": true,
+  "authoring": {
+    "tool": "write_file",
+    "physical": "osa-public-repair-assigned-window:osa-public-repair-assigned-window:1:54ba315d-a69b-4fad-b955-4ac3055f0214",
+    "response": "runs/coding-baselines-25-20261130/generation/osa-repair-verification-v276-2/assigned-test-window/team/episode/api/54ba315d-a69b-4fad-b955-4ac3055f0214/response.json",
+    "sha256": "e1949068cada54226ef90e140ca6ca5bcf92298b45cd4239479d020c54a03121",
+    "tool_id": "call_00_Bz7VNx8seXoPQ4gbRtZm2104"
+  },
+  "filename": "tests/checkers/test_repair_ca2610c03478.py",
+  "source_text": "\"\"\"Public regression checks for ``min-similarity-lines=0`` disabling R0801.\n\nThe reported entry point is the pylint command reading its setting from an\nrcfile, so the tests drive ``pylint.lint.run.Run`` and observe the released\nmessages.  Because a zero value can be made quiet by accident, the same run is\nalso instrumented: the real implementation of ``pylint.checkers.similar`` is\nwrapped (not replaced) and the number of times it is asked to look for common\nchunks is recorded.  With ``min-similarity-lines=0`` no duplicate search must be\nstarted at all, while the non-zero positive control on the same fixtures must\nstart that search and still report ``R0801``.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport functools\nfrom contextlib import redirect_stderr, redirect_stdout\nfrom io import StringIO\nfrom pathlib import Path\nfrom typing import Any, Dict, List, Tuple\n\nimport pytest\n\nfrom pylint.checkers import similar\nfrom pylint.lint import Run\n\nINPUT = Path(__file__).absolute().parent.parent / \"input\"\n\n_SIMILAR_LINES_INPUTS = (\n    str(INPUT / \"similar_lines_a.py\"),\n    str(INPUT / \"similar_lines_b.py\"),\n)\n\n#: names of the duplicate-search entry points that must not do any work when\n#: the user disabled the check with ``min-similarity-lines=0``\n_SEARCH_ENTRY_POINTS = (\n    (\"Similar\", \"_compute_sims\"),\n    (\"Similar\", \"_find_common\"),\n)\n\n\ndef _instrument(monkeypatch: pytest.MonkeyPatch) -> Dict[str, int]:\n    \"\"\"Count calls reaching the real duplicate-search implementation.\"\"\"\n    calls: Dict[str, int] = {name: 0 for _, name in _SEARCH_ENTRY_POINTS}\n    for owner_name, func_name in _SEARCH_ENTRY_POINTS:\n        owner = getattr(similar, owner_name)\n        original = getattr(owner, func_name)\n\n        def make_wrapper(name: str, real: Any) -> Any:\n            @functools.wraps(real)\n            def wrapper(*args: Any, **kwargs: Any) -> Any:\n                calls[name] += 1\n                return real(*args, **kwargs)\n\n            return wrapper\n\n        monkeypatch.setattr(owner, func_name, make_wrapper(func_name, original))\n    return calls\n\n\ndef _run(\n    tmp_path: Path, min_similarity_lines: int\n) -> Tuple[List[str], Dict[str, int]]:\n    \"\"\"Run pylint through the reported entry with an rcfile setting the option.\"\"\"\n    rcfile = tmp_path / \"pylintrc\"\n    rcfile.write_text(\n        f\"[SIMILAR]\\nmin-similarity-lines={min_similarity_lines}\\n\", encoding=\"utf-8\"\n    )\n    output = StringIO()\n    argv = [\n        \"--rcfile\",\n        str(rcfile),\n        \"--disable=all\",\n        \"--enable=duplicate-code\",\n        \"--msg-template={symbol}\",\n        *_SIMILAR_LINES_INPUTS,\n    ]\n    # pylint: disable=import-outside-toplevel\n    mp = pytest.MonkeyPatch()\n    try:\n        calls = _instrument(mp)\n        with redirect_stdout(output), redirect_stderr(StringIO()):\n            Run(argv, exit=False)\n    finally:\n        mp.undo()\n    reported = [\n        line for line in output.getvalue().splitlines() if line == \"duplicate-code\"\n    ]\n    return reported, calls\n\n\ndef test_public_reported_input(tmp_path: Path) -> None:\n    \"\"\"``min-similarity-lines=0`` must disable the duplicate code check.\n\n    The issue reports that a zero value is passed through, so a zero length\n    window makes every line look duplicated and a flood of ``R0801`` is raised.\n    The setting must mean \"disabled\": no ``R0801`` reported *and* the duplicate\n    search never entered.  The companion test below runs the same fixtures and\n    entry point with a non-zero value, so a quiet result here cannot be blamed\n    on an inert fixture or on an instrument that never fires.\n    \"\"\"\n    reported, calls = _run(tmp_path, 0)\n    assert reported == []\n    assert not any(calls.values()), calls\n\n\ndef test_public_working_control(tmp_path: Path) -> None:\n    \"\"\"A non zero ``min-similarity-lines`` must keep checking for duplicates.\"\"\"\n    reported, calls = _run(tmp_path, 2)\n    assert reported, calls\n    assert all(calls.values()), calls\n\n\nif __name__ == \"__main__\":  # pragma: no cover\n    raise SystemExit(pytest.main([__file__, \"-v\"]))\n",
+  "target": "tests/checkers/test_repair_ca2610c03478.py::test_public_reported_input",
+  "positive": "tests/checkers/test_repair_ca2610c03478.py::test_public_working_control",
+  "sequence": [
+    {
+      "version": "v24",
+      "tree": "9645cdfae2d8876e0d53bdd86fadeb3aa5ddc4be10281548c38eac61dcc31e5a",
+      "request": "runs/coding-baselines-25-20261130/generation/osa-repair-verification-v276-2/assigned-test-window/team/episode/public-test-rpc/test-0001/response.json",
+      "receipt_sha256": "b5e591d97e4adf29732fd42923366be726922d4dc49db3d0c23eb1a17731b9a2",
+      "cases": [
+        {
+          "node": "tests/checkers/test_repair_ca2610c03478.py::test_public_reported_input",
+          "original": "passed",
+          "candidate": "passed",
+          "evidence": "target_passes_both",
+          "values": [
+            "target"
+          ],
+          "assertion_lines": [
+            78
+          ]
+        },
+        {
+          "node": "tests/checkers/test_repair_ca2610c03478.py::test_public_working_control",
+          "original": "passed",
+          "candidate": "passed",
+          "evidence": "positive_control",
+          "values": [
+            "control:d4735e3a265e16ee"
+          ],
+          "assertion_lines": [
+            90
+          ]
+        }
+      ],
+      "original_target_failure": null
+    },
+    {
+      "version": "v25",
+      "tree": "5bc8a48c594236247760bf123aec5dfa995f45c3323c7fce00285207d9931e80",
+      "request": "runs/coding-baselines-25-20261130/generation/osa-repair-verification-v276-2/assigned-test-window/team/episode/public-test-rpc/test-0002/response.json",
+      "receipt_sha256": "6c3b40c8c8bad49c404b4e2285658a24b0c9b2b83c5028cb784152195ab82318",
+      "cases": [
+        {
+          "node": "tests/checkers/test_repair_ca2610c03478.py::test_public_reported_input",
+          "original": "passed",
+          "candidate": "passed",
+          "evidence": "target_passes_both",
+          "values": [
+            "target"
+          ],
+          "assertion_lines": [
+            64
+          ]
+        },
+        {
+          "node": "tests/checkers/test_repair_ca2610c03478.py::test_public_working_control",
+          "original": "passed",
+          "candidate": "passed",
+          "evidence": "positive_control",
+          "values": [
+            "control:d4735e3a265e16ee"
+          ],
+          "assertion_lines": [
+            76
+          ]
+        }
+      ],
+      "original_target_failure": null
+    },
+    {
+      "version": "v26",
+      "tree": "b13d67c1dffec8730594a4afc8007e461b0870279258b065da7d719ee97b6890",
+      "request": "runs/coding-baselines-25-20261130/generation/osa-repair-verification-v276-2/assigned-test-window/team/episode/public-test-rpc/test-0003/response.json",
+      "receipt_sha256": "b6cd08cedb7fcdb2c4c31cd21d07601cfb31160d86736c593d851fa5ad6de1c9",
+      "cases": [
+        {
+          "node": "tests/checkers/test_repair_ca2610c03478.py::test_public_reported_input",
+          "original": "failed",
+          "candidate": "passed",
+          "evidence": "target_assertion_changed",
+          "values": [
+            "target"
+          ],
+          "assertion_lines": [
+            103,
+            102
+          ]
+        },
+        {
+          "node": "tests/checkers/test_repair_ca2610c03478.py::test_public_working_control",
+          "original": "passed",
+          "candidate": "passed",
+          "evidence": "positive_control",
+          "values": [
+            "control:d4735e3a265e16ee"
+          ],
+          "assertion_lines": [
+            110,
+            109
+          ]
+        }
+      ],
+      "original_target_failure": {
+        "phase": "call",
+        "exception": "AssertionError",
+        "assertion_observed": true,
+        "detail": "AssertionError: {'_compute_sims': 1, '_find_common': 1}",
+        "project_site": "tests/checkers/test_repair_ca2610c03478.py:103",
+        "signature": "e48c58138abeebf639ab66a5d002ccc37bd250169ccdf66f34bd9b7993ad6d4b"
+      }
+    }
+  ],
+  "natural_submission": false,
+  "natural_terminal": null,
+  "window_end": "predeclared_verification_window_end"
+}

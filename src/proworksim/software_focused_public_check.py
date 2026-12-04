@@ -249,7 +249,11 @@ def record(world, marker, response, request_id):
             chosen = all(functions.count(n) == 1 for n in NAMES)
         except (SyntaxError, ValueError, RecursionError):
             chosen = False
-    declined = len(calls) == 1 and calls[0]["function"]["name"] == "dynamic_status"
+    declined = (
+        marker.get("allow_status_decline", True)
+        and len(calls) == 1
+        and calls[0]["function"]["name"] == "dynamic_status"
+    )
     with world.store.lock():
         world.state = world.store.load()
         if (

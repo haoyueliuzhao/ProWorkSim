@@ -10,6 +10,8 @@ def concrete_view(offer, world, actor):
     if offer is None:
         return None
     wire, marker = offer
+    if marker.get("allow_status_decline") is False:
+        return offer
     payload = json.loads(wire["messages"][1]["content"])
     payload["assigned_work_package"] = world.dynamic()["active_work"].get(actor)
     if marker["stage"] != "run_tests":
@@ -57,4 +59,4 @@ def concrete_view(offer, world, actor):
         tools=[deepcopy(t) for t in wire["tools"] if t["function"]["name"] == marker["stage"]],
         tool_choice="auto",
     )
-    return result, marker
+    return result, {**marker, "allow_status_decline": False}

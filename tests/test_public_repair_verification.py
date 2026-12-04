@@ -318,6 +318,7 @@ def test_scoped_native_turns_reuse_permissions_and_end_after_one_revision():
     from contextlib import nullcontext
     from types import SimpleNamespace
     from proworksim import software_focused_public_check as focus
+    from proworksim.software_public_test_assignment import concrete_view
     import json
 
     actor = "member_001"
@@ -377,6 +378,10 @@ def test_scoped_native_turns_reuse_permissions_and_end_after_one_revision():
     assert focus.offer(world, "member_002", shown) is None
     wire, first = focus.offer(world, actor, shown)
     assert [t["function"]["name"] for t in wire["tools"]] == ["create_file", "dynamic_status"]
+    view, single = concrete_view((wire, first), world, actor)
+    assert [t["function"]["name"] for t in view["tools"]] == ["create_file"]
+    assert json.loads(view["messages"][1]["content"])["assigned_work_package"] == "work_root"
+    assert concrete_view((view, single), world, actor) == (view, single)
     assert not state.get("public_check_focus")  # token counting cannot consume a turn.
     dest = first["case"]["path"]
     edit = response("create_file", {"path": dest, "text": text})
@@ -402,6 +407,16 @@ def test_scoped_native_turns_reuse_permissions_and_end_after_one_revision():
     state.clear()
     state["tests"] = {}
     files.pop(dest)
+    declined = {"choices": [{"message": {"content": "I need a public example first."}}]}
+    assert focus.record(world, single, declined, "decline") is declined
+    assert focus.offer(world, actor, shown) is None
+    state.clear()
+    state["tests"] = {}
+    unpublished = response("dynamic_status", {"target": "work_root"})
+    rejected = focus.record(world, single, unpublished, "unpublished")
+    assert not rejected["choices"][0]["message"].get("tool_calls")
+    state.clear()
+    state["tests"] = {}
     first = focus.offer(world, actor, shown)[1]
     invalid = response("create_file", {"path": "src/product.py", "text": text})
     out = focus.record(world, first, invalid, "invalid")

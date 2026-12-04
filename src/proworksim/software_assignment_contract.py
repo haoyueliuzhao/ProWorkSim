@@ -12,6 +12,7 @@ from . import software_peer_findings as findings
 from . import software_public_regressions as regressions
 from . import software_repair_verification as repair
 from . import software_focused_public_check as focus
+from .software_public_test_assignment import concrete_view
 from . import software_delivery_steps as delivery
 from . import software_work_lifecycle as lifecycle
 from .software_context_builder_v230 import compact, identity
@@ -22,7 +23,7 @@ from .software_public_test_history import root_pytest_nodes
 from .software_stable_history_reference import stabilize
 from .software_graph_execution_v230 import CALL_BOUND
 
-VERSION = "assignment-contract-v276.3"
+VERSION = "assignment-contract-v276.4"
 EVIDENCE_CLASSES = {
     "patch_fixed": "engineering",
     "test": "evidence",
@@ -1858,7 +1859,7 @@ def worker_view(raw, actor, role, version, history, world, runtime):
         restrict_tools(shown["tools"], world, actor)
         notices.present(world, actor, shown, meta, raw)
         stabilize(raw, shown, meta, actor)
-        focused = focus.offer(world, actor, shown)
+        focused = concrete_view(focus.offer(world, actor, shown), world, actor)
         if focused:
             shown, marker = focused
             # The short authored-test view contains its own public sources, not the ordinary snapshot/messages.

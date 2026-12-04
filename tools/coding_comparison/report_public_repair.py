@@ -58,7 +58,8 @@ def run(directory=ART):
     out = dict(
         generation=rec,
         closing_account=ledger,
-        spent_nanoyuan=ledger["paid"] - opening["paid"],
+        spent_nanoyuan=bill.get("settled", {}).get("nanoyuan", 0),
+        shared_account_change_nanoyuan=ledger["paid"] - opening["paid"],
         billing_reconciled=bill == rec["usage"],
         official_code_score=None,
     )
