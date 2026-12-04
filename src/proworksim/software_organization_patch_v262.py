@@ -50,8 +50,16 @@ def alternatives(w, rt, arm):
         for grant in w.file_scope_offers():
             producer = grant["member"]
             owner = g["work"][grant["task"]]["owner"]
-            offer([grant, op("LINK", member=producer, peer=owner, task=grant["package"]),
-                   op("TURN", member=producer)], producer, owner, "fixed patch on the assigned files")
+            offer(
+                [
+                    grant,
+                    op("LINK", member=producer, peer=owner, task=grant["package"]),
+                    op("TURN", member=producer),
+                ],
+                producer,
+                owner,
+                "fixed patch on the assigned files",
+            )
     pending = set(w.control().get("verification_jobs", {}))
     for key, (tid, m, role) in roles.items():
         if tid not in g["work"]:
@@ -162,6 +170,10 @@ def validate(w, rt, arm, c):
     for o in operations:
         if o["operation"] in {"PAUSE", "RETIRE"}:
             m = o["member"]
+            if hasattr(w, "outstanding_exit_work") and w.outstanding_exit_work(m):
+                raise ValueError(
+                    "Member has an outstanding assignment or an unhandled addressed product"
+                )
             # A published contribution can still be in flight. Preserve its custodian and recipient.
             for p in w._software()["patches"].values():
                 if p["author"] != m or not w._artifact_current(p):
@@ -187,6 +199,12 @@ def execute(w, o, reason):
     m = o["member"]
     t = o.get("task")
     if name not in EXTRA:
+        if hasattr(w, "record_work_transition") and name in {"OWNER", "MERGE"}:
+            previous_owner = w._task(t)["owner"]
+            children = list(w.dynamic()["work"][t]["children"])
+            result = prior.execute(w, o, reason)
+            w.record_work_transition(o, previous_owner, children)
+            return result
         return prior.execute(w, o, reason)
     old = w._operation_context
     w._operation_context = {
@@ -246,6 +264,9 @@ def activate(w, rt, state, proposal):
                 expected=deepcopy(proposal["expected_contribution"]),
                 status="prepared",
             )
+            if hasattr(w, "receiver_baseline") and proposal["decision"]["action"] == "CHANGE":
+                member = proposal["expected_contribution"]["consumer"]
+                journal[key]["receiver_before"] = w.receiver_baseline(member)
             w.store.save(w.state)
     w._workflow_decision = key
     try:

@@ -198,6 +198,17 @@ def public_state(w, rt, evidence, arm):
         a: software_work_notices.work_access(w, a) for a in sorted(actors)
     }
     state["project_graph"]["peer_findings"] = software_peer_findings.view(w)
+    from . import software_work_lifecycle
+
+    work = software_work_lifecycle.summarize(w, viewer="organization_strategy")
+    state["project_graph"]["work_product_states"] = {
+        t: dict(
+            state=r["state"],
+            milestones={k: v["event"] for k, v in r["milestones"].items()},
+            open_blockers=r["open_blockers"],
+        )
+        for t, r in work.items()
+    }
     state["project_graph"]["same_selection_checks"] = (
         software_work_test_evidence.baseline_comparisons(tests, final.get("tree_hash"))
     )
@@ -395,6 +406,7 @@ def packet(state):
             ) and workspace_contains(access, final, target["version"])
     for field in (
         "peer_findings",
+        "work_product_states",
         "owner_next_steps",
         "same_selection_checks",
         "delivery_actions",
@@ -567,6 +579,11 @@ def apply(w, rt, state, d):
         if "decision" not in j:
             cutoff = r.get("assignment_cutoff", len(w.state["software_events"]))
             j.update(decision=deepcopy(d), after_sequence=cutoff, opportunity=rt.opportunities)
+        if r["status"] == "CHANGE" and d.get("product"):
+            from .software_assignment_contract import package_ids
+
+            j["bound_packages"] = package_ids(j, w)
+            j.setdefault("bound_epochs", {t: w.epoch(t) for t in j["bound_packages"]})
         if r["status"] == "KEEP" and "worker_advice" not in j:
             fv = state["project_graph"].get("candidate_validation") or {}
             j["worker_advice"] = dict(

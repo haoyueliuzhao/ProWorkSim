@@ -11,6 +11,7 @@ from . import software_work_test_evidence as checks
 from . import software_peer_findings as findings
 from . import software_public_regressions as regressions
 from . import software_delivery_steps as delivery
+from . import software_work_lifecycle as lifecycle
 from .software_context_builder_v230 import compact, identity
 from .software_fixed_organization_clone_v131 import clone_function
 from .software_graph_controller_v228 import PROJECT
@@ -19,7 +20,7 @@ from .software_public_test_history import root_pytest_nodes
 from .software_stable_history_reference import stabilize
 from .software_graph_execution_v230 import CALL_BOUND
 
-VERSION = "assignment-contract-v272"
+VERSION = "assignment-contract-v273"
 EVIDENCE_CLASSES = {
     "patch_fixed": "engineering",
     "test": "evidence",
@@ -201,6 +202,7 @@ def assignment_choices(w, actor):
         (key, j)
         for key, j in journal.items()
         if j["status"] == "CHANGE"
+        and not j.get("released_at")
         and j.get("expected", {}).get("producer") == actor
         and j.get("decision", {}).get("product")
         and not administrative(j["patch"]["operations"])
@@ -292,6 +294,18 @@ def event_array(sequences):
 def declarations(tools):
     for t in tools:
         fn = t.get("function", t)
+        if fn["name"] == "send_message":
+            fn["parameters"]["properties"]["work_disposition"] = {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["kind", "id", "reason"],
+                "properties": {
+                    "kind": {"enum": ["release_optional_order", "decline_product"]},
+                    "id": {"type": "string"},
+                    "reason": {"type": "string", "minLength": 1, "maxLength": 600},
+                },
+                "description": "The intended consumer may release an auxiliary assignment or decline a received product. This sends a real message and preserves all required work.",
+            }
         if fn["name"] in {"complete_work", "complete_evidence", "submit_integration"}:
             fn["parameters"]["properties"]["failure_disposition"] = {
                 "type": "object",
@@ -404,6 +418,7 @@ class Runtime(core.Profile.runtime_type):
         if any(
             key not in supplied
             and j["status"] == "CHANGE"
+            and not j.get("released_at")
             and j.get("decision", {}).get("product")
             and j.get("expected", {}).get("producer") == actor
             and not administrative(j["patch"]["operations"])
@@ -565,8 +580,58 @@ class Runtime(core.Profile.runtime_type):
     def strategy_allowance(self):
         budget = self.team_budget.snapshot()
         window = self.delivery_window(budget)
-        reserve = window[1] if window else CALL_BOUND if self.signer_need(budget) else 0
+        reserve = window[1] if window else delivery.opening_reserve(budget, self.labels)
+        # An outstanding access request can itself be the prerequisite for a closing
+        # action. Give the strategy its usual measured admission in that case.
+        if window is None and any(
+            r["status"] == "pending"
+            for r in self.prepared.world.control().get("channel_requests", {}).values()
+        ):
+            reserve = min(reserve, max(0, budget["available_tokens"] - CALL_BOUND))
         return max(0, budget["available_tokens"] - reserve)
+
+    def _step(self):
+        selection = self._selected or self.select_next()
+        budget = self.team_budget.snapshot()
+        limit = getattr(self.team_budget, "native_allocation", None)
+        if selection is None or limit is None:
+            return super()._step()
+        actor = selection["member"]
+        self._selected = selection
+        bounds = delivery.request_bounds(budget)
+        current = bounds.get(actor, CALL_BOUND)
+        window = self.delivery_window(budget)
+        reserve = window[1] if window else delivery.opening_reserve(budget, self.labels)
+        available = budget["available_tokens"]
+        if window and window[0] == actor:
+            hold = max(0, reserve - current)
+            reason = "closing actor, protect later roles"
+        elif available > reserve + CALL_BOUND:
+            hold = reserve
+            reason = "ordinary work, protect closing roles"
+        else:
+            # No actionable closing path yet. An actual worker turn may be needed to
+            # produce or repair the first candidate. Do not deadlock on a nominal hold.
+            hold = max(0, available - CALL_BOUND)
+            reason = "allow progress or address a prerequisite"
+        hold = min(hold, max(0, available - CALL_BOUND))
+        self.recorder.record(
+            "delivery_budget_v273",
+            dict(
+                member=actor,
+                available=available,
+                estimate=reserve,
+                held_for_later=hold,
+                reason=reason,
+                opportunity=self.opportunities + 1,
+            ),
+            worker_id=actor,
+        )
+        self.team_budget.native_allocation = limit - hold
+        try:
+            return super()._step()
+        finally:
+            self.team_budget.native_allocation = limit
 
 
 class Profile(core.Profile):
@@ -636,6 +701,21 @@ def restrict_tools(tools, w, actor):
         bind_patch_parameter(fn, patches)
         if name != "send_message":
             continue
+        pending_dispositions = lifecycle.dispositions(w, actor)
+        if pending_dispositions:
+            kind_schema = props["work_disposition"]
+            kind_schema["properties"]["id"] = enum(k for k, _ in pending_dispositions)
+            kind_schema["allOf"] = [
+                {
+                    "if": {"properties": {"kind": {"const": kind}}},
+                    "then": {
+                        "properties": {"id": enum(k for k, c in pending_dispositions if c == kind)}
+                    },
+                }
+                for kind in {c for _, c in pending_dispositions}
+            ]
+        else:
+            props.pop("work_disposition", None)
         choices = assignment_choices(w, actor)
         if choices:
             props["work_product"] = {"anyOf": [result_spec(c) for c in choices]}
@@ -703,6 +783,53 @@ def restrict_tools(tools, w, actor):
 class World(core.World):
     file_scope_offers = scope.offers
     create_file_scope = scope.create
+
+    def receiver_baseline(self, member):
+        return lifecycle.knowledge(
+            self, member, len(self.state["software_events"]), event_key, usable_event
+        )
+
+    def outstanding_exit_work(self, member):
+        return lifecycle.exit_blockers(self, member)
+
+    def record_work_transition(self, op, old_owner, children):
+        old = self._operation_context
+        self._operation_context = {
+            **(old or {}),
+            "operation_id": "osa:" + self._workflow_decision + ":" + sha(op)[:16],
+        }
+        try:
+            if op["operation"] == "OWNER" and old_owner != op["member"]:
+                self._event_dynamic(
+                    op["member"],
+                    "work_reassigned",
+                    task_id=op["task"],
+                    previous_owner=old_owner,
+                    origin="organization_controller",
+                )
+            elif op["operation"] == "MERGE":
+                for t in children:
+                    self._event_dynamic(
+                        op["member"],
+                        "redundant_package_cancelled",
+                        task_id=t,
+                        parent=op["task"],
+                        origin="organization_controller",
+                    )
+        finally:
+            self._operation_context = old
+
+    def _action_integrate_patch(self, actor, project_id, patch_id):
+        result = super()._action_integrate_patch(actor, project_id, patch_id)
+        identity = self.org_current_identity(actor)
+        self._event_dynamic(
+            actor,
+            "product_integrated",
+            patch_id=patch_id,
+            conflicts=result.get("conflict_count", len(result.get("conflicts", ()))),
+            **identity,
+        )
+        return result
 
     def baseline_tree(self, actor):
         if not hasattr(self, "_assignment_baseline_hash"):
@@ -1264,6 +1391,15 @@ class World(core.World):
 
     def _action_dynamic_status(self, actor, project_id):
         data = super()._action_dynamic_status(actor, project_id)
+        public = lifecycle.summarize(self, viewer=actor)
+        data["work_lifecycle"] = {
+            t: {
+                "state": r["state"],
+                "events": {k: v["event"] for k, v in r["milestones"].items()},
+                "open_blockers": r["open_blockers"],
+            }
+            for t, r in public.items()
+        }
         for request in data.get("channel_requests", []):
             if request["sender"] != actor:
                 request.pop("routing_excerpt", None)
@@ -1293,6 +1429,10 @@ class World(core.World):
         return data
 
     def _tool_project_action(self, actor, project_id, tool, arguments, interface_profile=None):
+        if project_id == PROJECT and tool == "send_message" and "work_disposition" in arguments:
+            self._guard(actor, project_id)
+            self._validate_arguments(tool, arguments)
+            return lifecycle.deliver_disposition(self, actor, arguments, interface_profile)
         if project_id != PROJECT:
             return super()._tool_project_action(
                 actor, project_id, tool, arguments, interface_profile
@@ -1549,6 +1689,8 @@ def ledger(world):
             artifacts=[],
         )
         row["administrative_change"] = administrative(j["patch"]["operations"])
+        if j.get("released_at"):
+            row["released_at"] = j["released_at"]
         for pid, p in data.get("products", {}).items():
             if p["order"] != key:
                 continue
@@ -1603,7 +1745,7 @@ def ledger(world):
                     outcome="adopted" if uses else "delivered",
                 )
             )
-        rows.append(row)
+        rows.append(lifecycle.archive_product(world, row, event_key))
     return rows
 
 
@@ -1642,6 +1784,25 @@ class Execution(core.Execution):
             self.runtime.prepared.world.presenting_material.pop(payload["member_id"], None)
         response = super().post(route, payload)
         if physical and response.get("choices"):
+            from .storage import read_json
+
+            w = self.runtime.prepared.world
+            member = payload["member_id"]
+            manifest = read_json(
+                self.folder
+                / "worker"
+                / identity([payload["team_slot_id"], member, payload["request_id"]])
+                / "manifest.json"
+            )
+            exposure = getattr(w, "confirmed_work_exposure", {})
+            seen = exposure.setdefault(member, {"read": set(), "messages": set()})
+            seen["read"].update(
+                r["sequence"]
+                for r in manifest["visibility"]["successful_readbacks_present"]
+                if r["tool"] == "read_work_event" and type(r.get("sequence")) is int
+            )
+            seen["messages"].update(w.presenting_material.get(member, {}).get("messages", []))
+            w.confirmed_work_exposure = exposure
             notices.acknowledge(
                 self.runtime.prepared.world, payload["member_id"], payload["request_id"]
             )

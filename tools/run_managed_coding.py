@@ -303,6 +303,11 @@ def generate(
                 "source": "prepared/world/control/state.json",
             }
         atomic_write(target, json_bytes(ledger))
+        if hasattr(world, "outstanding_exit_work"):
+            from proworksim import software_work_lifecycle
+
+            projection = software_work_lifecycle.summarize(world, history=True)
+            atomic_write(Path(output) / "work-lifecycle.json", json_bytes(projection))
     if opening is not None:
         from proworksim.storage import atomic_write, json_bytes
         import json

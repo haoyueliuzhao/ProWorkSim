@@ -260,10 +260,14 @@ def closing_sequence(ready, *, signer_finishing=False):
 
 
 def request_bounds(budget):
-    bounds = {}
+    """Nearest-rank P95 of each member's last 20 settled action reservations."""
+    samples = {}
     for row in reversed(list(budget.get("records", {}).values())):
         member = row.get("member")
-        if member in bounds or row.get("usage_id") == "condenser" or row.get("status") != "settled":
+        if not member or row.get("usage_id") == "condenser" or row.get("status") != "settled":
+            continue
+        recent = samples.setdefault(member, [])
+        if len(recent) == 20:
             continue
         reservation = row.get("reservation") or {}
         size = reservation.get("input_token_reservation")
@@ -271,8 +275,18 @@ def request_bounds(budget):
             "maximum_output_tokens", reservation.get("output_token_reservation", 32_768)
         )
         if type(size) is int and size > 0 and type(output) is int and output > 0:
-            bounds[member] = size + output
-    return bounds
+            recent.append(size + output)
+    return {m: sorted(v)[(95 * len(v) + 99) // 100 - 1] for m, v in samples.items() if v}
+
+
+def opening_reserve(budget, members):
+    bounds = request_bounds(budget)
+    reviewer = next((m for m in members if m != SIGNER), None)
+    roles = (SIGNER, reviewer, SIGNER) if reviewer else (SIGNER,)
+    estimate = sum(bounds.get(m, CALL_BOUND) for m in roles)
+    if reviewer and any(m not in bounds for m in roles):
+        return max(400_000, estimate)
+    return estimate
 
 
 def reserved_tokens(sequence, bounds):
