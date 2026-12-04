@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adaptation_campaign import ART, ROOT, digest, read, save
-from freeze_adaptation_windows import action
+from freeze_adaptation_windows import legacy_action as action
 from proworksim.software_open_anomalies import seeds
 
 

@@ -316,6 +316,8 @@ class Trail:
             event_sequence=events[-1].get("sequence", len(events)) if events else 0,
             public_receipts=[x["id"] for x in self.public[-8:]],
         )
+        if current := getattr(w, "coordination_candidates", ()):
+            anchor["coordination_candidates"] = current
         refs = dict(
             project=identity(anchor), obligations=identity(work), organization=identity(graph)
         )

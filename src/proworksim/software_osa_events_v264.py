@@ -5,6 +5,8 @@ from .software_organization_patch_v247 import sha
 from . import software_evidence_v262 as contract
 from . import software_coding_workflow as previous
 from .software_public_test_history import root_pytest_nodes
+from .software_public_actions import public_action
+from .software_coordination_observer import CoordinationObserver
 
 TESTS = {"run_tests", "run_patch_review_tests"}
 EDITS = {"write_file", "replace_file", "create_file", "rename_file", "delete_file"}
@@ -365,6 +367,7 @@ class Observer(previous.Observer):
         super().__init__(checkpoint, condition, 6)
         self.mode = mode
         self.gate = Events()
+        self.coordination = CoordinationObserver()
         self.assessed = set()
         self.first = None
 
@@ -385,6 +388,12 @@ class Observer(previous.Observer):
         return {"coverage": self.envelope(t["type"]), "trigger": t, "event_id": t["id"]}
 
     def resume(self, facts):
+        if self.checkpoint:
+            from .software_sdk_resume_v203_3_4 import read
+            saved = read(self.checkpoint)[0]["control_state"].get("coordination_observer")
+            if saved:
+                self.coordination = CoordinationObserver.restore(saved)
+                self.w.coordination_candidates = self.coordination.current()
         self.gate.restore_public_comparisons(self.w.state["software_events"])
         for m in self.rt.members:
             self.rt.policies[m].conversation.send_message(
@@ -396,11 +405,23 @@ class Observer(previous.Observer):
             self.gate.seen.add(initial["id"])
         return self.fold(initial if initial and initial["type"] != "normal" else None)
 
+    def checkpoint_state(self, facts):
+        return {**super().checkpoint_state(facts), "coordination_observer": self.coordination.checkpoint()}
+
+    def observe_coordination(self, outcome):
+        event = public_action(outcome, self.rt.opportunities)
+        transitions = self.coordination.observe(event)
+        self.w.coordination_candidates = self.coordination.current()
+        for change in transitions:
+            self.record("ADA_COORDINATION", observation=change)
+        return next((r for r in transitions if r["status"] == "candidate"), None)
+
     def observe(self, outcome, facts):
         self.track_product(outcome)
         update_products(self.w, outcome)
         self.last_qualified = None
         w = self.w
+        coordination = self.observe_coordination(outcome)
         if w.protocol()["terminal"]:
             return {}
         self.progress.observe(self.rt.opportunities, outcome)
@@ -444,6 +465,10 @@ class Observer(previous.Observer):
                 "producer": job[1].get("expected",{}).get("producer"),
             }
         event = self.gate.observe(self.rt.opportunities, outcome, work)
+        if not event and coordination:
+            event = dict(type="workload", id=coordination["id"], step=coordination["step"],
+                         member=coordination["member"], reason=coordination["pattern"],
+                         scope=coordination["scope"], observed=coordination["observed"])
         self.last_qualified = event
         if event:
             self.record("V264_QUALIFIED_EVENT", event=event, policy=self.mode)

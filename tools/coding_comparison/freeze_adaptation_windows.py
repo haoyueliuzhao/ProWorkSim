@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 import itertools
 from pathlib import Path
 import sys
+from proworksim.software_public_actions import public_action as action  # noqa: F401 -- used by the live pilot
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adaptation_campaign import (
@@ -100,7 +101,8 @@ def slim(value):
     return value if isinstance(value, (bool, int)) else str(value)[:150]
 
 
-def action(o, index):
+def legacy_action(o, index):
+    """Original v277 projection, retained solely to reproduce the sealed historical packets."""
     d = o.get("decision") or {}
     args = d.get("arguments") or {}
     resp = o.get("response") or {}
@@ -199,7 +201,7 @@ def build():
         ep = ROOT / r["episode"]
         b = read(ep / "boundary.json")
         start = read(ep / "result.json").get("initial_ordinal", 0) or 0
-        events = [action(o, i + 1) for i, o in enumerate(b["outcomes"])]
+        events = [legacy_action(o, i + 1) for i, o in enumerate(b["outcomes"])]
         decs = {}
         for i in range(1, len(events) + 1):
             s = snapshot(ep, i + start, i)

@@ -130,6 +130,9 @@ def selections(state, c):
 
 def public_state(w, rt, evidence, arm):
     state = incumbent.public_state(w, rt, evidence, arm)
+    if current := getattr(w, "coordination_candidates", ()):
+        state["project_graph"]["coordination_candidates"] = deepcopy(current)
+        state["decision_key"] = graph.sha([state["decision_key"], [r["id"] for r in current]])
     for key, c in list(state["candidates"].items()):
         ops = c["operations"]
         if (
@@ -417,6 +420,7 @@ def packet(state):
         "changed_test_on_original_code",
         "repair_verification",
         "public_repair_evidence",
+        "coordination_candidates",
     ):
         if state["project_graph"].get(field):
             p["project"][field] = state["project_graph"][field]
