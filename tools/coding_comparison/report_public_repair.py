@@ -7,7 +7,7 @@ import sys
 import json
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from adaptation_campaign import ROOT, account, digest, read, rel, save
+from adaptation_campaign import ROOT, account, digest, read, save
 from close_organization_admission_v273_2 import bundle
 import report_adaptation_admission as trace
 from proworksim import software_repair_verification as repair
@@ -47,21 +47,23 @@ def executed_sources(files, node):
     )
 
 
-def run():
-    rec = read(ART / "live.json")
-    p = read(ART / "qualification-protocol.json")
+def run(directory=ART):
+    rec = read(directory / "live.json")
+    path = directory / ("qualification-protocol.json" if directory == ART else "protocol.json")
+    p = read(path)
+    opening = p["account"] if directory == ART else p["opening_cash"]
     ep = ROOT / rec["episode"]
     ledger = account()
     bill = usage(TASK, rec["arm"], path=ROOT / ledger["ledger"])
     out = dict(
         generation=rec,
         closing_account=ledger,
-        spent_nanoyuan=ledger["paid"] - p["account"]["paid"],
+        spent_nanoyuan=ledger["paid"] - opening["paid"],
         billing_reconciled=bill == rec["usage"],
         official_code_score=None,
     )
     if rec["status"] != "closed":
-        save(ART / "result.json", out)
+        save(directory / "result.json", out)
         return
     lock = read(ep / "closure/terminal-code/lock.json")
     legal = ep / "closure/last-legal-delivery/lock.json"
@@ -119,17 +121,13 @@ def run():
         if req["tree_sha256"] == lock["tree_sha256"]:
             for z in cases:
                 if z["evidence"] in {"target_assertion_changed", "positive_control"}:
-                    files = (
-                        module_cache.setdefault(
-                            n, bundle(ep, source, ex["input_tree_sha256"])["files"]
-                        )
-                        if n not in module_cache
-                        else module_cache[n]
-                    )
+                    if n not in module_cache:
+                        module_cache[n] = bundle(ep, source, ex["input_tree_sha256"])["files"]
+                    files = module_cache[n]
                     proofs[z["node"]] = executed_sources(files, z["node"])
     original = read(ep / "actor/initial-tree.json")["tree"]["tree_sha256"]
     final = repair.assess(rows, lock["tree_sha256"], goal, original)
-    report = trace.account_trace(rec, ep, {"account": p["account"]["ledger"]})
+    report = trace.account_trace(rec, ep, {"account": opening["ledger"]})
     result = read(ep / "boundary.json")["outcomes"]
     actions = Counter((o.get("decision") or {}).get("action") or "no_tool" for o in result)
     access = defaultdict(list)
@@ -158,8 +156,8 @@ def run():
         actor_removed=read(ep / "actor/cleanup.json")["owned_actor_removed"],
     )
     # The mechanical witness is one endpoint. The report independently inspects what the selected assertions observe.
-    save(ART / "result.json", out)
+    save(directory / "result.json", out)
 
 
 if __name__ == "__main__":
-    run()
+    run(ART / "activity-revision" if sys.argv[1:] == ["activity"] else ART)

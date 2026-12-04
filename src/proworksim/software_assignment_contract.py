@@ -11,6 +11,7 @@ from . import software_work_test_evidence as checks
 from . import software_peer_findings as findings
 from . import software_public_regressions as regressions
 from . import software_repair_verification as repair
+from . import software_focused_public_check as focus
 from . import software_delivery_steps as delivery
 from . import software_work_lifecycle as lifecycle
 from .software_context_builder_v230 import compact, identity
@@ -21,7 +22,7 @@ from .software_public_test_history import root_pytest_nodes
 from .software_stable_history_reference import stabilize
 from .software_graph_execution_v230 import CALL_BOUND
 
-VERSION = "assignment-contract-v276.2"
+VERSION = "assignment-contract-v276.3"
 EVIDENCE_CLASSES = {
     "patch_fixed": "engineering",
     "test": "evidence",
@@ -1857,6 +1858,15 @@ def worker_view(raw, actor, role, version, history, world, runtime):
         restrict_tools(shown["tools"], world, actor)
         notices.present(world, actor, shown, meta, raw)
         stabilize(raw, shown, meta, actor)
+        focused = focus.offer(world, actor, shown)
+        if focused:
+            shown, marker = focused
+            # The short authored-test view contains its own public sources, not the ordinary snapshot/messages.
+            meta["focused_public_test"] = marker
+            meta["items"] = []
+            meta["snapshots"] = []
+            meta["addressed_material_in_request"] = {}
+            world.presenting_material.pop(actor, None)
         meta["work_contract_revision"] = VERSION
         meta["shown_wire"] = identity(shown)
     return shown, meta
@@ -1888,6 +1898,8 @@ class Execution(core.Execution):
                 / identity([payload["team_slot_id"], member, payload["request_id"]])
                 / "manifest.json"
             )
+            if marker := manifest.get("focused_public_test"):
+                response = focus.record(w, marker, response, payload["request_id"])
             exposure = getattr(w, "confirmed_work_exposure", {})
             seen = exposure.setdefault(member, {"read": set(), "messages": set()})
             seen["read"].update(

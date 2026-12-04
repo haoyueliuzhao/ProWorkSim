@@ -6,7 +6,11 @@ import ast
 def edited_modules(original, candidate, root, limit=8):
     names = []
     for path, src in candidate.items():
-        if not path.startswith(root + "/") or not path.endswith(".py") or original.get(path) == src:
+        if (
+            not (path.startswith(root + "/") or path == root + ".py")
+            or not path.endswith(".py")
+            or original.get(path) == src
+        ):
             continue
         parts = path[:-3].split("/")
         if {"tests", "test"}.intersection(parts) or not all(p.isidentifier() for p in parts):

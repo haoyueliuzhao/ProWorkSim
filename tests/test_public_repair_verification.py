@@ -204,3 +204,209 @@ def test_nominal_green_and_missing_original_never_certify_a_fix():
     assert repair.public_assessment([r], "candidate") is None
     assert repair.assess([r], "candidate", GOAL, "original")["status"] == "open"
     assert repair.objective({"requirements": []}) is None
+
+
+def test_activity_hints_are_symmetric_and_never_upgrade_an_equal_assertion():
+    from proworksim.software_public_call_activity import contrasts
+
+    file = "example/operations.py"
+    old = {file: "def process():\n    return 1\n\ndef removed():\n    return 2\n"}
+    new = {file: "def process():\n    return 1\n\ndef removed():\n    return 3\n"}
+    goal = {"activity_modules": ["example.operations"]}
+
+    def trace(**calls):
+        return dict(
+            activity_complete=True,
+            activity={"example.operations:" + line: number for line, number in calls.items()},
+        )
+
+    baseline = {"zero": trace(**{"1": 2, "4": 1}), "nonzero": trace(**{"1": 3, "4": 1})}
+    candidate = {"zero": trace(), "nonzero": trace(**{"1": 3, "4": 1})}
+    cases = [observed("zero", "target_passes_both"), observed("nonzero", "positive_control")]
+    output = contrasts(goal, baseline, candidate, cases, old, new)
+    assert [
+        (
+            r["function"],
+            r["target_original"],
+            r["target_candidate"],
+            r["working_original"],
+            r["working_candidate"],
+        )
+        for r in output
+    ] == [("process", 2, 0, 3, 3)]
+    assert cases[0]["evidence"] == "target_passes_both"
+    candidate["zero"]["activity_complete"] = False
+    assert not contrasts(goal, baseline, candidate, cases, old, new)
+
+
+def test_old_receipts_and_identical_product_trees_cannot_establish_a_current_fix():
+    cases = [observed("zero", "target_assertion_changed"), observed("positive", "positive_control")]
+    r = receipt(cases)
+    control = r["baseline_comparison"]["test_file_control"]
+    control["repair_verification"].pop("revision")
+    assert repair.assess([r], "candidate", GOAL, "original")["status"] == "open"
+    control["repair_verification"]["revision"] = 2
+    control["reference_tree"] = "candidate"
+    assert repair.assess([r], "candidate", GOAL, "original")["status"] == "open"
+
+
+def test_examples_follow_public_reexports_without_confusing_like_named_commands():
+    from proworksim.software_public_probe_examples import usage_examples
+
+    route = dict(module="demo.lint.run", callable="Run.__init__", option="--config")
+    sources = {
+        "demo/lint/__init__.py": "from .run import Run\n",
+        "tests/test_right.py": "from demo.lint import Run as Go\ndef test_public():\n    Go(['--config', 'project.ini'])\n",
+        "tests/test_wrong.py": "from demo.formatter import Run as Go\ndef test_other():\n    Go(['--config', 'project.ini'])\n",
+    }
+    assert [v["path"] for v in usage_examples(sources, route)] == ["tests/test_right.py"]
+
+
+def test_empty_observed_scope_is_a_real_zero(tmp_path, monkeypatch):
+    from proworksim.software_public_call_activity import edited_modules
+
+    goal = dict(GOAL, activity_modules=["fixturecache"])
+    spec = importlib.util.spec_from_file_location(
+        "public_empty_runner", TOOLS / "public_test_execution_v175.py"
+    )
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    observer = tmp_path / "empty_observer.py"
+    observer.write_bytes(
+        runner.helper_path().read_bytes()
+        + b"\n_PWS_REPAIR_OBJECTIVE = "
+        + repr(goal).encode()
+        + b"\n"
+        + (TOOLS / "public_test_repair_inputs.py").read_bytes()
+    )
+    monkeypatch.setattr(runner, "helper_path", lambda: observer)
+    old_src = "def work(): return 'cold'\ndef lookup(mode): return work()\n"
+    new_src = "def work(): return 'cold'\ndef lookup(mode): return 'warm' if mode==0 else work()\n"
+    assert edited_modules(
+        {"fixturecache.py": old_src}, {"fixturecache.py": new_src}, "fixturecache"
+    ) == ["fixturecache"]
+    old, original = run_pytest(tmp_path / "before", old_src, runner)
+    new, fixed = run_pytest(tmp_path / "after", new_src, runner)
+    fields = dict(
+        nodes=original[0],
+        errors=original[1],
+        repair_inputs=repair.observed_inputs(old),
+        source="original_code_with_candidate_tests",
+    )
+    report = repair.compare(
+        goal,
+        fields,
+        new,
+        fixed[0],
+        {"test_behavior.py": SCRIPT, "fixturecache.py": new_src},
+        {"test_behavior.py": SCRIPT, "fixturecache.py": old_src},
+    )
+    assert any(
+        r["function"] == "work"
+        and (
+            r["target_original"],
+            r["target_candidate"],
+            r["working_original"],
+            r["working_candidate"],
+        )
+        == (1, 0, 1, 1)
+        for r in report["activity_contrasts"]
+    )
+
+
+def test_scoped_native_turns_reuse_permissions_and_end_after_one_revision():
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from proworksim import software_focused_public_check as focus
+    import json
+
+    actor = "member_001"
+    src = "tests/test_behavior.py"
+    files = {src: SCRIPT}
+    state = {"tests": {}}
+    work = {"work_root": {"scope": ["R"], "completion": None, "children": []}}
+
+    def target():
+        return repair.digest(files)
+
+    world = SimpleNamespace(
+        repair_verification_goal=GOAL,
+        audit_state=lambda: state,
+        dynamic=lambda: dict(active_work={actor: "work_root"}, work=work),
+        _editable_packages=lambda a: ["work_root"] if a == actor else [],
+        org_current_identity=lambda a: {
+            "source_reference": {"object_id": "member", "version_id": target()}
+        },
+        _tree_hash=lambda a, r: target(),
+        _bundle=lambda a: (None, None, dict(files=files)),
+        repair_verification=lambda a, ident, tid: dict(
+            status="open",
+            tree=target(),
+            public_invocation="fixturecache.lookup",
+            observed_parameter="mode",
+            activity_contrasts=[
+                dict(target_node=src + "::test_both_pass", working_node=src + "::test_control")
+            ],
+        ),
+        store=SimpleNamespace(lock=nullcontext, load=lambda: state, save=lambda s: None),
+    )
+    tools = [
+        {
+            "type": "function",
+            "function": {"name": k, "parameters": {"properties": {"path": {}, "text": {}}}},
+        }
+        for k in ("create_file", "write_file", "run_tests", "dynamic_status")
+    ]
+    shown = {"tools": tools}
+
+    def response(tool, args):
+        return {
+            "choices": [
+                {
+                    "message": {
+                        "tool_calls": [
+                            {"id": "ID", "function": {"name": tool, "arguments": json.dumps(args)}}
+                        ]
+                    },
+                    "finish_reason": "tool_calls",
+                }
+            ]
+        }
+
+    text = "\n".join("def " + n + "():\n    assert True" for n in focus.NAMES)
+    assert focus.offer(world, "member_002", shown) is None
+    wire, first = focus.offer(world, actor, shown)
+    assert [t["function"]["name"] for t in wire["tools"]] == ["create_file", "dynamic_status"]
+    assert not state.get("public_check_focus")  # token counting cannot consume a turn.
+    dest = first["case"]["path"]
+    edit = response("create_file", {"path": dest, "text": text})
+    assert focus.record(world, first, edit, "r1") is edit
+    files[dest] = text
+    _, test = focus.offer(world, actor, shown)
+    assert test["stage"] == "run_tests"
+    run = response("run_tests", {"selection": test["selection"]})
+    focus.record(world, test, run, "r2")
+    assert focus.offer(world, actor, shown) is None
+    state["tests"]["1"] = dict(
+        worker_id=actor, tree_hash=target(), selection=test["selection"], test_sequence=1
+    )
+    _, second = focus.offer(world, actor, shown)
+    assert second["stage"] == "write_file"
+    revised = text + "\n"
+    focus.record(world, second, response("write_file", {"path": dest, "text": revised}), "r3")
+    files[dest] = revised
+    _, last = focus.offer(world, actor, shown)
+    focus.record(world, last, run, "r4")
+    assert focus.offer(world, actor, shown) is None
+
+    state.clear()
+    state["tests"] = {}
+    files.pop(dest)
+    first = focus.offer(world, actor, shown)[1]
+    invalid = response("create_file", {"path": "src/product.py", "text": text})
+    out = focus.record(world, first, invalid, "invalid")
+    assert (
+        not out["choices"][0]["message"].get("tool_calls")
+        and "tool_calls" in invalid["choices"][0]["message"]
+    )
+    assert focus.offer(world, actor, shown) is None

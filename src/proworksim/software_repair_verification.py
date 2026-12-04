@@ -102,7 +102,15 @@ def asserted_values(node, files, parsed, before, after):
         return []
     if "case_lines" in before and "case_lines" in after:
         reached = set(before["case_lines"]).intersection(after["case_lines"])
-        statements = [s for s in ast.walk(fn) if isinstance(s, ast.stmt) and s.lineno in reached]
+        body = list(fn.body)
+        statements = []
+        while body:
+            s = body.pop()
+            if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+                continue
+            if isinstance(s, ast.stmt) and s.lineno in reached:
+                statements.append(s)
+            body.extend(ast.iter_child_nodes(s))
     else:
         statements = []
         for s in fn.body:
@@ -113,6 +121,12 @@ def asserted_values(node, files, parsed, before, after):
     for s in statements:
         if isinstance(s, ast.Assert):
             expr = s.test
+            if (
+                isinstance(expr, ast.BoolOp)
+                and isinstance(expr.op, ast.Or)
+                and any(isinstance(x, ast.Constant) and bool(x.value) for x in expr.values)
+            ):
+                continue
             if (
                 isinstance(expr, ast.Compare)
                 and len(expr.ops) == 1
@@ -239,7 +253,13 @@ def public_summary(proof):
         k: v
         for k, v in proof.items()
         if k
-        not in ("target_witnesses", "positive_controls", "test_sequences", "activity_contrasts")
+        not in (
+            "target_witnesses",
+            "positive_controls",
+            "test_sequences",
+            "activity_contrasts",
+            "next_test_edit",
+        )
     } | {
         "target_cases": len(proof["target_witnesses"]),
         "control_cases": len(proof["positive_controls"]),
@@ -298,10 +318,22 @@ def assess(rows, tree, goal, baseline_tree):
             "If output is quiet on both, observe whether the disabled operation actually ran. Keep an independent positive case on the same tree."
         )
     activity = []
+    next_edit = None
     if comparisons and not targets:
         sequence, comparison_id, activity = max(comparisons, key=lambda x: x[0])
         activity = [dict(x, test_sequence=sequence, comparison_id=comparison_id) for x in activity]
         if activity:
+            item = activity[0]
+            next_edit = dict(
+                tree=tree,
+                target_test=item["target_node"],
+                positive_test=item["working_node"],
+                steps=[
+                    "Edit these public test bodies or their shared helper in the authorized workspace.",
+                    "Keep the real public call; test the relevant observation at the target and verify the instrument at the working input.",
+                    "Run both named cases on this version and inspect the paired receipt.",
+                ],
+            )
             guidance = "Both versions returned the same asserted target result. The paired public runs below reached unchanged product functions a different number of times at the reported input and reached them in both working controls. Inspect whether a measured operation is the one the issue asks about. If relevant, assert that observation through the public entry, keeping the real implementation and an active positive case."
     return dict(
         requirement=goal["requirement"],
@@ -319,6 +351,7 @@ def assess(rows, tree, goal, baseline_tree):
         public_invocation=goal["route"]["module"] + "." + goal["route"]["callable"],
         option=goal["route"].get("option"),
         activity_contrasts=activity,
+        next_test_edit=next_edit,
         observed_parameter=goal["route"].get("ini", {}).get("key", goal["route"]["parameter"]),
         target_value=goal["target"],
         next_check=guidance,

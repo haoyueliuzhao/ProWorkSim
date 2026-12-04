@@ -1,5 +1,7 @@
 """Optional pytest root-case observation of a preregistered public call and its actual input."""
 
+# This source is appended to the native session observer, which provides the hook, stack and goal.
+# ruff: noqa: F821
 import configparser
 import hashlib
 import os
@@ -81,6 +83,7 @@ def _repair_case(self, item):
 
     children = {}
     active_frames = set()
+    observed_in_process = False
     modules = frozenset(goal.get("activity_modules", ()))
     effective = route.get("effective_setting", {})
     applied = set()
@@ -102,7 +105,7 @@ def _repair_case(self, item):
             incomplete = True
 
     def profile(frame, event, arg):
-        nonlocal incomplete, activity_complete
+        nonlocal incomplete, activity_complete, observed_in_process
         module = frame.f_globals.get("__name__")
         if (
             active_frames
@@ -201,6 +204,7 @@ def _repair_case(self, item):
             observe(value)
             if value is not None:
                 active_frames.add(id(frame))
+                observed_in_process = True
         except (OSError, ValueError, TypeError, UnicodeError, configparser.Error):
             incomplete = True
 
@@ -236,7 +240,11 @@ def _repair_case(self, item):
                 case_lines=sorted(lines),
                 applied_values=sorted(applied),
                 activity=activity,
-                activity_complete=bool(activity) and intact and activity_complete,
+                activity_complete=bool(modules)
+                and observed_in_process
+                and intact
+                and activity_complete
+                and not incomplete,
             )
 
 
