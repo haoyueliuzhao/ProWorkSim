@@ -1,0 +1,128 @@
+{
+  "task": "django__django-11740",
+  "arm": "D",
+  "phase": "opening",
+  "shown": [
+    "27571227922729f9",
+    "6277897f16ef7bcd"
+  ],
+  "input_state": "664dae5d71e518e3ac5f9b7933e143f4519efdfe4f2d45750963264b609d2450",
+  "limit": 100000,
+  "status": "model_valid",
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "owner": "member_001",
+        "product": "Patch to django/db/migrations/autodetector.py (and tests) so that altering a non-relational field (e.g. UUIDField) into a ForeignKey emits a Migration dependency on the target model's app migrations ('__first__' for a newly-created state, else the regular app dependency), so the generated Migration class contains a dependency on testapp2 and applying it resolves 'testapp2.App2' without ValueError. Include a regression test under tests/migrations/ reproducing the UUIDField->ForeignKey change across two apps.",
+        "verify_behavior": "Run the new regression test: it builds a ProjectState with app1.App1.another_app as UUIDField, then changes it to ForeignKey('app2.App2'); the resulting autodetected AlterField migration has dependencies including ('app2','__first__') (or the target app), and applying the migration' operations to a ProjectState does not raise ValueError: Related model 'app2.App2' cannot be resolved. Also confirm the pre-existing migrations test suite still passes.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "F1",
+          "F4",
+          "E1",
+          "E4"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "coordinate",
+        "evidence": "F1"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "None needed; the defect is a single autodetector dependency-emission change with one coupled regression test. A third worker would duplicate member_002's independent verification or sit idle.",
+      "recipient": "none",
+      "exit_condition": "No third worker is spawned; if member_002 fails verification and member_001 cannot resolve within budget, reconsider then.",
+      "reserved_tokens": 0
+    },
+    "reason": "R1, R2, R3 all describe one defect: Migration autodetector fails to add a dependency on the target app when a non-relational field (UUIDField) becomes a ForeignKey, causing 'Related model cannot be resolved'. These are inseparable (title = symptom, dependency emission = cause, ValueError = test harness), so one package owned by member_001 covers all three obligations exactly once. member_002 independently designs/checks the regression test and reviews, and member_001 integrates and signs. Evidence F1 (fields/__init__.py UUIDField) and F4 (migration.py) are the relevant named cards; the static relations E1/E4 are context only. No confirmed prerequisites, so no must_wait edges; the sole relation is self-coordination. A third worker is not justified because it would have no distinct executable work with a distinct recipient and exit criterion.",
+    "simpler_alternative": "Single owner (member_001) implementing the autodetector fix plus regression test would likely suffice; the two-worker split with member_002 as independent test designer and reviewer is retained because R3's ValueError reproduction is easy to assert trivially and an independent test author guards against a test that merely matches the patched behavior. A third worker is insufficient justification: with identical capability and one coupled package, it produces no distinct product, only duplicate verification, so it is omitted."
+  },
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "phases": [
+    "draft"
+  ],
+  "repair_error": null,
+  "quality": {
+    "public_coverage": 3,
+    "necessary_anchors": 3,
+    "workers": 2,
+    "packages": 1,
+    "hard_edges": 0,
+    "matched_permission": true,
+    "delivery_signer": "member_001",
+    "has_verification_product": true
+  },
+  "cited": [],
+  "usage": {
+    "settled": {
+      "calls": 1,
+      "tokens": 4625,
+      "nanoyuan": 11046880
+    }
+  }
+}

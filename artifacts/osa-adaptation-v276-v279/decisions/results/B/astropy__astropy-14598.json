@@ -1,0 +1,135 @@
+{
+  "task": "astropy__astropy-14598",
+  "arm": "B",
+  "phase": "opening",
+  "shown": [
+    "27571227922729f9",
+    "6277897f16ef7bcd"
+  ],
+  "input_state": "8410f1f23f45ae0c2cbff04fad7f67340762bd38b57d0f211b1e60746b1a54d3",
+  "limit": 100000,
+  "status": "model_valid",
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "owner": "member_001",
+        "product": "Patched astropy/io/fits/card.py such that str(Card(...)) -> Card.fromstring(...) round-trips values containing embedded and trailing doubled single quotes (''), including the two reproduction loops from the issue over n ranges 60-70 and 50-70, with value equality and lengths preserved.",
+        "verify_behavior": "Run the issue reproducers: for n in range(60,70) Card('CONFIG','x'*n+\"''\") round-trips equal; for n in range(50,70) Card('CONFIG','x'*n+\"''\"+'x'*10) round-trips equal with identical lengths; plus pytest astropy/io/fits/tests/test_header.py and any card tests pass.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          },
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "none",
+        "evidence": [
+          "F1",
+          "F2",
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "hypothesis",
+        "evidence": "F1"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "none",
+      "recipient": "none",
+      "exit_condition": "not activated",
+      "reserved_tokens": 0
+    },
+    "reason": "Issue is a single localized round-trip bug in FITS Card string parsing, all in astropy/io/fits/card.py (F1). All four obligations concern the same quote/round-trip behavior, so one package with one owner covers them exactly once. member_002 provides independent requirement challenging and test design against the reproducer and existing card/header tests, giving independent verification without duplicating edits. Header (F2) is referenced only through the public Card API path. Static imports E1-E7 are unrelated infrastructure and do not require execution.",
+    "simpler_alternative": "A single worker could both fix and self-test card.py. That is insufficient here because the bug is subtle boundary-dependent (n=65,67,68,69 in first loop; 55-63 and 65,67-69 in second), and a self-verifier is prone to writing tests anchored to the buggy behavior. Two members split fix vs. independent verification at low cost while keeping all obligations in one package owned once."
+  },
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "phases": [
+    "draft"
+  ],
+  "repair_error": null,
+  "quality": {
+    "public_coverage": 4,
+    "necessary_anchors": 4,
+    "workers": 2,
+    "packages": 1,
+    "hard_edges": 0,
+    "matched_permission": true,
+    "delivery_signer": "member_001",
+    "has_verification_product": true
+  },
+  "cited": [],
+  "usage": {
+    "settled": {
+      "calls": 1,
+      "tokens": 4593,
+      "nanoyuan": 14172000
+    }
+  }
+}

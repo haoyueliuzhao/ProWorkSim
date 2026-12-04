@@ -1,0 +1,221 @@
+{
+  "task": "astropy__astropy-13579",
+  "arm": "A",
+  "phase": "opening",
+  "shown": [],
+  "input_state": "a14084ca12e42090101bfe3da60347b2da7052a7f7aa196468c1fb3fb892b2c6",
+  "limit": 100000,
+  "status": "model_valid",
+  "plan": {
+    "reason": "The defect is localized: SlicedLowLevelWCS.world_to_pixel does not re-inject the dropped (sliced-out) world coordinates using the sliced subspace reference values, so a coupled PCij matrix yields a garbage retained pixel (~1.8e11 instead of 49.5). Work splits into (a) the implementation fix in astropy/wcs/wcsapi/wrappers/sliced_wcs.py and (b) an independent regression test reproducing the issue's exact 3D header and expected values. Obligations are distributed exactly once: R1 (title: inconsistency) to fix, R3 (3D coupled PC matrix, sliced world_to_pixel wrong) to fix, R2 (issue-template boilerplate/context) and R4 (unsliced world_to_pixel expected result) to the test package, which encodes the expected unsliced numbers. Two workers suffice; no third worker: no genuinely distinct workstream with an accountable recipient beyond fix+test. member_001 diagnoses, reviews, integrates, and signs.",
+    "simpler_alternative": "A single worker could fix and write the test in one pass, but an independently authored regression test using the issue's literal reproduction (unsliced 49.5/12/2.4e-15 vs sliced ~1.8e11) checks the actual reported behavior rather than the fixer's own assumptions, at no extra coordination cost. A third worker would add no distinct, independently accountable product here, so it is not warranted.",
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "fix_sliced_world_to_pixel",
+        "scope": [
+          "R1",
+          "R3"
+        ],
+        "owner": "member_002",
+        "product": "Patch in astropy/wcs/wcsapi/wrappers/sliced_wcs.py so SlicedLowLevelWCS.world_to_pixel builds a full-dimensional world coordinate array (inserting the sliced-out axes' reference/held world values from the sliced subspace and underlying WCS, e.g. via the inverse of the dropped-axis world mapping) before delegating to the parent world_to_pixel, then returns only the retained pixel dimensions. Touch high_level_api.py / high_level_wcs_wrapper.py only if required for correct dispatch.",
+        "verify_behavior": "Using the issue's 3D WCS (nx=100, ny=25, nz=2, PC1_2=-1, PC2_3=-1, CDELT 5/5, 0.055, CRVAL3=1.05), HighLevelWCSWrapper(SlicedLowLevelWCS(fits_wcs, 0)).world_to_pixel(SkyCoord(Tx=0, Ty=0 arcsec)) returns approximately (49.5, 12) matching the unsliced world_to_pixel's first two components within 1e-6, not ~1.818e11.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "diagnose"
+          },
+          {
+            "member": "member_001",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_001",
+        "evidence": [
+          "F7",
+          "F1",
+          "F6",
+          "R1",
+          "R3"
+        ]
+      },
+      {
+        "id": "regression_test",
+        "scope": [
+          "R2",
+          "R4"
+        ],
+        "owner": "member_001",
+        "product": "New regression test in the wcsapi test suite that builds the issue's exact 3D header, asserts unsliced world_to_pixel for (SkyCoord Tx=0, Ty=0 arcsec, 1.05 Angstrom) gives (49.5, 12, ~0), asserts sliced (slice 0 on spectral axis) world_to_pixel spatial components equal the unsliced first two within 1e-6, and asserts pixel_to_world round-trips consistently for both full and sliced WCS.",
+        "verify_behavior": "Running the test entry (/opt/miniconda3/envs/testbed/bin/python -m pytest on the new test) passes on the fixed tree and fails on the unfixed tree with the first component ~1.8e11, reproducing the reported inconsistency.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "F7",
+          "F6",
+          "F8",
+          "R2",
+          "R4"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "regression_test",
+        "downstream": "fix_sliced_world_to_pixel",
+        "kind": "static_reference",
+        "evidence": "R4"
+      }
+    ],
+    "schedule": [
+      "member_002",
+      "member_001"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    }
+  },
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "fix_sliced_world_to_pixel",
+          "scope": [
+            "R1",
+            "R3"
+          ],
+          "description": "Patch in astropy/wcs/wcsapi/wrappers/sliced_wcs.py so SlicedLowLevelWCS.world_to_pixel builds a full-dimensional world coordinate array (inserting the sliced-out axes' reference/held world values from the sliced subspace and underlying WCS, e.g. via the inverse of the dropped-axis world mapping) before delegating to the parent world_to_pixel, then returns only the retained pixel dimensions. Touch high_level_api.py / high_level_wcs_wrapper.py only if required for correct dispatch."
+        },
+        {
+          "task_id": "regression_test",
+          "scope": [
+            "R2",
+            "R4"
+          ],
+          "description": "New regression test in the wcsapi test suite that builds the issue's exact 3D header, asserts unsliced world_to_pixel for (SkyCoord Tx=0, Ty=0 arcsec, 1.05 Angstrom) gives (49.5, 12, ~0), asserts sliced (slice 0 on spectral axis) world_to_pixel spatial components equal the unsliced first two within 1e-6, and asserts pixel_to_world round-trips consistently for both full and sliced WCS."
+        }
+      ]
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "fix_sliced_world_to_pixel",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "fix_sliced_world_to_pixel",
+      "role": "diagnose"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "fix_sliced_world_to_pixel",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "fix_sliced_world_to_pixel",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "fix_sliced_world_to_pixel",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "fix_sliced_world_to_pixel"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "regression_test",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "regression_test",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "regression_test",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "regression_test"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    }
+  ],
+  "phases": [
+    "draft",
+    "repair"
+  ],
+  "repair_error": "Each obligation needs exactly one accountable package",
+  "quality": {
+    "public_coverage": 4,
+    "necessary_anchors": 4,
+    "workers": 2,
+    "packages": 2,
+    "hard_edges": 0,
+    "matched_permission": true,
+    "delivery_signer": "member_001",
+    "has_verification_product": true
+  },
+  "cited": [],
+  "usage": {
+    "settled": {
+      "calls": 2,
+      "tokens": 11427,
+      "nanoyuan": 32636560
+    }
+  }
+}

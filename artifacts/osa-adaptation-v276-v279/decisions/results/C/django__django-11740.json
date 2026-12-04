@@ -1,0 +1,134 @@
+{
+  "task": "django__django-11740",
+  "arm": "C",
+  "phase": "opening",
+  "shown": [],
+  "input_state": "664dae5d71e518e3ac5f9b7933e143f4519efdfe4f2d45750963264b609d2450",
+  "limit": 100000,
+  "status": "model_valid",
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "owner": "member_001",
+        "product": "Patch to django/db/migrations/autodetector.py so that AlterField changing a plain UUIDField into a ForeignKey records the referenced app's migration dependency at the correct point in the operation ordering, mirroring existing AddField FK dependency logic. Include a regression model change under a dedicated test app (UUIDField -> ForeignKey across apps) plus a migration test asserting the generated migration's dependencies include the target app's model dependency, and that makemigrations no longer raises/omits the dependency.",
+        "verify_behavior": "In the tests directory, change a field from UUIDField(null=True) to ForeignKey(to an app-two model, null=True, on_delete=SET_NULL); run the entry test command and assert the autodetected migrations for app one contain a dependency on the migration introducing the target model in app two, and that applying/queries resolve 'testapp2.App2' without ValueError.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          },
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "F1",
+          "F4"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "static_reference",
+        "evidence": "F4"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "No distinct executable work: the obligations R1-R3 are a single narrow fix-and-prove behavior in the migration autodetector; a third identical worker would duplicate the fix or the regression test with no separate scope or accountable deliverable.",
+      "recipient": "none",
+      "exit_condition": "Declined at initial organization because there is no distinct obligation to assign.",
+      "reserved_tokens": 0
+    },
+    "reason": "The issue is a single narrow defect: the migration autodetector fails to add a cross-app dependency when a field is altered from UUIDField to ForeignKey (R1,R2), producing the 'Related model cannot be resolved' failure (R3). Fix and proof are inseparable parts of one behavior, so they stay in one package owned by member_001, with member_002 contributing an independent test design and challenging the requirement, then reviewing. A confirming prerequisite does not exist (confirmed_prerequisites empty), so no must_wait; the only relation is the static anchor to the migration module. Two identical-skill workers suffice; a third has no distinct scope.",
+    "simpler_alternative": "A single worker could both fix and test, but that leaves verification non-independent for a subtle migration-ordering bug. Keeping one package with a separate reviewer/independent test designer is the simplest structure that still gives a distinct accessible check; splitting into more packages would just fragment one coupled behavior."
+  },
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "phases": [
+    "draft"
+  ],
+  "repair_error": null,
+  "quality": {
+    "public_coverage": 3,
+    "necessary_anchors": 3,
+    "workers": 2,
+    "packages": 1,
+    "hard_edges": 0,
+    "matched_permission": true,
+    "delivery_signer": "member_001",
+    "has_verification_product": true
+  },
+  "cited": [],
+  "usage": {
+    "settled": {
+      "calls": 1,
+      "tokens": 4126,
+      "nanoyuan": 9820480
+    }
+  }
+}

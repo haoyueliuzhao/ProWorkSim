@@ -1,0 +1,125 @@
+{
+  "task": "django__django-14373",
+  "arm": "C",
+  "phase": "opening",
+  "shown": [],
+  "input_state": "b199f01be43c4ac13c4184aeab9101d37c0cc9de2c73ff58278694b92c9f507b",
+  "limit": 100000,
+  "status": "model_valid",
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2"
+        ],
+        "owner": "member_001",
+        "product": "Patch to django/utils/dateformat.py fixing the DateFormat.y() method (and, if needed, consistent consumers of it such as Y(), E(), / and format() string assembly) so that the 'Y' specifier always yields a four-digit zero-padded year, including years < 1000 (e.g., datetime(1, 1, 1) -> '0001'). Include regression tests added to tests/utils_tests/test_dateformat.py covering a year < 1000 and a normal four-digit year.",
+        "verify_behavior": "With the patched tree, running /opt/miniconda3/envs/testbed/bin/python tests/runtests.py utils_tests.test_dateformat --noinput --parallel 1 passes, and a direct check that DateFormat(datetime(999, 12, 31)).Y() == '0999' and DateFormat(datetime(2020, 1, 1)).Y() == '2020' succeeds.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "F1",
+          "F5",
+          "E13",
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "static_reference",
+        "evidence": "E13"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "The issue is a single localized defect in django/utils/dateformat.py (F1): the 'Y' specifier delegates to y() which returns str(year) without zero-padding for years < 1000 (R2), violating the documented four-digit-padded contract (R1). One package covers both R1 and R2 once because the fix and its regression test are inseparable — padding behavior is only provable by exercising a year < 1000. member_001 owns the edit; member_002 independently designs/verifies the test (independent_test_designer) and reviews, giving genuine adversarial checking without duplicating scope. Static import evidence (E13, F5) is used only as a reference, not a task ordering constraint. A third worker is not warranted: there is no separable subtask with an accountable recipient and exit criterion, so member_003 is not activated and no tokens are reserved.",
+    "simpler_alternative": "Simplest viable path is a single owner package: member_001 patches DateFormat.y() to zero-pad to four digits and adds a regression test for year < 1000. A two-member graph with an independent reviewer is retained because a lone author could too easily write a test that mirrors the bug (e.g., only checking 4-digit years); member_002 designs the independent assertion (0999 -> '0999', 2020 -> '2020'). The simpler single-member alternative is therefore adequate for the code edit but insufficient as an independent check of the exact R2 boundary case, so a light review role is kept while a third member remains unnecessary."
+  },
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "phases": [
+    "draft"
+  ],
+  "repair_error": null,
+  "quality": {
+    "public_coverage": 2,
+    "necessary_anchors": 2,
+    "workers": 2,
+    "packages": 1,
+    "hard_edges": 0,
+    "matched_permission": true,
+    "delivery_signer": "member_001",
+    "has_verification_product": true
+  },
+  "cited": [],
+  "usage": {
+    "settled": {
+      "calls": 1,
+      "tokens": 4356,
+      "nanoyuan": 13908000
+    }
+  }
+}

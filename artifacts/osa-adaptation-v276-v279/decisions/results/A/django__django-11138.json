@@ -1,0 +1,52 @@
+{
+  "task": "django__django-11138",
+  "arm": "A",
+  "phase": "dynamic",
+  "shown": [],
+  "input_state": "a9d3165f1fa984cdea35e5cd418740f670c2bc09acc2298ab99e826e24286e37",
+  "limit": 100000,
+  "status": "model_valid",
+  "choice": "KEEP",
+  "operations": [],
+  "proposal": {
+    "assessment": {
+      "event": "Member_002 requests a work split from owner member_001 via channel 5fb79da3df62e2e66ba9; delivery is pending and undelivered. work_root (owner member_001, scopes scope_1/scope_2) has no public patch, no bound receipts, semantic coverage unconfirmed, and candidate obj-c567f5b9c7d905481548e89b/v1 is UNVERIFIED with no exact final test.",
+      "evidence": [
+        "trigger",
+        "triggering_channel_message",
+        "channel_requests",
+        "work_review",
+        "candidate_validation",
+        "structural_facts"
+      ],
+      "confidence": "medium"
+    },
+    "current_path": {
+      "actor": "member_001",
+      "next_action": "In its own workspace, configure two aliases with USE_TZ=True, TIME_ZONE='Europe/Paris' and DATABASES['legacy']['TIME_ZONE']='Europe/Paris', insert the datetime from the issue, and run MyModel.objects.filter(my_datetime_field__date=dt.date()).exists() plus the __exact lookup; capture the emitted SQL and compare which lookups use CONVERT_TZ('UTC', ...) versus the DATABASES TIME_ZONE. Rerun the same check with only TIME_ZONE set (equal to current tz) to distinguish 'ignores DATABASES TIME_ZONE' from 'uses convert when tz equal'.",
+      "obligation": "work_root must yield a work-package result linked to a scoped public behavior and version; both behavior_checks (scope_1, scope_2) currently have zero bound receipts and unknown verification status.",
+      "blocker": "No public evidence that a date/trunc/extract lookup honors DATABASES[alias]['TIME_ZONE'] (source tz = db tz, and no CONVERT_TZ when db tz == current tz). The owner has not run a discriminating check; the candidate has no exact final test."
+    },
+    "choice": "KEEP",
+    "comparison": "Offered alternatives: 7f127d2c / 9579aaf3 reassign implementation to member_002, which already has a split proposal pending; but member_002's test_access shows no writable packages and no reviewable patches, so its patch could not be validated against the final candidate, and the final signer is member_001 anyway. 49990fee / 604adf46 / 4fff0ab7 / 1bcc491d / 206589831 / 9dead863 add a diagnostic/verify/review role for member_002 — but the missing observation (does the __date lookup actually emit CONVERT_TZ('UTC', tz) and fail on the equal-tz case?) is cheaply available to the current owner, who can test in its own workspace directly. 02d0401a only retries delivery of a channel message; delivery is not action, and member_002's own workspace cannot apply the fix, so it does not advance the obligation. 87a13ea2 / a1ccb4fc add a third member for work that already has an owner with execution access and no distinct task only a third party can do — coordination cost without a distinct product. KEEP: member_001 runs the same discriminating check at the user-facing ORM entrypoint (filter(field__date=...)), which is exactly the behavior scope_1 and scope_2 demand, and preserves final validation and submission intact. No new member, no role change, minimal coordination cost.",
+    "reevaluate": {
+      "trigger": "Re-evaluate when member_001 records a public check receipt on obj-c567f5b9c7d905481548e89b/v1 showing either (a) the absence of CONVERT_TZ('UTC', tz) and correct date-lookup results when DATABASES TIME_ZONE equals current tz, or (b) a reproducible failure that still needs the backend fix, or when member_002's pending channel is delivered and it produces a reviewable patch.",
+      "evidence": "A bound receipt on scope_1 or scope_2 with the executed query/test and observed result, or a published patch id on work_root."
+    }
+  },
+  "trace_dispositions": [
+    [
+      "draft",
+      null
+    ]
+  ],
+  "historical_contract": "proworksim.software_assignment_policy",
+  "cited": [],
+  "usage": {
+    "settled": {
+      "calls": 1,
+      "tokens": 10925,
+      "nanoyuan": 28411360
+    }
+  }
+}

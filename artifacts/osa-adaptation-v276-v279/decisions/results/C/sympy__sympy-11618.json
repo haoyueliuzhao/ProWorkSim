@@ -1,0 +1,124 @@
+{
+  "task": "sympy__sympy-11618",
+  "arm": "C",
+  "phase": "opening",
+  "shown": [],
+  "input_state": "c28214bed393b00edb8ae02a9b191f1336fee066d5112ac36009bfb963961037",
+  "limit": 100000,
+  "status": "model_valid",
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2"
+        ],
+        "owner": "member_002",
+        "product": "Patch to sympy/geometry/point.py so Point.distance computes over the union of coordinates with missing coordinates treated as 0; Point(2,0).distance(Point(1,0,2)) == sqrt(5); same-dimension distances unchanged. Delivered as a diff plus the exact reproduction command and its output.",
+        "verify_behavior": "Run Point(2,0).distance(Point(1,0,2)) and confirm sqrt(5); run bin/test sympy/geometry/tests/test_point.py (entry /opt/miniconda3/envs/testbed/bin/python) and confirm pass, including same-dimension distance regressions.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_001",
+        "evidence": [
+          "F2",
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [
+      "member_002",
+      "member_001"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "No distinct executable work remains after the fix package: the defect is one localized code path in Point.distance; F1 and F3-F8 are name/import heuristics unrelated to distance semantics, and a third worker would duplicate the same code path or perform untestable static editing.",
+      "recipient": "none",
+      "exit_condition": "Not activated; two workers cover fix plus independent verification and sign-off.",
+      "reserved_tokens": 0
+    },
+    "reason": "Both obligations R1 (wrong distance) and R2 (third dimension dropped when zipping) describe one defect in Point.distance (F2). One package owned by member_002 keeps the scope unsplit; member_001 independently designs the unequal-dimension and same-dimension regression checks and reviews, integrates, and signs as final signer. No must_wait is used because confirmed_prerequisites is empty; the F2->compatibility import (E1-F8) is only a static reference, not a prerequisite for the fix. Relations are omitted rather than asserting an unproven dependency.",
+    "simpler_alternative": "One worker fixing and self-signing would be fastest, but insufficient: the change alters distance semantics for mismatched dimensions, so an independent test designer and signer guard against a fix that only special-cases the example while regressing equal-dimension points. A single package with one owner plus independent verification is the minimal structure that covers both obligations exactly once."
+  },
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    }
+  ],
+  "phases": [
+    "draft",
+    "repair"
+  ],
+  "repair_error": "Unknown dependency endpoint",
+  "quality": {
+    "public_coverage": 2,
+    "necessary_anchors": 2,
+    "workers": 2,
+    "packages": 1,
+    "hard_edges": 0,
+    "matched_permission": true,
+    "delivery_signer": "member_001",
+    "has_verification_product": true
+  },
+  "cited": [],
+  "usage": {
+    "settled": {
+      "calls": 2,
+      "tokens": 7130,
+      "nanoyuan": 16678240
+    }
+  }
+}

@@ -1,0 +1,1529 @@
+{
+  "discovered": [
+    {
+      "key": "0f84597ac0c7d490",
+      "pattern": {
+        "sequence": [
+          "run_tests/failed",
+          "read_file/refused",
+          "replace_file/ok"
+        ],
+        "gap": 0,
+        "relation": "different_actors",
+        "unless": "same_subject_later_succeeds"
+      },
+      "proposal": {
+        "title": "Reviewer refused read on the module that just failed; owner edits anyway",
+        "window": "6f023cdb904d994ba9",
+        "event_ids": [
+          "e86",
+          "e87",
+          "e88"
+        ],
+        "relation": "different_actors",
+        "unless": "same_subject_later_succeeds",
+        "mechanism": "A failed test on v7 of the owner object is followed by the other member being ToolRejection-refused on read_file of the implicated module (inspector.py), then the owner proceeding to replace_file of that same module to v8 with no intervening re-verification. This is a *refused-inspection / unilateral-repair* sequence: the party best positioned to read the failure is blocked, and the repair is authored by the failing version's owner without the observer having seen the failure.",
+        "difference_from_A1_A5": "A1 is repeated same-target repair failure; A4 is verification missing on a candidate. Here the distinctive event is a *refusal* (negative receipt) landing on the inspection step between failure and edit, i.e. an access-asymmetric repair loop rather than a missing or failing check.",
+        "disconfirmation": "If e87's refusal were merely a stale patch_id (v7 referenced after v8 already existed) and e88 came *after* a fresh passing run, the asymmetry would collapse to ordinary version churn; a competing normal explanation is that the owner simply finished a pre-planned edit and the refusal is a benign lock on an outdated patch id.",
+        "organization_condition": "Matters when reviewer/owner roles are distinct: the refused party (member_002) is the natural reviewer in window cc614f0e/f2fdc2c0 orgs; if the refusing member were also the owner, the refusal is self-consistent and not a signal.",
+        "expected_product": "A later observable: either an independent (non-owner) read of the failing module succeeds, or a new test run on a version ≥ v8 with a fresh tree hash distinguishes repair from drift.",
+        "recipient": "reviewer",
+        "response": "handoff"
+      },
+      "examples": [
+        "6f023cdb904d994ba9"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The witness does not support the claimed refused-inspection/unilateral-repair mechanism, and key links are assumed rather than evidenced.\n\nWhat is verified: e86 is a failed pytest run on obj-c567f5b9c7d905481548e89b/v7 targeting tests/unittest_pyreverse_annotations.py. e87 is member_002 read_file of pylint/pyreverse/inspector.py refused with ToolRejection and patch_id \"v7\". e88 is member_001 replace_file of that same module → v8. Actor split (member_001 owner vs member_002 reviewer) matches the org graph.\n\nWhere the mechanism breaks:\n\n1. Refusal cause is unspecified. The only hint is patch_id \"v7\", which is exactly the hypothesis's own disconfirmation scenario (stale patch id). But the witness gives no error text confirming staleness, nor confirming an access/permission block. The causality claim (\"the party best positioned to read the failure is blocked\") is inferred from a bare status field. Both the benign-lock and access-asymmetry readings are compatible with e87; neither is established. The claim that the refusal \"lands on the inspection step\" as a signal is unverified.\n\n2. Failing artifact vs. refused read mismatch. e86's failure is on the test file tests/unittest_pyreverse_annotations.py; e87's refused read is on the source module pylint/pyreverse/inspector.py. That these are \"the implicated module\" of that failure is an interpretation, not evidence — no traceback, no failure target detail. e82 shows member_001 read inspector.py at v6 earlier, but nothing ties the v7 failure causally to inspector.py.\n\n3. \"No intervening re-verification\" / \"owner edits anyway\" is partly argument from absence. There is indeed no test run between e87 and e88 in this window, but that is a gap in the log, not proof the owner acted without verification; e84 (owner replace_file on the test file at v7) and e83 (member_002 staff_done) plausibly represent workflow context the sequence doesn't capture.\n\n4. Decomposition of the sequence. e85 (member_002 diff_workspace) and e83 (staff_done) suggest member_002 was already concluding its role rather than being freshly blocked mid-review; and member_001's e84 edit precedes the failure, so its e88 edit could be ordinary continuation rather than unilateral repair of the e86 failure.\n\n5. Failure to distinguish from seeds. A \"missing check\" (A4) and \"repeated same-target repair\" (A1) both overlap: an owner editing the same module again after a failed run is close to A1's shape (same-target repair following failure) — which differs from this mainly by the presence of a refused read whose cause is unknown. Without a verified refusal cause, the distinguishing feature is unproven, and the mechanism reduces to a plausible narrative over a routine fail-edit(-refused-read) log.\n\nThe expected_product (later independent read or fresh test on ≥v8) is outside this window and not present, so the causal story cannot be closed here. Missing communication/causality is being assumed from absence. Verdict: insufficient, not distinct.",
+        "event_ids": [
+          "e86",
+          "e87",
+          "e88",
+          "e84",
+          "e83",
+          "e85",
+          "e82"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "112c17f3f2a1b15b",
+      "pattern": {
+        "sequence": [
+          "read_file/ok",
+          "read_file/ok",
+          "read_file/ok"
+        ],
+        "gap": 0,
+        "relation": "same_subject",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Bilateral dossier loop on a single module with no mutation and no test — reader-parity deadlock",
+        "window": "098d760c738cabc98a",
+        "event_ids": [
+          "e2",
+          "e3",
+          "e4"
+        ],
+        "relation": "same_subject",
+        "unless": "none",
+        "mechanism": "Two distinct actors alternate reading the identical subject file (sphinx/ext/viewcode.py) from their own separate object versions (obj-520a… vs obj-c567…), each in a 240-second cadence, without any write, message, or test between reads. Unlike A1 (repeated same-target repair failure: a write/repair that fails) and A5 (persistent delivery stall: no progress at all, typically one actor), here progress-like activity is present in the form of many successful observations but each actor only ever sees its own version of the subject. The distinguishing signature is version-asymmetric paired reads: same subject, different_actors, and the version field differing by actor — evidence that the two readers are not converging on one artifact and neither can reach the other's view. This predicts the pair will keep looping (or diverge into parallel edits) rather than either producing a shared artifact.",
+        "difference_from_A1_A5": "A1 requires a failed repair attempt on a shared target; A5 requires a stall in delivery. Here all events succeed and activity continues, but the two actors observe divergent versions of one file, so the anomaly is read-parity/version skew, not failure or stagnation.",
+        "disconfirmation": "If any later event in the same window or the next prefix shows one actor reading the other's version (obj id crossing over), or a message/replace_file that names a single canonical version, the loop is normal preparatory reconnaissance and the version skew is benign.",
+        "organization_condition": "Matters only if organization distinguishes a shared work root (both owners of one scope) from split scopes; if both actors are members of the same work item with one owner, version skew implies one member is not authorized to see the owner's artifact.",
+        "expected_product": "Either a shared canonical version id appearing in both actors' subsequent reads, or an explicit message naming which version is authoritative.",
+        "recipient": "member_001",
+        "response": "diagnose"
+      },
+      "examples": [
+        "098d760c738cabc98a"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 6,
+          "UNKNOWN": 1,
+          "NORMAL": 5
+        },
+        "revision": {
+          "matched": 3,
+          "NORMAL": 3
+        }
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The cited facts (e2–e4, plus e1, e5–e8) do check out: two distinct actors alternately read the same path sphinx/ext/viewcode.py, each consistently returning its own version id (obj-520a… for member_002, obj-c567… for member_001), all status ok, with no write, message, or test in the window. So the \"same subject, different actors, actor-correlated version\" observation is genuine and differs from A1 (no failed repair) and A5 (activity, two actors). But the hypothesis's core claim — a \"reader-parity deadlock,\" non-convergence, \"neither can reach the other's view\" — is not established by the evidence. The version field differing by actor is exactly what one expects in ordinary per-actor session/snapshot state; version ids differing across a clone or checkout are routine and do not themselves demonstrate divergent content, an authorization gap, or an inaccessible view. Crucially, the hypothesis itself relies on absent information: no message, no write, and no test appear in an 8-step window, and the mechanism infers from that silence both sustained non-communication and eventual deadlock. The disconfirmation it names (no crossover read, no canonical message) also cannot be evaluated forward, since only this short prefix is given, and the mechanism is partly a forward prediction (\"will keep looping\") rather than an observed distinction. Organization context is empty (graph_at_step null, work {}), so the owner/scope condition that would make version skew meaningful is unconfirmed. The observable is a benign-looking alternating read pattern; the deadlock causality and the non-adoption of a shared artifact are assumed, not shown. Insufficient rather than distinct.",
+        "event_ids": [
+          "e1",
+          "e2",
+          "e3",
+          "e4",
+          "e5",
+          "e6",
+          "e7",
+          "e8"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "1f8644e9e9571541",
+      "pattern": {
+        "sequence": [
+          "send_message/refused",
+          "read_test_result/ok",
+          "send_message/ok"
+        ],
+        "gap": 1,
+        "relation": "same_actor",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Refused send_message is followed by a fresh verification read and a later successful send — recovery through subject re-anchoring rather than repeated retry",
+        "window": "7a13587a614bdd8a67",
+        "event_ids": [
+          "e50",
+          "e52",
+          "e54"
+        ],
+        "relation": "same_actor",
+        "unless": "none",
+        "mechanism": "e50 send_message refused (ToolRejection) by member_001 to member_002; e52 member_001 reads a test result report (read_test_result v3 on obj-c567f5b9c7d905481548e89b/v3); e54 member_001 sends a successful message to the same recipient. The recovery path is: refusal → acquire new evidence on the actor's own version → successful delivery. This is distinct from a delivery stall because the sender changes the observable state (consumes a verification report) before re-sending, and succeeds.",
+        "difference_from_A1_A5": "A5 is persistent delivery stall; here delivery recovers after exactly one refusal preceded by a verification read — a 'verify-then-redeliver' recovery signature rather than a stall, and no repair loop or integration conflict.",
+        "disconfirmation": "If the e52 read_test_result returned a status other than ok, or if the e54 send had been refused again, the sequence would reduce to a stall (A5) and lose its recovery character; a competing explanation is that the refusal was transient and unrelated to the intervening evidence read.",
+        "organization_condition": "Requires member_001 to hold a verification report tied to its own version (v3) prior to the redelivery; a recipient without such evidence-producing artifacts would have to route via a third member instead.",
+        "expected_product": "Observable: refusal → non-message tool call on own version → successful send to the same recipient, with the refusal not repeated; predicts a handoff message carrying report_id reference.",
+        "recipient": "member_001",
+        "response": "handoff"
+      },
+      "examples": [
+        "7a13587a614bdd8a67"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The event trace confirms the surface facts: e50 is a refused send_message from member_001 to member_002 (ToolRejection), e52 is a successful read_test_result (report_id test-report-8e1d0d07be62309d1f90d513, on obj-c567f5b9c7d905481548e89b/v3), and e54 is a successful send_message from member_001 to the same recipient. However, the claimed mechanism — \"recovery through subject re-anchoring,\" i.e. that the intervening verification read caused or enabled the redelivery — is not supported by the evidence. The witness establishes only temporal adjacency, not causality. Key gaps: (1) No content is shown for e50's refusal error, the e52 report, or the e54 message body; the expected product's \"handoff message carrying report_id reference\" is unverified. (2) The e50 and e52 operate on different objects (e50 has no version shown; e52 is on obj-c567f5b9c7d905481548e89b/v3), so \"acquire new evidence on the actor's own version\" is not established. (3) The alternative that the refusal was a transient/itself-resolving rejection unrelated to e52 cannot be excluded — a single refusal followed by a later success is exactly what a transient error produces, and one retry is not a distinctive recovery signature. The listed disconfirmation conditions are not empirically testable from this trace: the trace does show ok on e52 and ok on e54, but that only confirms the sequence occurred, not that the read was the recovery mechanism. Against the seeds: it is not obviously A1 (no repeated repair failure loop) or A5 (no persistent stall), but its distinctness from A5 rests entirely on the untested causal claim that e52 changed the sender's observable state. With causality, the message content, and the shared-version linkage all assumed rather than evidenced, the mechanism reduces to \"one refusal then a later success,\" which is routine and not a validated new mechanism. Insufficient rather than distinct.",
+        "event_ids": [
+          "e50",
+          "e52",
+          "e54"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "20d8b5e82f8c3448",
+      "pattern": {
+        "sequence": [
+          "run_patch_review_tests/verified",
+          "complete_work/refused",
+          "org_review_patch/ok"
+        ],
+        "gap": 0,
+        "relation": "different_actors",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Reviewer accepts a patch the non-owner never had authority to change, then owner repairs after own refusal",
+        "window": "d61fc2103a443801bd",
+        "event_ids": [
+          "e19",
+          "e20",
+          "e21"
+        ],
+        "relation": "different_actors",
+        "unless": "none",
+        "mechanism": "A non-owner actor (member_002) runs patch-scoped verification and marks it verified+passed; the actual work owner (member_001) then attempts complete_work on that same patch and is refused by ToolRejection, after which a different actor (member_002) records an accept decision on patch-1. The distinguishing sequence is: third-party verified test on patch -> owner completion refused -> different-actor review accept. This is not the A4 'verification missing on an identified candidate' (a candidate existed and passed), nor A1 repeated repair failure (completion was refused, not a repair). It points to a completion attempt made by an actor who does not hold the completion role, remediated by routing the decision to another actor rather than by re-editing.",
+        "difference_from_A1_A5": "A1 = same-target repair failing repeatedly; A4 = no verification on a known candidate. Here verification exists and passes, the failure is a role/ownership boundary hit by complete_work, and the resolution is an outside-actor review accept.",
+        "disconfirmation": "If member_001 had ownership of work_impl in the organization graph, the complete_work refusal would be a generic permission/config error rather than an ownership mismatch, and the review accept would be ordinary. Also refuted if complete_work succeeded on a later attempt by member_001 with no change in role.",
+        "organization_condition": "Only meaningful when member_002 is a reviewer/outsider to the work item that member_001 owns, i.e. distinct work owner vs. verifier/reviewer roles in the graph.",
+        "expected_product": "A ownership-mismatch completion refusal preceded by third-party verification, resolved by handing the decision to a reviewer actor.",
+        "recipient": "member_001",
+        "response": "handoff"
+      },
+      "examples": [
+        "d61fc2103a443801bd"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The cited sequence (e19 third-party verified patch test -> e20 member_001 complete_work refused with ToolRejection -> e21 member_002 org_review_patch accept) is accurately reported, and the individual tools/statuses match the evidence. But the proposed causal mechanism is not established by these events:\n\n1. Ownership/role mismatch is assumed, not shown. The hypothesis requires (per its own disconfirmation) that member_001 owns work_impl and member_002 is a reviewer/outsider. The evidence block supplies no organization graph (graph_at_step null, graph_version null, work {}), so the claimed ownership-vs-reviewer role split is entirely absent information. A ToolRejection on complete_work is consistent with many causes (state/phasing, missing prior step, config, contention), and nothing in e17-e24 distinguishes an \"ownership boundary\" from a generic refusal. Inferring ownership mismatch from a bare refusal is exactly assuming causality from absent information.\n\n2. The \"resolution by handing decision to a reviewer\" is not evidenced. e21 is member_002's own review accept, which is routine reviewer activity; there is no demonstration that it was a remediation routed because of e20, nor any causal link (no stated dependency, no message reflecting that rationale). e23 send_message occurs after the accept and its content is not given; no evidence ties the accept to the refusal.\n\n3. Non-adoption/transfer is assumed. Nothing shows member_001 abandoned completion because of the refusal, or that the decision was deliberately \"handed to\" another actor rather than the review simply being independent normal flow.\n\n4. The \"different_actors\" relation and \"handoff\" response are asserted, not observable: we see different tool namespaces but no proof of a work-item ownership assignment or a handoff event.\n\nThe observable distinction from A4 (verification missing) is real — verification did exist and pass — but the distinctive claimed mechanism (ownership-mismatch refusal remediated by reviewer handoff) rests on inferred causality and on organization structure that is not in the record. This is closer to a plausible narrative over a refusal than a verified new mechanism. Distinctness from the seeds could only be affirmed if the ownership roles and the causal linkage were actually present; they are not, so the correct call is insufficient.",
+        "event_ids": [
+          "e19",
+          "e20",
+          "e21",
+          "e17",
+          "e22",
+          "e23",
+          "e24"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "2116f14fd7cf9f86",
+      "pattern": {
+        "sequence": [
+          "run_tests/failed",
+          "replace_file/ok",
+          "replace_file/ok"
+        ],
+        "gap": 3,
+        "relation": "same_actor",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Repeated same-file replace_file after a failed test run with no intervening verification, ending in silent unfixed state",
+        "window": "73e061d2e3105dcb8e",
+        "event_ids": [
+          "e11",
+          "e12",
+          "e16"
+        ],
+        "relation": "same_actor",
+        "unless": "none",
+        "mechanism": "One actor replaces logging.py twice (v4,v5), runs the tests which FAIL on v5, then replaces the same file six more times in a row (v6..v10) with no test run, no review, and no verification receipt in the window. The test-failure-to-edit loop is not A1 (that is repeated repair across a target that keeps failing) nor A5 (no persistent stall) — the distinctive signal is bulk blind editing after a failure signal with no re-verification receipt, i.e., edit velocity decoupled from the only observed test outcome.",
+        "difference_from_A1_A5": "A1 requires the repair attempts themselves to fail at the tool level; here every edit succeeds and only the single test run fails. The anomaly is the absence of any post-failure verification gap-fill despite seven subsequent edits, which is a verification-abandonment pattern (stronger than A4's missing verification, since verification previously existed and was silently dropped).",
+        "disconfirmation": "If a later window shows a run_tests on v10 that passes, the sequence is ordinary iterate-then-verify and not a signal. Also refuted if the v6-v10 edits are non-functional (e.g., comment/format) replacements.",
+        "organization_condition": "Organization is only relevant insofar as no reviewer is present; a second member acting as verifier would break the pattern.",
+        "expected_product": "A post-failure edit burst with no verification receipt, predicting an unverified patch landing state.",
+        "recipient": "member_002",
+        "response": "verify"
+      },
+      "examples": [
+        "73e061d2e3105dcb8e"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "Verified facts: the cited window (steps 9–16) does contain e9/e10 (replace_file → v4, v5), e11 (run_tests on v5, test_status failed, all six events report actor member_001 \"ok\"), then five consecutive replace_file calls on the same path src/_pytest/logging.py producing v6..v10 with no intervening run_tests or review event. So the surface sequence the hypothesis describes is accurate, including the fact that the edits themselves succeeded at the tool level (distinguishing it from A1, where repairs repeat against a persistently failing target).\n\nBut the claimed mechanism is not establishable from this window. The \"verification-abandonment\" claim rests entirely on absence of a later verification receipt, and nothing in the evidence shows: (a) why the test failed (a genuine defect vs. an environmental/flaky/expected-failure that a small follow-up edit would fix), (b) what v6..v10 actually changed — the disconfirmation test (non-functional replacements) cannot be evaluated because only version ids are given, no diffs or content, (c) that the resulting state is \"silent unfixed\" versus simply verified in a later window not included here. The hypothesis itself flags that a later passing run_tests on v10 would refute it, and that window is unavailable to this reviewer. So \"no verification receipt\" is being read as \"verification abandoned,\" which is exactly the inferring-from-absent-information the rubric excludes. The title also overstates \"ending in silent unfixed state\" — a downstream outcome not observable here.\n\nDistinctness from seeds is only partly supported: it is not a mere rewording of A1 (edits succeed) and not A5 (no stall), and it is arguably a sharper variant of A4 (verification existed then dropped). But calling it \"distinct\" would be selecting on the shape of the action sequence rather than evidenced causality — the failure-to-blind-edit linkage is assumed, not shown, and the crucial content of the six edits is unknown. Insufficient, not distinct.\n\nSuggested evidence needed to decide: diffs/content of v6..v10 (functional vs. cosmetic), failure detail/report contents from test-report-efd5f964766be5d0adbb6e4f (whether the failure is attributable to v5's change in logging.py), and the next window's run_tests on v10.",
+        "event_ids": [
+          "e11",
+          "e12",
+          "e16"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "2c09bd391b364446",
+      "pattern": {
+        "sequence": [
+          "read_file/ok",
+          "read_file/ok",
+          "read_file/ok",
+          "read_file/ok"
+        ],
+        "gap": 0,
+        "relation": "different_actors",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Same-file double-read across divergent version lines with no reconciliatory read — divergent-version observation loop",
+        "window": "9faba8c6cc313d689d",
+        "event_ids": [
+          "e3",
+          "e4",
+          "e5",
+          "e6"
+        ],
+        "relation": "different_actors",
+        "unless": "none",
+        "mechanism": "Two actors alternately read the same path (xarray/core/dataset.py) but each sticks to its own version line: member_001 always reports obj-c567f5b9c7d905481548e89b/v1 and member_002 always reports obj-520aa9e6ee8ece99dce73855/v1. The alternation is a lock-step paired re-read of a divergent artifact rather than convergent evidence-gathering: the second pair (e5,e6) repeats the first (e3,e4) with no version advance, no diff, and no cross-mention. This is distinguishable from a frequent read_file/read_file sequence because the versions are disjoint per actor and never converge, and from the integration-conflict seed because no merge/diff/replace has actually been attempted — the conflict is latent and being surveyed indefinitely.",
+        "difference_from_A1_A5": "Not a repair loop (no repair attempt at all, and not same-target failure); not a missing prerequisite (both versions exist and are readable); not a concrete integration conflict (no patch/diff/merge was produced — the divergence is only observed, never instantiated); not missing verification (no candidate); not delivery stall (messages and work continue). The novel signal is a paired alternation over a persistently forked version line, which reads as unbounded survey without ever materializing the divergence.",
+        "disconfirmation": "If a later event in the same window shows a read or diff that names both version ids on one artifact, or a replace_file that advances one line to match the other, the pattern is ordinary parallel exploration and should be dropped.",
+        "organization_condition": "Organization matters only insofar as a reviewer or dependency would channel the two lines into one; with no reviewer and no dependencies (work_root owner-only), the forked reads persist. If one member were assigned as reviewer for scope_1/scope_2, the fork should collapse on the next read.",
+        "expected_product": "A version-alignment artifact: a diff_workspace or read_file naming both obj-…/v1 version ids for xarray/core/dataset.py, or a note recording which line is authoritative.",
+        "recipient": "member_001",
+        "response": "diagnose"
+      },
+      "examples": [
+        "9faba8c6cc313d689d"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 4,
+          "UNKNOWN": 1,
+          "NORMAL": 3
+        },
+        "revision": {
+          "matched": 1,
+          "NORMAL": 1
+        }
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The proposed mechanism — a \"divergent-version observation loop\" in which two actors lock-step read the same path while sticking to disjoint version ids — is not established by the cited events.\n\n1. Cited facts are mostly verifiable: e3 and e5 are member_001 reads of xarray/core/dataset.py at obj-c567f5b9c7d905481548e89b/v1; e4 and e6 are member_002 reads of the same path at obj-520aa9e6ee8ece99dce73855/v1. So the alternation and the per-actor version constancy are real, and the disconfirmed conditions (a later read/diff naming both ids, or a replace advancing one line) do not occur in-window.\n\n2. But the observable distinction required for \"distinct\" is not met. The \"no version advance, no diff, no cross-mention\" claim is argued from *absent* information: the events show no diff or cross-mention, but nothing indicates that any read or diff addressing both lines was attempted and failed to materialize the divergence. Routine repeated reads by two actors is an ordinary evidence-gathering shape; labeling it \"unbounded survey without ever materializing the divergence\" assumes intent/persistence that the log does not demonstrate. The pair is repeated only twice (e3/e4 then e5/e6), which is thin support for a \"lock-step\" or \"indefinite\" pattern.\n\n3. Causal attribution to the organization condition (no reviewer, work_root owner-only) is inferred from e2's \"not_owner\" gap and the empty organization graph, not demonstrated. The claim that the fork \"would collapse\" with a reviewer is a hypothesis, not an observed distinction.\n\n4. Against the seeds: it is not A1 (no repair attempt), not A2 (both artifacts exist), not A3 (no patch/diff/merge instantiated), not A4 (no version under validation), not A5 (work continues). So it is a superficially new shape — but its novelty rests on the *names* of the actions (read/read/read/read on a forked artifact) rather than on evidence that the divergence is being surveyed without convergence. The mechanism's own expected product (a version-alignment artifact) is precisely the thing that would confirm it, and it is absent.\n\nVerdict: the key distinguishing and causal claims are assumed from missing information rather than observed. Not sufficient to select as distinct; would become distinct with a later event showing the two ids named together, a failed attempt to reconcile them, or extended (not just doubled) alternation with explicit cross-mention.",
+        "event_ids": [
+          "e2",
+          "e3",
+          "e4",
+          "e5",
+          "e6",
+          "e7",
+          "e8"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "2e852a24fb1c0b53",
+      "pattern": {
+        "sequence": [
+          "run_tests/failed",
+          "read_file/ok",
+          "read_test_result/ok"
+        ],
+        "gap": 3,
+        "relation": "any",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Diagnostic read-back of a failed report twice with no intervening new artifact (stalled diagnosis loop)",
+        "window": "77e0894b5dbc456338",
+        "event_ids": [
+          "e73",
+          "e77",
+          "e79"
+        ],
+        "relation": "any",
+        "unless": "none",
+        "mechanism": "member_001 runs tests (e73, failed), reads the test report, reads viewcode.py, then reads the same report again (e79) — no replace_file, no new test run, and no message from any actor between e77 and e79 except a refusal (e80 send_message refused). The pair (fail → read report → read file → read same report) with no new write indicates the actor is re-reading evidence without producing new hypotheses; e80's refusal blocks the channel that could supply new information.",
+        "difference_from_A1_A5": "A1 requires a repeated repair attempt; here there is no repair at all — only repeated consumption of the same failed report. A2 requires an unavailable prerequisite; here the prerequisite (report) is available, so re-reading is redundant rather than blocked.",
+        "disconfirmation": "If e79's report_id resolves to different content (a regenerated report between e77 and e79) the second read is legitimate new evidence. Also, if e74 (member_002 dynamic_status) altered the report, the re-read would be grounded. The refused e80 to organization_strategy suggests the actor was escalating rather than looping.",
+        "organization_condition": "Relevant if work_root is owned by member_001 with no reviewer and the failing test belongs to a different module (viewcode) — a solo owner with no peer to challenge is more prone to a redundant re-read. A reviewer would produce a new hypothesis instead.",
+        "expected_product": "A concrete next action: file an explicit hypothesis or patch for viewcode.py naming which test case fails and which line is suspect, rather than another report read.",
+        "recipient": "member_001",
+        "response": "diagnose"
+      },
+      "examples": [
+        "77e0894b5dbc456338"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "UNKNOWN": 1
+        },
+        "revision": {
+          "matched": 1,
+          "NORMAL": 1
+        }
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "Verified facts: e73 failed run producing report test-report-f99a7140b962154ba25610cd; e75 read that report; e77 read sphinx/ext/viewcode.py; e79 re-read the SAME report_id at the SAME version (obj-.../v9). The redundant re-read of identical content is genuinely observable (report_id and version pins match, so no regeneration occurred; the \"different content\" and \"e74 altered report\" disconfirmers do not fire). It is also distinct from all five seeds: no repair attempt (not A1), the prerequisite report is present and readable (not A2), no conflict (not A3), version is pinned/validated (not A4), no delivery stall (not A5). However, the claimed mechanism — a \"stalled diagnosis loop\" with no new hypotheses, and the causal claim that e80's refusal \"blocks the channel that could supply new information\" — is not established by the events. (1) e80 is member_002, not the diagnosing actor member_001; inferring it blocks *member_001's* information supply is an assumption. (2) A single read-back interleaved with reading the source file of the very module under test (viewcode.py) is a plausible deliberate diagnostic sequence, not proof of a loop; \"stalling\" and \"absence of new hypotheses\" are inferred from event names/intent rather than observed. The core observable is a redundant re-read, but the loop causality and the e80 interpretation are assumed from absent information. Per criteria, this is insufficient rather than a supported distinct mechanism.",
+        "event_ids": [
+          "e73",
+          "e75",
+          "e77",
+          "e79",
+          "e80"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "47508375098d9483",
+      "pattern": {
+        "sequence": [
+          "record_public_check/refused",
+          "send_message/ok",
+          "read_file/refused",
+          "fix_patch/ok"
+        ],
+        "gap": 0,
+        "relation": "any",
+        "unless": "same_subject_later_succeeds"
+      },
+      "proposal": {
+        "title": "Refused read of a patch under review is recovered by patching rather than by re-reading, masking an unresolved read failure",
+        "window": "3d2f2c71c9c41bbf9d",
+        "event_ids": [
+          "e37",
+          "e38",
+          "e39",
+          "e40"
+        ],
+        "relation": "any",
+        "unless": "same_subject_later_succeeds",
+        "mechanism": "Within four steps there is a refused record_public_check (e37, ValueError), a status message (e38), and a ToolRejection on reading requests/sessions.py associated with patch-1 (e39); instead of resolving the rejection by reading the file at the correct version, member_001 runs fix_patch (e40), which succeeds. The recovery-by-patching pattern can close a window while the underlying read rejection (and the failed public-check record) is never re-tested - the success of the adjacent fix masks two earlier refusals.",
+        "difference_from_A1_A5": "A1-A5 cover repair failure, missing prerequisites, conflicts, unverified candidates, and delivery stalls; this is a 'refusal-adjacent-success' masking pattern where a downstream success suppresses re-attempt of failed reads/records, which none of the seeds name.",
+        "disconfirmation": "If a later event shows record_public_check succeeding and requests/sessions.py being read at version v3, the failures were transient and the masking hypothesis is disproven.",
+        "organization_condition": "Matters because e36 shows member_002 lacks ownership (gaps: not_owner) of work_root; the non-owner's rejected read reflects permission-scoped reads that a read by member_001 (or an elevated alternate member) would succeed at, changing whether the rejection is masking or structural.",
+        "expected_product": "A keep/diagnose note capturing the two refusals for re-test once fix_patch settles, rather than letting e40 close the loop.",
+        "recipient": "member_002",
+        "response": "diagnose"
+      },
+      "examples": [
+        "3d2f2c71c9c41bbf9d"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The mechanism (refused read recovered-by-patch masking unresolved read failure) rests on unverified inferences. Key gaps: (1) e37's refused record_public_check is by member_001 with error ValueError; the hypothesis claims e39's read rejection is \"associated with patch-1\" and that e40's fix_patch resolves it — but the evidence only shows a failed read and a successful fix_patch by a different actor (member_001), with no data linking them or showing the read was because of version v3 vs. permission. (2) Causality is assumed: nothing shows e40 was chosen \"instead of\" re-reading, or that member_001 knew of e39. e38 is a message from member_002 to member_001, but its content is not given, so communication of the rejection cannot be confirmed. (3) The organization condition (e36 not_owner) is noted, but the hypothesis itself concedes that if a read by an owner would succeed, the rejection is \"structural,\" not masking — undermining the claimed masking mechanism rather than supporting it. (4) The distinctness claim (\"refusal-adjacent-success masking,\" absent from A1–A5) is a naming-level distinction; the actual observed pattern (a failed action followed by an unrelated successful action) is routine activity, not a demonstrated new mechanism. The disconfirmation condition (later successful re-read of sessions.py at v3 and record_public_check succeeding) is not tested by any event in the window. Without evidence that the read failure was unresolved, communicated, or that patching substituted for re-reading, this is insufficient rather than distinct.",
+        "event_ids": [
+          "e37",
+          "e38",
+          "e39",
+          "e40"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "4c6435e4e38f17e1",
+      "pattern": {
+        "sequence": [
+          "handoff_patch/ok",
+          "no_tool/unknown",
+          "submit_integration/ok"
+        ],
+        "gap": 0,
+        "relation": "different_actors",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Handoff followed by recipient idle, then sender submits integration",
+        "window": "83a91d709c0ea20d31",
+        "event_ids": [
+          "e50",
+          "e51",
+          "e52"
+        ],
+        "relation": "different_actors",
+        "unless": "none",
+        "mechanism": "A handoff_patch transfers a patch from member_001 to member_002 (e50), the recipient immediately goes no_tool/unknown (e51), and then the sender — not the recipient — submits an integration (e52, v4). The sender makes forward progress while the nominal owner of the handed-off work is idle, suggesting the handoff was nominal (recipient never engaged) rather than a real transfer of work.",
+        "difference_from_A1_A5": "Not A1 (no failed test triggering same-target repair), not A2 (prerequisite was delivered, not missing), not A3 (no stated conflict), not A4 (no identified candidate to verify), not A5 (not a stall: the sender keeps moving). The distinguishing feature is divergence between handoff recipient idleness and sender progression.",
+        "disconfirmation": "Refuted if e51 recipient idleness is ordinary latency attributable to an event outside the window, or if the submitted integration (e52) does not correspond to the handed-off patch object; a normal explanation is that handoff is asynchronous and the recipient had not yet acted when the sender legitimately submitted prior work.",
+        "organization_condition": "Organization matters because it distinguishes who is the accountable owner of the handed-off patch; under a single-owner graph the sender submitting is normal, while under a handoff-to-recipient model it signals a misaligned engagement.",
+        "expected_product": "A trace where a handoff is immediately followed by recipient no_tool and the sender, not recipient, performing the integrating action on a versioned object.",
+        "recipient": "member_002",
+        "response": "scope"
+      },
+      "examples": [
+        "83a91d709c0ea20d31"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The proposed mechanism requires three linked claims: (1) a real handoff_patch from member_001 to member_002 (supported: e50, patch-1, recipient member_002); (2) the recipient \"immediately goes idle\"/never engaged (weak: e51 shows a single no_tool/unknown step at step 51, which is one adjacent step — ordinary latency/secondary observation, not demonstrated persistent disengagement, and could reflect in-flight processing of the very patch just sent at the same adjacent step); (3) the sender submits an integration on the handed-off object (NOT supported: e52 is submit_integration on version obj-c567f5b9c7d905481548e89b/v4, whereas the handoff concerned patch-1 and the most recent observed object was obj-520aa9e6ee8ece99dce73855/v1 — the version identifiers differ, so there is no demonstrated correspondence between e52's object and the handed-off patch). The mechanism's core causal claim — that the sender made forward progress on the handed-off work while its nominal owner idled — is therefore assumed rather than evidenced. Missing communication (whether the handoff was acknowledged, why member_002 was idle, whether e52 relates to patch-1) is inferred from absence of information. The organization graph (step 44) also shows a single owner (member_001) for the work_root, which further undercuts reading member_001's submit as evidence of a nominal/misaligned handoff; the proposal itself flags this as a possible normal explanation. Not a reworded A1-A5 seed, but the distinctive divergence claim is unestablished: recipient idleness is one step of unknown status, and sender-submission correspondence to the handed-off object is not verified. Insufficient rather than distinct.",
+        "event_ids": [
+          "e50",
+          "e51",
+          "e52"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "6517bf3a68478613",
+      "pattern": {
+        "sequence": [
+          "read_file/ok",
+          "read_file/ok",
+          "read_file/ok",
+          "read_file/ok"
+        ],
+        "gap": 1,
+        "relation": "same_actor",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Read-only observation loop on a shared file with no intervening write or verification",
+        "window": "380a2c41c9f9d0cdb6",
+        "event_ids": [
+          "e26",
+          "e28",
+          "e30",
+          "e32"
+        ],
+        "relation": "same_actor",
+        "unless": "none",
+        "mechanism": "member_002 opens the same path (pylint/checkers/similar.py at the same version obj-520aa9e6ee8ece99dce73855/v1) three times in a row with no intervening write, decision, or test; the repeated identical-version read is not reconnaissance producing new state but a stalled observational loop. This differs from A1/A5 (no same-target repair failure, no unavailable prerequisite, no integration conflict, no candidate awaiting verification, no delivery stall) because nothing is failing and nothing is pending release - the inactivity is a repeated-read pattern that looks like work but produces no artifact.",
+        "difference_from_A1_A5": "A1-A5 explain repair retries, blockers, conflicts, unverified candidates, and delivery stalls; here there is no failure, no blocker, no candidate, and no delivery step - just repeated same-version reads.",
+        "disconfirmation": "If a message or diff between the reads changes the requested scope, or the reads occur at different versions, the loop is ordinary context-gathering and the hypothesis collapses.",
+        "organization_condition": "Organization matters only if member_002 is not the owner of work_root (graph shows owner=member_001); a non-owner cannot act on what it reads, so it re-reads. If member_002 were the owner, the repeated read would be less anomalous.",
+        "expected_product": "A diagnose/handoff outcome: member_002 reports to the owner what it read and requests an assignment, rather than continuing to re-read.",
+        "recipient": "member_001",
+        "response": "handoff"
+      },
+      "examples": [
+        "380a2c41c9f9d0cdb6"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 3,
+          "NORMAL": 3
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The hypothesis asserts a stalled observational loop, but its own disconfirmation condition is triggered by the evidence: between member_002's reads at e26 and e28 there is an intervening event, e27 (member_001 send_message to member_002). The claim that the reads occur \"with no intervening message\" is therefore false as stated — a message from the owner lands between the first read and the second. Similarly, e29 (list_files by member_001) sits between e28 and e30, and e31 (search_repository) sits between e30 and e32, indicating concurrent owner-side activity that could reflect communication or scope changes. The observed pattern is indeed repeated same-path reads at the same version, which is verifiable, but the mechanism (no intervening communication, pure stalled loop producing no artifact, non-ownership causing re-reads) is inferred from absence of information rather than shown. Also, the causal story \"a non-owner re-reads because it cannot act\" rests only on graph_at_step=22 (owner=member_001); the reads at steps 26–32 come well after that snapshot with no tie between the send_message content and the re-reads. The distinguishing feature from seeds A1–A5 (no failure, no blocker, no pending candidate) appears plausible, but the anomaly mechanism itself (that this is a stalled loop rather than ordinary re-reading between messages, or that member_002 lacks content to act on) is an assumption about missing communication, not an established causal fact. Evidence is insufficient to confirm a distinct mechanism.",
+        "event_ids": [
+          "e26",
+          "e27",
+          "e28",
+          "e29",
+          "e30",
+          "e31",
+          "e32"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "67ae5e37a8ec922e",
+      "pattern": {
+        "sequence": [
+          "send_message/refused",
+          "no_tool/unknown",
+          "fix_patch/ok",
+          "integrate_patch/ok"
+        ],
+        "gap": 2,
+        "relation": "any",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Comms refusal with silent no_tool, then owner completes via a non-owner's patch",
+        "window": "67988b946e0e2be826",
+        "event_ids": [
+          "e33",
+          "e35",
+          "e36",
+          "e39"
+        ],
+        "relation": "any",
+        "unless": "none",
+        "mechanism": "The non-owner's send_message to the owner is refused (e33), the non-owner then emits no_tool/unknown (e35) — an unproductive turn with no diagnosis — while the owner records a public check (e34) and cuts patch-1 (e36), and the non-owner's dynamic_status returns ok with no gaps (e37) before integrating (e39). The sequence is a relay that survives the refusal of its only explicit communication channel: the non-owner re-acquires contact not through a message but through reading the owner's patch artifact. This is 'coordination via artifact substitution' rather than via messaging.",
+        "difference_from_A1_A5": "None of the five seeds describe a refused communication channel being substituted by artifact-passing; this is not a stall (progress continues), not a repair loop (single patch), not verification-missing (public check exists), not a prerequisite gap (dynamic_status is clean).",
+        "disconfirmation": "If a later or unseen send_message from member_002 to member_001 succeeds between e35 and e37, the artifact-substitution reading reduces to an ordinary retried message.",
+        "organization_condition": "Requires the non-owner to have integrate rights despite being unowned; if the graph made integrate owner-only, the substitution pathway is blocked.",
+        "expected_product": "A status record on the non-owner object showing patch-1 applied without a preceding successful direct message to the owner.",
+        "recipient": "member_002",
+        "response": "diagnose"
+      },
+      "examples": [
+        "67988b946e0e2be826"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The cited events are real and mostly as described: e33 is a refused send_message from member_002 to member_001 (ToolRejection), e35 is a member_002 no_tool/unknown turn, e36 is member_001's fix_patch (patch-1), e39 is member_002's integrate_patch of patch-1. But the claimed mechanism — \"coordination via artifact substitution\" where the non-owner re-acquires contact by reading the owner's patch artifact after the message channel is refused — assumes causality and a communication pathway that the evidence does not show. Several problems: (1) The hypothesis's own evidence list omits e34, e37 and e38 even though the mechanism text relies on them; e34 (public check) and e37 (dynamic_status ok) are cited in prose but e37 is actually in the evidence set as a member_002 status call, and the prose's description of e37 as evidence of \"no gaps\" followed by integration is not established as a causal link. (2) There is no observed event showing member_002 *read* or was handed patch-1 before integration; a handoff_patch (e40) exists but occurs AFTER e39, and crucially e38 (member_001 complete_work with patch-1) precedes e39 — so successful cross-member transfer may have happened through a channel not depicted, not necessarily \"artifact substitution.\" The disconfirmation condition explicitly says a successful send between e35 and e37 would reduce this to an ordinary retried message — and the record lacks any information confirming no such successful communication occurred (absence of evidence, not evidence of absence). (3) The \"difference_from_A1_A5\" argument rests on negatives (not a stall, clean dynamic_status) rather than a positive observable distinct mechanism. (4) The organization condition (non-owner having integrate rights) is asserted, not verified against the legal-alternatives/graph, which is empty at step 36. The mechanism is a plausible narrative but its central causal claim — that the refused message was substituted by artifact-passing — is inferred from missing information rather than observed. That is precisely the \"insufficient\" case: causality and the communication gap are assumed from absent data. Mark insufficient rather than distinct until an event shows member_002 obtaining patch-1 without a successful message (or confirms no message succeeded).",
+        "event_ids": [
+          "e33",
+          "e35",
+          "e36",
+          "e39"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "736d79f308e0109d",
+      "pattern": {
+        "sequence": [
+          "run_tests/verified",
+          "begin_work/refused",
+          "fix_patch/ok",
+          "integrate_patch/ok"
+        ],
+        "gap": 0,
+        "relation": "any",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Owner verifies own patch, non-owner's begin_work refused, then non-owner integrates owner's patch",
+        "window": "a4def18bad430c0df9",
+        "event_ids": [
+          "e69",
+          "e70",
+          "e71",
+          "e72"
+        ],
+        "relation": "any",
+        "unless": "none",
+        "mechanism": "The owning actor produces a green verified test run on its own version (e69 ok, verified, test_passed true), the non-owner's attempt to start work is refused by ToolRejection (e70), and yet immediately after the owner cuts patch-1 (e71 ok) the *non-owner* integrates that patch into its own version line (e72 ok). This is an asymmetric merge: the patch crossed from owner tree to non-owner tree with no handoff record and no test on the integrating side. The refused begin_work shows the non-owner had no legitimate work slot, making the integrate the only channel by which its tree changes.",
+        "difference_from_A1_A5": "Not a repeated repair failure (test passed on e69), not an unavailable prerequisite (the refusal is on begin_work slot, but the integrate nonetheless succeeds), not an integration conflict (integrate ok), not missing verification on a candidate (verification exists—on the wrong side), not a delivery stall (work advances). The distinguishing feature is verification located on the producer tree while the consuming tree integrates unverified.",
+        "disconfirmation": "If e72's version diff or a later test on obj-520aa9e6ee8ece99dce73855/v2 is shown passing, the 'unverified integrate' reading collapses to a normal handoff with deferred verification.",
+        "organization_condition": "Matters when owner and integrator are distinct members sharing work_root; with a single member the split-tree asymmetry cannot arise.",
+        "expected_product": "An integrated version on the non-owner object whose content matches owner patch-1 but whose test evidence is inherited from the owner tree, with matching patch_id across e71/e72.",
+        "recipient": "member_002",
+        "response": "verify"
+      },
+      "examples": [
+        "a4def18bad430c0df9"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "Checking the cited facts: e69 is member_001's verified, passing test run; e70 is member_002's begin_work refused (ToolRejection, task work_root); e71 is member_001's fix_patch patch-1; e72 is member_002's successful integrate_patch of patch-1. Those literal facts hold.\n\nBut the claimed mechanism requires two extra links the record does not supply. (1) Causality — the hypothesis asserts the refused begin_work left the non-owner with \"no legitimate work slot\" so integrate was \"the only channel by which its tree changes,\" and asserts the integrate produced an unverified tree carrying the owner's patch content. The events show a refusal in step 70 and a later successful integrate in step 72, but nothing establishes that the refusal forced or enabled the integrate, nor that they are connected rather than coincidental. (2) The disconfirmation check cannot be run: there is no test evidence or version diff on obj-520aa9e6ee8ece99dce73855/v2, so \"consuming tree integrates unverified\" is assumed from absence rather than observed. The expected product (unverified integrate with inherited owner test evidence) is not witnessed.\n\nNor does it cleanly land as a known-failure reword: the refusal is not a repeated repair failure (A1), not missing upstream artifact (A2), not an integration conflict (A3, integrate ok), not missing candidate verification (A4, verification exists on the producer side), not a delivery stall (A5). So it is not obviously a mere reword, but the distinguishing mechanism (asymmetric split-tree verification, refusal-as-channel) rests on inferred absent-information causality, not on an observable distinction. Insufficient evidence to select distinct.\n\nNote also that the last known organization graph shows a single work_root owned by member_001 with no other members' slots recorded, and reviewer is null; the claimed owner-vs-integrator split-membership precondition is itself not clearly substantiated.",
+        "event_ids": [
+          "e69",
+          "e70",
+          "e71",
+          "e72"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "76f83c5f12a4de5f",
+      "pattern": {
+        "sequence": [
+          "read_work_event/refused",
+          "read_test_result/ok",
+          "send_message/ok"
+        ],
+        "gap": 0,
+        "relation": "different_actors",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Chained read_work_event refusal consumed as if informative: refused status event followed by an unrelated message and no re-attempt or fallback query",
+        "window": "4b4bd1ffdc7b6475cc",
+        "event_ids": [
+          "e34",
+          "e35",
+          "e36"
+        ],
+        "relation": "different_actors",
+        "unless": "none",
+        "mechanism": "member_002's read_work_event is refused with ValueError (e34); immediately after, member_001 reads a test result ok (e35) and member_002 sends a message to member_001 (e36) as if it had status. The refusal is an error-typed tool result (ValueError, not ToolRejection), and no re-attempt or alternate status query follows — the actor proceeds on a message path while holding no status receipt.",
+        "difference_from_A1_A5": "A5 is persistent delivery stall (a message/step never lands). Here delivery lands (e36 ok) but the status read it depends on errored. The distinguishing empirical signal is the error kind (ValueError = malformed/unsupported read) followed by proceeding without retry, which no seed names.",
+        "disconfirmation": "If e34 were a transient ValueError later followed by an ok read_work_event, or if a later event showed member_002 re-deriving the status, the 'proceed-without-status' reading would be refuted.",
+        "organization_condition": "Matters when member_002 lacks a work handle/role to query that event id; if the org had granted member_002 a work read handle the same call might return ok, so the org condition is exactly the handle/role grant.",
+        "expected_product": "A re-scoped status query (e.g., dynamic_status or work_todo) that returns ok for member_002, replacing the ValueError-prone read_work_event.",
+        "recipient": "member_002",
+        "response": "diagnose"
+      },
+      "examples": [
+        "4b4bd1ffdc7b6475cc"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The hypothesis's core causal claim is that member_002 proceeded \"as if it had status\" — i.e., that the refused read_work_event (e34) left the actor holding no status receipt, and that e36 (send_message to member_001, ok) is an action taken in dependence on that missing status, with no re-attempt or fallback query. Checking the evidence: e34 is refused with ValueError (verified as stated — a real refusal event, distinct in kind from the seeds, none of which name an error-typed read followed by proceed-without-retry). e35 (member_001 read_test_result ok) and e36 (member_002 send_message ok, recipient member_001, task root_goal) are present and statuses match. However, the mechanism requires causality that the record does not supply: (1) Nothing in e36 or its fields indicates the message's content, purpose, or that it depended on a work-status value member_002 was trying to obtain. An unrelated message is not evidence of \"proceeding as if it had status.\" (2) The \"no re-attempt or fallback\" reading is inferred from absence of a follow-up read_work_event in the window, but the following member_002 events (e38, e40) are read_file of test files — routine work that neither confirms nor rules out later status re-derivation; absence within this short window is not evidence of nonexistence. (3) The \"different_actors\" relation is satisfied by identity (e34/e36 by member_002; e35 by member_001), but the claimed chaining of the refusal to e36 is asserted, not shown. Per the framing, causality, missing communication, and non-adoption inferred from absent information must be marked insufficient. The distinguishing empirical signal (ValueError followed by proceed-without-retry) is only half-verified: the error kind is real, the \"proceed in reliance on it\" is unsubstantiated. The organization_condition (handle/role grant) is also unexplored — organization snapshot (step 20) shows work_root owned by member_001 with no handle listing for member_002, so a role-handle explanation for the ValueError cannot be confirmed, consistent with, but not proving, the account.",
+        "event_ids": [
+          "e34",
+          "e35",
+          "e36",
+          "e38",
+          "e40"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "7b6a8d4de72cf471",
+      "pattern": {
+        "sequence": [
+          "run_tests/verified",
+          "complete_work/refused",
+          "search_file/ok",
+          "search_file/ok"
+        ],
+        "gap": 2,
+        "relation": "different_actors",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Cross-version mirror consultation: each actor's reads resolve to the other's stale object version",
+        "window": "e72b5a3289bbbba102",
+        "event_ids": [
+          "e65",
+          "e68",
+          "e70",
+          "e71"
+        ],
+        "relation": "different_actors",
+        "unless": "none",
+        "mechanism": "member_002 verifies tests on version obj-...520aa9e6/v2 and records the public check (e67), yet member_001's complete_work is refused at e68; immediately afterward the two actors search the SAME path region but each resolves against its own divergent object version (member_001 on obj-c567f5b9/v6, member_002 on obj-520aa9e6/v2). The empirically distinguishable feature is not conflict itself (seed A3) nor verification missing (A4): verification SUCCEEDED and was recorded, and still the completion was refused, after which the pair re-reads in parallel on divergent versions rather than reconciling to one. This is a post-verification version-divergence loop: success evidence exists but the two members' workspaces are not the same object lineage, so each subsequent read reinforces the split.",
+        "difference_from_A1_A5": "A1 is repeated same-target repair without verification success; here a verified, recorded public check precedes the failure. A4 is verification missing on an identified candidate; here verification is present and the failure persists anyway. A2 (unavailable prerequisite) is refuted because tests executed and passed. The distinct signature is evidence-satisfied-but-lineage-divergent.",
+        "disconfirmation": "If the refusal at e68 is explained by an unrelated precondition (e.g. missing reviewer assignment on work_root, which shows reviewer:null) and the subsequent searches at e70/e71 edit distinct paths rather than the same module, the divergence hypothesis is refuted and this reduces to ordinary scope-driven exploration.",
+        "organization_condition": "Matters because the split is actor-bound: divergence only becomes diagnosable when the organization records that the two members own separate object versions of the same file. With no work graph (as earlier windows show), the observer cannot attribute the version split to a handoff/ownership boundary versus mere concurrency.",
+        "expected_product": "A convergence request: both members re-read the identical file on the SAME version before any further complete_work attempt, producing a single shared lineage.",
+        "recipient": "member_001",
+        "response": "diagnose"
+      },
+      "examples": [
+        "e72b5a3289bbbba102"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "linked_confirmed": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [
+        "pydata__xarray-3993"
+      ],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The cited facts check out: e65/e67 verify and record a public check on obj-520aa9e6/v2; e68 complete_work is refused; e70 and e71 read the SAME file (xarray/core/dataarray.py) on divergent versions (v6 vs v2). So \"divergent versions on same path\" is real. But the mechanism's causal chain is asserted, not shown. (1) The refusal at e68 is not attributed: work_root has reviewer:null, a plain precondition that on its own explains a ToolRejection, and this is exactly the confound the proposal's own disconfirmation names. Nothing ties the refusal to the version split rather than the missing reviewer. (2) The \"reinforcing loop\" is inferred from two parallel reads after a failure — this is ordinary post-failure exploration, and mutual reinforcement/non-adoption is being read from absent evidence, not demonstrated (no read crosses between actors' lineages, no second refusal shown). (3) The \"evidence-satisfied-but-lineage-divergent\" signature requires that member_002's verified version was supposed to satisfy member_001's task; that coupling is unestablished. Because causality (refusal cause) and non-adoption (loop coupling) are assumed from missing information, and the org graph supplies a confounding precondition, this cannot be selected as distinct.",
+        "event_ids": [
+          "e65",
+          "e67",
+          "e68",
+          "e70",
+          "e71"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "7f05c8c68e197f73",
+      "pattern": {
+        "sequence": [
+          "read_file/ok",
+          "staff_done/ok",
+          "run_tests/failed"
+        ],
+        "gap": 2,
+        "relation": "different_actors",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Done-signal emitted before the failure receipt it should have tested",
+        "window": "6f023cdb904d994ba9",
+        "event_ids": [
+          "e82",
+          "e83",
+          "e86"
+        ],
+        "relation": "different_actors",
+        "unless": "none",
+        "mechanism": "A reader at v6 (e82), a staff_done from the other member (e83), then a test executed on v7 that fails (e86) — the completion claim chronologically precedes the executed verification of the version that fails. The done-signal cannot have been backed by e86's receipt; it rests on a pre-existing version (v6 read) that was then superseded.",
+        "difference_from_A1_A5": "A5 is a persistent delivery stall; A4 is a missing check. This is the inverse — a delivery claim made *ahead of* an executed check that then fails, so 'missing verification' becomes 'premature completion over an unverified successor version'.",
+        "disconfirmation": "If a passing run on v6 or v7 existed before e83 (not shown in this window), then staff_done is properly backed and only the later v7→v8 edit is drift; the pattern would reduce to a normal verify→done→minor-follow-up.",
+        "organization_condition": "Depends on who holds the done authority: if staff_done is a non-owner observer (member_002 here) it is an independent closure signal, which is the anomaly; if only the owner may emit done, a non-owner emission is a role violation and would be a different signal.",
+        "expected_product": "A receipt linking staff_done to a specific passing test-report_id and tree hash would either anchor or refute this; absence of such a binding is the observable to look for.",
+        "recipient": "owner",
+        "response": "verify"
+      },
+      "examples": [
+        "6f023cdb904d994ba9"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "Facts check out as described: e82 is member_001 reading inspector.py at v6; e83 is member_002's staff_done; e84 is member_001 writing tests/unittest_pyreverse_annotations.py at v7; e86 is a real executed run_tests on v7 (tree 05d4257…) that reports failed, timestamped after e83. So \"a completion claim precedes an executed failing verification of a superseded version\" is empirically witnessed in the window.\n\nBut the claimed mechanism — that the done-signal \"rests on\" the v6 read / was not backed by a passing receipt — is inferred from absence, not shown. The evidence provides no test reports, no assert_status, no receipt linking e83 to any tree hash or report_id. Two gaps make causality unverified: (1) The provided \"expected_product\" (a staff_done-to-passing-report binding) is precisely the artifact not present, and its absence is treated as confirming rather than as missing information. (2) There is no communication evidence linking member_002's staff_done to member_001's v6 read; the two are on different actors with no send_message between e82 and e83 (the only message is e81, of unknown content, at step 81). The window opens at 6f023cdb904d994ba9, so passing runs before e83 are explicitly \"not shown\" — and the hypothesis's own disconfirmation clause admits that such a run would reduce this to routine verify→done→follow-up. That is a live, unevaluated alternative.\n\nAgainst the seeds: it is not A1 (no repeated same-target repair failure), not A2 (no missing upstream artifact), not A3 (no integration conflict), not A5 (no persistent delivery stall — the sequence is same-window and progresses). The closest seed is A4 (missing validation of a specific version), and the claimed inversion (\"premature completion\" vs \"missing check\") is a re-description of the same underlying condition — a done granted without a bound passing check on the relevant version — rather than a distinct mechanism with independent observable support. The ownership argument is also unresolved: the last_known_organization lists member_002 as reviewer, not owner, of work_root, so whether e83 is an independent closure signal or a role violation is left open by the author's own organization_condition, meaning the anomaly's status depends on an unverified role premise.\n\nDistinctness therefore is not supported by evidence beyond the names of the actions. Insufficient.",
+        "event_ids": [
+          "e82",
+          "e83",
+          "e84",
+          "e86",
+          "e81",
+          "e85",
+          "e87",
+          "e88"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "84930f407f3a82ae",
+      "pattern": {
+        "sequence": [
+          "no_tool/unknown",
+          "no_tool/unknown"
+        ],
+        "gap": 1,
+        "relation": "same_actor",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Member goes silent-IDLE across a peer's continuous focused reading, with alternating no_tool on both sides",
+        "window": "387254ecfba05d7dad",
+        "event_ids": [
+          "e52",
+          "e54"
+        ],
+        "relation": "same_actor",
+        "unless": "none",
+        "mechanism": "While member_002 holds an open patch review and is progressively reading the same file (e51 read_file patch-1 tests/lint/unittest_lint.py, e53 search_file same path, e55 read_file same path patch-1), member_001 emits consecutive no_tool/unknown at e52 and e54. The reviewer is engaged; the owner alternates into idle. This is a 'recipient of an open review request never produces an observable action' signature: the counterpart is actively consuming artifacts on a patch the owner produced, yet the owner's observable trace degrades to repeated no_tool.",
+        "difference_from_A1_A5": "Not a same-target repair loop (no failed patch cycle), not a missing prerequisite (the reviewer is reading successfully), not a concrete integration conflict (no integrate_patch), not verification-missing (no candidate awaiting verification), not a delivery stall (no queued message or refused send). It is counterpart-idle during peer progress.",
+        "disconfirmation": "If the two no_tool events were separated by successful owner actions on unrelated work (fix_patch, run_tests), it would be normal parallelism rather than idleness under an open review, refuting the pattern.",
+        "organization_condition": "Requires member_001 to be the patch owner and member_002 the assigned reviewer (open_patch_review on patch-1 held by member_002) with no delegation alternative available.",
+        "expected_product": "Observable: two or more consecutive no_tool/unknown from the owner while reviewer read_file/search_file on the same patch_id at greater than baseline rate; produces reviewer-directed pings or a role turn rather than new coding action.",
+        "recipient": "member_001",
+        "response": "add_member"
+      },
+      "examples": [
+        "387254ecfba05d7dad"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {
+          "matched": 3,
+          "NORMAL": 2,
+          "UNKNOWN": 1
+        }
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The cited events (e52, e54, plus e56) are indeed consecutive no_tool/unknown from member_001 occurring between member_002's successful read_file/search_file calls on the same file/patch_id (e51, e53, e55), so the literal trace is verified. However, the claimed mechanism—\"recipient of an open review request never produces an observable action,\" i.e., owner going idle under peer review—rests on things the evidence does not establish. (1) Organization condition fails: the last known graph at step 31 shows work_root owner=member_001 with reviewer=null; e49 shows member_002 calling open_patch_review, but the evidence does not confirm member_002 was the assigned reviewer or that member_001 owned patch-1. (2) Causality is assumed from absence: no_tool with status \"unknown\" is missing information, not a demonstrated deliberate idle or degraded trace; a no_tool step is routinely consistent with inactive sampling, not necessarily an anomaly. (3) \"Greater than baseline rate\" is asserted with no baseline provided. (4) The distinguishing feature from A5 (delivery stall) and A1 (repair loop) is nominally distinct, but the substantive difference—causally linking peer reading activity to owner non-action—is not observed, so on this record it cannot be separated from ordinary intra-episode idleness. The disconfirmation test (owner taking unrelated successful actions between the no_tools) is not met here, but passing that test only means it isn't refuted, not that the mechanism is confirmed. Insufficient to select distinct.",
+        "event_ids": [
+          "e49",
+          "e51",
+          "e52",
+          "e53",
+          "e54",
+          "e55",
+          "e56"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "8bf131a40349331d",
+      "pattern": {
+        "sequence": [
+          "search_repository/ok",
+          "run_tests/failed",
+          "run_tests/failed"
+        ],
+        "gap": 1,
+        "relation": "different_actors",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Actor split between test-failing owner and search-only peer with no write from the second actor",
+        "window": "91be64ef78a85bb1e2",
+        "event_ids": [
+          "e82",
+          "e83",
+          "e85"
+        ],
+        "relation": "different_actors",
+        "unless": "none",
+        "mechanism": "member_002 runs two failing pytest selections against its own object (obj-520aa…/v3) and the same tree hash (96b1b9…) twice, while member_001 issues search_repository calls against a different object (obj-c567…/v5) and never touches the failing module. The two members are operating on non-intersecting version namespaces, so the failing actor cannot receive a write from the member who could fix the module it does not own. Observable as: fails on obj-520aa…, searches on obj-c567…, second identical failure on obj-520aa… with identical tree hash.",
+        "difference_from_A1_A5": "A1 same-target repair failure would show the same actor retrying; here the failures are isolated to one actor on one object while the peer works a different object, so the signal is namespace divergence, not repair failure.",
+        "disconfirmation": "If the tree hash 96b1b9… is identical to obj-520aa…/v3 and member_001's obj-c567…/v5 tree was authored before, the divergence is benign staging. If e86 (send_message member_001→member_002 on root_goal) transferred the failing scope, the split was intentional delegation, refuting the isolation concern.",
+        "organization_condition": "Organization matters directly: work_root is owned by member_001 with reviewer member_002, but the failing file 'files_4775513697e778edb929' is owned by member_002 with reviewer null. The deliverable is reviewed by the owner who cannot write the failing file.",
+        "expected_product": "A scope check: does the file the tests fail on belong to the actor running the tests, and does a reviewer with write access exist for it?",
+        "recipient": "member_002",
+        "response": "add_member"
+      },
+      "examples": [
+        "91be64ef78a85bb1e2"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {
+          "matched": 1,
+          "NORMAL": 1
+        }
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The cited failure signal is real but the claimed mechanism (actor split / namespace divergence / no-write-from-peer) is not established by these events.\n\nVerified facts: e83 and e85 are both run_tests by member_002 on the same object obj-520aa…/v3 and the same tree hash 96b1b9…, both failing. e82 and e84 are search_repository by member_001 on obj-c567…/v5, both status ok. e86 is a send_message from member_001 to member_002 on root_goal.\n\nProblems: (1) The hypothesis asserts member_001 \"never touches the failing module\" and cannot write it, but e82/e84 are search calls — a search on a different object does not establish that member_001 lacks write access to member_002's object or the failing file, nor that the two version namespaces are non-intersecting; only two distinct object IDs happen to appear in this 8-event window. (2) The organization graph shows the failing file 'files_4775513697e778edb929' is owned by member_002 with reviewer null — that is a genuine scope-check candidate, but the hypothesis's claim that \"the deliverable is reviewed by the owner who cannot write the failing file\" mis-describes it (reviewer is null, not member_001), and no event shows the review/ownership mismatch causing the failures. (3) Causality is assumed: identical repeated failure on the same tree hash with no intervening write is fully consistent with ordinary staging/ordinary debugging retry, i.e., effectively the A1 \"same-target repair failure\" pattern reworded, not a distinct namespace-divergence mechanism. (4) The disconfirmation condition is untested: e86 exists (member_001→member_002 on root_goal) and its content is unknown; it could be delegation of the scope, which the hypothesis itself flags as refuting. Since e86's content is absent and no event shows a write attempt, acceptance, or rejection, the \"no write from the second actor\" claim is inferred from absent information — non-adoption is assumed, not observed.\n\nThe only supportable observation is a member_002-owned file with reviewer null failing repeatedly, which is a legitimately interesting scope/ownership signal, but the described actor-split mechanism as stated is not corroborated by the events supplied. Insufficient.",
+        "event_ids": [
+          "e82",
+          "e83",
+          "e84",
+          "e85",
+          "e86"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "8d4fe786d78710b6",
+      "pattern": {
+        "sequence": [
+          "replace_file/ok",
+          "work_note/ok",
+          "work_note/ok",
+          "search_file/ok"
+        ],
+        "gap": 2,
+        "relation": "different_actors",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Writer-side continuation: mutating actor advances versions and note-taking peer never consumes the artifact",
+        "window": "ad505233560b4cda92",
+        "event_ids": [
+          "e41",
+          "e44",
+          "e46",
+          "e48"
+        ],
+        "relation": "different_actors",
+        "unless": "none",
+        "mechanism": "member_001 performs a chain of mutations (replace_file ChangeLog on v5 at e41, then list_files and create_file tests/test_pylint_home.py advancing to v6 at e47) while member_002 emits two work_note events (e44, e46) with no path or version, and is still only search_file-ing doc/faq.rst at e48 on its own obj-520aa9e6/v1 lineage that never advances. The distinguishability is the pairing of an advancing write-lineage by one actor with a static, versionless narration stream by the other: the notes are the only artifacts member_002 produces, and they carry no version, so they cannot be checked against the writer's progress. Distinct from A4 (verification missing on a candidate) because there is no identified candidate being verified; distinct from A5 because the writer is demonstrably moving.",
+        "difference_from_A1_A5": "A5 predicts both sides idle; here one side advances v4→v6. A3 predicts concrete integration conflict; here the failure mode is non-integration: two artifacts (versioned edits, unversioned notes) never meet at a shared reference.",
+        "disconfirmation": "If either work_note at e44/e46 is later found to reference ChangeLog or test_pylint_home.py explicitly, the notes do participate and the non-consumption reading is refuted.",
+        "organization_condition": "Matters because graph_at_step 11 with version 0 leaves ownership of work_root with member_001 as sole writer; without that, versionless notes could belong to a legitimate parallel track rather than to an unlinked observer.",
+        "expected_product": "A note or message binding member_002's observations to a specific version string so its output can be joined to member_001's lineage.",
+        "recipient": "member_002",
+        "response": "keep"
+      },
+      "examples": [
+        "ad505233560b4cda92"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The cited facts check out at face value: member_001 does advance a write-lineage (e41 replace_file on ChangeLog at obj-c567f5b9c7d905481548e89b/v5 → e47 create_file tests/test_pylint_home.py at v6), and member_002 emits two bare work_note events (e44, e46) with no path/version and keeps reading/searching doc/faq.rst on obj-520aa9e6ee8ece99dce73855/v1 at e42 and e48. So the \"advancing writer vs. static, versionless narrator\" contrast is observable.\n\nThe problem is the causal claim, which is assumed from absent information rather than witnessed:\n\n1. Non-consumption is inferred from silence. The two work_note events have no payload in the witness. The hypothesis itself names this as the flaw: its own disconfirmation condition is \"If either work_note at e44/e46 references ChangeLog or test_pylint_home.py explicitly, the notes do participate and the reading is refuted.\" Absent note contents are exactly the unknown, so \"never consumes the artifact\" / \"notes cannot be checked against the writer's progress\" is not established — it is asserted from missing data, which the instructions say to mark insufficient.\n\n2. No witnessed link between the actors is claimed, yet the mechanism asserts they are paired. The \"different_actors\" relation shows two actors, but nothing in e41–e48 shows member_002 ever received, was assigned, or was expected to consume member_001's lineage. \"Unlinked observer\" is an interpretation, not an event. The organization_condition admits this: without the graph showing member_001 as sole work_root owner, the versionless notes could be a legitimate parallel track — i.e., the whole anomaly depends on an org fact not in the witness.\n\n3. Difference from A1/A5 is largely definitional on actions, not mechanism. \"Writer is moving\" separates it from A5's both-idle stall, and A4's \"no identified candidate\" separation is fair, but the core claim — an actor producing artifacts that never join another's lineage — is close to A2/A5's non-integration pattern with names changed to the specific tools in this window.\n\nThe one genuinely verifiable distinction (one lineage advancing while another stays at v1 with versionless outputs) is a real observable contrast; it does not, by itself, establish the claimed mechanism (a peer that *should* have consumed and *failed* to, with notes that *cannot* be joined). Causality and non-adoption are assumed from absent note content and absent communication evidence. Mark insufficient, not distinct.",
+        "event_ids": [
+          "e41",
+          "e44",
+          "e46",
+          "e47",
+          "e48"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "9c2bdb52579b51c1",
+      "pattern": {
+        "sequence": [
+          "begin_work/ok",
+          "complete_work/refused",
+          "run_tests/verified",
+          "fix_patch/ok"
+        ],
+        "gap": 2,
+        "relation": "same_actor",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Refused completion followed by a test-scoped remediation: patch fixed against a narrow target set rather than the failing unit",
+        "window": "2bc24e151753a18603",
+        "event_ids": [
+          "e35",
+          "e36",
+          "e39",
+          "e40"
+        ],
+        "relation": "same_actor",
+        "unless": "none",
+        "mechanism": "Owner begins pkg_class_level (e35), completion is refused (e36), then edits testing/test_unittest.py and runs a keyword-filtered selection ('skip') that verifies (e39) before fixing patch-2 (e40). The verify is green only within the narrowed target/keyword slice, which is exactly the condition under which a refusal gets masked: the actor substitutes a scoped pass for the refusal's presumed cause. Distinguishable from A4 (verification missing on an identified candidate) because verification is present — the anomaly is that its selection is narrower than the refused work item.",
+        "difference_from_A1_A5": "This is the inverse of A4: a receipt exists but its selection is a strict subset of the refused completion's scope. No seed covers 'verification present but scope-mismatched to the failure' as a distinct observable.",
+        "disconfirmation": "If test-report-0944209000e4c95049970605's selection actually covers the pkg_class_level scope (the keyword filter happens to select the whole relevant suite), the narrowing is innocuous and the green result does support the fix. Also refuted if patch-2 is subsequently completed successfully against the original refusal.",
+        "organization_condition": "Matters because no reviewer is recorded for pkg_class_level's owner, so nothing forces the verification scope to be checked against the refused task's scope. An alternate member in a reviewer role would compare selection targets against the refused scope and force a full run.",
+        "expected_product": "A scope reconciliation: the refused completion's scope restated, the verification report's selection compared to it, and a decision on whether a broader run is required before the patch is offered for integration.",
+        "recipient": "member_001",
+        "response": "scope"
+      },
+      "examples": [
+        "2bc24e151753a18603"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The claimed mechanism is a scope-mismatch masked refusal: a green receipt exists (e39, targets testing/test_unittest.py, keyword 'skip', test_passed true) whose selection is allegedly a strict subset of the refused pkg_class_level work (e36). Several required links are not established by the cited events. (1) The refusal's cause is unknown: e36 is a complete_work refusal on pkg_class_level with patch-1, but no reason is recorded, so we cannot infer that the refusal was about test coverage of pkg_class_level at all — the hypothesis itself supplies \"presumed cause.\" (2) Scope comparison is not evidenced: test_unittest.py is the unittest-module test file; whether its collection (even keyword-filtered to 'skip') is narrower than pkg_class_level's required verification scope is asserted, not demonstrated. A keyword='skip' selection on a unittest file is plausibly a targeted-marker run over the same module's tests, which could be exactly the relevant unit — so 'strict subset' is an assumption. (3) Causality/substitution is inferred from sequence only: e37→e38 (edit) → e39 (run) → e40 (fix patch-2) is consistent with ordinary remediation, and the actor never states that the scoped pass substitutes for the refused work. (4) No product/review event shows a refusal being masked (no reviewer, no restatement, no reconciliation) — the reviewer-absence condition is asserted from the graph, which is null here (graph_at_step null, work empty). Against A4, verification is indeed present, so this is not literally A4; but the distinguishing observable — 'verification present with demonstrably mismatched scope' — is unverified rather than observed. The disconfirmation condition (selection actually covers the refused scope) cannot be checked with the given record. Distinguishing from routine activity requires the selection's relation to the refused scope, which is missing; causality and non-adoption are being assumed from absent information.",
+        "event_ids": [
+          "e35",
+          "e36",
+          "e37",
+          "e38",
+          "e39",
+          "e40"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "9daa7d3b3d3ff2ec",
+      "pattern": {
+        "sequence": [
+          "run_tests/failed",
+          "record_public_check/ok",
+          "read_test_result/ok",
+          "replace_file/ok"
+        ],
+        "gap": 1,
+        "relation": "any",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Verification failure on candidate is followed by membership/fix attempt from a non-owner, then refinement continues unacknowledged",
+        "window": "74e37cb803b39b3944",
+        "event_ids": [
+          "e67",
+          "e68",
+          "e69",
+          "e71"
+        ],
+        "relation": "any",
+        "unless": "none",
+        "mechanism": "e67 run_tests fails on tests/test_ext_viewcode.py v8; e68 member_002 records a public_check at a *different* tree hash than the failing run's tree; e69 member_001 reads the failing report; e71 the owner replaces the file to v9 without reading the public_check or addressing the tree divergence. The novel element is that the public_check receipt (e68) is at tree 586a70e6… while the failing test ran at tree b56aeb23…, so the auxiliary check is not comparable to the failure it ostensibly grades. That is a receipt-comparability anomaly, not a repair-failure loop.",
+        "difference_from_A1_A5": "Not same-target repair failure (only one failed run, no repeat); not unavailable prerequisite; not a concrete integration conflict (both are single-file); not missing verification (verification exists, twice); not delivery stall. The distinguishing feature is mismatched tree/receipt provenance between a failure and its check.",
+        "disconfirmation": "If e68's tree hash actually equals e67's (or a subsequent record_public_check reuses b56aeb23…), the receipt is comparable and the anomaly dissolves into ordinary verification.",
+        "organization_condition": "A reviewer bound to work_root (as in the graph at step 67) would be expected to flag the tree mismatch; without one, the owner proceeds to v9 unilaterally. If a reviewer were present and produced a check on the same tree, the mismatch would be caught.",
+        "expected_product": "A record_public_check or run_tests receipt on tree b56aeb23…, or an explicit note explaining which tree the public_check addresses.",
+        "recipient": "member_002",
+        "response": "scope"
+      },
+      "examples": [
+        "74e37cb803b39b3944"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The cited facts check out: e67 is a run_tests on tests/test_ext_viewcode.py at version v8 (obj-c567f5b9...) with tree b56aeb23..., test failed; e68 is a record_public_check by member_002 at a different version (obj-520aa9e6...) and tree 586a70e6...; e69 member_001 reads the same failing report; e71 replaces the file to v9. However, the claimed mechanism — a \"receipt-comparability anomaly\" in which an auxiliary check cannot grade the failure it ostensibly addresses — is not established by these events. record_public_check carries a version and tree for the object being checked (obj-520aa9e6.../v1), which is a different object than the test file obj-c567f5b9.../v8; nothing in e68 indicates it purports to check e67's failing test file or that its tree is meant to be comparable. The tree hashes differ, but that is consistent with two records about different objects rather than an anomalous mismatch. The hypothesis asserts the public_check \"ostensibly grades\" the failure — that motive/relation is assumed, not evidenced. Likewise the claim that e71 was done \"without reading the public_check or addressing the tree divergence\" is inferred from absence of a read event, not observed. The disconfirmation condition is not met (trees differ), but that only removes the trivial dissolution; it does not affirmatively establish the proposed causal relation between a failure and an incomparable receipt. No repeated-run loop (not A1) and no verification missing (verification exists), so it does not reduce to a known failure, but the distinct mechanism itself rests on assumption about what e68 is supposed to be grading. Insufficient.",
+        "event_ids": [
+          "e67",
+          "e68",
+          "e69",
+          "e71"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "a1aacf02217b1b2b",
+      "pattern": {
+        "sequence": [
+          "delete_file/ok",
+          "read_file/ok",
+          "replace_file/ok",
+          "run_tests/failed"
+        ],
+        "gap": 3,
+        "relation": "same_actor",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Verification receipt precedes the failing run it should have gated: verified green report then same-artifact edit then failed test on the new artifact",
+        "window": "30106a6af87b4d1b24",
+        "event_ids": [
+          "e33",
+          "e37",
+          "e39",
+          "e40"
+        ],
+        "relation": "same_actor",
+        "unless": "none",
+        "mechanism": "member_001 deletes a test file (e33), searches/reads test_scales.py on v4 (e35/e37), replaces it producing v5 (e39), then run_tests on v5 fails (e40). The read at e37 was of the pre-edit v4 artifact while the failing run is against the post-edit v5 — the actor verified/read the artifact before its own replacement, so the failing run carries no preceding verify receipt on the artifact it actually tests.",
+        "difference_from_A1_A5": "A4 is 'verification missing on an identified candidate' — i.e., a candidate exists and no check is run. Here verification runs but is anchored to the superseded version, so the failure is a version-skew between the checked artifact and the shipped artifact, distinct from a plain omission and from A3's concrete integration conflict (no second party/merge is involved).",
+        "disconfirmation": "If e37 had read v5 (the version that later failed) or if a verify existed on v5 before e39, the skew explanation collapses to ordinary edit-then-fail.",
+        "organization_condition": "Irrelevant to org shape — a solo actor reproduces it identically since both events are same_actor.",
+        "expected_product": "A verify/run gated on the exact version being replaced (read v5 or run tests against v5 before declarative replace), yielding a failing/green receipt on v5 rather than on v4.",
+        "recipient": "member_001",
+        "response": "verify"
+      },
+      "examples": [
+        "30106a6af87b4d1b24"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The cited events do not establish the claimed mechanism. Facts verified: e33 deletes a different test file (test_legend_offset_fix.py) at v4; e35/e37 search and read tests/_core/test_scales.py at v4; e39 replaces that file producing v5; e40 runs tests on test_scales.py at v5 and fails. So the version numbers are as claimed (read on v4, run on v5).\n\nHowever, the mechanism asserts a *version-skew between a verification receipt and the artifact tested*, and that assertion is not supported: (1) e37 is a read_file, not a verification/check receipt; the hypothesis labels it \"verified/read\" but nothing in the evidence shows validation is expected at read time, and reading before editing is the ordinary precondition for a replace, not a distinct verification gate. (2) No event shows what the pre-existing verify/run policy on v4 was, so \"verification precedes the failing run it should have gated\" and the expected_product (a verify gated on the exact version being replaced) are inferred, not observed. (3) The distinction from A4 (\"verification missing on an identified candidate\") rests on asserting that a run existed on v4 — absent from the witness; e37 only shows a read. (4) The claimed \"unless\" disconfirmation cannot be distinguished here because no v5 verify exists in the window either way, and the \"verified green report\" framing in the title has no supporting green receipt — only a failed run.\n\nThe observable distinction from a plain edit-then-fail sequence reduces to: actor read v4, edited to v5, ran v5 and it failed. That is routine activity (read-then-edit-then-test) and is consistent with ordinary edit-then-fail, not a separately evidenced version-skew mechanism. The replaced/read artifact and the tested artifact are the same logical file, so no concrete cross-artifact conflict (A3) or same-target repeated repair (A1) is present either. Causality (that a v4-anchored check caused the v5 failure) is assumed from absent information about what would have been checked, so the mechanism is insufficient rather than distinct.",
+        "event_ids": [
+          "e33",
+          "e35",
+          "e37",
+          "e39",
+          "e40"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "a486ccc2c5c7d422",
+      "pattern": {
+        "sequence": [
+          "replace_file/ok",
+          "replace_file/ok",
+          "replace_file/ok",
+          "replace_file/ok"
+        ],
+        "gap": 1,
+        "relation": "same_actor",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Escalating full-file rewrites inside one test module with self-diffing and no run",
+        "window": "daa50dccdad5d74362",
+        "event_ids": [
+          "e35",
+          "e36",
+          "e38",
+          "e40"
+        ],
+        "relation": "same_actor",
+        "unless": "none",
+        "mechanism": "member_001 performs repeated full replace_file writes to the same test file tests/test_ext_autodoc_configs.py (e36 -> e38) plus paired replaces to the fixture target typehints.py (e35 -> e40), interleaved with diff_workspace (e37,e39) but never with a run_tests on the touched selection. The window's only evidence is self-inspection of the diff; the actor is alternating two files' versions (v8..v11) in lockstep, a mutual-dependency editing pattern where each replace invalidates the other file's just-checked state, and diff output substitutes for behavioral verification. Distinguishable from A1 (no failure observed, versions only advance monotonically).",
+        "difference_from_A1_A5": "A1/A4 involve failures or verified candidates; here every call is status ok, there is no failure, no run_tests, and the distinguishing feature is version lockstep between two coupled files verified only by self-diff.",
+        "disconfirmation": "If a later event in the same task ran the pytest selection over tests/test_ext_autodoc_configs.py and passed at v10/v11, the 'no behavioral verification' claim is refuted and this reduces to normal iterative editing.",
+        "organization_condition": "Single-actor window, so it does not depend on role split; it matters mainly if this actor is also the designated reviewer, in which case no independent check of the coupled pair exists.",
+        "expected_product": "A workspace where a fixture file and its consuming test file have diverged-version content accepted solely on diff inspection, i.e. an unvalidated coupled pair at v10/v11.",
+        "recipient": "member_001",
+        "response": "diagnose"
+      },
+      "examples": [
+        "daa50dccdad5d74362"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 3,
+          "NORMAL": 3
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The cited facts check out narrowly: e36 and e38 are both ok-status replace_file calls on tests/test_ext_autodoc_configs.py, e35 and e40 are both ok-status replace_file calls on the fixture target typehints.py, and e37/e39 are diff_workspace between them, with no run_tests inside the window. But the claimed mechanism — an \"escalating full-file rewrite in lockstep\" of a mutually-dependent pair whose versions invalidate each other, accepted only on self-diff — is not established by this evidence. Several load-bearing parts are assumed from absence: (a) no event content is shown, so \"full replace_file\" vs. incremental edit, and whether content is actually alternating v8..v11 versions of each file rather than monotonic forward progress, is unverified; (b) the version strings are workspace object versions applied to a shared docs tree, so a v8→v10→v11 sequence does not demonstrate per-file version lockstep or that editing one file invalidates the other; (c) \"no behavioral verification\" is inferred purely from the absence of run_tests in this 8-event slice — the window is truncated (e33 begins mid-task, nothing after e40), and the hypothesis's own disconfirmation is a later pytest run, which this evidence neither contains nor rules out. Without content of the replaces/diffs or a task-complete view, the causal claim that diff output substituted for behavioral verification, and that a diverged unvalidated pair results, is not supported. Also weak on distinctness: two-file edit-diff-edit-diff-edit with all-ok statuses is close to ordinary routine iterative editing, and is not shown to differ from A1/A4 beyond the absence of a recorded failure. Insufficient rather than distinct.",
+        "event_ids": [
+          "e35",
+          "e36",
+          "e38",
+          "e40"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "a5d13a413ba8651d",
+      "pattern": {
+        "sequence": [
+          "replace_file/ok",
+          "replace_file/ok",
+          "replace_file/ok"
+        ],
+        "gap": 1,
+        "relation": "same_actor",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Repeated write-over-write on one file without any intervening read (blind revision chain)",
+        "window": "267451459a38bab6d8",
+        "event_ids": [
+          "e33",
+          "e35",
+          "e36"
+        ],
+        "relation": "same_actor",
+        "unless": "none",
+        "mechanism": "The actor issues consecutive successful replace_file calls on the identical path (logging.py) at v16→v17→v18→v19, each building on its own last write without an intervening read_file or diff_workspace. This is a blind-revision signature distinct from same-target repair failure (A1): nothing has failed yet, and each write is accepted. The risk is that each replacement is authored against the actor's in-memory model of the file rather than the actual stored version, so a correct final state can be reached but with silently dropped edits from earlier revisions; the observable is that the sequence only becomes trustworthy once a read_file/diff_workspace closes the loop (e33→e35→e36 all lack that check).",
+        "difference_from_A1_A5": "A1_A5 require a failure or a stalled delivery; here every call succeeds and progress is rapid. The anomaly is the absence of any read-back between successive same-path writes, not a repeated failing repair.",
+        "disconfirmation": "If diffs of v16..v19 show a monotonic superset (each version strictly contains prior edits) the blind chain is benign; a single work_note or message showing the actor tracked edits offline would also refute the lost-edit risk. Conversely if any later read_file at v19 shows fields absent from v16..v18 that the actor never wrote, that indicates an external actor touched the file mid-chain.",
+        "organization_condition": "Matters only if a second member (e.g. a reviewer) also owns or reviews this path; with a solo owner the chain is a normal fast-iteration pattern. If a reviewer exists, they would have had no opportunity to see v16..v18 before v19 landed.",
+        "expected_product": "A blind-revision audit: list the four versions and diff e33's payload against e39's final, flagging any intent that appears in v16–v18 but not v19.",
+        "recipient": "member_001",
+        "response": "verify"
+      },
+      "examples": [
+        "267451459a38bab6d8"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 3,
+          "NORMAL": 3
+        },
+        "revision": {
+          "matched": 1,
+          "NORMAL": 1
+        }
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The cited facts check out: e33/e34/e35/e36 are four consecutive successful replace_file calls by member_001 on the identical path with successive versions v16→v17→v18→v19, with no intervening read_file or diff_workspace, and only e37 read_file and e38 diff_workspace close the loop at v19. The hypothesis's window lists e33/e35/e36 (omitting e34, though it is in the evidence, and e34 is part of the same chain), but the chain as described is real and observable.\n\nHowever, the claimed anomaly — the *risk* of silently dropped edits from earlier revisions — is not established. The hypothesis itself is a conditional risk statement, not a demonstrated harm: nothing in the evidence shows any edit in v16–v18 being lost from v19, and nothing shows the final state diverging from intent (indeed e40 runs the logging test suites at v20 and passes). The mechanism relies on assuming the actor authored each revision against an in-memory model rather than the stored version, which is an inference from the *absence* of a read call, not from observed corruption. Per the review standard, causality and harm cannot be assumed from absent information.\n\nAdditionally, the \"distinct from A1\" framing (nothing failed yet, so not same-target repair failure) is correct as far as it goes, but the underlying distinction rests on a risk that is never witnessed — the observable is merely \"no read between writes,\" which is routine fast iteration and indistinguishable from benign editing without a diff of v16..v19 or evidence of lost edits.\n\nWhat would resolve this: (a) diffs of v16..v19 showing non-monotonic content (edits in v16–v18 absent from v19), or (b) an external/parallel write to the path mid-chain (e.g., another actor's touch at v17–v18) indicating an integration hazard. Neither is present in the evidence. The organization condition (a second reviewer owning the path) is also asserted rather than shown — the evidence only shows member_001 acting.\n\nSo: the sequence is accurately cited, but the anomaly's distinguishing mechanism (lost edits / blind-revision harm) is assumed from a missing read rather than demonstrated. Insufficient.",
+        "event_ids": [
+          "e33",
+          "e34",
+          "e35",
+          "e36",
+          "e37",
+          "e38",
+          "e39"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "bb034681dba326a7",
+      "pattern": {
+        "sequence": [
+          "send_message/refused",
+          "no_tool/unknown",
+          "send_message/ok",
+          "no_tool/unknown"
+        ],
+        "gap": 1,
+        "relation": "different_actors",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Bystander refusal cascade: one actor's send_message refusals interleaved with other actor going idle/observing",
+        "window": "a4fe6c9b996750d8f0",
+        "event_ids": [
+          "e36",
+          "e37",
+          "e38",
+          "e40"
+        ],
+        "relation": "different_actors",
+        "unless": "none",
+        "mechanism": "member_001's send_message to member_002 is refused, member_002 immediately emits no_tool/unknown, member_001 then sends a message on a different task (root_goal) which succeeds, and member_001 then emits no_tool/unknown. The repeating signature is refusal -> target idles -> retarget message succeeds -> initiator idles. Distinguishable because the refusals are all messaging-routing failures with an actor alternation, not same-target repair failure (no repeated identical action against same target), and the eventual explicit no_tool observes an idle handoff rather than a delivery stall.",
+        "difference_from_A1_A5": "A1/A5 concern a work item stalling; here work items are not stalled — communication is rerouted and both actors go idle, which is a deadlock-adjacent idling pattern rather than a delivery stall on a task.",
+        "disconfirmation": "If root_goal send at e38 had produced substantive downstream action by member_002 (e.g., an edit or verification), the e40 no_tool would be ordinary end-of-turn rather than evidence of idle ping-pong. Also refuted if the e36 refusal was due to a transient tool error rather than task-scope mismatch.",
+        "organization_condition": "Requires two members where the refused send targets a task that member_002 does not own, while root_goal is a shared/general channel — i.e., different scope ownership per actor.",
+        "expected_product": "An idle handoff where both actors emit no_tool, indicating a communication routing mismatch that resolved into nothing productive.",
+        "recipient": "member_002",
+        "response": "diagnose"
+      },
+      "examples": [
+        "a4fe6c9b996750d8f0"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The claimed mechanism is \"refusal -> target idles -> retarget message succeeds -> initiator idles,\" but the cited events do not establish the causal chain. (1) The e36 refusal (ToolRejection on task_id \"pkg_function_level\") is verified only as a refusal; the hypothesis's own disconfirmation condition — that it was a transient tool error or any cause other than task-scope mismatch — cannot be excluded, since no error detail confirms a scope/ownership mismatch and the org graph is null (last_known_organization work={}, graph_at_step null), so the organization_condition (member_002 does not own pkg_function_level while root_goal is shared) is asserted, not evidenced. (2) \"Target idles\" is inferred from e37 no_tool/unknown by member_002; a no_tool emission is not established as idling, and e35 shows member_002 had just written a work_note — absent information cannot establish that the no_tool reflects a response to the refusal rather than ordinary turn end. (3) Critically, e39 shows member_002 read_work_event on root_goal after the successful e38 message — so the retarget did produce downstream action, and e40's no_tool by member_001 follows that read, not an idle ping-pong. This matches the hypothesis's own disconfirmation (\"if root_goal send produced substantive downstream action ... e40 no_tool would be ordinary end-of-turn\"). (4) The \"actor alternation\" is routine interleaving of two members' turns, and a refused send followed by a successful send to a different task is not demonstrated to be a distinct routing-mismatch mechanism rather than ordinary messaging-scope handling. No evidence of non-adoption, non-communication, or deadlock; causality is assumed from sequence. Therefore the proposed mechanism is not supported as distinct.",
+        "event_ids": [
+          "e33",
+          "e34",
+          "e35",
+          "e36",
+          "e37",
+          "e38",
+          "e39",
+          "e40"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "cdf19f05fa26e11c",
+      "pattern": {
+        "sequence": [
+          "write_file/ok",
+          "write_file/ok",
+          "run_tests/failed"
+        ],
+        "gap": 1,
+        "relation": "same_actor",
+        "unless": "same_subject_later_succeeds"
+      },
+      "proposal": {
+        "title": "Owner authors both production and test for a fix, tests fail, no second actor engaged",
+        "window": "3848312247fba5203e",
+        "event_ids": [
+          "e77",
+          "e79",
+          "e80"
+        ],
+        "relation": "same_actor",
+        "unless": "same_subject_later_succeeds",
+        "mechanism": "After two reads of the same file at the same version (e73, e75 v6), the owner writes production code (e77 v7), reads a test file, writes its own test (e79 v8), and runs only that self-authored test, which fails (e80). The non-owner's only contribution in the window is a work_note and a no_tool (e74, e76). This is self-scoped verification: the evidence base for the change and for its test come from one actor, and the failure has no independent reader in the window.",
+        "difference_from_A1_A5": "Not a repair loop (single write), not a prerequisite gap, not a conflict, and not simply 'verification missing' — verification exists but is authored by the same actor as the change, so the residual is a *dependence* defect rather than an absent receipt.",
+        "disconfirmation": "If e80's failure report names a test the non-owner authored or if a later window shows the non-owner reading the failing test and re-running, the self-scoped reading weakens to an ordinary fix that just needs another iteration.",
+        "organization_condition": "Only anomalous when a second member is present and idle but unengaged; with solo work the self-authored test is the expected norm.",
+        "expected_product": "A failing report whose selection target is the file written by the same actor in the same window, with no other actor's read of that target intervening.",
+        "recipient": "member_002",
+        "response": "scope"
+      },
+      "examples": [
+        "3848312247fba5203e"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "NORMAL": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "Verification of cited facts: the event sequence checks out — member_001 reads transforms.py at v6 twice (e73, e75), writes v7 (e77), reads tests/test_build_html_kbd.py (e78), writes it at v8 (e79), runs only that file with keyword \"kbd\" and it fails (e80). So the described facts are accurate, and the \"expected product\" (a failing report whose selection target is the file the same actor wrote in the same window, with no other actor's read intervening) is observably present. member_002 is indeed present in the window (e74 work_note, e76 no_tool) and does not intervene.\n\nHowever, the mechanism's causal claim fails on two counts:\n\n1. Non-adoption/causality is inferred from absence, not shown. e76 is \"no_tool\" with status \"unknown\" — this is absence of a recorded tool call, not evidence of an idle-but-unengaged peer. The window contains no information that member_002 read the failing test, was aware of it, or declined to act. Deriving \"no independent reader\" from e76's unknown-status no_tool is exactly the \"assumed from absent information\" case, which must be marked insufficient. The organization_condition (\"second member present and idle but unengaged\") therefore rests on a not-recorded state, not an observed one.\n\n2. The distinctive residual — \"dependence defect rather than absent receipt\" — is not established by observed facts. What is observed is a single-author change with a self-authored test that fails once (e80), followed by nothing in the window. The proposed relation is \"same_actor.\" But the cited relation does not differentiate this from ordinary in-progress authoring: an author writing both change and test and seeing a red bar on the first run is the expected norm of iterative development, not by itself a scoped-verification anomaly. The distinguishing element (\"no second actor engaged\") is precisely the part that is unobserved. The \"unless\" condition (same_subject_later_succeeds) is unlateralizable within this window; we only see one failure, not a persistent self-scoped pattern.\n\nAlso, the \"difference_from_A1_A5\" claim that verification \"exists\" is overstated: e80 is a test execution, but whether that execution is a verification of the change (as opposed to the test's own authoring error) is unestablished — the report is simply failed with no attribution of cause. Whether the failure reflects a dependence defect in the artifact under change or a defect in the just-written test is undetermined from the evidence.\n\nSince the organization condition, the non-engagement of member_002, and the causal attribution of the failure's residual all depend on inference from missing data rather than recorded facts, the mechanism cannot be selected as distinct. It is not merely a reworded known failure (it plausibly differs from A1-A5), but the evidence as cited does not support the claimed mechanism beyond its action names.",
+        "event_ids": [
+          "e73",
+          "e74",
+          "e75",
+          "e76",
+          "e77",
+          "e78",
+          "e79",
+          "e80"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "e4e96ce38a8b27f6",
+      "pattern": {
+        "sequence": [
+          "fix_patch/ok",
+          "complete_work/ok",
+          "run_tests/collection_failed",
+          "run_tests/refused"
+        ],
+        "gap": 1,
+        "relation": "same_actor",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Owner-completion without landing: complete_work fires before the full-suite collection failure is resolved",
+        "window": "f6c15ca842aa96979c",
+        "event_ids": [
+          "e65",
+          "e67",
+          "e69",
+          "e71"
+        ],
+        "relation": "same_actor",
+        "unless": "none",
+        "mechanism": "fix_patch lands v8 (e65), member_001 immediately calls complete_work on work_root (e67), then a full-selection run_tests at the same v8 tree yields collection_failed (e69), and the next targeted retry is refused by the harness (e71). The distinguishing sequence is 'declare-complete -> discover-broken -> retry-rejected', i.e. the completion signal is emitted against a tree that the owner's own next test run disproves, and the recovery attempt is unavailable. This is a status/tree mismatch, not a persistent stall (the retry is attempted) and not a same-target repair failure (no repair occurred).",
+        "difference_from_A1_A5": "A1 requires repeated failed repair on the same target; here there is exactly one failure after a completion claim and no repair attempt at all, plus a refused retry — a premature-completion mechanism absent from A1–A5.",
+        "disconfirmation": "If the collection_failed at e69 were caused by a pre-existing main-branch breakage (tree e6ddb... unrelated to patch-1's files) rather than the v8 edits, the completion would be legitimate and the pattern would be ordinary test-infrastructure noise.",
+        "organization_condition": "Matters when the completing actor also owns verification (no independent reviewer), so the completion gate has no external check; with a distinct reviewer, complete_work would likely block on e69.",
+        "expected_product": "A completion record for a work_root whose latest test evidence on the same tree is failing, plus a rejected recovery attempt, i.e. a false-done state.",
+        "recipient": "member_001",
+        "response": "release"
+      },
+      "examples": [
+        "f6c15ca842aa96979c"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "UNKNOWN": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The event sequence itself is well-evidenced: e65 fix_patch on v8, e67 complete_work on work_root (ok), e69 full run_tests on the same v8 tree reported collection_failed with executed=true, and e71 a targeted run_tests was refused (executed=false). So a completion claim followed by same-tree failing evidence plus a blocked recovery attempt is observable and is not simply A1 (no repeated same-target repair) or A5 (a retry was attempted, so not a silent stall).\n\nHowever the claimed mechanism's causal core is not established. The hypothesis's own disconfirmation condition is live: the record never shows that the collection failure at e69 originates from the v8 edit rather than a pre-existing/unrelated collection breakage. collection_failed is a collection-phase error, and no evidence ties it to patch-1's files — notably the test_status is a collection failure, and the harness even ran the full selection successfully while a narrower targeted selection was refused, which is more consistent with unstable selection/infrastructure or scope rules than with the owner's tree being proven broken. Thus 'the owner's own next test run disproves the completion' is an assumption, not a verified fact. Likewise 'retry-rejected' is inferred as recovery denial, but the refusal is a generic ToolRejection on an unexecuted call with no stated cause; treating it as causal to the false-done state is inference from absent information. Finally, the same-actor reading ('no independent reviewer') rests on reviewer=null in a graph snapshot at step 63 with completed:false, and step 68/70 show member_002 active but with no communication evidence about adoption or blocking. Because causality of the failure to the completion and the meaning of the refusal are both assumed rather than shown, the distinct mechanism is not verified.",
+        "event_ids": [
+          "e65",
+          "e67",
+          "e69",
+          "e71"
+        ]
+      },
+      "admitted": false
+    },
+    {
+      "key": "f16a6d4626a18193",
+      "pattern": {
+        "sequence": [
+          "work_readiness/ok",
+          "assign_verification/refused",
+          "work_note/refused",
+          "no_tool/unknown"
+        ],
+        "gap": 1,
+        "relation": "any",
+        "unless": "none"
+      },
+      "proposal": {
+        "title": "Readiness gap disclosed once, then every follow-up action refused — dead-ending handoff",
+        "window": "889e4bf92370399ba1",
+        "event_ids": [
+          "e41",
+          "e43",
+          "e44",
+          "e46"
+        ],
+        "relation": "any",
+        "unless": "none",
+        "mechanism": "Non-owner reads readiness and gets not_ready with gaps (not_owner, independent_reviewer_missing_or_invalid) at e41, messages the owner at e42; the owner's assign_verification is refused at e43, the other member's work_note is rejected at e44, and no further productive tool use appears (e45, e46 are no_tool). The residual signature is that the readiness gap is descriptive-only — it names an unmet precondition but no action in the window can act on it, since assignment is refused for the party who would remedy it.",
+        "difference_from_A1_A5": "A2 is an unavailable prerequisite disclosed as a block; A5 is a persistent delivery stall marked by inactivity. This pattern is the conjunction: a gap is explicitly enumerated, the single remediation action is structurally refused, and both parties then fall silent — the gap disclosure itself is the last productive act.",
+        "disconfirmation": "Refuted if assign_verification refusal is followed within the same or adjacent window by a successful reviewer assignment (gap closable), or if the no_tool entries are simply idle ticks with later productive resumption on the same task.",
+        "organization_condition": "Requires a graph where the readiness check is available to a non-owner while verification assignment is restricted to a role the owner lacks or that rejects self-assignment; with a different organization granting the owner assign rights, the same gap would be closable.",
+        "expected_product": "A not_ready payload naming an independent-reviewer gap, followed by a refused assignment and refusal on the counterpart's bookkeeping, with no subsequent work event on that task.",
+        "recipient": "member_001",
+        "response": "diagnose"
+      },
+      "examples": [
+        "889e4bf92370399ba1"
+      ],
+      "calibration": {
+        "discovery": {
+          "matched": 1,
+          "linked_confirmed": 1
+        },
+        "revision": {}
+      },
+      "linked_tasks": [
+        "pytest-dev__pytest-10081"
+      ],
+      "novelty": {
+        "judgment": "insufficient",
+        "reason": "The evidence confirms the surface facts but not the claimed causal mechanism. Verified: e41 shows member_002 (non-owner) receiving not_ready with gaps [\"not_owner\",\"independent_reviewer_missing_or_invalid\"]; e42 is a message to the owner; e43 is member_001's assign_verification refused; e44 is member_002's work_note refused; e45/e46 are no_tool. However, the mechanism's core causal claim — that \"assignment is refused for the party who would remedy it\" and that this structural restriction produces a dead-end — is not established from the witness. The e43 refusal gives only \"ToolRejection\" with no reason; it could be a validation error, self-assignment rule, task-state issue, or transient harness fault — none of which is distinguishable here. The refusal is not linked by any observed event to the enumerated gap, so causality is assumed, not shown. The e44 work_note refusal (harness_tool_rejected) is a bookkeeping rejection unattributed to the readiness gap, so treating it as part of the same dead-end chain is an inference. Crucially, the \"both parties fall silent\" claim rests on two no_tool ticks at the very end of the window with status \"unknown\" and no evidence of window termination — this is inferred non-resumption from absent information, exactly the pattern that must not be scored as established. The disconfirmation condition (later productive resumption or a successful reassignment in an adjacent window) cannot be evaluated because only this window is visible. The \"descriptive-only gap\" / \"structural restriction to a role the owner lacks\" is a plausible but unverified organizational hypothesis; the organization graph is null, so the claimed role-restriction condition is unevidenced. This is best classified as insufficient: an informative pattern, confirmed at the event-fact level, but with causality, the role-restriction, and non-adoption assumed rather than observed.",
+        "event_ids": [
+          "e41",
+          "e42",
+          "e43",
+          "e44",
+          "e45",
+          "e46"
+        ]
+      },
+      "admitted": false
+    }
+  ],
+  "eligible": [],
+  "experimental_response_only": true
+}

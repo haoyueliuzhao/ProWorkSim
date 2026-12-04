@@ -1,0 +1,94 @@
+{
+  "task": "django__django-14765",
+  "arm": "C",
+  "phase": "dynamic",
+  "shown": [
+    "3f62474ad7223814",
+    "db2c17b03fe12f41"
+  ],
+  "input_state": "c716ae3066c5f004d157c1d79b3af283ce4ebb5428a404340916e9553c2c9c66",
+  "limit": 100000,
+  "status": "model_valid",
+  "choice": "604adf462070a9eb",
+  "operations": [
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "proposal": {
+    "assessment": {
+      "event": "Workload trigger addressed to member_002 at step 18 on work_root (owner member_001, candidate obj-c567f5b9c7d905481548e89b/v2, stage CANDIDATE_CREATED, public patch none, semantic status UNVERIFIED, no bound receipts on scope_1/scope_2). The missing check is a version-bound verification of the assertion behavior on the candidate version; as a non-owner with can_test_in_own_workspace=false, member_002 can still read public code, run its own workspace tests, and open/review a patch.",
+      "evidence": [
+        "trigger",
+        "work_review",
+        "candidate_validation",
+        "decision_context"
+      ],
+      "confidence": "medium"
+    },
+    "current_path": {
+      "actor": "member_001",
+      "next_action": "Finish the assertion-based change to ProjectState.__init__ and produce a version-bound result with a public behavior check for scope_1 and scope_2.",
+      "obligation": "work-package result linked to a scoped public behavior and version",
+      "blocker": "No bound receipts or executed checks on the target version; candidate is CANDIDATE_CREATED and UNVERIFIED, and there is no published patch for independent testing."
+    },
+    "choice": "604adf462070a9eb",
+    "comparison": "KEEP leaves the single documented missing check (verification on the exact candidate version) unmet and the owner cannot self-supply independent evidence for D5; ABSTAIN is not warranted because the public version and code are readable and a concrete verification path exists. Among the offered patches, 49990feeb6ce3cf4 (diagnose) duplicates work the owner is mid-execution on, 4fff0ab77ef81d88/a1ccb4fc1c869698 depend on a prior diagnosis that has not yet been challenged publicly and add a third member with no receiver time budget, 206589831bc11eac/9dead86366aacffb presuppose an integrated candidate or peer workspace test access that is unavailable (can_test_in_own_workspace=false), and 02d0401ad110c1cd is channel-only with no product. 604adf462070a9eb gives the missing D5 verification product at lowest coordination cost: member_002 reads the public v2 code and runs checks in its own workspace, with no dependency, ownership or scope change and owner preserved.",
+    "cost": {
+      "input_tokens": 9000,
+      "output_tokens": 1500,
+      "reason": "One member reads the public version and runs a focused check on the real_apps assertion path, then records a verdict; no scope, ownership, or join expansion."
+    },
+    "product": {
+      "kind": "validation",
+      "new_finding": "Whether ProjectState.__init__ on obj-c567f5b9c7d905481548e89b/v2 asserts real_apps is a set when non-None, and whether any internal constructor path still passes a non-set, checked against public code and the candidate version rather than the peer's own workspace.",
+      "receiver": "member_001",
+      "first_tool": "read_file",
+      "use_if": "Use if the candidate version remains the public v2 target, no public patch exists, and the owner still lacks a bound check on scope_1/scope_2.",
+      "source": "obj-c567f5b9c7d905481548e89b/v2",
+      "verification_input": "Public source of ProjectState.__init__ and its internal call sites at tree_hash bfecb9a8... with a run of the relevant checks in member_002's own workspace, plus record_public_check citing the version.",
+      "expected": "A cited verdict on the assertion behavior of the candidate version, with the observed result and one boundary case (real_apps=None versus a non-set iterable), usable by member_001 as the missing dependency check.",
+      "independent_basis": "Independent reader has not authored the candidate; reading public code and running its own workspace tests is a permitted check per final_test_access_by_producer, while a passed patch hash and tree hash identify but do not grant access.",
+      "exit_when": "The verdict is recorded against v2 with an observed result and delivered to member_001, or the candidate version changes or a patch is published, making the verdict stale."
+    },
+    "reevaluate": {
+      "trigger": "The candidate advances past CANDIDATE_CREATED, a patch is published, or the version changes so this verdict is stale.",
+      "evidence": "candidate_validation stage, exact_final_test and latest_public_patch for work_root."
+    }
+  },
+  "trace_dispositions": [
+    [
+      "draft",
+      null
+    ],
+    [
+      "critic",
+      null
+    ]
+  ],
+  "historical_contract": "proworksim.software_osa_decision_v264",
+  "cited": [],
+  "usage": {
+    "settled": {
+      "calls": 2,
+      "tokens": 12024,
+      "nanoyuan": 20285040
+    }
+  }
+}

@@ -1,0 +1,203 @@
+{
+  "task": "sympy__sympy-16450",
+  "arm": "A",
+  "phase": "opening",
+  "shown": [],
+  "input_state": "e9b51b992e2f8b8927b2d31014cffee5902b04ddecf12477b4c6514e3f4cc647",
+  "limit": 100000,
+  "status": "model_valid",
+  "plan": {
+    "reason": "R1 (posify drops is_finite, reproduction in issue) and R2 (preserve other assumptions: integer, rational, prime, even, odd) are distinct products but both live in posify in sympy/core/symbol.py and share the assumptions machinery (F4/E2). R2's scope depends on the policy chosen for R1's fix (which assumptions survive positive=True), so R2 is better sequenced after R1's product exists; a must_wait would require a confirmed prerequisite, which does not exist — so the link is coordinate (R2 reads R1's diff via static reference/coordination, no blocking). member_001 owns the concrete R1 fix and signs; member_002 owns the broader-preservation tests independently so the fix and its test design are not authored by the same person, then integrator member_001 merges and signs. Each package names an accessible product (symbol.py diff + tests) and an observable behavior asserted by the test entrypoint (/opt/miniconda3/envs/testbed/bin/python bin/test). No third worker: remaining work is reviewing the same two products, which the two owners already do for each other.",
+    "simpler_alternative": "One worker doing R1 then R2 sequentially is correct and lower-coordination; it is only mildly worse because the same person writes both the fix and the tests for it, losing an independent check on whether retained assumptions are consistent with positive=True. Splitting into two owners with cross-review is still small (two packages, one coordinate edge), so it is affordable; a third worker adds no distinct product, only redundant test runs on the same symbol.py change.",
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "newcomer": {
+      "distinct_work": "No distinct executable work remains: both obligations (R1 finite preservation, R2 extended assumption preservation) are covered by owned packages with independent review; a third worker would only re-run the same posify tests.",
+      "recipient": "none",
+      "exit_condition": "Not activated; would exit immediately unless it produced a distinct failing posify case not covered by the R1/R2 regression tests.",
+      "reserved_tokens": 0
+    },
+    "packages": [
+      {
+        "id": "R1-finite",
+        "scope": [
+          "R1"
+        ],
+        "owner": "member_001",
+        "product": "Patch posify() in sympy/core/symbol.py so the positive replacement keeps the finiteness assumption (and its infinite inverse/consistency facts) of the original symbol, plus a regression test in the posify tests asserting Symbol('x', finite=True) -> posify(x)[0].is_finite is True, infinite=True -> False, and an unassumed symbol -> None.",
+        "verify_behavior": "Run /opt/miniconda3/envs/testbed/bin/python bin/test on sympy/core tests for posify and the issue reproduction snippet; assert posify(Symbol('x', finite=True))[0].is_finite is True, posify(Symbol('x', infinite=True))[0].is_finite is False, posify(Symbol('x'))[0].is_finite is None, and the positive=True assumption is still set on the result.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "F2",
+          "F4",
+          "E2"
+        ]
+      },
+      {
+        "id": "R2-assumptions",
+        "scope": [
+          "R2"
+        ],
+        "owner": "member_002",
+        "product": "Extend posify() to preserve the extended assumptions named in R2 (integer, rational, prime, even, odd) on the positive replacement where consistent with positive=True, with tests for each and a documented note for any assumption deliberately not carried over; consult member_001's R1 diff to reuse its assumption-propagation mechanism rather than duplicating it.",
+        "verify_behavior": "Run /opt/miniconda3/envs/testbed/bin/python bin/test on sympy/core posify tests; assert posify(Symbol('x', integer=True))[0].is_integer is True and likewise rational/even/odd are preserved, and that prime=True is either preserved or explicitly documented as incompatible with positive=True matching the test, with no regression in the R1 finite cases.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_001",
+        "evidence": [
+          "F2",
+          "F4",
+          "E2",
+          "E4"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "R1-finite",
+        "downstream": "R2-assumptions",
+        "kind": "coordinate",
+        "evidence": "F4"
+      }
+    ]
+  },
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "R1-finite",
+          "scope": [
+            "R1"
+          ],
+          "description": "Patch posify() in sympy/core/symbol.py so the positive replacement keeps the finiteness assumption (and its infinite inverse/consistency facts) of the original symbol, plus a regression test in the posify tests asserting Symbol('x', finite=True) -> posify(x)[0].is_finite is True, infinite=True -> False, and an unassumed symbol -> None."
+        },
+        {
+          "task_id": "R2-assumptions",
+          "scope": [
+            "R2"
+          ],
+          "description": "Extend posify() to preserve the extended assumptions named in R2 (integer, rational, prime, even, odd) on the positive replacement where consistent with positive=True, with tests for each and a documented note for any assumption deliberately not carried over; consult member_001's R1 diff to reuse its assumption-propagation mechanism rather than duplicating it."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "R1-finite",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "R1-finite",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "R1-finite",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "R1-finite"
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "R2-assumptions",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "R2-assumptions",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "R2-assumptions",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "R2-assumptions",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "R2-assumptions"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "phases": [
+    "draft",
+    "repair"
+  ],
+  "repair_error": "\"Obligation R1 is the core defect: posify() in sympy/core/symbol.py must preserve the finiteness assumption (issue reproduction: Symbol('x', finite=True) -> posify should yield a symbol with is_finite True). R2 is the broader assumption-preservation policy (integer, rational, prime, even, odd, etc.), which touches assumptions internals (core/assump",
+  "quality": {
+    "public_coverage": 2,
+    "necessary_anchors": 2,
+    "workers": 2,
+    "packages": 2,
+    "hard_edges": 0,
+    "matched_permission": true,
+    "delivery_signer": "member_001",
+    "has_verification_product": true
+  },
+  "cited": [],
+  "usage": {
+    "settled": {
+      "calls": 2,
+      "tokens": 8980,
+      "nanoyuan": 22724560
+    }
+  }
+}
