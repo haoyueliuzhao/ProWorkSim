@@ -49,7 +49,11 @@ def _repair_value(raw, route, cwd=None):
         sections = [
             s
             for s in cfg.sections()
-            if s.casefold() == route["ini"]["section"].casefold() and cfg.has_option(s, key)
+            if (
+                route["ini"].get("globally_dispatched")
+                or s.casefold() == route["ini"]["section"].casefold()
+            )
+            and cfg.has_option(s, key)
         ]
         if len(sections) != 1:
             return None
@@ -61,7 +65,13 @@ def _repair_case(self, item):
     goal = _PWS_REPAIR_OBJECTIVE
     route = goal["route"]
     original = sys.getprofile()
-    if not self.run or self.run.get("parent_run_id") or original is not None:
+    previous_trace = sys.gettrace()
+    if (
+        not self.run
+        or self.run.get("parent_run_id")
+        or original is not None
+        or previous_trace is not None
+    ):
         yield
         return
     values = set()
@@ -70,6 +80,13 @@ def _repair_case(self, item):
     incomplete = False
 
     children = {}
+    active_frames = set()
+    modules = frozenset(goal.get("activity_modules", ()))
+    effective = route.get("effective_setting", {})
+    applied = set()
+    activity = {}
+    activity_complete = True
+    root_prefix = os.path.realpath(os.getcwd()).rstrip("/") + "/"
 
     def observe(value):
         nonlocal incomplete
@@ -85,8 +102,45 @@ def _repair_case(self, item):
             incomplete = True
 
     def profile(frame, event, arg):
-        nonlocal incomplete
+        nonlocal incomplete, activity_complete
         module = frame.f_globals.get("__name__")
+        if (
+            active_frames
+            and event == "call"
+            and module in modules
+            and os.getpid() == self.run["pid"]
+            and _stack()
+            and _stack()[-1] is self.run
+        ):
+            code = frame.f_code
+            if code.co_filename.startswith(root_prefix):
+                if (
+                    effective
+                    and module == effective["module"]
+                    and code.co_name == effective["method"]
+                ):
+                    obj = frame.f_locals.get("self")
+                    if obj is not None and any(
+                        c.__qualname__ == effective["class"] and c.__module__ == module
+                        for c in type(obj).__mro__
+                    ):
+                        value = vars(obj).get(effective["attribute"])
+                        if type(value) in (int, str):
+                            value = str(value)
+                            applied.add(
+                                "target"
+                                if value == str(goal["target"])
+                                else "control:" + hashlib.sha256(value.encode()).hexdigest()[:16]
+                            )
+                if not code.co_name.startswith("<"):
+                    k = module + ":" + str(code.co_firstlineno)
+                    if k in activity or len(activity) < 128:
+                        activity[k] = activity.get(k, 0) + 1
+                    else:
+                        activity_complete = False
+        if event == "return" and id(frame) in active_frames:
+            active_frames.discard(id(frame))
+            return
         if module not in (route["module"], "subprocess") or event not in ("call", "return"):
             return
         name = frame.f_code.co_name
@@ -143,20 +197,47 @@ def _repair_case(self, item):
                     c.__qualname__ == cls and c.__module__ == module for c in type(obj).__mro__
                 ):
                     return
-            observe(_repair_value(frame.f_locals.get(route["parameter"]), route))
+            value = _repair_value(frame.f_locals.get(route["parameter"]), route)
+            observe(value)
+            if value is not None:
+                active_frames.add(id(frame))
         except (OSError, ValueError, TypeError, UnicodeError, configparser.Error):
             incomplete = True
 
+    case_code = getattr(getattr(item, "obj", None), "__code__", None)
+    lines = set()
+
+    def case_trace(frame, event, arg):
+        nonlocal incomplete
+        if frame.f_code is not case_code:
+            return None
+        if event == "line":
+            if len(lines) < 512:
+                lines.add(frame.f_lineno)
+            elif frame.f_lineno not in lines:
+                incomplete = True
+        return case_trace
+
+    sys.settrace(case_trace)
     sys.setprofile(profile)
     try:
         yield
     finally:
-        intact = sys.getprofile() is profile
-        if intact:
+        intact = sys.getprofile() is profile and sys.gettrace() is case_trace
+        if sys.getprofile() is profile:
             sys.setprofile(original)
-        self.__dict__.setdefault("_repair_observed", {})[(node, invocation)] = dict(
-            objective=goal["id"], complete=intact and not incomplete, values=sorted(values)
-        )
+        if sys.gettrace() is case_trace:
+            sys.settrace(previous_trace)
+        if values or incomplete:
+            self.__dict__.setdefault("_repair_observed", {})[(node, invocation)] = dict(
+                objective=goal["id"],
+                complete=intact and not incomplete and (not applied or applied == values),
+                values=sorted(values),
+                case_lines=sorted(lines),
+                applied_values=sorted(applied),
+                activity=activity,
+                activity_complete=bool(activity) and intact and activity_complete,
+            )
 
 
 _repair_old_configure = pytest_configure

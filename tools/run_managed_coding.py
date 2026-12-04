@@ -156,7 +156,7 @@ class ComparedActor(Actor):
                 )
                 if self.repair_goal:
                     comparison["test_file_control"]["repair_verification"] = repair.compare(
-                        self.repair_goal, recorded, reply, facts[0], files
+                        self.repair_goal, recorded, reply, facts[0], files, base_files
                     )
         reply["baseline_comparison"] = comparison
         return reply

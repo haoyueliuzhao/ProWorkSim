@@ -77,14 +77,11 @@ def observed_inputs(reply):
     }
 
 
-def direct_assertion(node, detail, files, parsed):
-    """Exclude fixture/collection failures and a helper assertion that prevented the intended check."""
-    if not detail or detail.get("phase") != "call" or detail.get("assertion_observed") is not True:
-        return False
+def asserted_values(node, files, parsed, before, after):
+    """Return nonconstant checks reached on both products. Old journals can prove unconditional checks."""
     path, _, tail = node.partition("::")
-    loc, _, lineno = str(detail.get("project_site") or "").rpartition(":")
-    if path != loc or not lineno.isdigit() or path not in files:
-        return False
+    if path not in files:
+        return []
     if path not in parsed:
         try:
             parsed[path] = ast.parse(files[path])
@@ -102,12 +99,57 @@ def direct_assertion(node, detail, files, parsed):
             None,
         )
     if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return []
+    if "case_lines" in before and "case_lines" in after:
+        reached = set(before["case_lines"]).intersection(after["case_lines"])
+        statements = [s for s in ast.walk(fn) if isinstance(s, ast.stmt) and s.lineno in reached]
+    else:
+        statements = []
+        for s in fn.body:
+            if any(isinstance(n, (ast.Return, ast.Yield, ast.YieldFrom)) for n in ast.walk(s)):
+                break
+            statements.append(s)
+    ranges = []
+    for s in statements:
+        if isinstance(s, ast.Assert):
+            expr = s.test
+            if (
+                isinstance(expr, ast.Compare)
+                and len(expr.ops) == 1
+                and isinstance(expr.ops[0], (ast.Eq, ast.Is))
+                and ast.dump(expr.left) == ast.dump(expr.comparators[0])
+            ):
+                continue
+        elif (
+            isinstance(s, ast.Expr)
+            and isinstance(s.value, ast.Call)
+            and isinstance(s.value.func, ast.Attribute)
+            and s.value.func.attr.startswith("assert")
+            and isinstance(s.value.func.value, ast.Name)
+            and fn.args.args
+            and s.value.func.value.id == fn.args.args[0].arg
+            and s.value.args
+        ):
+            expr = ast.Tuple(elts=s.value.args, ctx=ast.Load())
+        else:
+            continue
+        if any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) for n in ast.walk(expr)):
+            ranges.append((s.lineno, s.end_lineno))
+    return ranges
+
+
+def direct_assertion(node, detail, reached):
+    if not detail or detail.get("phase") != "call" or detail.get("assertion_observed") is not True:
         return False
-    line = int(lineno)
-    return any(isinstance(s, ast.Assert) and s.lineno <= line <= s.end_lineno for s in ast.walk(fn))
+    path, _, lineno = str(detail.get("project_site") or "").rpartition(":")
+    return (
+        path == node.partition("::")[0]
+        and lineno.isdigit()
+        and any(start <= int(lineno) <= end for start, end in reached)
+    )
 
 
-def compare(goal, before, after, nodes, files):
+def compare(goal, before, after, nodes, files, original_files=None):
     """Bind the same named assertions and actually exercised inputs on both isolated product trees."""
     previous = (
         (before.get("repair_inputs") or {})
@@ -126,6 +168,7 @@ def compare(goal, before, after, nodes, files):
         # A target may also be exercised as setup for a control. Distinct, exclusive cases keep their meanings.
         values = a.get("values", []) if valid and a.get("values") == b.get("values") else []
         status = "unbound_input"
+        reached = asserted_values(node, files, parsed, a, b) if len(values) == 1 else []
         if len(values) == 1:
             if values[0] == "target":
                 if then == "passed" and now == "passed":
@@ -133,19 +176,35 @@ def compare(goal, before, after, nodes, files):
                 elif (
                     then == "failed"
                     and now == "passed"
-                    and direct_assertion(node, before["errors"].get(node), files, parsed)
+                    and direct_assertion(node, before["errors"].get(node), reached)
                 ):
                     status = "target_assertion_changed"
                 else:
                     status = "target_not_demonstrated"
             elif values[0].startswith("control:"):
                 status = (
-                    "positive_control" if then == now == "passed" else "control_not_demonstrated"
+                    "positive_control"
+                    if then == now == "passed" and reached
+                    else "control_not_demonstrated"
                 )
         records.append(
-            dict(node=node, original=then, candidate=now, evidence=status, values=values)
+            dict(
+                node=node,
+                original=then,
+                candidate=now,
+                evidence=status,
+                values=values,
+                assertion_lines=[start for start, _ in reached],
+            )
         )
-    return dict(objective=goal["id"], cases=records)
+    result = dict(revision=2, objective=goal["id"], cases=records)
+    if original_files is not None and goal.get("activity_modules"):
+        from .software_public_call_activity import contrasts
+
+        result["activity_contrasts"] = contrasts(
+            goal, previous, observations, records, original_files, files
+        )
+    return result
 
 
 def public_assessment(rows, tree):
@@ -179,7 +238,8 @@ def public_summary(proof):
     return {
         k: v
         for k, v in proof.items()
-        if k not in ("target_witnesses", "positive_controls", "test_sequences")
+        if k
+        not in ("target_witnesses", "positive_controls", "test_sequences", "activity_contrasts")
     } | {
         "target_cases": len(proof["target_witnesses"]),
         "control_cases": len(proof["positive_controls"]),
@@ -191,6 +251,7 @@ def assess(rows, tree, goal, baseline_tree):
     observations = defaultdict(set)
     tests = set()
     paired_count = both_green = 0
+    comparisons = []
     for r in rows:
         comparison = r.get("baseline_comparison") or {}
         if (
@@ -210,8 +271,16 @@ def assess(rows, tree, goal, baseline_tree):
         paired_count += 1
         both_green += control.get("changed_definitions", {}).get("passes_on_both", 0)
         witness = control.get("repair_verification") or {}
-        if witness.get("objective") != goal["id"]:
+        if (
+            witness.get("objective") != goal["id"]
+            or witness.get("revision") != 2
+            or control["reference_tree"] == tree
+        ):
             continue
+        if witness.get("activity_contrasts"):
+            comparisons.append(
+                (r["test_sequence"], control["comparison_id"], witness["activity_contrasts"])
+            )
         for case in witness["cases"]:
             observations[case["node"]].add(case["evidence"])
         tests.add(r["test_sequence"])
@@ -228,6 +297,12 @@ def assess(rows, tree, goal, baseline_tree):
             "The target still needs a failing original and passing candidate assertion at the reported public entry. "
             "If output is quiet on both, observe whether the disabled operation actually ran. Keep an independent positive case on the same tree."
         )
+    activity = []
+    if comparisons and not targets:
+        sequence, comparison_id, activity = max(comparisons, key=lambda x: x[0])
+        activity = [dict(x, test_sequence=sequence, comparison_id=comparison_id) for x in activity]
+        if activity:
+            guidance = "Both versions returned the same asserted target result. The paired public runs below reached unchanged product functions a different number of times at the reported input and reached them in both working controls. Inspect whether a measured operation is the one the issue asks about. If relevant, assert that observation through the public entry, keeping the real implementation and an active positive case."
     return dict(
         requirement=goal["requirement"],
         objective=goal["id"],
@@ -241,6 +316,9 @@ def assess(rows, tree, goal, baseline_tree):
         observed=sorted(set().union(*observations.values())) if observations else [],
         public_obligation=goal["quote"][:720],
         entry=goal["public_entry"],
+        public_invocation=goal["route"]["module"] + "." + goal["route"]["callable"],
+        option=goal["route"].get("option"),
+        activity_contrasts=activity,
         observed_parameter=goal["route"].get("ini", {}).get("key", goal["route"]["parameter"]),
         target_value=goal["target"],
         next_check=guidance,

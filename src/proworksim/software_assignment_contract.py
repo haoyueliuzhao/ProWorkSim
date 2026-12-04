@@ -1012,12 +1012,20 @@ class World(core.World):
             task_id, {}
         ).get("scope", ()):
             return None
-        return repair.assess(
+        evidence = repair.assess(
             self.audit_state()["tests"].values(),
             self._tree_hash(actor, identity),
             goal,
             self.baseline_tree(actor),
         )
+        if evidence["status"] == "open":
+            from .software_public_probe_examples import usage_examples
+            cache = self.__dict__.setdefault("_public_probe_examples", {})
+            if goal["id"] not in cache:
+                files = self._bundle(actor, baseline=True)[2]["files"]
+                cache[goal["id"]] = usage_examples(files, goal["route"])
+            evidence["public_usage_examples"] = cache[goal["id"]]
+        return evidence
 
     def _require_repair_witness(self, actor, task_id=None):
         if not getattr(self, "repair_verification_goal", None):

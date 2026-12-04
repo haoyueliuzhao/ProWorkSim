@@ -38,10 +38,21 @@ def test_unrelated():
     assert "warm" != "cold"
 def test_both_pass():
     assert isinstance(fixturecache.lookup(0), str)
+def test_vacuous_positive():
+    fixturecache.lookup(2)
+    assert True
+def test_skips_assertion_on_candidate():
+    value = fixturecache.lookup(0)
+    if value == "cold":
+        assert value == "warm"
+def test_unexecuted_positive():
+    value = fixturecache.lookup(2)
+    if value != "cold":
+        assert value == "cold"
 """
 
 
-def run_pytest(tmp, product, observer, core):
+def run_pytest(tmp, product, core):
     tmp.mkdir()
     (tmp / "fixturecache.py").write_text(product)
     (tmp / "test_behavior.py").write_text(SCRIPT)
@@ -85,13 +96,10 @@ def test_generic_public_api_pair(tmp_path, monkeypatch):
         + (TOOLS / "public_test_repair_inputs.py").read_bytes()
     )
     monkeypatch.setattr(runner, "helper_path", lambda: observer)
-    old, original = run_pytest(
-        tmp_path / "original", "def lookup(mode): return 'cold'\n", observer, runner
-    )
+    old, original = run_pytest(tmp_path / "original", "def lookup(mode): return 'cold'\n", runner)
     new, fixed = run_pytest(
         tmp_path / "candidate",
         "def lookup(mode): return 'warm' if mode == 0 else 'cold'\n",
-        observer,
         runner,
     )
     before = dict(
@@ -106,6 +114,9 @@ def test_generic_public_api_pair(tmp_path, monkeypatch):
         "test_control": "positive_control",
         "test_unrelated": "unbound_input",
         "test_both_pass": "target_passes_both",
+        "test_vacuous_positive": "control_not_demonstrated",
+        "test_unexecuted_positive": "control_not_demonstrated",
+        "test_skips_assertion_on_candidate": "target_not_demonstrated",
     }
     original_error = before["errors"]["test_behavior.py::test_target"]
     original_error["phase"] = "setup"
@@ -129,7 +140,7 @@ def receipt(cases, tree="candidate", base="original", seq=1):
                 reference_tree="overlay",
                 comparison_id="ref",
                 changed_definitions={"passes_on_both": 1},
-                repair_verification=dict(objective=GOAL["id"], cases=cases),
+                repair_verification=dict(revision=2, objective=GOAL["id"], cases=cases),
             ),
         ),
     )
@@ -144,7 +155,10 @@ def test_independent_control_and_same_version():
     control = observed("positive", "positive_control")
     good = receipt([target])
     positive = receipt([control], seq=2)
-    assess = lambda rows: repair.assess(rows, "candidate", GOAL, "original")["status"]
+
+    def assess(rows):
+        return repair.assess(rows, "candidate", GOAL, "original")["status"]
+
     assert assess([good, positive]) == "demonstrated"
     assert assess([good]) == "open"
     assert assess([good, receipt([control], tree="colleague-v1")]) == "open"
