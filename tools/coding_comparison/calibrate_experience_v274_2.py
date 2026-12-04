@@ -213,8 +213,55 @@ def run():
     )
 
 
+def audit_anomaly_sources():
+    """Describe only what was actually observed in the training split; no new rules or model calls."""
+    from collections import Counter
+
+    records = [
+        v
+        for v in read(FIRST / "evidence.json")["records"]
+        if v["split"] == "train"
+        and v["phase"] == "dynamic"
+        and {"trigger_failure", "trigger_stalled"} & set(v["signals"])
+    ]
+    decisions = Counter()
+    groups = {}
+    for rec in records:
+        decision = read(ROOT / rec["source"])["status"]
+        decisions[decision] += 1
+        if decision != "CHANGE":
+            continue
+        ops = tuple(rec["operations"])
+        group = groups.setdefault(ops, dict(refs=[], tasks=set(), formed=0, adopted=0, verified=0))
+        group["refs"].append(rec["ref"])
+        group["tasks"].add(rec["task"])
+        for name in ("formed", "adopted", "verified"):
+            group[name] += int(name in rec["facts"])
+    save(
+        ART / "anomaly-sources.json",
+        dict(
+            tasks=len({r["task"] for r in records}),
+            opportunities=len(records),
+            decisions=dict(decisions),
+            groups=[
+                dict(
+                    operations=list(ops),
+                    **{k: v for k, v in g.items() if k != "tasks"},
+                    distinct_tasks=len(g["tasks"]),
+                )
+                for ops, g in sorted(groups.items())
+            ],
+            scope="Only held-in, pre-existing receipt types. Missing formal product or verification is not evidence of no real contribution. Multiple decisions can belong to the same task.",
+            library_modified=False,
+            model_calls=0,
+        ),
+    )
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["freeze"]:
         freeze()
+    elif sys.argv[1:] == ["audit-sources"]:
+        audit_anomaly_sources()
     else:
         run()

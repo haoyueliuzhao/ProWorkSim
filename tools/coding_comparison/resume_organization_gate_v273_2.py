@@ -383,6 +383,52 @@ class Replay:
         )
 
 
+@contextmanager
+def original_sdk_identities(prefix):
+    """Restore only the local SDK tool class names and conversation IDs visible to history condensation."""
+    from proworksim.harness_sdk import HarnessWorker
+
+    identities = {}
+    for base in sorted(
+        (prefix / "runtime/sdk-conversations").glob("*/conversations/*/base_state.json")
+    ):
+        actor = base.parents[2].name
+        config = read(base)
+        tools = config["agent"]["tools"]
+        prefixes = {t["name"].split("_")[1] for t in tools}
+        if len(prefixes) != 1 or actor in identities:
+            raise ValueError("Ambiguous historical SDK registration")
+        nonce = uuid.UUID(hex=next(iter(prefixes)))
+        if any(t["name"] != f"pws_{nonce.hex}_{i}" for i, t in enumerate(tools)):
+            raise ValueError("Invalid archived tool namespace")
+        identities[actor] = (nonce, uuid.UUID(hex=base.parent.name))
+    original = HarnessWorker.__init__
+
+    def bind(worker, role_id, *args, **kwargs):
+        if role_id not in identities:
+            return original(worker, role_id, *args, **kwargs)
+        nonce, cid = identities[role_id]
+
+        def conversation(*a, **kw):
+            return original.__globals__["Conversation"](*a, **kw, conversation_id=cid)
+
+        constructor = clone_function(
+            original,
+            {
+                **original.__globals__,
+                "uuid": SimpleNamespace(uuid4=lambda: nonce),
+                "Conversation": conversation,
+            },
+        )
+        return constructor(worker, role_id, *args, **kwargs)
+
+    try:
+        HarnessWorker.__init__ = bind
+        yield
+    finally:
+        HarnessWorker.__init__ = original
+
+
 def worker(task, revision):
     frozen = read(campaign.PLAN)
     if any(sha(ROOT / f) != v for f, v in frozen["code"].items()):
@@ -430,9 +476,15 @@ def worker(task, revision):
             cash_limit=frozen["cash_ceiling_nanoyuan"],
             version=frozen["revision"],
         )
-        generate(
-            spec_case["row"], base / "episode", meter, dynamic=True, mode="O2", observer_type=Gate
-        )
+        with original_sdk_identities(runner.prefix):
+            generate(
+                spec_case["row"],
+                base / "episode",
+                meter,
+                dynamic=True,
+                mode="O2",
+                observer_type=Gate,
+            )
         result = read(base / "episode/result.json")
         paid = cash.usage(task, campaign.ARM, path=ROOT / frozen["ledger"])
         decision = dict(
@@ -460,7 +512,7 @@ def worker(task, revision):
         )
 
 
-def run(revision):
+def run(revision, selected):
     inventory = read(PLAN)
 
     def launch(task):
@@ -475,7 +527,10 @@ def run(revision):
 
     with ThreadPoolExecutor(3) as pool:
         status = {}
-        jobs = {pool.submit(launch, t): t for t in inventory["cases"]}
+        tasks = selected or list(inventory["cases"])
+        if not set(tasks) <= inventory["cases"].keys() or len(tasks) != len(set(tasks)):
+            raise ValueError("Unknown or duplicated continuation")
+        jobs = {pool.submit(launch, t): t for t in tasks}
         for future in as_completed(jobs):
             status[jobs[future]] = future.result()
             save(DEST / revision / "status.json", status)
@@ -492,4 +547,4 @@ if __name__ == "__main__":
     elif args[:1] == ["worker"]:
         worker(args[2], args[1])
     elif args[:1] == ["run"]:
-        run(args[1])
+        run(args[1], args[2:])

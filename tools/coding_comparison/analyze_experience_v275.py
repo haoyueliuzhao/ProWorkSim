@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from run_experience_panel_v275 import ART, GEN, ARMS, read, save, load_library
+from run_experience_panel_v275 import ART, GEN, GATE, ARMS, read, save, load_library
 from proworksim.software_organization_experience import ADVICE, post_task_reflection
 
 
@@ -152,6 +152,11 @@ def report():
                 sum(r["tokens"] for r in completed) / len(completed) if completed else None
             ),
         )
+        g = summary[arm]
+        g["code_rate"] = g["code"] / g["planned"] if g["official_known"] == g["planned"] else None
+        g["delivery_rate"] = (
+            g["delivery"] / g["planned"] if g["delivery_known"] == g["planned"] else None
+        )
     pairs = []
     for task in read(ART / "intake.json")["rows"]:
         r = {x["arm"]: x for x in rows if x["task"] == task["instance_id"]}
@@ -179,6 +184,13 @@ def report():
             pairs=pairs,
             reflection_candidates=reflections,
             library_changed_during_evaluation=False,
+            engineering_gate=(
+                read(GATE / "final-verdict.json")["criteria"]
+                if (GATE / "final-verdict.json").exists()
+                else None
+            ),
+            scheduled=sum(v["planned"] for v in summary.values()),
+            completed=sum(v["closed"] for v in summary.values()),
         ),
     )
 
