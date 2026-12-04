@@ -33,3 +33,5 @@ Pylint 要求成员实际执行的行为断言能在原版失败、在候选通�
 Pylint 成员使用公开的独立命令行入口。零阈值时，两版产生的重复块均为零，真正区分两版的是原版仍输出汇总行。正阈值的正例证明这项检查确实能看见重复块。候选产品代码从开局到提交保持一致；本例验证的范围是这个命令行行为。Scikit-learn 以新版单独运行，负责人第 3 步交出 patch-2，复核人第 6 步对该版本实际测试、第 10 步接受，负责人第 11 步提交同一内容，消耗 499,073 token。[逐版本断言与交付回执](../../artifacts/osa-verification-design-v273-3/assertion-evidence.json)
 
 两道配对题合计，现有反馈消耗 5,905,345 token，逐项对照消耗 5,929,270，多 23,925（0.41%）。含 Scikit 回归在内，五个回合均闭合，共 229 次请求、12,333,688 token、¥11.29。两道开发题各组仅一次生成，这个差异只描述本次运行。三项工程目标也不折算成 SWE-bench 通过率。[逐回合用量](../../artifacts/osa-verification-design-v273-3/observations.json) · [冻结判定](../../artifacts/osa-verification-design-v273-3/final-verdict.json)
+
+SymPy 还暴露了一个协作问题。现有反馈组的四次公开测试全部由负责人执行。逐项对照组里，伙伴确实获得 22 次行动机会，也执行了两次测试，但两次都测自己的 v1。负责人实际工作在 v16、v17。相比之下，Scikit 的伙伴拿到了明确交接的 patch-2，测试结果可以绑定到最后交付的版本。对这两个现场，区分“伙伴做了检查”和“伙伴验证到了团队准备交付的代码”会得到不同的判断。[SymPy 逐次版本与测试](../../artifacts/osa-verification-design-v273-3/assertion-evidence.json)
