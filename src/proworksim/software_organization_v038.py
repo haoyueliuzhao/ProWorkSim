@@ -355,12 +355,13 @@ class SoftwareCollaborationWorld(previous.SoftwareCollaborationWorld):
     def _action_read_work_event(self, actor, project_id, sequence):
         event = next((row for row in self.state["software_events"] if row["sequence"] == sequence), None)
         if event is None:
-            raise ValueError("Unknown work event")
+            raise ToolRejection("Unknown work event", code="unknown_work_event", category="policy_error")
         if event["kind"] in PUBLIC_EVENTS or event["kind"] == "member_retired":
             return copy.deepcopy(event)
         if event["kind"] in ADDRESSED_EVENTS | {"member_spawned"} and actor in {event["actor_id"], event.get("recipient")}:
             return copy.deepcopy(event)
-        raise ValueError("Choose a public event or your own addressed event; private edits are not shared")
+        raise ToolRejection("Choose a public event or your own addressed event; private edits are not shared",
+                            code="work_event_not_visible", category="policy_error")
 
     def _action_run_tests(self, actor, project_id):
         artifact, version, bundle = self._bundle(actor)

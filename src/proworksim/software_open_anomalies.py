@@ -18,7 +18,7 @@ def subject(e):
     return None
 
 
-def seeds(events):
+def seeds(events, *, include_readiness_observations=True):
     out = []
     failed = defaultdict(list)
     delivery = defaultdict(list)
@@ -31,7 +31,7 @@ def seeds(events):
                 failed[key].append(e["id"])
                 if len(failed[key]) >= 2:
                     out.append(("A1", failed[key][-2:]))
-        if e.get("not_ready") and any("upstream" in str(v) for v in e.get("gaps", [])):
+        if include_readiness_observations and e.get("not_ready") and any("upstream" in str(v) for v in e.get("gaps", [])):
             out.append(("A2", [e["id"]]))
         code = (e.get("error") or "").lower()
         if e["status"] == "refused" and any(
@@ -60,7 +60,7 @@ def seeds(events):
 
 def actionable_seeds(events):
     """Readiness alone is logged. The scoped observer checks corroboration and recovery."""
-    return [(kind, ids) for kind, ids in seeds(events) if kind != "A2"]
+    return seeds(events, include_readiness_observations=False)
 
 
 def matches(pattern, events):

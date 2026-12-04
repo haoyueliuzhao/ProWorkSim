@@ -99,7 +99,7 @@ def _signals(e):
     return observations
 
 
-def _recovered(key, e):
+def _recovered(key, e, receipts):
     if e["status"] != "ok" or e.get("request_status") == "pending" or e.get("delivered") is False:
         return False
     kind, scope, who = key
@@ -128,10 +128,17 @@ def _recovered(key, e):
             and who == (e["actor"], e.get("recipient"))
         )
     if kind == "collaboration_channel":
-        return who == _edge(e) and (
-            e.get("channel_opened") is True
-            or e["tool"] in {"send_message", "handoff_patch"}
-            and e.get("delivered") is True
+        if who != _edge(e):
+            return False
+        if e.get("channel_opened") is True:
+            return True
+        # Native add_collaboration grants both directions. A delivered message proves only its own route.
+        return e.get("delivered") is True and any(
+            r["actor"] == e["actor"]
+            and r["tool"] == e["tool"]
+            and (r.get("recipient") or r.get("to_member"))
+            == (e.get("recipient") or e.get("to_member"))
+            for r in receipts
         )
     if e.get("ready") is True or kind != "verification_assignment" and e["tool"] == "begin_work":
         return True
@@ -158,6 +165,7 @@ def _reference(e, reason):
                 "task_id",
                 "reviewer",
                 "recipient",
+                "to_member",
                 "peer",
                 "owner",
                 "patch_id",
@@ -205,7 +213,7 @@ class CoordinationObserver:
                 and "work_epoch" in event
                 and epochs[-1] != event["work_epoch"]
             )
-            recovered = not duplicate and _recovered(key, event)
+            recovered = not duplicate and _recovered(key, event, refs)
             if recovered or changed or step - refs[-1]["step"] >= WINDOW:
                 if prior := self.active.pop(key, None):
                     transitions.append(

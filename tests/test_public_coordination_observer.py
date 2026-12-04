@@ -227,6 +227,19 @@ def test_known_owner_gets_a_real_turn_but_cannot_hold_the_opportunity_forever():
     assert resumed.observe(event(4, "read_file", actor="B"))[0]["status"] == "candidate"
 
 
+def test_reverse_message_does_not_prove_the_blocked_route_recovered():
+    observed = run(
+        event(1, "send_message", recipient="B", code="dynamic_collaboration_required"),
+        event(2, "add_collaboration", peer="B", code="graph_authority"),
+        event(3, "send_message", actor="B", recipient="A", result={"message_sequence": 7}),
+        event(4, "send_message", recipient="B", result={"message_sequence": 8}),
+    )
+    assert [(r["status"], r.get("closing_receipt")) for r in observed] == [
+        ("candidate", None),
+        ("recovered", "e4"),
+    ]
+
+
 def test_single_upstream_readiness_is_logged_and_becomes_an_alert_on_corroboration():
     from proworksim.software_open_anomalies import actionable_seeds, seeds
 
@@ -239,3 +252,39 @@ def test_single_upstream_readiness_is_logged_and_becomes_an_alert_on_corroborati
     assert not run(gap, event(2, "work_readiness", result={"ready": True}))
     hits = run(gap, event(2, "begin_work", code="dynamic_dependency_not_ready"))
     assert hits[0]["pattern"] == "dependency" and hits[0]["observed"] == ["e1", "e2"]
+
+
+def test_native_gates_keep_idle_member_signals_and_do_not_bypass_recovery():
+    from proworksim.software_osa_events_v264 import Events
+
+    native = Events()
+    work = dict(observe_authority=True, graph_version=1, owned_packages=[])
+
+    def outcome(tool, reply):
+        return dict(
+            worker_id="B",
+            decision=dict(action=tool, arguments={"task_id": "w"}),
+            response={"command_id": "test-call", **reply},
+        )
+
+    self_service = outcome(
+        "add_collaboration", dict(ok=False, error={"rejection": {"code": "dynamic_owner_required"}})
+    )
+    assert native.observe(1, self_service, work) is None
+    unready = outcome(
+        "work_readiness",
+        dict(
+            ok=True,
+            result={"ready": False, "owner": "B", "gaps": [{"kind": "upstream_not_current"}]},
+        ),
+    )
+    assert native.observe(2, unready, work) is None
+    idle = outcome(
+        "work_readiness",
+        dict(ok=True, result={"ready": False, "owner": "A", "gaps": [{"kind": "not_owner"}]}),
+    )
+    assert native.observe(3, idle, work)["type"] == "workload"
+    assert (
+        native.observe(4, outcome("send_message", dict(ok=False, error="legacy error")), work)
+        is None
+    )

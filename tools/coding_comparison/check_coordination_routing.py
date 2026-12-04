@@ -17,7 +17,7 @@ import adaptation_runtime as runtime
 import run_managed_coding as managed
 
 
-def run():
+def run(destination=OUT / "native-routing.json"):
     source = ROOT / "artifacts/osa-repair-verification-v276-2/assigned-test-window/protocol.json"
     case = read(source)["case"]
     origin = ROOT / case["episode"]
@@ -138,8 +138,12 @@ def run():
             model_calls=0,
             archived_world_unchanged=original_hash == digest(native / "control/state.json"),
         )
-    save(OUT / "native-routing.json", data)
+    save(destination, data)
 
 
 if __name__ == "__main__":
-    run()
+    run(
+        OUT.parent / "final/native-routing.json"
+        if sys.argv[1:] == ["final"]
+        else OUT / "native-routing.json"
+    )

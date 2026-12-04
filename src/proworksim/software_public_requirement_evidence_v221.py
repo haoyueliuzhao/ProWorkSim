@@ -1,8 +1,10 @@
 """Evidence-state distinctions: execution/version facts do not prove semantics."""
 import copy
+from .tool_outcomes import ToolRejection
 
 def bind_check(*,actor,requirement_id,requirements,test_event,check_path,source_files,public_input,expected_result):
- if requirement_id not in requirements:raise ValueError('Unknown frozen public requirement')
+ if requirement_id not in requirements:
+  raise ToolRejection('Unknown frozen public requirement', code='unknown_public_requirement', category='policy_error')
  if test_event.get('kind')!='test' or test_event.get('actor_id')!=actor:raise ValueError('Bind an actual own public test event')
  if test_event.get('executed') is not True:raise ValueError('No executed public test')
  if check_path not in source_files:raise ValueError('Check path absent from authorized tested tree')

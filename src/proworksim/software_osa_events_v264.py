@@ -79,6 +79,8 @@ class Events:
         args = d.get("arguments") or {}
         tool = d.get("action")
         v = r.get("result") or {}
+        if not isinstance(v, dict):
+            v = {}
         command = r.get("command_id")
         if not command:
             return None
@@ -101,7 +103,10 @@ class Events:
             else:
                 self.product_turns[active["key"]] = self.product_turns.get(active["key"], 0) + 1
         if not r.get("ok"):
-            rej = (r.get("error") or {}).get("rejection") or {}
+            error = r.get("error")
+            rej = error.get("rejection") if isinstance(error, dict) else None
+            if not isinstance(rej, dict):
+                return None
             code = rej.get("code")
             if code == "open_public_failures":
                 context = rej.get("context", {})
@@ -157,8 +162,12 @@ class Events:
                     source=(work or {}).get("source"),
                 )
             return None
-        # Looking up another owner's readiness is permitted. The scoped observer checks
-        # actual work denials, unresolved prerequisites, and the owner's next opportunity.
+        # Preserve the existing idle-member workload signal, distinct from a prerequisite alert.
+        if (tool in {"work_readiness","dynamic_status"} and v.get("ready") is False
+                and (work or {}).get("observe_authority") and work.get("owned_packages") == []
+                and any(isinstance(g,dict) and g.get("kind") == "not_owner" for g in v.get("gaps", []))):
+            return event("workload", ["authority", who, args.get("task_id"), work.get("graph_version")],
+                         task=args.get("task_id"), owner=v.get("owner"), reason="requested work belongs to another member")
         if tool == "integrate_patch" and v.get("conflict_count", 0) > 0:
             return event(
                 "integration",

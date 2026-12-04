@@ -8,6 +8,7 @@ import copy
 import json
 
 from .storage import digest, json_bytes
+from .tool_outcomes import ToolRejection
 from .work_interface import REFERENCE, _schema_errors
 
 VERSION = 'role-workbench-v0.16'
@@ -115,7 +116,8 @@ class HarnessPort:
             if action == 'work_note':
                 key, text = arguments['key'], arguments['text']
                 if not key or len(key) > 80 or len(text) > 2000 or (key not in self.notes and len(self.notes) >= 8):
-                    raise ValueError('Notes are bounded to 8 keys, 80-character keys and 2000 characters per note')
+                    raise ToolRejection('Notes are bounded to 8 keys, 80-character keys and 2000 characters per note',
+                                        code='private_note_limit', category='policy_error')
                 if text:
                     self.notes[key] = text
                 else:
@@ -124,7 +126,8 @@ class HarnessPort:
             elif action == 'work_todo':
                 key = arguments['key']
                 if not key or len(key) > 80 or len(arguments['text']) > 500 or (key not in self.todos and len(self.todos) >= 8):
-                    raise ValueError('Todos are bounded to 8 entries, 80-character keys and 500-character text')
+                    raise ToolRejection('Todos are bounded to 8 entries, 80-character keys and 500-character text',
+                                        code='private_todo_limit', category='policy_error')
                 self.todos[key] = {k: arguments[k] for k in ('text', 'status')}
                 response = {'ok': True, 'private_state': copy.deepcopy(self.todos[key]), 'world_effect': False}
             elif action == 'work_history_search':
@@ -153,6 +156,8 @@ class HarnessPort:
                 response = self._edit(arguments, request_key, association)
         except (ValueError, KeyError, IndexError, TypeError) as error:
             response = {'ok': False, 'error': {'code': 'harness_tool_rejected', 'message': str(error)}, 'world_effect': False}
+            if isinstance(error, ToolRejection):
+                response['error'].update(type=type(error).__name__, rejection=copy.deepcopy(error.rejection))
         event = {'action': action, 'arguments': copy.deepcopy(arguments), 'request_key': request_key,
                  'response': copy.deepcopy(response), 'owner_role': self.role_id,
                  'private_before_sha256': digest(json_bytes(before)), 'private_after_sha256': digest(json_bytes(self.snapshot()))}

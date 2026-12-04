@@ -212,7 +212,8 @@ class SoftwareCollaborationWorld(previous.SoftwareCollaborationWorld):
 
     def _save_edit(self, actor, artifact, version, before, after, *, operation, paths):
         if before == after:
-            raise ValueError("The operation would not change the current version")
+            raise ToolRejection("The operation would not change the current version",
+                                code="unchanged_workspace_edit", category="business_constraint")
         self.source_provider.validate_files(
             self._software()["case"]["case_id"], after["files"],
             entry_metadata=after["entry_metadata"])
