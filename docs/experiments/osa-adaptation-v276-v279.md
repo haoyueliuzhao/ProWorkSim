@@ -1,5 +1,7 @@
 # OSA 如何从历史协作中学习：v276–v279 实验审计报告
 
+2026 年 12 月 5 日续报。Pylint 的区分性测试完成专项准入后，原定四题已进入真实团队先导。下文保留最初审计时点的结果。四组条件、实际费用、逐题官方评分和盲审另见[真实任务先导报告](osa-adaptation-pilot-v279-r1.md)。
+
 后续复验已补上 Pylint 区分原版与候选的公开测试证据。真实成员的测试过程和单列的交付核验见[后续验证报告](osa-public-repair-verification.md)。
 
 2026 年 12 月 4 日。研究对象为仓库级软件修复中的组织策略 Agent（OSA）。本轮把两个问题拆开测量：开工时怎样分工，中途出现阻碍时怎样调整。模型统一使用 DeepSeek Flash 非思考模式。经验库按批冻结，Worker 根据本题公开材料工作，C/N 参数保持冻结。[总协议](../../artifacts/osa-adaptation-v276-v279/protocol.json) · [汇总数据与账本](../../artifacts/osa-adaptation-v276-v279/results.json)
