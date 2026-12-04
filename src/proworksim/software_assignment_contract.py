@@ -10,6 +10,7 @@ from . import software_work_notices as notices
 from . import software_work_test_evidence as checks
 from . import software_peer_findings as findings
 from . import software_public_regressions as regressions
+from . import software_delivery_steps as delivery
 from .software_context_builder_v230 import compact, identity
 from .software_fixed_organization_clone_v131 import clone_function
 from .software_graph_controller_v228 import PROJECT
@@ -18,7 +19,7 @@ from .software_public_test_history import root_pytest_nodes
 from .software_stable_history_reference import stabilize
 from .software_graph_execution_v230 import CALL_BOUND
 
-VERSION = "assignment-contract-v270"
+VERSION = "assignment-contract-v272"
 EVIDENCE_CLASSES = {
     "patch_fixed": "engineering",
     "test": "evidence",
@@ -386,8 +387,107 @@ def declarations(tools):
 
 
 class Runtime(core.Profile.runtime_type):
-    def signer_need(self):
-        budget = self.team_budget.snapshot()
+    def should_offer_finish_review(self, actor):
+        if actor == core.FINAL:
+            return True
+        world = self.prepared.world
+        if actor in world.control().get("priority", ()):
+            return True
+        duties = (world.protocol().get("graph_control") or {}).get("duties", {})
+        if any(
+            d.get("status") == "pending" and actor in (d["owner"], d["recipient"])
+            for d in duties.values()
+        ):
+            return True
+        audit = world.audit_state()
+        supplied = {p["order"] for p in audit.get("products", {}).values()}
+        if any(
+            key not in supplied
+            and j["status"] == "CHANGE"
+            and j.get("decision", {}).get("product")
+            and j.get("expected", {}).get("producer") == actor
+            and not administrative(j["patch"]["operations"])
+            for key, j in audit["patch_journal"].items()
+        ):
+            return True
+        for tid, work in world.dynamic()["work"].items():
+            if work["children"]:
+                continue
+            if not work["completion"] and (
+                world._task(tid)["owner"] == actor or work.get("reviewer") == actor
+            ):
+                return True
+            if (
+                not world._review_needed(tid)
+                or actor in work["authors"]
+                or work.get("reviewer") not in (None, actor)
+            ):
+                continue
+            if not work["completion"] or not world._review_for_completion(tid):
+                return True
+        return False
+
+    def delivery_window(self, budget):
+        world = self.prepared.world
+        work = world.dynamic()["work"]
+        turns = min(budget["remaining_attempts"], budget["remaining_decisions"])
+        # Above this bound even the longest ordinary review path per leaf fits. Avoid
+        # resolving source trees on early turns just to discover ample budget.
+        max_steps = 5 * sum(not p["children"] for p in work.values()) + 3
+        if budget["available_tokens"] > max_steps * CALL_BOUND and turns > max_steps:
+            return None
+        if (
+            world.protocol()["terminal"]
+            or core.FINAL in self.stopped
+            or core.FINAL in self.work_ended
+            or not any(p["completion"] or p["authors"] for p in work.values())
+        ):
+            return None
+        ready = world._action_delivery_readiness(core.FINAL, PROJECT)
+        unfinished = [tid for tid, p in work.items() if not p["children"] and not p["completion"]]
+        peers = world.available_workers().difference({core.FINAL}, self.stopped, self.work_ended)
+        signer_finishing = bool(
+            unfinished
+            and all(world._task(t)["owner"] == core.FINAL for t in unfinished)
+            and any(core.FINAL in work[t]["authors"] for t in unfinished)
+            and not any(self.should_offer_finish_review(m) for m in peers)
+        )
+        sequence = delivery.closing_sequence(ready, signer_finishing=signer_finishing)
+        if not sequence:
+            return None
+        bounds = delivery.request_bounds(budget)
+        reserve = delivery.reserved_tokens(sequence, bounds)
+        if (
+            budget["available_tokens"]
+            > reserve + max((bounds.get(m, CALL_BOUND) for m in self.labels), default=CALL_BOUND)
+            and turns > len(sequence) + 1
+        ):
+            return None
+        step = sequence[0]
+        actor = step["actor"]
+        if (
+            actor not in world.available_workers()
+            or actor in self.stopped
+            or actor in self.work_ended
+        ):
+            return None
+        # Let the strategist process a missing channel/recipient before allocating more
+        # worker turns to an action that cannot yet go through.
+        requests = world.control().get("channel_requests", {}).values()
+        if step.get("needs_channel") and any(
+            r["patch_id"] == step["patch_id"]
+            and r["recipient"] == step["arguments"]["to_member"]
+            and r["status"] == "pending"
+            for r in requests
+        ):
+            return None
+        if step.get("organization_needed"):
+            return None
+        return actor, reserve
+
+    def signer_need(self, budget=None):
+        if budget is None:
+            budget = self.team_budget.snapshot()
         if (
             budget["available_tokens"] < 2 * CALL_BOUND
             or min(budget["remaining_attempts"], budget["remaining_decisions"]) <= 1
@@ -436,8 +536,8 @@ class Runtime(core.Profile.runtime_type):
                         return (tree, latest, "repair")
         return None
 
-    def closing_tree(self):
-        key = self.signer_need()
+    def closing_tree(self, budget=None):
+        key = self.signer_need(budget)
         previous = getattr(self, "_closing_turn", None)
         if key and (
             not previous
@@ -448,10 +548,13 @@ class Runtime(core.Profile.runtime_type):
         return None
 
     def select_next(self):
-        tree = self.closing_tree()
-        if tree:
-            actor = core.FINAL
-            self._closing_turn = (tree, self.roles[actor]["opportunities"])
+        budget = self.team_budget.snapshot()
+        window = self.delivery_window(budget)
+        tree = None if window else self.closing_tree(budget)
+        if window or tree:
+            actor = window[0] if window else core.FINAL
+            if tree:
+                self._closing_turn = (tree, self.roles[actor]["opportunities"])
             self.waiting.pop(actor, None)
             self._selected = self.schedule.choose({actor})
             self.cursor = self.labels.index(actor)
@@ -460,8 +563,10 @@ class Runtime(core.Profile.runtime_type):
         return super().select_next()
 
     def strategy_allowance(self):
-        available = self.team_budget.snapshot()["available_tokens"]
-        return max(0, available - CALL_BOUND) if self.signer_need() else available
+        budget = self.team_budget.snapshot()
+        window = self.delivery_window(budget)
+        reserve = window[1] if window else CALL_BOUND if self.signer_need(budget) else 0
+        return max(0, budget["available_tokens"] - reserve)
 
 
 class Profile(core.Profile):
@@ -523,7 +628,7 @@ def restrict_tools(tools, w, actor):
         props = params["properties"]
         if name == "record_public_check":
             props["requirement_id"] = enum(w.dynamic()["requirements"])
-        if name in {"open_patch_review", "run_patch_review_tests"}:
+        if name in {"open_patch_review", "run_patch_review_tests", "org_review_patch"}:
             props["patch_id"] = {
                 **props["patch_id"],
                 **enum(opened if name == "run_patch_review_tests" else reviewable),
@@ -599,15 +704,28 @@ class World(core.World):
     file_scope_offers = scope.offers
     create_file_scope = scope.create
 
+    def baseline_tree(self, actor):
+        if not hasattr(self, "_assignment_baseline_hash"):
+            base = self._bundle(actor, baseline=True)[2]
+            self._assignment_baseline_hash = core.tree_manifest(
+                base["files"], base["entry_metadata"]
+            )["tree_sha256"]
+        return self._assignment_baseline_hash
+
     def restore_evidence(self):
         audit = self.audit_state()
         known = audit["tests"]
+        journals = audit.setdefault("public_case_journals", {})
+        rebuild = any(
+            journals.get(seq, {}).get("revision") != regressions.CASE_JOURNAL_REVISION
+            for seq in known
+        )
         super().restore_evidence()
-        if set(known) - audit.get("public_case_journals", {}).keys():
-            self.audit_state()["failed_public_cases"] = {}
+        if rebuild:
+            journals.clear()
+            audit["failed_public_cases"] = {}
             for event in self.state["software_events"]:
                 if event.get("kind") == "test" and event.get("executed"):
-                    known[str(event["sequence"])].pop("executed_case_count", None)
                     self.test_receipt(event)
         if "peer_findings" not in audit:
             restored = audit["peer_findings"] = {}
@@ -645,29 +763,75 @@ class World(core.World):
                 or ("recorded_claim" if receipt["requirement_claims"] else "no_bound_check"),
                 named_outcomes_digest=sha(sorted(nodes.items())) if nodes else None,
             )
-            if not hasattr(self, "_assignment_baseline_hash"):
-                base = self._bundle(event["actor_id"], baseline=True)[2]
-                self._assignment_baseline_hash = core.tree_manifest(
-                    base["files"], base["entry_metadata"]
-                )["tree_sha256"]
-            receipt["on_baseline_content"] = receipt["tree_hash"] == self._assignment_baseline_hash
+            receipt["on_baseline_content"] = receipt["tree_hash"] == self.baseline_tree(
+                event["actor_id"]
+            )
             if report and report.get("report_id"):
                 receipt["test_id"] = report["report_id"]
-            journals[seq] = regressions.journal(event, receipt, files)
+            public = event.get("public_execution") or {}
+            comparison = public.get("baseline_comparison") or {}
+            if (
+                comparison.get("candidate_tree") != receipt["tree_hash"]
+                or comparison.get("selection") != receipt["selection"]
+            ):
+                comparison = {}
+            # Older frozen receipts did not include the changed-test list. Resolve it
+            # from that version's recorded files without copying later candidate data.
+            journal_comparison = comparison
+            if (
+                not receipt["on_baseline_content"]
+                and "changed_test_files" not in comparison
+                and any(status in {"error", "failed"} for status in nodes.values())
+            ):
+                original = self._bundle(event["actor_id"], baseline=True)[2]["files"]
+                paths = {n.partition("::")[0] for n, status in nodes.items() if status != "passed"}
+                changed = sorted(p for p in paths if p in files and original.get(p) != files[p])
+                journal_comparison = {
+                    **comparison,
+                    "candidate_tree": receipt["tree_hash"],
+                    "selection": receipt["selection"],
+                    "changed_test_files": changed,
+                }
+                reference = self._earlier_public_reference(event)
+                if reference and not comparison.get("failures"):
+                    reference_facts = regressions.case_facts(
+                        reference["public_execution"], original
+                    )
+                    current_facts = regressions.case_facts(public, files)
+                    tags = regressions.compare(
+                        {"nodes": reference_facts[0], "errors": reference_facts[1]},
+                        current_facts,
+                        files,
+                        original,
+                    )
+                    journal_comparison.update(
+                        status="compared",
+                        failures=tags,
+                        baseline_test_sequence=reference["sequence"],
+                    )
+                    comparison = journal_comparison
+            journals[seq] = regressions.journal(
+                event, receipt, files, comparison=journal_comparison, nodes=nodes
+            )
             groups = regressions.summarize(journals[seq]["failed"])
             receipt["public_failure_summary"] = regressions.presentation(groups)
             receipt["named_failures"] = [
                 {
-                    "node": g["node"],
-                    "exception": g["exception"],
-                    "detail": g["detail"],
-                    "project_site": g["project_site"],
-                    "count": g["count"],
-                    "classification": g["classification"],
+                    k: g[k]
+                    for k in (
+                        "node",
+                        "exception",
+                        "detail",
+                        "project_site",
+                        "count",
+                        "classification",
+                        "failure_stage",
+                        "next_check",
+                    )
+                    if k in g
                 }
                 for g in groups[:4]
             ]
-            comparison = (event.get("public_execution") or {}).get("baseline_comparison")
             if comparison:
                 receipt["baseline_comparison"] = {
                     k: v for k, v in comparison.items() if k != "failures"
@@ -684,6 +848,33 @@ class World(core.World):
                 else:
                     outstanding[name] = event["sequence"]
         return receipt
+
+    def _earlier_public_reference(self, event):
+        current = (event.get("public_execution") or {}).get("execution") or {}
+        observer = (current.get("test_evidence") or {}).get("observer_sha256")
+        if (
+            not observer
+            or not current.get("argv")
+            or not current.get("command_executed")
+            or current.get("timed_out")
+            or current.get("hidden_evaluator")
+        ):
+            return None
+        for prior in reversed(self.state["software_events"][: event["sequence"] - 1]):
+            ex = (prior.get("public_execution") or {}).get("execution") or {}
+            if (
+                prior.get("kind") == "test"
+                and prior.get("executed")
+                and ex.get("command_executed")
+                and not ex.get("timed_out")
+                and not ex.get("hidden_evaluator")
+                and ex.get("input_tree_sha256") == self._assignment_baseline_hash
+                and ex.get("argv") == current["argv"]
+                and ex.get("public_test_selection") == current.get("public_test_selection")
+                and (ex.get("test_evidence") or {}).get("observer_sha256") == observer
+            ):
+                return prior
+        return None
 
     def final_validation(self, actor, detailed=False):
         view = super().final_validation(actor, detailed=detailed)
@@ -705,6 +896,10 @@ class World(core.World):
                         if view["stage"] != "SUBMITTED"
                         else "SUBMITTED",
                         exact_final_test=earlier["sequence"],
+                    )
+                elif all(g["classification"] == "also_on_baseline" for g in groups):
+                    view["next_public_check"] = (
+                        "Run a focused public check of the requested behavior on the current integration. The original-tree failures remain recorded; this tree still needs a passing execution."
                     )
         return view
 
@@ -771,7 +966,7 @@ class World(core.World):
                     state="READY_TO_SUBMIT",
                     next_actions=[{"actor": core.FINAL, "tool": "submit_integration"}],
                 )
-        return result
+        return delivery.supplement(self, result)
 
     def _explain_failures(self, actor, tool, arguments, interface_profile):
         self._guard(actor, PROJECT)
@@ -879,9 +1074,16 @@ class World(core.World):
         if tool == "handoff_patch":
             pid, peer = args["patch_id"], args["to_member"]
             patch = self._patch(pid)
-            if pid in self._bundle(peer)[2]["included_patch_ids"] and all(
-                patch[k] == self.org_current_identity(peer)[k]
-                for k in ("files_sha256", "entry_metadata_sha256")
+            review_missing = delivery.needs_address(self, patch, peer)
+            if review_missing and row["status"] == "artifact_already_integrated":
+                row["status"] = "pending"
+            if (
+                not review_missing
+                and pid in self._bundle(peer)[2]["included_patch_ids"]
+                and all(
+                    patch[k] == self.org_current_identity(peer)[k]
+                    for k in ("files_sha256", "entry_metadata_sha256")
+                )
             ):
                 row.update(status="artifact_already_integrated", content_id=sha(body))
                 return dict(
@@ -1417,7 +1619,7 @@ def worker_view(raw, actor, role, version, history, world, runtime):
     shown, meta = core.worker_view(raw, actor, role, version, history, world, runtime)
     if role == "worker":
         restrict_tools(shown["tools"], world, actor)
-        notices.present(world, actor, shown, meta)
+        notices.present(world, actor, shown, meta, raw)
         stabilize(raw, shown, meta, actor)
         meta["work_contract_revision"] = VERSION
         meta["shown_wire"] = identity(shown)

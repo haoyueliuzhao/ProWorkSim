@@ -377,6 +377,9 @@ def decorate_reviews(runtime, owner, deadline):
             raise RuntimeError('Review cannot hide shared accounting uncertainty')
         if any(team[key] <= 0 for key in ('remaining_decisions', 'remaining_attempts', 'available_tokens')):
             return original_execute(label, name, arguments, association)
+        offer_for_role = getattr(self, "should_offer_finish_review", None)
+        if offer_for_role is not None and not offer_for_role(label):
+            return original_execute(label, name, arguments, association)
         intent = association['model_call_id']+':'+association['model_tool_call_id']
         offered = policy.offer(provider, intent_id=intent, reason=arguments['reason'])
         if not offered['permitted']:

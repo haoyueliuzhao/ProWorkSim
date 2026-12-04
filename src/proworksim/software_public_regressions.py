@@ -2,10 +2,14 @@
 
 from collections import Counter, defaultdict
 from hashlib import sha256
+import ast
 import json
+from pathlib import PurePosixPath
 
 from .software_public_test_history import failure_details
 from .software_work_test_evidence import node_outcomes
+
+CASE_JOURNAL_REVISION = 2
 
 
 def key(value):
@@ -14,6 +18,8 @@ def key(value):
 
 def case_facts(reply, files):
     ex = reply["execution"]
+    if not ex.get("executed") or not ex.get("source_reference"):
+        return {}, {}
     event = dict(
         kind="test",
         executed=ex["executed"],
@@ -22,6 +28,79 @@ def case_facts(reply, files):
     )
     nodes = node_outcomes(event, files)
     return nodes, failure_details(event, nodes)
+
+
+def is_test_module(path):
+    p = PurePosixPath(path)
+    return (
+        not p.is_absolute()
+        and ".." not in p.parts
+        and p.suffix == ".py"
+        and (
+            "tests" in p.parts
+            or p.stem.startswith(("test_", "unittest_"))
+            or p.stem.endswith("_test")
+        )
+    )
+
+
+def test_definitions(text):
+    definitions = {}
+
+    def visit(body, prefix):
+        for item in body:
+            if isinstance(item, ast.ClassDef):
+                visit(item.body, prefix + item.name + "::")
+            elif isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                definitions[prefix + item.name] = ast.dump(item)
+
+    try:
+        visit(ast.parse(text).body, "")
+    except (SyntaxError, ValueError, RecursionError):
+        return {}
+    return definitions
+
+
+def test_contrast(candidate, recorded, paths, files, originals):
+    groups = defaultdict(list)
+    changed = set()
+    for path in paths:
+        original = test_definitions(originals.get(path, ""))
+        changed.update(
+            path + "::" + name
+            for name, body in test_definitions(files[path]).items()
+            if original.get(name) != body
+        )
+    for node, current in candidate[0].items():
+        if node.partition("::")[0] not in paths:
+            continue
+        before = recorded["nodes"].get(node)
+        if before == "passed" and current == "passed":
+            outcome = "passes_on_both"
+        elif before in {"failed", "error"} and current == "passed":
+            outcome = "failure_to_pass"
+        elif before == "passed" and current in {"failed", "error"}:
+            outcome = "pass_to_failure"
+        elif before in {"failed", "error"} and current in {"failed", "error"}:
+            old = recorded["errors"].get(node, {})
+            same = old.get("signature") and old["signature"] == candidate[1].get(node, {}).get(
+                "signature"
+            )
+            outcome = "same_observed_failure" if same else "both_fail"
+        else:
+            outcome = "incomparable"
+        groups[outcome].append(node)
+    edited = {
+        k: [n for n in names if n.partition("[")[0] in changed] for k, names in groups.items()
+    }
+    return dict(
+        counts={k: len(v) for k, v in groups.items()},
+        changed_definitions={k: len(v) for k, v in edited.items() if v},
+        examples={
+            k: sorted(v, key=lambda n: (n not in edited[k], n))[:2] for k, v in groups.items()
+        },
+        interpretation="The same test files were run on original product code. Passing on both does not distinguish the change.",
+    )
 
 
 def compare(baseline, candidate, files, base_files):
@@ -51,32 +130,48 @@ def compare(baseline, candidate, files, base_files):
     return results
 
 
-def journal(event, receipt, files):
-    nodes = node_outcomes(event, files)
+def journal(event, receipt, files, *, comparison=None, nodes=None):
+    if nodes is None:
+        nodes = node_outcomes(event, files)
     public = event.get("public_execution") or {}
     ex = public.get("execution") or {}
     details = failure_details(event, nodes)
-    comparison = public.get("baseline_comparison") or {}
-    matched = (
+    if comparison is None:
+        comparison = public.get("baseline_comparison") or {}
+    bound = (
         comparison.get("candidate_tree") == receipt["tree_hash"]
         and comparison.get("selection") == receipt["selection"]
-        and comparison.get("status") == "compared"
     )
-    tags = comparison.get("failures", {}) if matched else {}
+    changed = set(comparison.get("changed_test_files", [])) if bound else set()
+    tags = (
+        comparison.get("failures", {}) if bound and comparison.get("status") == "compared" else {}
+    )
     failed = {}
     for node, status in nodes.items():
         if status not in {"failed", "error"}:
             continue
         detail = details.get(node) or {}
+        amended = node.partition("::")[0] in changed
+        failure_stage = (
+            detail.get("phase") if detail.get("phase") in {"setup", "teardown"} else None
+        )
+        if amended and not failure_stage and detail.get("exception") not in (None, "unclassified"):
+            failure_stage = (
+                "assertion" if detail.get("assertion_observed") else "exception_in_test_call"
+            )
         failed[node] = dict(
             classification="also_on_baseline"
             if receipt["on_baseline_content"]
+            else "changed_or_new_test"
+            if amended
             else tags.get(node, "uncompared"),
             exception=detail.get("exception", "unclassified"),
             site=detail.get("project_site"),
             detail=detail.get("detail") or status,
             sequence=receipt["test_sequence"],
             report=receipt.get("test_id"),
+            failure_stage=failure_stage,
+            signature=detail.get("signature"),
         )
     passed = [n for n, v in nodes.items() if v == "passed"]
     selection_marker = "@selection/" + key(receipt["selection"])[:20]
@@ -94,7 +189,7 @@ def journal(event, receipt, files):
             sequence=receipt["test_sequence"],
             report=receipt.get("test_id"),
         )
-    return {"passed": passed, "failed": failed}
+    return {"revision": CASE_JOURNAL_REVISION, "passed": passed, "failed": failed}
 
 
 PRIORITY = {
@@ -109,12 +204,14 @@ PRIORITY = {
 def summarize(failures, dispositions=None, *, include_nodes=False):
     buckets = defaultdict(list)
     for node, info in failures.items():
-        buckets[(info["classification"], info["exception"], info["site"])].append((node, info))
+        buckets[
+            (info["classification"], info["exception"], info["site"], info.get("failure_stage"))
+        ].append((node, info))
     groups = []
-    for kind, exc, site in sorted(
-        buckets, key=lambda k: (PRIORITY[k[0]], -len(buckets[k]), k[1], k[2] or "")
+    for kind, exc, site, stage in sorted(
+        buckets, key=lambda k: (PRIORITY[k[0]], -len(buckets[k]), k[1], k[2] or "", k[3] or "")
     ):
-        rows = buckets[(kind, exc, site)]
+        rows = buckets[(kind, exc, site, stage)]
         node, example = rows[0]
         # An explanation never silently covers new/replaced failures or another version.
         group = key([kind, exc, site, sorted((n, v["sequence"]) for n, v in rows)])[:16]
@@ -133,6 +230,14 @@ def summarize(failures, dispositions=None, *, include_nodes=False):
                 disposition=reason,
             )
         )
+        if stage:
+            groups[-1]["failure_stage"] = stage
+        if kind == "changed_or_new_test":
+            groups[-1]["next_check"] = (
+                "Inspect the changed test's initialization, arguments and traceback before attributing the exception to product code."
+                if stage in {"setup", "teardown", "exception_in_test_call"}
+                else "Check whether this assertion distinguishes original and candidate product behavior."
+            )
         if include_nodes:
             groups[-1]["node_sequences"] = {n: v["sequence"] for n, v in rows}
     return groups
@@ -210,19 +315,25 @@ def pending(world, actor, identity, *, include_nodes=False):
             order = (0, when, row["test_sequence"])
         else:
             continue
-        history.append((order, journals[seq]))
+        history.append((order, row["tree_hash"], journals[seq]))
     failed = {}
-    for _, j in sorted(history, key=lambda v: v[0]):
+    for _, observed_tree, j in sorted(history, key=lambda v: v[0]):
         for node in j["passed"]:
             failed.pop(node, None)
         for node, info in j["failed"].items():
-            if (
-                info["classification"] == "uncompared"
-                and node in failed
-                and failed[node]["classification"] == "regression"
+            prior = failed.get(node, {})
+            if info["classification"] == "uncompared" and (
+                prior.get("classification") == "regression"
+                or (
+                    prior.get("classification") == "also_on_baseline"
+                    and prior["observed_tree"] == observed_tree
+                    and info.get("signature")
+                    and info["signature"] == prior.get("signature")
+                    and info.get("site") == prior.get("site")
+                )
             ):
-                info = {**info, "classification": "regression"}
-            failed[node] = info
+                info = {**info, "classification": prior["classification"]}
+            failed[node] = {**info, "observed_tree": observed_tree}
     return summarize(
         failed,
         audit.get("failure_dispositions", {}).get(key(target), {}),

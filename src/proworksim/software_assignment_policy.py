@@ -201,6 +201,31 @@ def public_state(w, rt, evidence, arm):
     state["project_graph"]["same_selection_checks"] = (
         software_work_test_evidence.baseline_comparisons(tests, final.get("tree_hash"))
     )
+    if any(p["completion"] for p in w.dynamic()["work"].values()):
+        ready = w._action_delivery_readiness("member_001", PROJECT)
+        actionable = [route[0] for route in ready.get("review_routes", [])]
+        if ready.get("explicit_submission_available"):
+            actionable = ready["next_actions"]
+        if actionable:
+            state["project_graph"]["delivery_actions"] = [
+                {
+                    k: a[k]
+                    for k in (
+                        "actor",
+                        "task_id",
+                        "patch_id",
+                        "tool",
+                        "needs_channel",
+                        "existing_test",
+                        "test_passed",
+                    )
+                    if k in a
+                }
+                for a in actionable
+            ]
+    control = software_work_test_evidence.latest_test_file_control(tests, final.get("tree_hash"))
+    if control:
+        state["project_graph"]["changed_test_on_original_code"] = control
     state["project_graph"]["test_relevance"] = [
         dict(
             sequence=r["test_sequence"],
@@ -368,7 +393,13 @@ def packet(state):
             target["can_test_in_own_workspace"] = "run_tests" in access.get(
                 "native_tools", ()
             ) and workspace_contains(access, final, target["version"])
-    for field in ("peer_findings", "owner_next_steps", "same_selection_checks"):
+    for field in (
+        "peer_findings",
+        "owner_next_steps",
+        "same_selection_checks",
+        "delivery_actions",
+        "changed_test_on_original_code",
+    ):
         if state["project_graph"].get(field):
             p["project"][field] = state["project_graph"][field]
     p["project"]["test_relevance"] = state["project_graph"]["test_relevance"]

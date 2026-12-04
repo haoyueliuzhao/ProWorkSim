@@ -2,7 +2,89 @@
 
 from collections import defaultdict
 from hashlib import sha256
+import json
 import re
+
+
+def sympy_cases(event):
+    """Use named native callbacks, or unambiguous error sections in an older complete root receipt."""
+    public = event.get("public_execution") or {}
+    ex = public.get("execution") or {}
+    evidence = ex.get("test_evidence") or {}
+    sessions = evidence.get("sessions", [])
+    if (
+        not event.get("executed")
+        or not ex.get("command_executed")
+        or ex.get("hidden_evaluator")
+        or ex.get("timed_out")
+        or evidence.get("partial")
+        or evidence.get("error")
+        or len(sessions) != 1
+    ):
+        return {}
+    root = sessions[0]
+    if (
+        root.get("framework") != "sympy"
+        or not root.get("root")
+        or root.get("parent_run_id")
+        or root.get("partial")
+    ):
+        return {}
+    observed = defaultdict(list)
+    rows = root.get("test_reports") or []
+    if rows:
+        digest = root.get("test_reports_sha256")
+        if (
+            digest
+            and sha256(json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            != digest
+        ):
+            return {}
+        for r in rows:
+            node = r.get("nodeid", "")
+            if r.get("phase") == "call" and re.fullmatch(r"[\w./-]+\.py::\w+", node):
+                observed[node].append(r)
+        return {
+            n: rs[0]
+            for n, rs in observed.items()
+            if len(rs) == 1 and rs[0].get("outcome") in {"passed", "failed", "error"}
+        }
+    output = (public.get("groups", {}).get("public_repository_tests") or {}).get("output")
+    if not isinstance(output, str) or sha256(output.encode()).hexdigest() != ex.get(
+        "stdout_sha256"
+    ):
+        return {}
+    blocks = re.split(r"^_{3,} ([\w./-]+\.py):(\w+) _{3,}[ \t]*$", output, flags=re.M)[1:]
+    for path, name, block in zip(blocks[::3], blocks[1::3], blocks[2::3], strict=True):
+        errors = re.findall(r"^([\w.]+(?:Error|Exception|Warning))(:[^\n]*)?$", block, re.M)
+        if len(errors) != 1:
+            return {}
+        exc, detail = errors[0]
+        frames = re.findall(r'^  File "/testbed/([^"]+)", line (\d+), in ([^\n]+)$', block, re.M)
+        site = frames[-1] if frames else None
+        msg = exc + (detail or ": ")
+        observed[path + "::" + name].append(
+            dict(
+                outcome="failed" if exc == "AssertionError" else "error",
+                exception=exc,
+                detail=msg[:300],
+                project_site=f"{site[0]}:{site[1]}" if site else None,
+                signature=sha256(
+                    json.dumps(
+                        [
+                            re.sub(r"0x[\da-fA-F]+", "<address>", msg),
+                            (site[0], site[2]) if site else None,
+                        ]
+                    ).encode()
+                ).hexdigest(),
+            )
+        )
+    counts = root.get("counts") or {}
+    if len(observed) != counts.get("failed", 0) + counts.get("errors", 0) or any(
+        len(rs) != 1 for rs in observed.values()
+    ):
+        return {}
+    return {n: rs[0] for n, rs in observed.items()}
 
 
 def failure_details(event, nodes):
@@ -11,6 +93,16 @@ def failure_details(event, nodes):
     execution = public.get("execution") or {}
     evidence = execution.get("test_evidence") or {}
     sessions = evidence.get("sessions") or []
+    if len(sessions) == 1 and sessions[0].get("framework") == "sympy":
+        return {
+            node: dict(
+                phase="call",
+                assertion_observed=r["exception"] == "AssertionError",
+                **{k: r.get(k) for k in ("exception", "signature", "detail", "project_site")},
+            )
+            for node, r in sympy_cases(event).items()
+            if node in nodes and r.get("signature") and r.get("exception")
+        }
     if (
         execution.get("hidden_evaluator")
         or len(sessions) != 1
@@ -21,7 +113,7 @@ def failure_details(event, nodes):
         return {}
     failed = defaultdict(list)
     for node, outcome in nodes.items():
-        if outcome == "failed":
+        if outcome in {"failed", "error"}:
             failed[node.partition("::")[2].replace("::", ".")].append(node)
     if not failed:
         return {}
@@ -34,6 +126,10 @@ def failure_details(event, nodes):
     for title, block in re.findall(
         r"^_{3,} ([^\n]+?) _{3,}\n([\s\S]*?)(?=^_{3,} |^={3,} |\Z)", output, re.M
     ):
+        phase = "call"
+        match = re.fullmatch(r"ERROR at (setup|teardown) of (.+)", title)
+        if match:
+            phase, title = match.groups()
         if len(failed.get(title, ())) != 1:
             continue
         error = next(
@@ -58,7 +154,7 @@ def failure_details(event, nodes):
         frame = (project or local or [None])[-1]
         observed[failed[title][0]].append(
             dict(
-                phase="call",
+                phase=phase,
                 exception="AssertionError" if assertion else exc[1] if exc else "unclassified",
                 assertion_observed=assertion,
                 detail=error[:300],

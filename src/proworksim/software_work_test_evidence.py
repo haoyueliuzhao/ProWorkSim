@@ -5,7 +5,30 @@ from collections import Counter
 
 from .software_osa_primary_v256_6 import exact_assertion, literal, paired_public_input
 from .software_osa_reference_v255_5 import passages
-from .software_public_test_history import root_pytest_nodes
+from .software_public_test_history import root_pytest_nodes, sympy_cases
+
+
+def latest_test_file_control(tests, tree):
+    for r in reversed(tests):
+        if r["tree_hash"] == tree and (
+            c := (r.get("baseline_comparison") or {}).get("test_file_control")
+        ):
+            return {
+                "test_sequence": r["test_sequence"],
+                **{
+                    k: c[k]
+                    for k in (
+                        "status",
+                        "paths",
+                        "counts",
+                        "changed_definitions",
+                        "examples",
+                        "interpretation",
+                    )
+                    if k in c
+                },
+            }
+    return None
 
 
 def django_module(label, files):
@@ -58,7 +81,24 @@ def node_outcomes(event, files):
         return {}
     root = roots[0]
     if root.get("framework") == "pytest":
-        return root_pytest_nodes(event)
+        nodes = root_pytest_nodes(event)
+        # A fixture exception is evidence of an error, never of a passing behavioral assertion.
+        counts = Counter((r.get("nodeid"), r.get("phase")) for r in root.get("test_reports", []))
+        for r in root.get("test_reports", []):
+            node, phase = r.get("nodeid"), r.get("phase")
+            if (
+                node
+                and phase in {"setup", "teardown"}
+                and counts[node, phase] == 1
+                and r.get("outcome") == "failed"
+                and not r.get("wasxfail")
+            ):
+                nodes[node] = "error"
+        return nodes
+    if root.get("framework") == "sympy":
+        return {
+            n: r["outcome"] for n, r in sympy_cases(event).items() if n.partition("::")[0] in files
+        }
     if root.get("framework") != "django":
         return {}
     nodes = {}
