@@ -1,0 +1,373 @@
+{
+  "task": "matplotlib__matplotlib-24149",
+  "repo": "matplotlib/matplotlib",
+  "base_commit": "af39f1edffcd828f05cfdd04f2e59506bb4a27bc",
+  "base_tree": "96c4da45c96e48d2bd0736ba0d2b291be7cef54b",
+  "issue": "[Bug]: ax.bar raises for all-nan data on matplotlib 3.6.1 \n### Bug summary\n\n`ax.bar` raises an exception in 3.6.1 when passed only nan data. This irrevocably breaks seaborn's histogram function (which draws and then removes a \"phantom\" bar to trip the color cycle).\n\n### Code for reproduction\n\n```python\nimport numpy as np\r\nimport matplotlib.pyplot as plt\r\nf, ax = plt.subplots()\r\nax.bar([np.nan], [np.nan])\n```\n\n\n### Actual outcome\n\n```python-traceback\r\n---------------------------------------------------------------------------\r\nStopIteration                             Traceback (most recent call last)\r\nCell In [1], line 4\r\n      2 import matplotlib.pyplot as plt\r\n      3 f, ax = plt.subplots()\r\n----> 4 ax.bar([np.nan], [np.nan])[0].get_x()\r\n\r\nFile ~/miniconda/envs/py310/lib/python3.10/site-packages/matplotlib/__init__.py:1423, in _preprocess_data.<locals>.inner(ax, data, *args, **kwargs)\r\n   1420 @functools.wraps(func)\r\n   1421 def inner(ax, *args, data=None, **kwargs):\r\n   1422     if data is None:\r\n-> 1423         return func(ax, *map(sanitize_sequence, args), **kwargs)\r\n   1425     bound = new_sig.bind(ax, *args, **kwargs)\r\n   1426     auto_label = (bound.arguments.get(label_namer)\r\n   1427                   or bound.kwargs.get(label_namer))\r\n\r\nFile ~/miniconda/envs/py310/lib/python3.10/site-packages/matplotlib/axes/_axes.py:2373, in Axes.bar(self, x, height, width, bottom, align, **kwargs)\r\n   2371 x0 = x\r\n   2372 x = np.asarray(self.convert_xunits(x))\r\n-> 2373 width = self._convert_dx(width, x0, x, self.convert_xunits)\r\n   2374 if xerr is not None:\r\n   2375     xerr = self._convert_dx(xerr, x0, x, self.convert_xunits)\r\n\r\nFile ~/miniconda/envs/py310/lib/python3.10/site-packages/matplotlib/axes/_axes.py:2182, in Axes._convert_dx(dx, x0, xconv, convert)\r\n   2170 try:\r\n   2171     # attempt to add the width to x0; this works for\r\n   2172     # datetime+timedelta, for instance\r\n   (...)\r\n   2179     # removes the units from unit packages like `pint` that\r\n   2180     # wrap numpy arrays.\r\n   2181     try:\r\n-> 2182         x0 = cbook._safe_first_finite(x0)\r\n   2183     except (TypeError, IndexError, KeyError):\r\n   2184         pass\r\n\r\nFile ~/miniconda/envs/py310/lib/python3.10/site-packages/matplotlib/cbook/__init__.py:1749, in _safe_first_finite(obj, skip_nonfinite)\r\n   1746     raise RuntimeError(\"matplotlib does not \"\r\n   1747                        \"support generators as input\")\r\n   1748 else:\r\n-> 1749     return next(val for val in obj if safe_isfinite(val))\r\n\r\nStopIteration: \r\n```\n\n### Expected outcome\n\nOn 3.6.0 this returns a `BarCollection` with one Rectangle, having `nan` for `x` and `height`.\n\n### Additional information\n\nI assume it's related to this bullet in the release notes:\r\n\r\n- Fix barplot being empty when first element is NaN\r\n\r\nBut I don't know the context for it to investigate further (could these link to PRs?)\r\n\r\nFurther debugging:\r\n\r\n```python\r\nax.bar([np.nan], [0])  # Raises\r\nax.bar([0], [np.nan])  # Works\r\n```\r\n\r\nSo it's about the x position specifically.\n\n### Operating system\n\nMacos\n\n### Matplotlib Version\n\n3.6.1\n\n### Matplotlib Backend\n\n_No response_\n\n### Python version\n\n_No response_\n\n### Jupyter version\n\n_No response_\n\n### Installation\n\npip\n",
+  "repository_roots": [
+    "lib",
+    "examples",
+    "doc",
+    "extern",
+    "tutorials",
+    "plot_types",
+    "src",
+    ".github",
+    "tools",
+    "LICENSE",
+    "requirements",
+    "ci",
+    ".circleci",
+    ".appveyor.yml",
+    ".coveragerc",
+    ".flake8",
+    ".git-blame-ignore-revs",
+    ".git_archival.txt",
+    ".gitattributes",
+    ".gitignore"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/cbook/__init__.py",
+      "sha256": "375b84f7d95013eec85221e469baa30af6f4815f4ac1a28cddf8aaab878674e0",
+      "symbols": [
+        {
+          "name": "_safe_first_finite",
+          "line": 1709,
+          "declaration": "def _safe_first_finite(obj, *, skip_nonfinite=True):"
+        },
+        {
+          "name": "sanitize_sequence",
+          "line": 1752,
+          "declaration": "def sanitize_sequence(data):"
+        },
+        {
+          "name": "__init__",
+          "line": 106,
+          "declaration": "def __init__(self, obj):"
+        },
+        {
+          "name": "__init__",
+          "line": 190,
+          "declaration": "def __init__(self, exception_handler=_exception_printer, *, signals=None):"
+        },
+        {
+          "name": "__init__",
+          "line": 363,
+          "declaration": "def __init__(self, type, seq=None):"
+        },
+        {
+          "name": "__init__",
+          "line": 595,
+          "declaration": "def __init__(self, maxsize):"
+        },
+        {
+          "name": "__init__",
+          "line": 612,
+          "declaration": "def __init__(self, default=None):"
+        },
+        {
+          "name": "empty",
+          "line": 661,
+          "declaration": "def empty(self):"
+        },
+        {
+          "name": "call",
+          "line": 714,
+          "declaration": "def call(command, os_name):"
+        },
+        {
+          "name": "__init__",
+          "line": 859,
+          "declaration": "def __init__(self, init=()):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/__init__.py",
+      "sha256": "e9fa9c4741caac1a5b1e41c3c386aa3020e3f5ed7ec88b68633e121b14e2cc81",
+      "symbols": [
+        {
+          "name": "_preprocess_data",
+          "line": 1349,
+          "declaration": "def _preprocess_data(func=None, *, replace_names=None, label_namer=None):"
+        },
+        {
+          "name": "__init__",
+          "line": 625,
+          "declaration": "def __init__(self, *args, **kwargs):"
+        },
+        {
+          "name": "inner",
+          "line": 1421,
+          "declaration": "def inner(ax, *args, data=None, **kwargs):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/artist.py",
+      "sha256": "1eb3c526a96af31c3b1333be530cd1acd3b6a2ce1a5dfb2b28dd71817f92f1eb",
+      "symbols": [
+        {
+          "name": "__init__",
+          "line": 150,
+          "declaration": "def __init__(self):"
+        },
+        {
+          "name": "convert_xunits",
+          "line": 241,
+          "declaration": "def convert_xunits(self, x):"
+        },
+        {
+          "name": "axes",
+          "line": 266,
+          "declaration": "def axes(self):"
+        },
+        {
+          "name": "axes",
+          "line": 271,
+          "declaration": "def axes(self, new_axes):"
+        },
+        {
+          "name": "__init__",
+          "line": 1389,
+          "declaration": "def __init__(self, o):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/backends/backend_svg.py",
+      "sha256": "15e1ffcba16195620ae3916627352b769b165b664e11b77c0a5d0d4889ba4579",
+      "symbols": [
+        {
+          "name": "__init__",
+          "line": 134,
+          "declaration": "def __init__(self, file):"
+        },
+        {
+          "name": "data",
+          "line": 202,
+          "declaration": "def data(self, text):"
+        },
+        {
+          "name": "element",
+          "line": 254,
+          "declaration": "def element(self, tag, text=None, attrib={}, **extra):"
+        },
+        {
+          "name": "__init__",
+          "line": 319,
+          "declaration": "def __init__(self, width, height, svgwriter, basename=None, image_dpi=72,"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/tests/test_units.py",
+      "sha256": "1a285debbf4cd2b37c264bdc06adc0cebf73936a2be1da95a49468eda3c3f9f3",
+      "symbols": [
+        {
+          "name": "__init__",
+          "line": 15,
+          "declaration": "def __init__(self, data, units):"
+        },
+        {
+          "name": "convert",
+          "line": 51,
+          "declaration": "def convert(value, unit, axis):"
+        },
+        {
+          "name": "__init__",
+          "line": 271,
+          "declaration": "def __init__(self, array):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/tests/test_axes.py",
+      "sha256": "a3df18b54dea720ea4573e534f89bcab53611adc7a38ee1a4e4e60b1cc0a8d4f",
+      "symbols": [
+        {
+          "name": "__init__",
+          "line": 2754,
+          "declaration": "def __init__(self):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "lib/matplotlib/cbook/__init__.py",
+      "target": "lib/matplotlib/artist.py",
+      "line": 1787,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "lib/matplotlib/__init__.py",
+      "target": "lib/matplotlib/rcsetup.py",
+      "line": 116,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "lib/matplotlib/__init__.py",
+      "target": "lib/matplotlib/cm.py",
+      "line": 1462,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "lib/matplotlib/__init__.py",
+      "target": "lib/matplotlib/colors.py",
+      "line": 1463,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "lib/matplotlib/artist.py",
+      "target": "lib/matplotlib/cm.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "lib/matplotlib/artist.py",
+      "target": "lib/matplotlib/path.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "lib/matplotlib/artist.py",
+      "target": "lib/matplotlib/transforms.py",
+      "line": 18,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "lib/matplotlib/backends/backend_svg.py",
+      "target": "lib/matplotlib/backend_bases.py",
+      "line": 18,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "lib/matplotlib/backends/backend_svg.py",
+      "target": "lib/matplotlib/backends/backend_mixed.py",
+      "line": 20,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "lib/matplotlib/backends/backend_svg.py",
+      "target": "lib/matplotlib/colors.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "lib/matplotlib/tests/test_units.py",
+      "target": "lib/matplotlib/testing/decorators.py",
+      "line": 6,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "lib/matplotlib/tests/test_units.py",
+      "target": "lib/matplotlib/category.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "lib/matplotlib/tests/test_axes.py",
+      "target": "lib/matplotlib/figure.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "lib/matplotlib/tests/test_axes.py",
+      "target": "lib/matplotlib/projections/geo.py",
+      "line": 30,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E15",
+      "source": "lib/matplotlib/tests/test_axes.py",
+      "target": "lib/matplotlib/projections/polar.py",
+      "line": 31,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "[Bug]: ax.bar raises for all-nan data on matplotlib 3.6.1 "
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "when passed only nan data"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

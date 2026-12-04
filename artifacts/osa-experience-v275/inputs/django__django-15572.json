@@ -1,0 +1,328 @@
+{
+  "task": "django__django-15572",
+  "repo": "django/django",
+  "base_commit": "0b31e024873681e187b574fe1c4afe5e48aeeecf",
+  "base_tree": "3e481b37455c08f8406001fa114c40de29032995",
+  "issue": "Django 3.2.4+ autoreload breaks on empty string in TEMPLATES DIRS.\nDescription\n\t\nDjango versions > 3.2.3 changes the way template dirs are handled, they are now normalized using pathlib.Path.\nPeople having an invalid value in TEMPLATESDIRS? will notice that autoreload stops working.\n\"DIRS\": os.getenv(\"TEMPLATES_DIRS\", \"\").split(\",\") # wrong, should be filter(None, os.getenv(\"TEMPLATES_DIRS\", \"\").split(\",\"))\nor anything else that produces this:\n\"DIRS\": [''] # wrong\nwill break autoreload.\nThis happens because django/template/autoreload.py::template_changed was previously comparing the empty string to a directory, and would never match. Now the normalization transforms the empty string into the root of the project. The result is that template_changed() will now always return True, preventing the autoreload when the app code changes\nChange that produced the regression\nhttps://code.djangoproject.com/ticket/32744\nCommits in main and stable/3.2.x:\n​https://github.com/django/django/commit/68357b2ca9e88c40fc00d848799813241be39129\n​https://github.com/django/django/commit/c0d506f5ef253f006dbff0b0092c8eecbd45eedf\nPrevious reports\n[Server Reload Error...](https://code.djangoproject.com/ticket/33285)\n[Auto-reload not detecting changes in Django 3.2](https://code.djangoproject.com/ticket/33266)\n[Autoreloader doesn't work on Windows 10](https://code.djangoproject.com/ticket/32630)\n",
+  "repository_roots": [
+    "django",
+    "tests",
+    "docs",
+    "js_tests",
+    ".github",
+    "extras",
+    "scripts",
+    ".tx",
+    ".editorconfig",
+    ".eslintignore",
+    ".eslintrc",
+    ".git-blame-ignore-revs",
+    ".gitattributes",
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    ".readthedocs.yml",
+    "AUTHORS",
+    "CONTRIBUTING.rst",
+    "Gruntfile.js",
+    "INSTALL"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "django/template/autoreload.py",
+      "sha256": "8b618b323b0689e2d9263491d91b474ae1c0e54cc8d84c66eaef644eeb976540",
+      "symbols": [
+        {
+          "name": "template_changed",
+          "line": 48,
+          "declaration": "def template_changed(sender, file_path, **kwargs):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "django/utils/autoreload.py",
+      "sha256": "ac082a83a860ebac2c38a902f293e88f965bf06a81cf96bb4a9e6bd6ecb4fd13",
+      "symbols": [
+        {
+          "name": "is_django_module",
+          "line": 49,
+          "declaration": "def is_django_module(module):"
+        },
+        {
+          "name": "is_django_path",
+          "line": 54,
+          "declaration": "def is_django_path(path):"
+        },
+        {
+          "name": "check_errors",
+          "line": 59,
+          "declaration": "def check_errors(fn):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "django/contrib/gis/geos/geometry.py",
+      "sha256": "8d2a249b440b04a8eeefb753a9d8197b0237d88312c5bd932d44459accacf7fd",
+      "symbols": [
+        {
+          "name": "empty",
+          "line": 240,
+          "declaration": "def empty(self):"
+        },
+        {
+          "name": "project",
+          "line": 674,
+          "declaration": "def project(self, point):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "django/db/models/query.py",
+      "sha256": "f02957a7092ed98681f14809808c25bf17211da2a50cc9d1826f370512b4c875",
+      "symbols": [
+        {
+          "name": "filter",
+          "line": 1195,
+          "declaration": "def filter(self, *args, **kwargs):"
+        },
+        {
+          "name": "using",
+          "line": 1504,
+          "declaration": "def using(self, alias):"
+        },
+        {
+          "name": "using",
+          "line": 1888,
+          "declaration": "def using(self, alias):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "tests/template_tests/test_autoreloader.py",
+      "sha256": "f2323260923495439afe87792de47e1642013c8f44bf41c565374ce639bab8b1",
+      "symbols": [
+        {
+          "name": "TemplateReloadTests",
+          "line": 34,
+          "declaration": "class TemplateReloadTests(SimpleTestCase):"
+        },
+        {
+          "name": "Jinja2TemplateReloadTests",
+          "line": 109,
+          "declaration": "class Jinja2TemplateReloadTests(SimpleTestCase):"
+        },
+        {
+          "name": "test_template_changed",
+          "line": 36,
+          "declaration": "def test_template_changed(self, mock_reset):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "tests/admin_views/tests.py",
+      "sha256": "148f7922078c3ffc51e22ad72df5ece818a8ed326ac32259ca03355c50464ad6",
+      "symbols": [
+        {
+          "name": "make_aware_datetimes",
+          "line": 155,
+          "declaration": "def make_aware_datetimes(dt, iana_key):"
+        },
+        {
+          "name": "AdminFieldExtractionMixin",
+          "line": 163,
+          "declaration": "class AdminFieldExtractionMixin:"
+        },
+        {
+          "name": "AdminViewBasicTestCase",
+          "line": 195,
+          "declaration": "class AdminViewBasicTestCase(TestCase):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "django/template/autoreload.py",
+      "target": "django/template/backends/django.py",
+      "line": 5,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "django/template/autoreload.py",
+      "target": "django/utils/_os.py",
+      "line": 6,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "django/template/autoreload.py",
+      "target": "django/utils/autoreload.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "django/utils/autoreload.py",
+      "target": "django/contrib/gis/geos/collections.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "django/utils/autoreload.py",
+      "target": "django/core/signals.py",
+      "line": 19,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "django/utils/autoreload.py",
+      "target": "django/utils/functional.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "django/contrib/gis/geos/geometry.py",
+      "target": "django/contrib/gis/geometry.py",
+      "line": 9,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "django/contrib/gis/geos/geometry.py",
+      "target": "django/contrib/gis/geos/base.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "django/contrib/gis/geos/geometry.py",
+      "target": "django/contrib/gis/geos/coordseq.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "django/db/models/query.py",
+      "target": "django/db/models/constants.py",
+      "line": 22,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "django/db/models/query.py",
+      "target": "django/db/models/deletion.py",
+      "line": 23,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "django/db/models/query.py",
+      "target": "django/db/models/expressions.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "tests/template_tests/test_autoreloader.py",
+      "target": "django/test/utils.py",
+      "line": 6,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "tests/admin_views/tests.py",
+      "target": "django/contrib/admin/helpers.py",
+      "line": 20,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E15",
+      "source": "tests/admin_views/tests.py",
+      "target": "django/contrib/admin/models.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E16",
+      "source": "tests/admin_views/tests.py",
+      "target": "django/contrib/admin/options.py",
+      "line": 22,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "tests/runtests.py",
+    "--noinput",
+    "--parallel",
+    "1"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "Django 3.2.4+ autoreload breaks on empty string in TEMPLATES DIRS."
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "normalized using pathlib.Path"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

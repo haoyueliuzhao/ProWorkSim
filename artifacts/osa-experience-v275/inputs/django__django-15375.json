@@ -1,0 +1,374 @@
+{
+  "task": "django__django-15375",
+  "repo": "django/django",
+  "base_commit": "beb7ddbcee03270e833b2f74927ccfc8027aa693",
+  "base_tree": "56e88fea70a2b7714280696e27f6e67d81313570",
+  "issue": "aggregate() with 'default' after annotate() crashes.\nDescription\n\t\nI saw this on a PostgreSQL project and reproduced it with SQLite. Django 4.0.1.\nAnnotate (anything) then aggregate works fine:\n$ ./manage.py shell\nPython 3.10.2 (main, Jan 21 2022, 19:45:54) [Clang 13.0.0 (clang-1300.0.29.30)]\nType 'copyright', 'credits' or 'license' for more information\nIPython 7.30.1 -- An enhanced Interactive Python. Type '?' for help.\nIn [1]: from django.db.models import *\nIn [2]: from django.db.models.functions import *\nIn [3]: from example.core.models import *\nIn [4]: Book.objects.count()\nOut[4]: 95\nIn [5]: Book.objects.annotate(idx=F(\"id\")).aggregate(Sum(\"id\"))\nOut[5]: {'id__sum': 4560}\nBut add the aggregate classes’ default argument (new in 4.0), and it breaks:\nIn [6]: Book.objects.annotate(idx=F(\"id\")).aggregate(Sum(\"id\", default=0))\n---------------------------------------------------------------------------\nOperationalError\t\t\t\t\t\t Traceback (most recent call last)\n...\nOperationalError: near \"FROM\": syntax error\nThe generated SQL:\nIn [7]: %debug\n> /.../django/db/backends/sqlite3/base.py(416)execute()\n\t414\t\t\t return Database.Cursor.execute(self, query)\n\t415\t\t query = self.convert_query(query)\n--> 416\t\t return Database.Cursor.execute(self, query, params)\n\t417\n\t418\t def executemany(self, query, param_list):\nipdb> query\n'SELECT FROM (SELECT \"core_book\".\"id\" AS \"idx\", COALESCE(SUM(\"core_book\".\"id\"), ?) AS \"id__sum\" FROM \"core_book\") subquery'\nipdb> params\n(0,)\nipdb>\nThe “long form” using Coalesce works:\nIn [8]: Book.objects.annotate(idx=F(\"id\")).aggregate(x=Coalesce(Sum(\"id\"), 0))\nOut[8]: {'x': 4560}\n",
+  "repository_roots": [
+    "django",
+    "tests",
+    "docs",
+    "js_tests",
+    ".github",
+    "extras",
+    "scripts",
+    ".tx",
+    ".editorconfig",
+    ".eslintignore",
+    ".eslintrc",
+    ".gitattributes",
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    ".readthedocs.yml",
+    "AUTHORS",
+    "CONTRIBUTING.rst",
+    "Gruntfile.js",
+    "INSTALL",
+    "LICENSE"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "django/db/backends/sqlite3/base.py",
+      "sha256": "b73bc1e9c90d56025c7dd416c20405bbb48b7d9147dd421cdaef5e4d263c247b",
+      "symbols": [
+        {
+          "name": "execute",
+          "line": 330,
+          "declaration": "def execute(self, query, params=None):"
+        },
+        {
+          "name": "executemany",
+          "line": 336,
+          "declaration": "def executemany(self, query, param_list):"
+        },
+        {
+          "name": "convert_query",
+          "line": 340,
+          "declaration": "def convert_query(self, query):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "django/db/models/query.py",
+      "sha256": "379072da612377509209dbfd83b519d68b7d41ffd822c0b697435d839debba22",
+      "symbols": [
+        {
+          "name": "query",
+          "line": 196,
+          "declaration": "def query(self):"
+        },
+        {
+          "name": "query",
+          "line": 204,
+          "declaration": "def query(self, value):"
+        },
+        {
+          "name": "aggregate",
+          "line": 398,
+          "declaration": "def aggregate(self, *args, **kwargs):"
+        },
+        {
+          "name": "count",
+          "line": 434,
+          "declaration": "def count(self):"
+        },
+        {
+          "name": "last",
+          "line": 795,
+          "declaration": "def last(self):"
+        },
+        {
+          "name": "annotate",
+          "line": 1226,
+          "declaration": "def annotate(self, *args, **kwargs):"
+        },
+        {
+          "name": "using",
+          "line": 1360,
+          "declaration": "def using(self, alias):"
+        },
+        {
+          "name": "using",
+          "line": 1691,
+          "declaration": "def using(self, alias):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "django/db/backends/mysql/base.py",
+      "sha256": "acd2f9229e97155cd54f9ff573540e62d67f0b7c1ac9d646dd84a797534c29a7",
+      "symbols": [
+        {
+          "name": "execute",
+          "line": 70,
+          "declaration": "def execute(self, query, args=None):"
+        },
+        {
+          "name": "executemany",
+          "line": 81,
+          "declaration": "def executemany(self, query, args):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "django/db/backends/oracle/base.py",
+      "sha256": "c46a344f299779bde267a9634021d718c301c542c30cba7d545f5e63e29b2048",
+      "symbols": [
+        {
+          "name": "execute",
+          "line": 517,
+          "declaration": "def execute(self, query, params=None):"
+        },
+        {
+          "name": "executemany",
+          "line": 523,
+          "declaration": "def executemany(self, query, params=None):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "tests/queries/tests.py",
+      "sha256": "4d560cc14b199a0719e91d380dfd6f29570f07ca32061fd4e477d9aea023b520",
+      "symbols": [
+        {
+          "name": "Queries1Tests",
+          "line": 37,
+          "declaration": "class Queries1Tests(TestCase):"
+        },
+        {
+          "name": "Queries2Tests",
+          "line": 1124,
+          "declaration": "class Queries2Tests(TestCase):"
+        },
+        {
+          "name": "Queries3Tests",
+          "line": 1225,
+          "declaration": "class Queries3Tests(TestCase):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "tests/aggregation_regress/tests.py",
+      "sha256": "80da95b4dd779e3aeb295da25269cc1d7817002dc742c2dc9fc8a99f816e01c4",
+      "symbols": [
+        {
+          "name": "AggregationTests",
+          "line": 23,
+          "declaration": "class AggregationTests(TestCase):"
+        },
+        {
+          "name": "JoinPromotionTests",
+          "line": 1537,
+          "declaration": "class JoinPromotionTests(TestCase):"
+        },
+        {
+          "name": "SelfReferentialFKTests",
+          "line": 1569,
+          "declaration": "class SelfReferentialFKTests(TestCase):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "django/db/backends/sqlite3/base.py",
+      "target": "django/core/exceptions.py",
+      "line": 9,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "django/db/backends/sqlite3/base.py",
+      "target": "django/db/backends/base/base.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "django/db/backends/sqlite3/base.py",
+      "target": "django/utils/asyncio.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "django/db/models/query.py",
+      "target": "django/db/models/constants.py",
+      "line": 18,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "django/db/models/query.py",
+      "target": "django/db/models/deletion.py",
+      "line": 19,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "django/db/models/query.py",
+      "target": "django/db/models/expressions.py",
+      "line": 20,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "django/db/backends/mysql/base.py",
+      "target": "django/core/exceptions.py",
+      "line": 6,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "django/db/backends/mysql/base.py",
+      "target": "django/db/backends/base/base.py",
+      "line": 9,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "django/db/backends/mysql/base.py",
+      "target": "django/utils/asyncio.py",
+      "line": 10,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "django/db/backends/oracle/base.py",
+      "target": "django/core/exceptions.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "django/db/backends/oracle/base.py",
+      "target": "django/db/backends/base/base.py",
+      "line": 15,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "django/db/backends/oracle/base.py",
+      "target": "django/utils/asyncio.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "tests/queries/tests.py",
+      "target": "django/core/exceptions.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "tests/queries/tests.py",
+      "target": "django/db/models/expressions.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E15",
+      "source": "tests/queries/tests.py",
+      "target": "django/db/models/sql/constants.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E16",
+      "source": "tests/aggregation_regress/tests.py",
+      "target": "django/contrib/contenttypes/models.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E17",
+      "source": "tests/aggregation_regress/tests.py",
+      "target": "django/core/exceptions.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E18",
+      "source": "tests/aggregation_regress/tests.py",
+      "target": "django/test/utils.py",
+      "line": 15,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "tests/runtests.py",
+    "--noinput",
+    "--parallel",
+    "1"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "aggregate() with 'default' after annotate() crashes."
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "reproduced it with SQLite"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

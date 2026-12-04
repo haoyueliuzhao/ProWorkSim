@@ -198,11 +198,11 @@ def freeze():
     )
 
 
-def source_packet(row):
+def source_packet(row, *, generation=None, artifacts=None, container_label="proworksim.v266.intake"):
     iid = row["instance_id"]
     cfg = read(row["configuration"]["path"])
     issue = cfg["public_task"]["problem_statement"]
-    dest = GEN / "source" / iid / "initial.tar.gz"
+    dest = (generation or GEN) / "source" / iid / "initial.tar.gz"
     dest.parent.mkdir(parents=True, exist_ok=True)
     if not dest.exists():
         tmp = dest.with_suffix(".partial")
@@ -215,7 +215,7 @@ def source_packet(row):
             "--rm",
             "--pull=never",
             "--label",
-            "proworksim.v266.intake=" + iid,
+            container_label + "=" + iid,
             "--network=none",
             "--read-only",
             "--cap-drop=ALL",
@@ -360,7 +360,7 @@ def source_packet(row):
         team_tokens=5000000,
         final_signer=POOL[0],
     )
-    save(ART / "inputs" / (iid + ".json"), packet)
+    save((artifacts or ART) / "inputs" / (iid + ".json"), packet)
     return dict(
         task=iid,
         packet_hash=digest(packet),
