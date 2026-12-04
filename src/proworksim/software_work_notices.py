@@ -156,6 +156,9 @@ def present(world, actor, shown, meta, raw=None):
             last_paths=pending_findings[-1]["reported_paths"][:4],
             follow_up="Use read_work_event for the original. Reply with finding_response after testing or declining.",
         )
+    if getattr(world, "repair_verification_goal", None):
+        proof = world.repair_verification(actor, world.org_current_identity(actor))
+        packet["repair_verification"] = proof
     tests = list(world.audit_state()["tests"].values())
     if tests:
         current = world.org_current_identity(actor)

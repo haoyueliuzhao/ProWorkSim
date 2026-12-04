@@ -55,6 +55,9 @@ def configure_risks(world, task):
                 )
     world.review_risks = deepcopy(declared)
     world.public_requirements = requirements
+    from .software_repair_verification import objective
+
+    world.repair_verification_goal = objective(task)
 
 
 def definitions(rows):

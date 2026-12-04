@@ -13,10 +13,22 @@ from proworksim import software_osa_decision_v264 as archived_policy
 from proworksim.software_osa_events_v264 import Observer
 from proworksim.software_fixed_organization_clone_v131 import clone_function
 from proworksim import software_public_regressions as regressions
+from proworksim import software_repair_verification as repair
 from proworksim.storage import atomic_write, json_bytes, read_json
 
 
 class Actor(runtime.Actor):
+    def __init__(self, row, folder, *, resume_test_calls=0):
+        self.repair_goal = repair.objective(row)
+        super().__init__(row, folder, resume_test_calls=resume_test_calls)
+        if self.repair_goal:
+            original = self.public_unittest_observer
+            probe = Path(__file__).with_name("public_test_repair_inputs.py").read_bytes()
+            setting = repr(self.repair_goal).encode("utf-8")
+            self.public_unittest_observer = lambda base: (
+                original(base) + b"\n_PWS_REPAIR_OBJECTIVE = " + setting + b"\n" + probe
+            )
+
     @staticmethod
     def public_unittest_observer(base):
         cases = Path(__file__).with_name("public_test_django_cases.py").read_bytes()
@@ -65,7 +77,7 @@ class ComparedActor(Actor):
         failures = {node for node, status in facts[0].items() if status in {"failed", "error"}}
         folder, key = self._comparison_folder(ex, {})
         reference["comparison_id"] = key
-        if not pristine and not failures and not changed:
+        if not pristine and not failures and not changed and not self.repair_goal:
             if not reply["passed"]:
                 reply["baseline_comparison"] = dict(reference, status="no_unchanged_named_test")
             return reply
@@ -101,14 +113,28 @@ class ComparedActor(Actor):
         # from the original checkout, including when the candidate also changed those files.
         test_paths = [
             p
-            for p in changed
-            if regressions.is_test_module(p) and entry_metadata[p].get("kind") == "file"
+            for p in (sorted(paths) if self.repair_goal else changed)
+            if p in files
+            and regressions.is_test_module(p)
+            and entry_metadata[p].get("kind") == "file"
         ]
         if test_paths:
             from proworksim.repository_sources_v054 import tree_manifest
 
             overlay_files = {**base_files, **{p: files[p] for p in test_paths}}
             overlay_meta = {**base_meta, **{p: entry_metadata[p] for p in test_paths}}
+            assets = None
+            if self.repair_goal:
+                try:
+                    overlay_files, overlay_meta, assets = regressions.original_with_test_assets(
+                        self.baseline, files, entry_metadata, test_paths
+                    )
+                except ValueError as error:
+                    comparison["test_file_control"] = dict(
+                        paths=test_paths, status="reference_unavailable", reason=str(error)
+                    )
+                    reply["baseline_comparison"] = comparison
+                    return reply
             tree = tree_manifest(overlay_files, overlay_meta)["tree_sha256"]
             folder, key = self._comparison_folder(ex, {"test_overlay": tree})
             overlay = dict(reference, comparison_id=key, reference_tree=tree, test_files=test_paths)
@@ -119,6 +145,8 @@ class ComparedActor(Actor):
                 paths=test_paths,
                 status="reference_unavailable" if recorded is None else "compared",
             )
+            if assets is not None:
+                comparison["test_file_control"]["test_assets"] = assets
             if not recorded:
                 comparison["test_file_control"]["reason"] = self._reference_status
             if recorded:
@@ -126,6 +154,10 @@ class ComparedActor(Actor):
                     baseline_stdout=recorded["stdout"],
                     **regressions.test_contrast(facts, recorded, test_paths, files, base_files),
                 )
+                if self.repair_goal:
+                    comparison["test_file_control"]["repair_verification"] = repair.compare(
+                        self.repair_goal, recorded, reply, facts[0], files
+                    )
         reply["baseline_comparison"] = comparison
         return reply
 
@@ -240,6 +272,8 @@ class ComparedActor(Actor):
                 if "reference_tree" in reference
                 else "isolated_original_tree",
             )
+            if self.repair_goal:
+                result["repair_inputs"] = repair.observed_inputs(raw)
             atomic_write(folder / "observations.json", json_bytes(result))
             return result
         except Exception as exc:

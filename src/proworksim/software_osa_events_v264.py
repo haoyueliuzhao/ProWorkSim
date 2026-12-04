@@ -265,6 +265,30 @@ class Events:
                 if observed:
                     self.last_progress = step
                     return observed
+            proof = v.get("repair_verification") or {}
+            if proof.get("status") == "open" and proof.get("paired_runs") and not fired:
+                unresolved = event(
+                    "verification",
+                    ["repair-contrast", proof["objective"], proof["tree"], proof["observed"]],
+                    source=ref,
+                    task=(work or {}).get("task"),
+                    test_sequence=receipt.get("test_sequence"),
+                    reason="The public comparison has not yet distinguished the issue input from a working control on this version.",
+                )
+                if unresolved:
+                    return unresolved
+            ordinary = v.get("public_repair_evidence") or {}
+            if not proof and ordinary.get("status") == "regression_only" and not fired:
+                gap = event(
+                    "verification",
+                    ["same-result-on-both-products", ordinary["tree"]],
+                    source=ref,
+                    task=(work or {}).get("task"),
+                    test_sequence=receipt.get("test_sequence"),
+                    reason="The team's changed public checks pass on the original and candidate. Check the issue entry and a different observable if repair evidence is needed.",
+                )
+                if gap:
+                    return gap
             if fired:
                 self.last_progress = step
                 # One model opportunity per public execution, including a new regression when

@@ -37,10 +37,18 @@ def bound_input(ep, response, base):
         for p in paths
     ):
         raise ValueError("Invalid public comparison paths")
-    overlay = tree_manifest(
-        {**baseline["files"], **{p: version["files"][p] for p in paths}},
-        {**baseline["entry_metadata"], **{p: version["entry_metadata"][p] for p in paths}},
-    )
+    if "test_assets" in control:
+        files, meta, assets = regressions.original_with_test_assets(
+            baseline, version["files"], version["entry_metadata"], paths
+        )
+        if assets != control["test_assets"]:
+            raise ValueError("Compared test fixture set differs")
+        overlay = tree_manifest(files, meta)
+    else:
+        overlay = tree_manifest(
+            {**baseline["files"], **{p: version["files"][p] for p in paths}},
+            {**baseline["entry_metadata"], **{p: version["entry_metadata"][p] for p in paths}},
+        )
     if overlay["tree_sha256"] != control["reference_tree"]:
         raise ValueError("Reference is not the unchanged product with the selected tests")
     reference = read(cache)

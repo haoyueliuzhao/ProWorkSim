@@ -10,6 +10,7 @@ from . import software_work_notices as notices
 from . import software_work_test_evidence as checks
 from . import software_peer_findings as findings
 from . import software_public_regressions as regressions
+from . import software_repair_verification as repair
 from . import software_delivery_steps as delivery
 from . import software_work_lifecycle as lifecycle
 from .software_context_builder_v230 import compact, identity
@@ -20,7 +21,7 @@ from .software_public_test_history import root_pytest_nodes
 from .software_stable_history_reference import stabilize
 from .software_graph_execution_v230 import CALL_BOUND
 
-VERSION = "assignment-contract-v273"
+VERSION = "assignment-contract-v276.2"
 EVIDENCE_CLASSES = {
     "patch_fixed": "engineering",
     "test": "evidence",
@@ -1003,8 +1004,74 @@ class World(core.World):
                 return prior
         return None
 
+    def repair_verification(self, actor, identity, task_id=None):
+        goal = getattr(self, "repair_verification_goal", None)
+        if not goal:
+            return None
+        if task_id is not None and goal["requirement"] not in self.dynamic()["work"].get(
+            task_id, {}
+        ).get("scope", ()):
+            return None
+        return repair.assess(
+            self.audit_state()["tests"].values(),
+            self._tree_hash(actor, identity),
+            goal,
+            self.baseline_tree(actor),
+        )
+
+    def _require_repair_witness(self, actor, task_id=None):
+        if not getattr(self, "repair_verification_goal", None):
+            return
+        result = self.repair_verification(actor, self.org_current_identity(actor), task_id)
+        if result and result["status"] == "open":
+            self.org_reject(
+                "The declared repair check is still open. " + result["next_check"],
+                "repair_verification_open",
+                repair_verification=result,
+            )
+
+    def _action_complete_work(self, actor, project_id, task_id, patch_id):
+        if getattr(self, "repair_verification_goal", None):
+            self._owned_leaf(actor, task_id)
+            self._require_repair_witness(actor, task_id)
+        return super()._action_complete_work(actor, project_id, task_id, patch_id)
+
+    def _action_complete_evidence(
+        self, actor, project_id, task_id, requirements, test_sequence, reason
+    ):
+        if getattr(self, "repair_verification_goal", None):
+            self._owned_leaf(actor, task_id)
+            self._require_repair_witness(actor, task_id)
+        return super()._action_complete_evidence(
+            actor, project_id, task_id, requirements, test_sequence, reason
+        )
+
+    def _action_submit_integration(self, actor, project_id, message=""):
+        if actor == core.FINAL:
+            self._require_repair_witness(actor)
+        return super()._action_submit_integration(actor, project_id, message)
+
+    def _action_delivery_checklist(self, actor, project_id):
+        result = super()._action_delivery_checklist(actor, project_id)
+        if not getattr(self, "repair_verification_goal", None):
+            return result
+        proof = self.repair_verification(core.FINAL, self.org_current_identity(core.FINAL))
+        for p in result["packages"]:
+            if proof["requirement"] in p["scope"]:
+                p["repair_verification"] = proof
+                if proof["status"] == "open":
+                    p["missing"].append("repair_verification_open")
+        result["package_chain_ready"] = all(not p["missing"] for p in result["packages"])
+        return result
+
     def final_validation(self, actor, detailed=False):
         view = super().final_validation(actor, detailed=detailed)
+        proof = self.repair_verification(core.FINAL, view)
+        if proof:
+            view["repair_verification"] = repair.public_summary(proof)
+        comparison = repair.public_assessment(self.audit_state()["tests"].values(), view["tree_hash"])
+        if comparison:
+            view["public_repair_evidence"] = comparison
         groups = regressions.pending(self, core.FINAL, view)
         if groups:
             summary = regressions.presentation(groups)
@@ -1093,7 +1160,18 @@ class World(core.World):
                     state="READY_TO_SUBMIT",
                     next_actions=[{"actor": core.FINAL, "tool": "submit_integration"}],
                 )
-        return delivery.supplement(self, result)
+        result = delivery.supplement(self, result)
+        proof = view.get("repair_verification")
+        if proof and proof["status"] == "open" and not result.get("terminal"):
+            result["ready_to_submit"] = False
+            result["explicit_submission_available"] = False
+            result["state"] = "REPAIR_VERIFICATION_OPEN"
+            result["gaps"].append(dict(kind="repair_verification_open",requirement=proof["requirement"]))
+            result["next_actions"] = [
+                dict(actor=core.FINAL, tool="run_tests", purpose=proof["next_check"]),
+                *[a for a in result.get("next_actions", []) if a.get("tool") not in {"complete_work","complete_evidence","submit_integration","run_tests"}],
+            ]
+        return result
 
     def _explain_failures(self, actor, tool, arguments, interface_profile):
         self._guard(actor, PROJECT)
@@ -1568,6 +1646,12 @@ class World(core.World):
                 row = self.audit_state()["tests"].get(str(seq), {})
                 if guidance := regressions.public_test_design_feedback(row):
                     result["public_check_on_two_versions"] = guidance
+                if tool in {"run_tests","run_patch_review_tests"} and getattr(self, "repair_verification_goal", None):
+                    result["repair_verification"] = self.repair_verification(actor, row)
+                elif tool in {"run_tests", "run_patch_review_tests"} and row:
+                    public_evidence = repair.public_assessment(self.audit_state()["tests"].values(), row["tree_hash"])
+                    if public_evidence:
+                        result["public_repair_evidence"] = public_evidence
                 if row.get("public_failure_summary"):
                     result["diagnostic_summary"] = regressions.owner_feedback(
                         report, row["public_failure_summary"]

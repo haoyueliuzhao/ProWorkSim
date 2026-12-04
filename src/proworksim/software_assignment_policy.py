@@ -193,6 +193,10 @@ def public_state(w, rt, evidence, arm):
                 delivered=False,
             )
     final = w.final_validation("member_001")
+    if final.get("public_repair_evidence"):
+        state["project_graph"]["public_repair_evidence"] = final["public_repair_evidence"]
+    if final.get("repair_verification"):
+        state["project_graph"]["repair_verification"] = final["repair_verification"]
     tests = list(w.audit_state()["tests"].values())
     state["project_graph"]["owner_next_steps"] = {
         a: software_work_notices.work_access(w, a) for a in sorted(actors)
@@ -411,6 +415,8 @@ def packet(state):
         "same_selection_checks",
         "delivery_actions",
         "changed_test_on_original_code",
+        "repair_verification",
+        "public_repair_evidence",
     ):
         if state["project_graph"].get(field):
             p["project"][field] = state["project_graph"][field]

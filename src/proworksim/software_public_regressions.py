@@ -44,6 +44,47 @@ def is_test_module(path):
     )
 
 
+def original_with_test_assets(baseline, files, metadata, selected):
+    """Compare original product with identical selected tests, supporting fixtures and test data."""
+
+    def asset(name):
+        path = PurePosixPath(name)
+        return (
+            not path.is_absolute()
+            and ".." not in path.parts
+            and (
+                is_test_module(name)
+                or path.name == "conftest.py"
+                or bool({"test", "tests"}.intersection(path.parts[:-1]))
+            )
+        )
+
+    base, meta = baseline["files"], baseline["entry_metadata"]
+    changed = {
+        k
+        for k in base.keys() | files.keys()
+        if asset(k) and (base.get(k) != files.get(k) or meta.get(k) != metadata.get(k))
+    }
+    paths = sorted(changed | set(selected))
+    if any(
+        not asset(k)
+        or (k in files and metadata.get(k, {}).get("kind") != "file")
+        or (k in base and meta.get(k, {}).get("kind") != "file")
+        for k in paths
+    ):
+        raise ValueError("unsupported_test_asset")
+    copied = [k for k in paths if k in files]
+    removed = [k for k in paths if k not in files]
+    original = dict(base)
+    entries = dict(meta)
+    for k in copied:
+        original[k], entries[k] = files[k], metadata[k]
+    for k in removed:
+        original.pop(k, None)
+        entries.pop(k, None)
+    return original, entries, dict(copied=copied, removed=removed)
+
+
 def test_definitions(text):
     definitions = {}
 
@@ -290,6 +331,8 @@ def public_test_design_feedback(receipt):
         }
     changed = c.get("changed_definitions") or {}
     feedback["changed_check_outcomes"] = changed
+    if changed and set(changed) == {"passes_on_both"}:
+        feedback["repair_effect"] = "not_demonstrated_by_these_checks"
     feedback["cases"] = {k: c.get("examples", {}).get(k, [])[:1] for k in changed}
     if changed.get("failure_to_pass"):
         feedback["next"] = (
@@ -302,7 +345,7 @@ def public_test_design_feedback(receipt):
         )
     elif changed.get("passes_on_both"):
         feedback["next"] = (
-            "This check passed on both trees. Decide which observable behavior would distinguish the current hypothesis."
+            "The original also passes. Reproduce the issue through the entry, configuration and input named in its report. If an operation should stop, observe whether it actually runs; output alone can stay identical. Preserve a separate working control."
         )
     return feedback
 
