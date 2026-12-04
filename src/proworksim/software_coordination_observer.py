@@ -65,8 +65,12 @@ def _signals(e):
             }[tool]
             if key[0] != "collaboration_channel" or key[2]:
                 observations[key] = code
+            if tool == "assign_verification" and e.get("reviewer") and e["reviewer"] != e["actor"]:
+                observations["reviewer_contact", task, (e["actor"], e["reviewer"])] = code
         if refused and code == "dynamic_collaboration_required" and _edge(e):
             observations["collaboration_channel", task, _edge(e)] = code
+            if tool == "send_message" and e.get("recipient"):
+                observations["reviewer_contact", task, (e["actor"], e["recipient"])] = code
         if refused and code in OWNER_CODES:
             observations["work_assignment", task, ()] = code
         if refused and code == "dynamic_dependency_not_ready":
@@ -98,6 +102,14 @@ def _recovered(key, e):
         return False
     if e.get("completed_work"):
         return True
+    if kind == "reviewer_contact":
+        return (
+            e.get("assigned_reviewer") == who[1]
+            or e.get("channel_opened") is True
+            and tuple(sorted(who)) == _edge(e)
+            or e.get("delivered") is True
+            and who == (e["actor"], e.get("recipient"))
+        )
     if kind == "collaboration_channel":
         return who == _edge(e) and (
             e.get("channel_opened") is True
@@ -126,6 +138,13 @@ def _reference(e, reason):
                 "error_source",
                 "organization_version",
                 "work_epoch",
+                "task_id",
+                "reviewer",
+                "recipient",
+                "peer",
+                "owner",
+                "patch_id",
+                "gaps",
             )
             if k in e
         },
@@ -187,6 +206,11 @@ class CoordinationObserver:
             refs = self.pending.setdefault(key, [])
             refs.append(_reference(event, reason))
             if key in self.active or len(refs) < 2:
+                continue
+            if key[0] == "reviewer_contact" and {r["reason"] for r in refs} != {
+                "graph_authority",
+                "dynamic_collaboration_required",
+            }:
                 continue
             # Re-reading one's own status is insufficient. Require a rejected action or corroboration by another member.
             if (
