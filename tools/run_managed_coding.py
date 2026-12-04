@@ -1,6 +1,7 @@
 """Run a new OSA-managed coding task with the current interface on an admitted project meter."""
 
 from pathlib import Path
+import fcntl
 from types import SimpleNamespace
 import time
 
@@ -95,7 +96,7 @@ class ComparedActor(Actor):
                     failures=regressions.compare(recorded, facts, files, base_files),
                 )
             else:
-                comparison["status"] = "reference_unavailable"
+                comparison.update(status="reference_unavailable", reason=self._reference_status)
         # Copy only named Python test modules. Product files and repository configuration come
         # from the original checkout, including when the candidate also changed those files.
         test_paths = [
@@ -118,6 +119,8 @@ class ComparedActor(Actor):
                 paths=test_paths,
                 status="reference_unavailable" if recorded is None else "compared",
             )
+            if not recorded:
+                comparison["test_file_control"]["reason"] = self._reference_status
             if recorded:
                 comparison["test_file_control"].update(
                     baseline_stdout=recorded["stdout"],
@@ -143,12 +146,57 @@ class ComparedActor(Actor):
         cache = folder / "observations.json"
         if cache.is_file():
             return read_json(cache)
-        if (
-            (folder / "attempt.json").exists()
-            or len(list(folder.parent.glob("*/attempt.json"))) >= 4
-            or time.monotonic() + 30 >= request["hard_deadline_monotonic"]
-        ):
-            return None
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        with (folder.parent / ".reference-budget.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if cache.is_file():
+                return read_json(cache)
+            if (folder / "attempt.json").exists():
+                self._reference_status = "prior_attempt_without_complete_reference"
+                return None
+            available = self._reference_seconds(folder.parent)
+            now = time.monotonic()
+            deadline = min(request["hard_deadline_monotonic"], now + available)
+            if deadline - now < 30:
+                self._reference_status = (
+                    "reference_time_budget" if available < 30 else "episode_deadline"
+                )
+                return None
+            self._reference_status = "reference_execution_incomplete"
+            try:
+                return self._execute_reference(
+                    folder, reference, ex, request, files, metadata, deadline
+                )
+            finally:
+                atomic_write(
+                    folder / "reference-time.json",
+                    json_bytes({"wall_seconds": time.monotonic() - now}),
+                )
+
+    @staticmethod
+    def _reference_seconds(parent):
+        spent = 0.0
+        for attempt in parent.glob("*/attempt.json"):
+            timing = attempt.with_name("reference-time.json")
+            if timing.exists():
+                spent += read_json(timing)["wall_seconds"]
+            else:
+                # Charge crashed and legacy attempts conservatively when no measured duration exists.
+                end = next(
+                    (
+                        p
+                        for p in (
+                            attempt.with_name("observations.json"),
+                            attempt.with_name("reference-error.json"),
+                        )
+                        if p.exists()
+                    ),
+                    None,
+                )
+                spent += max(0, end.stat().st_mtime - attempt.stat().st_mtime) if end else 240.0
+        return max(0.0, 240.0 - spent)
+
+    def _execute_reference(self, folder, reference, ex, request, files, metadata, deadline):
         folder.mkdir(parents=True, exist_ok=True)
         atomic_write(folder / "attempt.json", json_bytes(reference))
         other = Actor(self.row, folder / "actor")
@@ -156,9 +204,7 @@ class ComparedActor(Actor):
             other.start()
             if other.baseline["tree"]["tree_sha256"] != reference["baseline_tree"]:
                 raise ValueError("Reference repository differs from the worker baseline")
-            other.bind_deadline(
-                SimpleNamespace(hard_at=min(request["hard_deadline_monotonic"], other.hard_at))
-            )
+            other.bind_deadline(SimpleNamespace(hard_at=min(deadline, other.hard_at)))
             other.world = SimpleNamespace(
                 scheduled_member=request["actor_id"], live_members=lambda: (request["actor_id"],)
             )

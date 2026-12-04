@@ -1566,6 +1566,8 @@ class World(core.World):
                 report = self._software()["test_reports"][result["report_id"]]
                 seq = report["event_identity"]["test_event_sequence"]
                 row = self.audit_state()["tests"].get(str(seq), {})
+                if guidance := regressions.public_test_design_feedback(row):
+                    result["public_check_on_two_versions"] = guidance
                 if row.get("public_failure_summary"):
                     result["diagnostic_summary"] = regressions.owner_feedback(
                         report, row["public_failure_summary"]

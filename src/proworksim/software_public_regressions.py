@@ -269,6 +269,44 @@ def presentation(groups):
     )
 
 
+def public_test_design_feedback(receipt):
+    """Describe what the worker's changed public check observed on the two code trees."""
+    comp = receipt.get("baseline_comparison") or {}
+    if comp.get("candidate_tree") != receipt.get("tree_hash") or comp.get(
+        "selection"
+    ) != receipt.get("selection"):
+        return None
+    c = comp.get("test_file_control") or {}
+    if not c:
+        return None
+    feedback = dict(
+        reference=c.get("reference_tree"), candidate=receipt["tree_hash"], status=c["status"]
+    )
+    if c["status"] != "compared":
+        return {
+            **feedback,
+            "reason": c.get("reason", "reference_unavailable"),
+            "meaning": "No result on original code for this exact check.",
+        }
+    changed = c.get("changed_definitions") or {}
+    feedback["changed_check_outcomes"] = changed
+    feedback["cases"] = {k: c.get("examples", {}).get(k, [])[:1] for k in changed}
+    if changed.get("failure_to_pass"):
+        feedback["next"] = (
+            "Inspect whether the original failure reached the intended behavior; preserve a known-working reference case."
+        )
+    elif any(changed.get(k) for k in ("same_observed_failure", "both_fail", "pass_to_failure")):
+        feedback["next"] = (
+            "Establish a working control with the repository's public test setup. Isolate one observable behavior per selectable check "
+            "so an earlier exception or approximation cannot mask other findings. Inspect both traces before changing the product."
+        )
+    elif changed.get("passes_on_both"):
+        feedback["next"] = (
+            "This check passed on both trees. Decide which observable behavior would distinguish the current hypothesis."
+        )
+    return feedback
+
+
 def owner_feedback(report, summary):
     pages = []
     for group in summary["groups"]:
