@@ -1,0 +1,121 @@
+{
+  "site": "56ffd3c440ca5524",
+  "task": "instance_NodeBB__NodeBB-4327a09d76f10a79109da9d91c22120428d3bdb9-vnan",
+  "repo": "NodeBB/NodeBB",
+  "stage": "opening",
+  "arm": "D",
+  "input": "f7f1425357ea03524859e670c167981aad764881e90935bbfe0b6e8e3abbcfde",
+  "cards": [],
+  "status": "invalid",
+  "proposal": {
+    "reason": "All six obligations describe one shared, indivisible contract surface: the fields-selection semantics of db.getObject/db.getObjects across Redis, Mongo and Postgres. R1 (missing key -> null/undefined), R4 (callers pass fields straight to getObjects instead of choosing getObjectsFields), R5 (missing requested field -> null in result) and R6 (result order mirrors key order) are acceptance properties of the same returned-value shape, so a worker who changed only the call-site plumbing or only one backend could not verify any of them in isolation. R2 (uniform behavior for empty fields, non-existent field names, missing keys) and R3 (same behavior on all three backends) are explicitly cross-backend consistency obligations over that one contract; splitting them into a separate package would create two owners of the same decision about what \"consistent\" means and would force re-litigating semantics at integration time. So a single accountable package (P1) owns the contract plus the per-backend implementations and their cross-backend consistency, while R3 is served by a second package (P2) whose only job is an executable cross-backend consistency matrix against the published candidate — distinct work, not a duplicate of the implementation. No genuine upstream prerequisite exists: no source reference, import ordering, or issue sentence ordering proves one obligation must precede another, so there are no must_wait edges. P2 has a real coordination edge: it needs the exact frozen revision of P1's candidate, which the controller publishes as an immutable patch; the reviewer must pin that patch hash and state in its matrix which hash was run. Contributors are attached to the same packages because independent review and diagnosis do not acquire ownership. The simpler alternative — one worker doing implementation and self-verification, no second package or third worker — is genuinely cheaper and would be my choice if the consistency matrix were small; it is rejected here only because R2/R3 require re-running the same cases against three independently configured backends whose drivers diverge on empty-field and missing-key handling, which is exactly the class of check an owner tends to under-specify when verifying their own candidate. The third worker participates, if at all, only through P2's executable work with a stale-after-use rule, so cost stays bounded.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P2",
+      "R4": "P1",
+      "R5": "P1",
+      "R6": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "The fields-aware getObject/getObjects contract as a single frozen candidate: an explicit written rule for empty/falsy fields (return whole objects), for requested-but-absent field names (present with null), for non-existent keys (null for getObject, falsy for getObjects), for result order matching input key order, and for callers passing fields directly to getObjects rather than dispatching between getObjectsFields and getObjects — plus the Redis, MongoDB and Postgres code paths implementing that one rule, and a short rationale for any place the backends' drivers diverge.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger",
+            "purpose": "Read the issue text and challenge P1's stated rule on the four edge cases (empty fields, absent field names, missing keys, ordering) before the candidate is frozen, so ambiguity is resolved in the contract rather than discovered later."
+          },
+          {
+            "member": "member_002",
+            "role": "diagnose",
+            "purpose": "Report what each existing backend/helper (getObjectsFields and the per-backend object loaders) currently does for those edge cases, so P1 does not re-derive driver behavior from scratch."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Independent reviewer reads the immutable patch published by the controller for P1's frozen candidate and checks the contract text against each of R1, R2, R4, R5, R6, flagging any edge case the implementation and the prose rule disagree on. Reviewer must cite the patch hash it reviewed; a review of any other revision carries no weight."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "id": "P2",
+        "owner": "member_002",
+        "expected_product": "An executable cross-backend consistency matrix: one scripted case list run unchanged against Redis, MongoDB and Postgres (empty fields, absent field name, missing key, mixed hit/miss key list, single-key degenerate case), each row recording backend, input, actual returned value, and pass/fail against the frozen contract, plus the exact patch hash under test and a list of any backend-specific divergence.",
+        "contributors": [
+          {
+            "member": "member_003",
+            "role": "independent_test_designer",
+            "purpose": "Build the case list from the public requirement text alone, not from P1's implementation, so the matrix cannot inherit the implementation's assumptions."
+          },
+          {
+            "member": "member_001",
+            "role": "handoff",
+            "purpose": "Supply the pinned patch hash and the backend configuration needed to run each backend; responsible for flagging if a backend cannot be provisioned, which blocks that row rather than silently passing it."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_001",
+          "target": "owner_candidate",
+          "behavior": "Owner checks that the matrix ran the identical case list against all three backends on the pinned hash, that no row is marked pass without a recorded actual value, and that a backend which could not be provisioned is recorded as blocked rather than green. First-hand reading of the owner's own matrix is accepted here because the independent designer of the cases is a separate member."
+        },
+        "integrator": "member_002",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "join": {
+      "distinct_work": "Designs and runs the cross-backend consistency matrix on the published candidate: a case list derived only from the public requirement text, executed unchanged against Redis, MongoDB and Postgres, with per-row recorded actual values and divergences. This is executable check work, not implementation, and is not satisfied by P1's self-verification or by the P1 reviewer's text-level reading of the patch.",
+      "recipient": "member_002",
+      "exit_after": "The matrix is submitted with the patch hash it ran and every row either passing with a recorded actual value, failing with a divergence, or blocked for an unprovisionable backend. Exits immediately after handoff; makes no further changes to P1's implementation and is not re-run for later revisions unless P1's hashed candidate changes."
+    },
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "must_wait",
+        "evidence": "R2",
+        "unlock_or_coordinate_when": "The controller has published P1's frozen candidate as an immutable patch and member_001 has handed member_002 that exact patch hash plus the three backend configurations. P2 pins that hash in its output; if P1's candidate changes hash, the matrix rows are stale and P2 must re-run before its results count. Until then P2 may only prepare its case list."
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R3",
+        "unlock_or_coordinate_when": "Both sides agree, in writing before the matrix is frozen, on the concrete expected value for each edge case per backend (in particular how 'undefined or equivalent falsy' is judged on each driver). Any disagreement discovered while running is reported as divergence, not resolved by P2 editing the case list."
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P1",
+        "kind": "hypothesis",
+        "evidence": "R4",
+        "unlock_or_coordinate_when": "Reassess if the case list shows callers still cannot route through getObjects(keys, fields) without branching on getObjectsFields — e.g. an intermediate helper silently normalizes fields to undefined — which would mean R4 is a call-site obligation larger than P1 scoped it and may need its own package or an expanded contract."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess when any of these hold: (1) P2's matrix shows the three backends cannot be made to agree on a single contract without a caller-visible divergence, which would force splitting the contract per backend and a new owner; (2) a backend cannot be provisioned at all, in which case R3 is recorded as unmet-and-blocked rather than quietly verified on two backends; (3) a source reference or repository evidence surfaces showing getObjectsFields must keep a distinct, publicly relied-upon behavior, which would split R4 from the rest; (4) P1's candidate changes hash after the matrix was run, invalidating it; (5) the case list reveals an obligation not covered by R1–R6 that changes returned-value shape. Note that no organization-experience card was supplied for this task, so no historical match, difference or counterexample was available to weigh; this plan rests only on the stated obligations and must be revisited if such evidence appears."
+  },
+  "error": "Blocking dependencies require confirmed public evidence",
+  "literal_citations": [],
+  "elapsed_s": 12.441220998764038
+}

@@ -1,0 +1,113 @@
+{
+  "site": "571a4b6821357283",
+  "task": "mlflow__mlflow.93dab383.test_trace_manager.bb95fbcd.lv2",
+  "repo": "mlflow/mlflow",
+  "stage": "opening",
+  "arm": "D",
+  "input": "84b52dd7455c64a081cb0774e7541398d4b86d95b7f963a5b8abe3ba99e3b4c9",
+  "cards": [],
+  "status": "invalid",
+  "proposal": {
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P2",
+      "R4": "P1",
+      "R5": "P1",
+      "R6": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "InMemoryTraceManager implementation: thread-safe singleton registry mapping otel_trace_id -> (TraceInfo, LiveSpans, prompts), with get_instance(cached under RLock, resettable), register_trace (timeout/buffer-TTL/size eviction handling), register_span, get_span_from_id, get_root_span_id (root = parent_id None), register_prompt (dedupe + linked-prompts tag), and atomic pop_trace that converts LiveSpans to immutable Spans, sets request/response previews, and removes both otel->mlflow mapping and trace data under one lock. Delivered as a diff against base_commit plus notes on locking discipline.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Author adversarial tests: concurrent register_span/pop_trace, pop idempotence/atomicity (no double-pop, no partial state), prompt dedupe, and mapping-consistency after pop."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Run published immutable patch: assert single-lock atomic pop (concurrent pop returns the trace exactly once and the second returns None), keys removed from both otel->mlflow map and trace registry, LiveSpans appear as immutable Span with hierarchy intact, get_root_span_id returns root's span_id, register_prompt dedupes and updates linked-prompts tag, and a KeyError is raised for unknown trace_id on register_prompt/register_span."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "id": "P2",
+        "owner": "member_002",
+        "expected_product": "NoOpSpan class implementing the Span interface with span_id property returning None and absorbing all setter/context-manager calls without raising; note on which Span members are no-oped.",
+        "contributors": [
+          {
+            "member": "member_001",
+            "role": "requirement_challenger",
+            "purpose": "Check that NoOpSpan covers the full Span interface used by mlflow.start_span callers so setter calls cannot raise, and that span_id returns None."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_001",
+          "target": "owner_candidate",
+          "behavior": "Assert NoOpSpan().span_id is None and that all Span setter/attribute calls (set_inputs, set_outputs, set_attributes, set_status, end, context-manager use) execute without raising."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R3"
+        ]
+      }
+    ],
+    "join": {
+      "distinct_work": "P2 verifies the NoOpSpan contract on its own owner candidate concurrently with P1's build+review; both packages must pass before the final signer reports completion, and P1's reviewer output (member_002) must be reconciled with member_002's own P2 ownership at final sign-off.",
+      "recipient": "member_001",
+      "exit_after": "Both P1 and P2 pass their named verifiers; final signer records combined pass and any reassessment triggers."
+    },
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "static_reference",
+        "evidence": "R3",
+        "unlock_or_coordinate_when": "No upstream wait: NoOpSpan shares no state with the manager; it is referenced only as an independent class in the tracing package. Start both concurrently."
+      },
+      {
+        "upstream": "P2",
+        "downstream": "P1",
+        "kind": "static_reference",
+        "evidence": "R1",
+        "unlock_or_coordinate_when": "No upstream wait: the manager does not consume NoOpSpan; both are independently specified by the published interface."
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P1",
+        "kind": "coordinate",
+        "evidence": "R6",
+        "unlock_or_coordinate_when": "Within P1, register_trace/register_span/pop_trace/register_prompt share one registry and one lock; the owner must land them together and the reviewer must confirm a single locking discipline before publication."
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P1",
+        "kind": "coordinate",
+        "evidence": "R5",
+        "unlock_or_coordinate_when": "LiveSpan->immutable conversion and preview setting happen inside pop_trace under the same lock that removes registry and otel mapping; reviewer confirms ordering so no window exposes half-removed state."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if P1's implementation shows register_trace timeout/buffer eviction genuinely separable from the registry core (would justify a split), if the reviewer finds pop_trace cannot satisfy single-lock atomicity alongside preview setting (would add a dedicated concurrency auditor with a funded turn), if NoOpSpan turns out to share state with the manager (would merge P2 into P1), or if historical experience shows a matched data race or flaky timeout-eviction test condition.",
+    "reason": "The four substantive obligations R2/R4/R5/R6 all operate on the same InMemoryTraceManager object and the same registry+lock, so splitting them into separate owned packages would create artificial prerequisites and duplicate ownership of one artifact. R1 is the umbrella over this shared manager surface. R3 bundles two unrelated things: the manager's singleton/timeout/eviction behavior (which belongs with the manager it configures) and the NoOpSpan identifier (a separate class with zero shared state). I therefore assign R3 to a second, genuinely independent package P2 for NoOpSpan only, and keep the singleton/timeout/register_trace behavior inside P1 as plain coordinate dependencies rather than blocking ones. No published source or sentence order proves a blocking edge; the only real dependency is intra-artifact coordination, handled by one owner with an independent reviewer. Comparison to the simpler alternative (one mega-package): that would leave NoOpSpan's interface contract unverified by anyone but its own author while adding no coordination cost savings, so the two-package plan is better with no extra funded turns beyond reviewers already present in the two initial workers."
+  },
+  "error": "A new member needs executable work, a receiver, a funded turn and an exit condition",
+  "literal_citations": [],
+  "elapsed_s": 10.981321573257446
+}

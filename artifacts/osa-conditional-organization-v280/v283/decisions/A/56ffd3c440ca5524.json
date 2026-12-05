@@ -1,0 +1,198 @@
+{
+  "site": "56ffd3c440ca5524",
+  "task": "instance_NodeBB__NodeBB-4327a09d76f10a79109da9d91c22120428d3bdb9-vnan",
+  "repo": "NodeBB/NodeBB",
+  "stage": "opening",
+  "arm": "A",
+  "input": "f7f1425357ea03524859e670c167981aad764881e90935bbfe0b6e8e3abbcfde",
+  "cards": [],
+  "status": "invalid",
+  "proposal": {
+    "reason": "The issue asks for a single cross-backend capability change: db.getObject/getObjects accepting optional fields with consistent semantics. Nothing in the issue creates a genuine upstream blocking prerequisite between obligations — R1..R6 are all semantics of the same new code paths, so ordering stems only from shared artifacts, not from issue sentence order. Two artifacts are inherently shared: (a) the cross-backend contract (field-selection semantics, null vs undefined on missing keys, per-field null filler for non-existent fields, key-order preservation, empty-fields = full object), which must be fixed once before backend work so three implementations do not diverge, and (b) the final integrated tree, where a single signer checks the contract holds across all backends. Backend implementations are independent executable work (Mongo/Postgres/Redis code paths differ), so they get separate accountable packages rather than one omnibus package; only P1's written contract is upstream of them, and it is coordination, not a code dependency. Reviewer is kept independent of the contract owner to avoid the owner grading their own semantics. Simpler alternative: one package owned by member_001 doing all three backends plus verification by member_002. That is acceptable and would be my fallback, but it collapses three disjoint code surfaces and one large diff under a single owner, making it harder to attribute which backend broke a shared semantics rule; the chosen plan costs one extra funded turn (P1) and keeps R2/R3 auditable per backend. Third worker is NOT pulled in: three backend packages plus contract plus integration map cleanly onto two members (member_001 owns P1+P4+integration; member_002 owns P2+P3), so no distinct executable work would justify the coordination cost.",
+    "ownership": {
+      "R1": "P2",
+      "R2": "P1",
+      "R3": "P4",
+      "R4": "P2",
+      "R5": "P3",
+      "R6": "P2"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "A short written field-selection contract for db.getObject/getObjects covering: empty/absent fields => full object; requested non-existent field => key present with value null; missing key => null (getObject) / undefined-or-falsy (getObjects); result[i] corresponds to keys[i]; and explicitly which of these are delegated to existing getObjectsFields-style backends vs implemented inline. Includes a reusable test matrix (input variations x backends) that P2/P3/P4 must satisfy.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger",
+            "purpose": "Challenge ambiguous points (null vs undefined, empty fields list, mix of existent and non-existent fields) before backends implement, so semantics are not decided three times."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "owner_candidate",
+          "behavior": "Confirm the contract text resolves every ambiguity implied by R1, R2, R4, R5, R6 and that the test matrix is executable (concrete expected values, not prose). Reject if any obligation lacks a stated expected output for a concrete input."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R2",
+          "R5",
+          "R1",
+          "R6",
+          "R4"
+        ]
+      },
+      {
+        "id": "P2",
+        "owner": "member_002",
+        "expected_product": "MongoDB (src/database/mongo/*) getObject/getObjects accept optional fields, delegating to the existing fields-projection helper where present; missing-key and per-field-null behavior per P1; order preserved.",
+        "contributors": [
+          {
+            "member": "member_001",
+            "role": "regression_auditor",
+            "purpose": "Check existing call sites of getObject(s) and any backend helper (e.g. getObjectsFields) still behave identically when fields is omitted."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_001",
+          "target": "published_patch",
+          "behavior": "Run P1's test matrix against the immutable patch: fields omitted => full object unchanged; fields given => exactly those keys with null filler; missing key => null/undefined; order of results matches input keys."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R2",
+          "R3",
+          "R5",
+          "R6",
+          "R1",
+          "R4"
+        ]
+      },
+      {
+        "id": "P3",
+        "owner": "member_002",
+        "expected_product": "Postgres (src/database/postgres/*) getObject/getObjects accept optional fields with the same semantics as P1, including null filler for non-existent fields and per-key ordering.",
+        "contributors": [],
+        "verification": {
+          "reviewer": "member_001",
+          "target": "published_patch",
+          "behavior": "Same P1 test matrix as P2, so any divergence between the two backends is visible by diffing results."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R2",
+          "R3",
+          "R5",
+          "R6",
+          "R1"
+        ]
+      },
+      {
+        "id": "P4",
+        "owner": "member_001",
+        "expected_product": "Redis (src/database/redis/*) getObject/getObjects accept optional fields, including the key-error path where getObject returns null rather than throwing; consistent with P1 for empty fields and non-existent field names.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "diagnose",
+            "purpose": "Trace the Redis hash-field read path and the missing-key case so null-vs-undefined is settled by evidence from the existing code, not assumption."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Run P1 test matrix including a missing key and an empty fields value; confirm no throw and correct null/undefined and null-filler behavior."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "id": "P5",
+        "owner": "member_001",
+        "expected_product": "Integrated tree where all three backends pass the same P1 matrix, with the three patches merged and no call-site regressions.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "handoff",
+            "purpose": "Provide exact patch identifiers/versions for its Mongo and Postgres packages and the matrix runs, so integration uses verified versions rather than prose claims."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "integration_candidate",
+          "behavior": "Re-run the P1 matrix plus an optional-fields-omitted smoke test on the integration candidate; confirm identical results across Mongo, Postgres and Redis and that callers need not choose between getObjects and getObjectsFields."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "R1"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R2",
+        "unlock_or_coordinate_when": "P1's contract text is published (no code needed): member_002 receives the exact contract document version via the owner's published candidate, checks its own Mongo implementation against each stated expected value, and reports any case where the contract is unimplementable as a contract change rather than silently diverging. Reassess if Mongo cannot express per-field null filler with its projection."
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P3",
+        "kind": "coordinate",
+        "evidence": "R5",
+        "unlock_or_coordinate_when": "Same P1 contract version is obtained from member_001's published candidate and applied to Postgres; Postgres must pad non-existent requested fields with null explicitly, so confirm the contract states this per-field rule before coding."
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P4",
+        "kind": "coordinate",
+        "evidence": "R1",
+        "unlock_or_coordinate_when": "Redis owner takes the same P1 contract version and confirms the missing-key null/undefined rule against traced Redis behavior; if Redis returns falsey-but-not-null values, record that as a permitted variant in P1's text before P5."
+      },
+      {
+        "upstream": "P2",
+        "downstream": "P5",
+        "kind": "static_reference",
+        "evidence": "R3",
+        "unlock_or_coordinate_when": "P5 consumes the exact immutable patch for P2 (member_002's published version) and its matrix output; integration is not blocked on P2's turn finishing before P3/P4 start, only before the final cross-backend run."
+      },
+      {
+        "upstream": "P3",
+        "downstream": "P5",
+        "kind": "static_reference",
+        "evidence": "R3",
+        "unlock_or_coordinate_when": "P5 integrates the exact published P3 patch and diffs its matrix results against P2's; divergence triggers reassessment of P1 rather than a silent merge."
+      },
+      {
+        "upstream": "P4",
+        "downstream": "P5",
+        "kind": "static_reference",
+        "evidence": "R1",
+        "unlock_or_coordinate_when": "P5 integrates the exact published P4 patch; Redis is the likeliest divergence on missing-key semantics, so its result row is checked against the contract line, not against the other backends by eyeball."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "1) A backend provably cannot satisfy a P1 rule (e.g. Redis cannot distinguish null from undefined for a non-existent field) — then amend the contract to a stated equivalent-falsy rule before P5 rather than letting one backend diverge. 2) Mongo or Postgres already has an internal fields helper whose signature covers this feature — then collapse P2/P3 into one package delegating to that helper, dropping the third package. 3) P1's review finds a concrete input whose expected output is not determined — no backend work should proceed past contract revision. 4) Call sites are found that rely on getObjects returning full objects and would break — add a regression package or fold regression auditing into P5."
+  },
+  "error": "Every referenced package must exist once and own work; attach supporting or review work to its existing package",
+  "literal_citations": [],
+  "elapsed_s": 12.71984076499939
+}

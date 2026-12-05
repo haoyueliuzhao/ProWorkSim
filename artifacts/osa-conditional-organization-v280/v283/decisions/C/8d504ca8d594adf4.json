@@ -1,0 +1,63 @@
+{
+  "site": "8d504ca8d594adf4",
+  "task": "instance_navidrome__navidrome-3977ef6e0f287f598b6e4009876239d6f13b686d",
+  "repo": "navidrome/navidrome",
+  "stage": "opening",
+  "arm": "C",
+  "input": "43477e6bf39b460a634aa8305ef6f8ba3dba0a89b06ec7d3457d3efe0ad3bac4",
+  "cards": [],
+  "status": "invalid",
+  "proposal": {
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P1",
+      "R4": "P1",
+      "R5": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "Single coherent change to utils/hasher/hasher.go: exported Hasher struct holding per-id seeds plus a global maphash seed, SetSeed (package func + method), Reseed, HashFunc, and lazy seed initialization when an id has none; plus unit tests covering R1–R5 in one file",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Author the property tests for R1/R3/R4 (same seed => same hash, reseed => different hash, restore => original hash) and R5 (missing id gets auto-initialized seed), executable against the published patch so the owner cannot grade its own criteria"
+          },
+          {
+            "member": "member_002",
+            "role": "regression_auditor",
+            "purpose": "Confirm existing callers of the previously private hasher still compile against the exported API and no ordering behavior in dependents regresses"
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Tests run against the exact published patch: fixed seed gives identical uint64 for the same id/input across repeated calls; Reseed changes the output (asserting hash != previous, with reassessment if a collision makes the test flaky); restoring the saved seed reproduces the original value; a fresh id hashes without panic and is stable thereafter"
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "F1"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if: (a) inspecting utils/hasher/hasher.go shows the id-unaware legacy entrypoints can only be preserved by a different split (e.g. a separate compatibility shim package); (b) dependent ordering code outside utils/hasher requires behavior changes, creating a genuine prerequisite package; (c) the Reseed test proves flaky due to legitimate 64-bit hash collision probability, requiring a narrower assertion or an injectable source of randomness; (d) the published patch cannot be produced from the base commit, blocking member_002's independent tests.\", \"reason\": \"All five obligations describe one atomic mechanism in one file: a seed map, a setter, a reseeder, a hash factory, and a default when the id is unknown. R1–R4 are different observations of the same hash function over the same map state, and R5 is that map's fallback path; splitting them would produce packages that edit the same lines and could not be verified independently. There is no confirmed prerequisite and no artifact whose exact version must cross an upstream boundary, so keeping one accountable package is simpler and strictly safer than inventing a sequence from issue sentence order. member_002 is leveraged not as a second owner but as the independent test designer/reviewer whose tests run against the controller-published immutable patch, which gives adversarial coverage of R3/R4 (change and restore) without duplicating ownership. Expected value of the second worker clears the coordination cost because the owner cannot otherwise demonstrate that reseeding genuinely mutates state rather than being a no-op.\"}"
+  },
+  "error": "'reason' is a required property",
+  "literal_citations": [],
+  "elapsed_s": 4.457857608795166
+}

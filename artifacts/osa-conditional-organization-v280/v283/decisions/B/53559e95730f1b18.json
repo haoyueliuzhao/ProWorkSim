@@ -1,0 +1,140 @@
+{
+  "site": "53559e95730f1b18",
+  "task": "huggingface__transformers.e2e8dbed.test_processing_owlvit.56ec5dc9.lv1",
+  "repo": "huggingface/transformers",
+  "stage": "opening",
+  "arm": "B",
+  "input": "a48908bad8b2effc37e261673486ccdb7ebf56b8d648c8a63d8608501d98a109",
+  "cards": [
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "multiple_source_directories"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ]
+      ],
+      "current_differences": [],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "6277897f16ef7bcd",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "multiple_source_directories"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ]
+      ],
+      "current_differences": [],
+      "action": "Historical feasible operations: LINK, ROLE, TURN. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "status": "invalid",
+  "proposal": {
+    "reason": "Single-file, single-method restoration: one `preprocess` implementation in `/testbed/src/transformers/models/owlvit/image_processing_owlvit.py`. R1 and R2 describe the same artifact (R1 names the task/class context; R2 gives the exact behavioral contract for the one method), so there is no shared artifact that two owners would need to reconcile across separate packages. Keeping the simpler organization: one accountable package P1 owned by member_001, which is the complete deliverable (implementation + self-check against the interface signature, ordering, flattening, validation, warning, and BatchFeature shape). member_002 supports the SAME package as an independent reviewer of the published patch rather than acquiring ownership — this adds a genuine evidence check without a duplicate package. No third worker: no independent executable work exists beyond that review, so a funded third turn would not justify its coordination cost. No must_wait dependency exists: R1 grants no upstream byte-level prerequisite over R2, and sentence order in the issue does not prove blocking. The only relation is coordination — member_002 must review the exact immutable published version, not a paraphrase. Historical cards (same topology, 2 obligations, funded second worker) show retained opening organization is defensible, but they also record a prior run that ended without a recorded product; they carry no effect estimate and are not proof this plan works, so uncertainty stays open. Reassessment triggers are listed explicitly.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "Restored `OwlViTImageProcessor.preprocess` in `src/transformers/models/owlvit/image_processing_owlvit.py`, with the published signature exactly as specified and `model_input_names = [\"pixel_values\"]` preserved unchanged. Behavior: (1) per-call options resolved from `self.*` defaults when None; (2) `size`/`crop_size` accepted as int, 2-sequence, or dict and normalized to {\"height\",\"width\"}; (3) single/batched/nested PIL, NumPy, torch inputs flattened via `make_list_of_images`/`validate_preprocess_arguments`-style checks, validated for type and flattened, then converted to NumPy with `input_data_format` inferred when not given; (4) transforms applied strictly in order resize → center crop → rescale (multiply by `rescale_factor`) → normalize (`image_mean`/`image_std`) → channel-format conversion to `data_format`; (5) one-time `logger.warning_once`-style warning if rescaling is enabled and the first converted image appears already in [0,1]; (6) returns `BatchFeature(data={\"pixel_values\": images})` with NO other keys, then `return_tensors` applied. Errors raised for invalid structure/types or failed argument validation. No added performance/image-quality/model guarantees. Plus a short self-check note mapping each of the above to the code path.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Derive an independent check suite from the public interface text alone (before reading the implementation): signature/kwarg acceptance and defaults resolution, int/seq/dict size+ crop_size normalization, single/batched/nested PIL+NumPy+torch flattening, rejection of invalid types, exact transform ordering and rescale multiplication (not division), only-`pixel_values` key in BatchFeature, `return_tensors` None/np/pt handling, `data_format` channels_first vs channels_last, and the already-scaled warning firing once. Report mismatches against the exact published version."
+          },
+          {
+            "member": "member_002",
+            "role": "regression_auditor",
+            "purpose": "Confirm the diff touches only the `preprocess` body (and any needed imports already present), `model_input_names` and class docstring are untouched, and no unrelated files or guarantees were introduced. Flag any deviation from the concrete transformation list as out of scope."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Reviewer receives the controller-published immutable patch of member_001's exact candidate (full file diff plus base commit e2e8dbed13c6a8455fd85c15c9fa91c99d609010), applies/checks it on that base, and runs the independent check suite derived from the interface text. Pass only if every listed behavior holds and the only BatchFeature key is `pixel_values`; every mismatch is reported with the failing input and observed vs expected value, not a summary opinion."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if any of the following occurs: (a) the reviewer's independent suite finds a mismatch that requires a second independent executable work item (e.g., a separate broken caller or sibling processor file must also change) — then split or add a third worker with a concrete funded product; (b) the published patch cannot be produced or applied immutably on base e2e8dbed13c6a8455fd85c15c9fa91c99d609010, meaning the reviewer has no fixed version to check — then fix publication before review; (c) the interface text turns out to require behavior not covered by R1/R2, creating a genuine shared artifact across packages; (d) the base commit already contains a working `preprocess` (contradicting 'Restore'), which changes the work from implementation to reconciliation; (e) the historical card concern materializes: the review turn ends without a recorded product, in which case record the negative outcome and do not infer that the topology caused it."
+  },
+  "error": "P1.product: use at most 1100 characters to describe the executable work",
+  "literal_citations": [],
+  "elapsed_s": 8.276508092880249
+}

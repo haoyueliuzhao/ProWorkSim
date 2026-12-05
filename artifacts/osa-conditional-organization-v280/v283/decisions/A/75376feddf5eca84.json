@@ -1,0 +1,249 @@
+{
+  "site": "75376feddf5eca84",
+  "task": "instance_internetarchive__openlibrary-f3b26c2c0721f8713353fe4b341230332e30008d-v0f5aece3601a5b4419f7ccec1dbda2071be28ee4",
+  "repo": "internetarchive/openlibrary",
+  "stage": "opening",
+  "arm": "A",
+  "input": "75c4adb1d4f8dba6bcef9cb725bfec0001cf4b5487a8571fbc311c642ada8507",
+  "cards": [],
+  "status": "valid",
+  "proposal": {
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P2",
+      "R4": "P1",
+      "R5": "P2",
+      "R6": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "Candidate change to import_validator.CompleteBook: root pre-validators remove_invalid_dates (the five sentinel dates) and remove_invalid_authors (case-insensitive 'unknown'/'n/a', plus non-mapping / non-string-name entries discarded), with field validators enforcing non-empty title, non-empty lists of non-empty strings for authors/publishers/source_records, and the presence of all five required fields.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger",
+            "purpose": "Independently derive the exact edge-case matrix from R1/R2/R4/R6 (mixed valid+suspect authors, malformed author entries, empty-string elements, all five bad dates) before the owner finalizes; feed disagreements to owner as a handoff, not a competing patch."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "For the exact published patch: records with each of the five sentinel publish_date values and every other required field valid raise ValidationError; a record whose only author is 'unknown'/'Unknown'/'n/a'/'N/A' raises ValidationError; a record with one suspect plus one meaningful author validates and keeps only the meaningful author; a malformed authors value (non-mapping entry, missing 'name', non-string name) raises ValidationError and no other exception; empty/no-element lists for authors, publishers, source_records fail."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2",
+          "R4",
+          "R6",
+          "F1"
+        ]
+      },
+      {
+        "id": "P2",
+        "owner": "member_001",
+        "expected_product": "Candidate change adding class StrongIdentifierBook with non-empty-string title, non-empty-list-of-non-empty-strings source_records, and at least one strong identifier (isbn_10/isbn_13/lccn) likewise non-empty-list-of-non-empty-strings, co-located in import_validator.py.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "entrypoint_reviewer",
+            "purpose": "Check from the public interface whether StrongIdentifierBook's required-identifier rule is expressible with the same Pydantic style as CompleteBook and report any structural conflict (e.g. field-shape or import-cycle issues) back to the owner before sign-off."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "For the exact published patch: empty-string title and non-string/missing publish_date raise ValidationError; each of isbn_10/isbn_13/lccn alone (as non-empty list of non-empty strings) yields a valid record; no identifier, an empty identifier list, or a list containing an empty string raises ValidationError."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R3",
+          "R5",
+          "F1"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "F1",
+        "unlock_or_coordinate_when": "Both classes land in the same file openlibrary/plugins/importapi/import_validator.py, so the two owners must reconcile a single shared file revision before either published patch is reviewed; P2 does not require P1's semantics to be finished first."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if: the two owners cannot produce one coherent shared-file revision (then consolidate both classes into a single package with one owner and a distinct reviewer); member_002's challenge surfaces a requirement conflict not resolvable inside R1/R2/R4/R6 semantics; the published patch turns out to need a separate module, in which case add a third independent worker only for genuinely separable executable work; or hidden/source tests reveal validator behavior (e.g. extra='forbid', strict typing) not covered by the public obligations.",
+    "reason": "Six obligations collapse into two coherent artifacts by shared purpose, not by issue ordering. R1/R2/R4/R6 are all one upstream mechanism — root pre-validators in CompleteBook that sanitize dates and authors plus list/title field constraints — so they form one package under one owner; splitting them would fragment a single pre-validation step and create false blocking edges. R3/R5 describe the new classes and their required-field contracts, which is a distinct artifact (StrongIdentifierBook, plus class shells) and gets a second owner. No obligation has a genuine upstream prerequisite: both classes are new code in the same cited file, so the only real relation is file-level coordination, modeled as a coordinate edge that does not block work. A single package owned by one worker is the simpler alternative, but two classes with separate failure modes and independent verification matrices justify two owners so each can be reviewed against an exact published patch by someone who did not write it; no third worker is needed because the challenger/reviewer role supplies the independent check for both packages as a contributor-plus-reviewer on the same packages."
+  },
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1",
+          "R2",
+          "R4",
+          "R6"
+        ],
+        "owner": "member_001",
+        "product": "Candidate change to import_validator.CompleteBook: root pre-validators remove_invalid_dates (the five sentinel dates) and remove_invalid_authors (case-insensitive 'unknown'/'n/a', plus non-mapping / non-string-name entries discarded), with field validators enforcing non-empty title, non-empty lists of non-empty strings for authors/publishers/source_records, and the presence of all five required fields.",
+        "verify_behavior": "For the exact published patch: records with each of the five sentinel publish_date values and every other required field valid raise ValidationError; a record whose only author is 'unknown'/'Unknown'/'n/a'/'N/A' raises ValidationError; a record with one suspect plus one meaningful author validates and keeps only the meaningful author; a malformed authors value (non-mapping entry, missing 'name', non-string name) raises ValidationError and no other exception; empty/no-element lists for authors, publishers, source_records fail.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2",
+          "R4",
+          "R6",
+          "F1"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R3",
+          "R5"
+        ],
+        "owner": "member_001",
+        "product": "Candidate change adding class StrongIdentifierBook with non-empty-string title, non-empty-list-of-non-empty-strings source_records, and at least one strong identifier (isbn_10/isbn_13/lccn) likewise non-empty-list-of-non-empty-strings, co-located in import_validator.py.",
+        "verify_behavior": "For the exact published patch: empty-string title and non-string/missing publish_date raise ValidationError; each of isbn_10/isbn_13/lccn alone (as non-empty list of non-empty strings) yields a valid record; no identifier, an empty identifier list, or a list containing an empty string raises ValidationError.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "entrypoint_reviewer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "none",
+        "evidence": [
+          "R3",
+          "R5",
+          "F1"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "F1"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Six obligations collapse into two coherent artifacts by shared purpose, not by issue ordering. R1/R2/R4/R6 are all one upstream mechanism — root pre-validators in CompleteBook that sanitize dates and authors plus list/title field constraints — so they form one package under one owner; splitting them would fragment a single pre-validation step and create false blocking edges. R3/R5 describe the new classes and their required-field contracts, which is a distinct artifact (StrongIdentifierBook, plus class shells) and gets a second owner. No obligation has a genuine upstream prerequisite: both classes are new code in the same cited file, so the only real relation is file-level coordination, modeled as a coordinate edge that does not block work. A single package owned by one worker is the simpler alternative, but two classes with separate failure modes and independent verification matrices justify two owners so each can be reviewed against an exact published patch by someone who did not write it; no third worker is needed because the challenger/reviewer role supplies the independent check",
+    "simpler_alternative": "Current owner continues."
+  },
+  "routes": [],
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1",
+            "R2",
+            "R4",
+            "R6"
+          ],
+          "description": "Candidate change to import_validator.CompleteBook: root pre-validators remove_invalid_dates (the five sentinel dates) and remove_invalid_authors (case-insensitive 'unknown'/'n/a', plus non-mapping / non-string-name entries discarded), with field validators enforcing non-empty title, non-empty lists of non-empty strings for authors/publishers/source_records, and the presence of all five required fields."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R3",
+            "R5"
+          ],
+          "description": "Candidate change adding class StrongIdentifierBook with non-empty-string title, non-empty-list-of-non-empty-strings source_records, and at least one strong identifier (isbn_10/isbn_13/lccn) likewise non-empty-list-of-non-empty-strings, co-located in import_validator.py."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P1",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P1",
+      "role": "verify"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P1"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P2",
+      "role": "entrypoint_reviewer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P2"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "literal_citations": [],
+  "elapsed_s": 5.975828409194946
+}

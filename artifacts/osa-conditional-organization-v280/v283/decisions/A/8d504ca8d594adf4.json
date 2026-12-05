@@ -1,0 +1,83 @@
+{
+  "site": "8d504ca8d594adf4",
+  "task": "instance_navidrome__navidrome-3977ef6e0f287f598b6e4009876239d6f13b686d",
+  "repo": "navidrome/navidrome",
+  "stage": "opening",
+  "arm": "A",
+  "input": "43477e6bf39b460a634aa8305ef6f8ba3dba0a89b06ec7d3457d3efe0ad3bac4",
+  "cards": [],
+  "status": "invalid",
+  "proposal": {
+    "reason": "All five obligations (R1–R5) concern one small file, utils/hasher/hasher.go, and one shared artifact: the Hasher's seeds map plus the global default instance and a single hash function factory. R1 is the consistency property of the same code path that R2 (SetSeed reproducibility), R3 (Reseed changes output), R4 (restoring seed restores output) and R5 (lazy seed initialization) all traverse; none is independently implementable without the others' data structure. So a single accountable package (P1, member_001) covers all obligations. Two independent reviews are worthwhile because R3/R4 are behavioral invariants that a naive implementation can silently break (e.g. reseed mutating state that the earlier HashFunc closure captured, or auto-initialization overwriting an explicit seed): member_002 independently designs and runs the reseed/restore/init test suite against the published immutable patch rather than the owner's working tree, and member_003 challenges the requirement edge cases (empty seed, id absent, deterministic-vs-crypto expectations) plus regression impact on existing callers that used the previously private type. Both are contributors/reviewers on the SAME package; they do not acquire ownership and no duplicate package is created. No genuine upstream prerequisite exists: F1 is a static path reference, and the issue sentence order does not make R1 block R2–R5 — they share a design, not a sequence. Minimal plan: one owner turn, one reviewer turn, and one optional third turn only if the join's expected value holds; keeping the simpler two-worker organization (owner+one reviewer) is the fallback if member_002 reports the invariants already covered by P1's own tests with no independent signal.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P1",
+      "R4": "P1",
+      "R5": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "utils/hasher/hasher.go with exported Hasher (internal seeds map + global maphash seed), package-level SetSeed, method SetSeed, Reseed, and HashFunc returning func(id, str string) uint64; lazy seed initialization on missing id; published as an immutable patch so reviewers test a fixed version.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Design and run the invariant suite against the published patch: same seed+id => same hash (R1/R2), Reseed => different hash for same input (R3), restoring prior seed => original hash (R4), absent id auto-initializes to a stable seed without clobbering an explicit later SetSeed (R5)."
+          },
+          {
+            "member": "member_003",
+            "role": "requirement_challenger",
+            "purpose": "Challenge ambiguous edges (empty/duplicate seeds, id not previously seeded, reseed of unseeded id, concurrent access to the seeds map) and audit regressions from making the type public and adding the global instance; report findings, not code."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "On the immutable patch: identical (id, seed, str) yields identical uint64 across repeated calls and fresh processes; Reseed(id) changes the output for the same str; SetSeed(id, prior) restores the exact prior uint64; hashing an id never seeded returns a stable value and a subsequent SetSeed(id, s) is honored."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "F1"
+        ]
+      }
+    ],
+    "join": {
+      "distinct_work": "Independent requirement challenge and regression audit of the public-type change (member_003) — edge cases and existing-caller impact that the owner and test designer both treat as settled.",
+      "recipient": "member_001",
+      "exit_after": "Deliver a short findings list (edge cases, regression risks, or 'no material issue'); member_001 folds accepted findings into P1 and no further turn is taken."
+    },
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P1",
+        "kind": "coordinate",
+        "evidence": "R3",
+        "unlock_or_coordinate_when": "Only inside P1: the HashFunc closure and Reseed must read the seeds map by id at call time (not capture a seed value), so member_002's reseed tests are meaningful."
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P1",
+        "kind": "coordinate",
+        "evidence": "R5",
+        "unlock_or_coordinate_when": "Only inside P1: lazy initialization must not overwrite an explicit SetSeed performed before first hash of that id; member_003's edge findings feed back to the owner."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if (a) member_002's tests show R3 or R4 failing against the published patch — the single-package plan then splits owner into design vs. state-mutation fix; (b) member_003 finds a real regression in existing callers of the now-public Hasher, requiring a compatibility shim package; (c) the spec is clarified to require concurrency safety or crypto-strength hashing, which would add an independently executable work item; or (d) member_002 reports no independent signal, favoring the simpler two-worker organization."
+  },
+  "error": "A new member needs executable work, a receiver, a funded turn and an exit condition",
+  "literal_citations": [],
+  "elapsed_s": 7.006615400314331
+}

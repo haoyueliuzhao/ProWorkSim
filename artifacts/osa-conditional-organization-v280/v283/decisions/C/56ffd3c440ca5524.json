@@ -1,0 +1,169 @@
+{
+  "site": "56ffd3c440ca5524",
+  "task": "instance_NodeBB__NodeBB-4327a09d76f10a79109da9d91c22120428d3bdb9-vnan",
+  "repo": "NodeBB/NodeBB",
+  "stage": "opening",
+  "arm": "C",
+  "input": "f7f1425357ea03524859e670c167981aad764881e90935bbfe0b6e8e3abbcfde",
+  "cards": [],
+  "status": "valid",
+  "proposal": {
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P1",
+      "R4": "P1",
+      "R5": "P1",
+      "R6": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "Single coherent change to the NodeBB database layer: getObject(s) accept optional `fields`; the module entrypoint dispatches to getObjectFields/getObjectsFields when fields is a non-empty array and to full-object retrieval otherwise; per-backend implementations (Mongo, Postgres, Redis) normalize results so that (a) missing keys yield null for getObject and undefined/falsy for getObjects, (b) requested-but-absent fields appear as null, (c) getObjects preserves input key order, and (d) empty fields returns whole objects. Plus a short in-repo test set exercising each of these across backends.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger",
+            "purpose": "Independently enumerate the matrix of input variations (fields empty/undefined, missing field names, missing keys, mixed batches, ordering) and per-backend failure modes from the issue text, and flag any obligation the owner's dispatch/normalization plan would silently drop before code is finalized."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "owner_candidate",
+          "behavior": "Re-derive each obligation R1-R6 against the owner's exact candidate (published as an immutable patch if the controller can arrange it): confirm key/field normalization in each backend, confirm getObjects output aligns index-for-index with input keys under mixed present/absent keys, confirm requested-missing-field -> null vs whole-empty-field -> full object distinction, and confirm no caller has to pick between getObjects and getObjectsFields. Report concrete counterexamples, not a style review."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P1",
+        "kind": "hypothesis",
+        "evidence": "R2",
+        "unlock_or_coordinate_when": "Owner must not assume one backend's semantics generalizes: the reviewer's matrix must be checked against Mongo, Postgres and Redis implementations before the candidate is called done; if a backend cannot express field projection in one query the fallback (fetch-full-then-project) is an accepted implementation choice but must still satisfy R1/R5/R6."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if the reviewer produces a counterexample showing a backend cannot satisfy R1/R5/R6 without diverging public semantics, if the change turns out to require touching main-module callers (scope growth beyond db layer), if a backend lacks any field-projection path so the unified dispatch in R4 becomes a compatibility break, or if the owner and reviewer deadlock on whether a missing-key result should be null vs undefined in getObjects.",
+    "reason": "All six obligations are facets of one atomic behavior change in a single dispatch point (db.getObject/getObjects) plus its three backend implementations, with no confirmed upstream prerequisite and no independently shippable sub-piece: splitting per-backend or per-obligation would create duplicate packages editing the same functions and force later reconciliation. So the minimal accountable structure is one owner package (member_001) holding R1-R6, with member_002 as an independent reviewer of the SAME package's exact candidate rather than a second package. member_002 is given a real, distinct job in turn one: an adversarial requirement matrix (empty fields, non-existent fields, missing keys, ordering) so the owner does not silently narrow scope; that is a diagnosis/challenge role, not ownership, and it costs no extra package. Publication of the owner's exact version as an immutable patch is the mechanism by which the reviewer gets a stable artifact to check. No third worker is brought in because there is no separable executable work whose expected value exceeds its coordination cost. Simpler alternative — leave the whole thing to member_001 with no reviewer — was rejected because R2/R3 consistency claims are exactly the kind a single author tends to over-assert from their primary backend. Risk note: organization experience is empty, so this plan is not backed by matched historical cards; it rests on the issue text alone, and the hypothesis dependency encodes that the cross-backend generalization is unproven until the reviewer checks it."
+  },
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ],
+        "owner": "member_001",
+        "product": "Single coherent change to the NodeBB database layer: getObject(s) accept optional `fields`; the module entrypoint dispatches to getObjectFields/getObjectsFields when fields is a non-empty array and to full-object retrieval otherwise; per-backend implementations (Mongo, Postgres, Redis) normalize results so that (a) missing keys yield null for getObject and undefined/falsy for getObjects, (b) requested-but-absent fields appear as null, (c) getObjects preserves input key order, and (d) empty fields returns whole objects. Plus a short in-repo test set exercising each of these across backends.",
+        "verify_behavior": "Re-derive each obligation R1-R6 against the owner's exact candidate (published as an immutable patch if the controller can arrange it): confirm key/field normalization in each backend, confirm getObjects output aligns index-for-index with input keys under mixed present/absent keys, confirm requested-missing-field -> null vs whole-empty-field -> full object distinction, and confirm no caller has to pick between getObjects and getObjectsFields. Report concrete counterexamples, not a style review.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "hypothesis",
+        "evidence": "R2"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "All six obligations are facets of one atomic behavior change in a single dispatch point (db.getObject/getObjects) plus its three backend implementations, with no confirmed upstream prerequisite and no independently shippable sub-piece: splitting per-backend or per-obligation would create duplicate packages editing the same functions and force later reconciliation. So the minimal accountable structure is one owner package (member_001) holding R1-R6, with member_002 as an independent reviewer of the SAME package's exact candidate rather than a second package. member_002 is given a real, distinct job in turn one: an adversarial requirement matrix (empty fields, non-existent fields, missing keys, ordering) so the owner does not silently narrow scope; that is a diagnosis/challenge role, not ownership, and it costs no extra package. Publication of the owner's exact version as an immutable patch is the mechanism by which the reviewer gets a stable artifact to check. No third worker is brought in because there is no separable executable work whose expected value exceeds its coordination cost",
+    "simpler_alternative": "Current owner continues."
+  },
+  "routes": [
+    {
+      "package": "P1",
+      "producer": "member_001",
+      "reviewer": "member_002",
+      "target": "owner_candidate",
+      "via": "published_patch",
+      "condition": "Owner fixes the intended candidate; reviewer obtains its exact immutable patch and checks that version. Subsequent edits need a new reference."
+    }
+  ],
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "literal_citations": [],
+  "elapsed_s": 6.431692838668823
+}

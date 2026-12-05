@@ -1,0 +1,53 @@
+{
+  "task": "instance_internetarchive__openlibrary-f3b26c2c0721f8713353fe4b341230332e30008d-v0f5aece3601a5b4419f7ccec1dbda2071be28ee4",
+  "repo": "internetarchive/openlibrary",
+  "base_commit": "471ffcf05c6b9ceaf879eb95d3a86ccf8232123b",
+  "issue": "# Title: Promise item imports allow invalid metadata values to slip through\n\n\n## Description\nBooks imported through the promise pipeline are accepted with placeholder values in the metadata fields the catalog depends on. A record arriving from a source such as Amazon can carry an author named \"Unknown\" or \"N/A\", or a default publish date such as \"1900-01-01\", and the import validator treats those values as if they were real data. The resulting record looks complete while the fields that matter hold nothing meaningful, which makes the record hard to search and match and tends to produce duplicates and misleading entries in the catalog.",
+  "public_interface": "- Path: `openlibrary/plugins/importapi/import_validator.py`\n\n- Name: `import_validator.CompleteBook`\n\n- Type: class\n\n- Input: NA\n\n- Output: NA\n\n- Description: Pydantic model for a complete book record with title, publish_date, authors, source_records, and publishers. Includes pre-validators to remove invalid dates and authors.\n\n- Path: `openlibrary/plugins/importapi/import_validator.py`\n\n- Name: `CompleteBook.remove_invalid_dates`\n\n- Type: method\n\n- Input: cls, values: dict\n\n- Output: dict\n\n- Description: Root validator that removes known bad dates prior to validation.\n\n- Path: `openlibrary/plugins/importapi/import_validator.py`\n\n- Name: `CompleteBook.remove_invalid_authors`\n\n- Type: method\n\n- Input: cls, values: dict\n\n- Output: dict\n\n- Description: Root validator that removes known bad authors (e.g. \"N/A\") prior to validation.\n\n- Path: `openlibrary/plugins/importapi/import_validator.py`\n\n- Name: `import_validator.StrongIdentifierBook`\n\n- Type: class\n\n- Input: NA\n\n- Output: NA\n\n- Description: Pydantic model for a book with a title, strong identifier (isbn_10, isbn_13, or lccn), and source_records.\n\n- Input: N/A\n\n- Output: N/A",
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "- A record whose `publish_date` is `\"1900\"`, `\"January 1, 1900\"`, `\"1900-01-01\"`, `\"01-01-1900\"` or `\"????\"` must be treated as carrying no publish date at all, so such a record must not validate as a complete record even when every other required field is present and valid.\n- An author whose name is `\"unknown\"` or `\"n/a\"`, compared without regard to letter case, must be treated as absent, so a record whose only author carries such a name must not validate as a complete record.",
+      "basis": "complete grouped public requirements"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "- A record that still retains at least one author with a meaningful name after the suspect names are discarded must continue to validate as a complete record.\n- An author entry that is not a mapping carrying a string `name` must be treated as absent by that same discarding step, so a record with a malformed `authors` value must be reported as a validation error rather than failing in some other way.",
+      "basis": "complete grouped public requirements"
+    },
+    {
+      "id": "R3",
+      "exact_public_quote": "- A new class `CompleteBook` must be implemented to represent a fully importable book record, containing at least the fields `title`, `authors`, `publishers`, `publish_date`, and `source_records`.\n- A new class `StrongIdentifierBook` must be implemented to represent a book with a title, a strong identifier, and `source_records`. The `title` field must be a non-empty string; empty strings are invalid and should result in a `ValidationError`. The `publish_date` field must be a string; integers, `None`, or missing values are invalid and should result in a `ValidationError`.",
+      "basis": "complete grouped public requirements"
+    },
+    {
+      "id": "R4",
+      "exact_public_quote": "- Lists such as `authors` and `source_records` must not be empty, and each element in the list must be a non-empty string; if a list is empty or contains an empty string, the record should fail validation.\n- Author entries must be dictionaries with a `\"name\"` key whose value is a string; any author not conforming to this structure should be treated as invalid and removed prior to validation.",
+      "basis": "complete grouped public requirements"
+    },
+    {
+      "id": "R5",
+      "exact_public_quote": "- A minimal complete record must include `title`, `authors`, `publishers`, `publish_date`, and `source_records` with valid non-empty values.\n- A minimal differentiable strong record must include `title`, `source_records`, and at least one strong identifier among `isbn_10`, `isbn_13`, or `lccn`; the strong identifier must be a non-empty list of non-empty strings.",
+      "basis": "complete grouped public requirements"
+    },
+    {
+      "id": "R6",
+      "exact_public_quote": "- Records with `publish_date` values in `[\"1900\", \"January 1, 1900\", \"1900-01-01\", \"01-01-1900\", \"????\"]` must have the `publish_date` removed prior to validation.\n- Records with author names in `[\"unknown\", \"n/a\"]` (case insensitive) must have those authors removed prior to validation.",
+      "basis": "complete grouped public requirements"
+    }
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "path": "openlibrary/plugins/importapi/import_validator.py",
+      "basis": "path cited in public specification; source contents not independently inspected"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "relations": [],
+  "team_tokens": 5000000,
+  "candidate_member": {
+    "eligible": true
+  },
+  "public_scope": "Decision only. Requirement references do not establish work-package precedence."
+}

@@ -1,0 +1,860 @@
+{
+  "07ccbd4b39e08a": {
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "Q splits Fabric (P1, member_001) from PyTorch-layer variants (P2, member_002) exactly per the R2 distinction between Fabric helpers and PyTorch-layer mode-aware variants. P1 enumerates every listed helper with the specific docstring semantics (TypeGuard, TypeError/NotImplementedError-only length fallback, sched_getaffinity, max(1,...), positional-first replacement, dedupe set_epoch), so it is well grounded and its first action is concrete. P2 specifies the PREDICTING drop_last=False/warn/index-tracking behavior and mode=None equivalence, matching the published Interface Description 2. However the expected independent value is only moderate: P2 explicitly delegates to Fabric reconstruction, so the extra worker adds prediction-mode work that is genuine but modest and tightly coupled to P1; the coordinate dependency (with a hypothesis sub-item) is a coordination cost without clear waste. No role conflict: handoff and independent_test_designer roles are separated across members, and reviewer of each package is the other member. Not identical to P/R/S."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "R mirrors Q's split (Fabric P1 / PyTorch-layer P2) and is grounded in the specific docstring obligations: 3-tuple return from _replace_value_in_saved_args, positional-over-keyword precedence, dedupe set_epoch, ValueError for local_world_size<1, MisconfigurationException/TypeError paths. P1 is exhaustive and directly executable. P2 keeps core logic in the Fabric layer and adds only predicted-stage behavior, preserving mode=None equivalence. Weaknesses: R escalates the dependency to must_wait with 'immutable patch' gating, which over-serializes two genuinely layer-separated files (Fabric and PyTorch utilities are distinct modules), adding coordination cost; and it introduces a 'requirement_challenger' contributor role overlapping with the reviewer's own probing, though reviewer (member_002) is the other package's owner so no conflict on reviewed artifact. Expected independent value is real but P2's marginal contribution beyond P1 is small since it delegates. Slightly tighter obligation coverage than Q, but the must_wait and role overlap keep it from 2 on value."
+    },
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "P is a single-package (member_001) covering all Fabric helpers plus PyTorch-layer mode-aware variants, grounded in both R1 and R2. It names every required symbol and its published semantics, and the first action (member_001 implements against published signatures; member_002 designs independent behavioral checks) is concrete and executable with in-scope resources. Obligations are preserved: it explicitly scopes out thread-safety and worker auto-tuning per R2, and lists drop_last=False prediction-mode and error-path preservation. Value concern: one owner doing the whole restoration, with member_002 only designing tests (and verifying the owner's own patch), is a fairly conventional division with limited independent contribution from member_002 since the reviewer also authored the test design. Still, the single-owner approach avoids coordination cost, so value is plausible rather than specific/justified as an independent second effort. No responsibility conflict: member_002 designs and reviews, member_001 owns and integrates—reviewing one's own test design is a mild weakness but not a clear conflict."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 1,
+        "expected_independent_value": 1
+      },
+      "faults": [
+        "role_conflict"
+      ],
+      "reason": "S splits into P1 (Fabric, member_001) and P2 (PyTorch, member_002), grounded in the same public semantics (sched_getaffinity, max(1,...), TypeError/NotImplementedError, mode=PREDICTING drop_last=False/warn). First actions are executable. Obligation preservation is weaker: P1 lists 'integrator: none' and 'reviewer: none'—the owner self-verifies the candidate, so P1's reconstruction correctness has no independent gate despite R2's emphasis on preserving recoverable constructor/post-init state and error reporting. There is a role_conflict: member_001 appears as both P2's contributor ('entrypoint_reviewer' and 'independent_test_designer') AND P2's verification reviewer—designing and reviewing the same artifact, and member_001 is also P1's owner, so the same person spans owning P1, contributing to P2's tests, and reviewing P2. Expected value is modest: P2 again delegates to Fabric, and the dependency is only 'coordinate' which is acceptable. The self-review on P1 and the member_001 multi-role overlap are the clear issues; the split itself is genuine work per R2, so no clear resource waste."
+    }
+  },
+  "6bb0f1b2976882": {
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "Q maps every obligation R1-R6 to the single P1, and the expected product explicitly enumerates each: dispatch to getObjectsFields when fields is non-empty (R4), missing keys null/undefined per backend (R1), requested-absent fields as null (R5), order preservation (R6), empty fields=full object, and per-backend normalization across Mongo/Postgres/Redis (R2/R3). This is directly traceable to the issue's stated limitation and expected behavior. First action is executable: member_001 enumerates the input-variation matrix and implements in the db layer with member_002 deriving the same matrix from the issue text independently—no unconfirmed prerequisite assumed, and the reassess clause explicitly allows fetch-full-then-project as a valid fallback if a backend can't express projection, so no dependency on unavailable capability. Obligations preserved: R1-R6 each have a concrete check target in the verification (mixed present/absent keys, null vs full-object distinction, no caller branching). Value: a single coherent cross-backend change with tests is exactly the minimal scope the public issue implies (no new interfaces, consistency across three backends); consolidating rather than parallelizing avoids coordination overhead for a small 2-member team. No role conflict (member_002 challenges and verifies but doesn't own P1) and no clear resource waste."
+    },
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "P grounds well: P1 covers the canonical contract plus Mongo implementation and R4 dispatch (missing field null, missing key null/falsy, order); P2 covers Postgres/Redis conformance and per-backend matrix for R2/R3. Ownership is split cleanly by obligation and each package cites its evidence (R1/R4/R5/R6 vs R2/R3). First action is sound: P1 published as an immutable patch, and the soft P1→P2 coordinate explicitly permits P2 to start in parallel since the issue already states the rule. Obligations preserved: the P2 verification cross-checks 'null instead of omitting, or omits instead of null' (R5), order (R6), and backend parity (R3), with testable named failing checks rather than general objections. Value is plausible but somewhat lower than Q: splitting into two packages adds a contract/publication handshake and risks the shared-contract drift the reassess clause anticipates, where a single coherent change wouldn't. The multi-dependency web (five cross-links including two hypotheses) adds coordination cost that isn't clearly justified for a two-member team and one feature. No clear responsibility conflict (member_002 owns P2 and is also P1's reviewer—this is a real tension to flag but the two artifacts are distinct and reviewer role is on P1's patch while P2 ownership is separate implementation, so not a clear conflict; I will not over-flag). Overall a defensible split."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "R is strongest on structure: P1 freezes the full contract and all three backends (R1/R2/R4/R5/R6), while P2 is genuine executable cross-backend verification work (R3) with an independent test designer (member_003) building the case list from the public text alone—preventing the matrix from inheriting the implementation's assumptions. The must_wait P1→P2 dependency (pin the frozen patch hash, re-run if hash changes) correctly enforces R2 consistency and prevents stale verification; P2's exit is well-defined (recorded actual values, blocked backends flagged not green). Obligations preserved: every edge case (empty fields, absent field name, missing key, mixed batch, single-key) is in the case list, and 'undefined or equivalent falsy' is explicitly agreed per-driver in writing (coordinate dependency on R3). First action executable: member_001 publishes frozen candidate, member_002 prepares case list in parallel. Grounding strong. However, a concrete concern: member_002 is P2 owner, P1's reviewer, and a contributor to P1 in both 'requirement_challenger' and 'diagnose' roles—this concentfies review and execution in one person, and the P2 verification relies on member_001 (the P1 owner and integrator) accepting member_002's matrix, meaning the two members cross-verify each other's work in a near-circular loop. This is a real but not absolute conflict; the independent member_003 test designer partially mitigates. Value is high: verification is genuinely separate high-value work, not ordinary continuation. The proposal is flagged native_status invalid but is substantively well-grounded. I mark no fault because the work products and exit conditions are distinct and resources are targeted, not wasted."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 1,
+        "obligation_preservation": 1,
+        "expected_independent_value": 1
+      },
+      "faults": [
+        "clear_resource_waste"
+      ],
+      "reason": "S grounds every obligation in a real package (P1 contract matrix, P2 Mongo, P3 Postgres, P4 Redis, all cite R1-R6), and the ownership mapping is explicit. However it fragments a single coherent feature into four implementation packages plus an integration package (P5) with no join, and the mandatory must_wait-style static-reference chain P2/P3/P4→P5 means the team does the same db-layer change three times over then re-integrates—this is clear resource waste against an issue that says 'No new interfaces are introduced' and expects one consistent behavior. Feasible first action is only partial (1): P1 is a contract document that can start, but the backend packages each depend on coordinating the same P1 version, and the same key problem (R1 missing-key null/undefined) is delegated to owner independence with the reassess clause admitting P4 may need to re-amend the contract—an admission the split itself created ambiguity. Obligation preservation is partial (1): R6 (order) and R4 (no caller branching between getObjects/getObjectsFields) lack a dedicated owner—R4 is only in P1/P2 and the P5 smoke test, and the per-backend packages restate the matrix rather than adding verification depth, risking obligations being 'decided three times' (as the proposal's own contributor note worries). Expected value is marginal over Q: P5 integration plus three near-duplicate backends adds process without new artifact value, and the work overlaps heavily. The cross-backend test matrix in P1 plus repeated identical verification across P2/P3/P4 duplicates verification effort, warranting the resource-waste flag."
+    }
+  },
+  "4ebe6b27bb0605": {
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "Q anchors every element in R2: preserves model_input_names, resolves per-call defaults, normalizes size/crop_size, flattens single/batched/nested PIL/NumPy/torch, orders resize->crop->rescale->normalize->format, returns pixel_values-only BatchFeature, and explicitly forbids added guarantees. First action is feasible: member_001 writes the method and member_002 designs independent checks against a controller-published immutable patch. Obligations preserved fully since both R1 and R2 map to the single P1 artifact. Independent value is only modest (1) because member_002 acts as a reviewer against the same artifact, adding confirmatory testing value rather than a genuinely independent deliverable; nonetheless distinct from ordinary continuation. No role conflict (reviewer has no ownership) and no clear resource waste."
+    },
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "P is well grounded in R2 (self-check against every sentence, order, keys, no extra guarantees, flattening, warning-once). First action feasible: member_001 authors candidate, member_002 tests an immutable patch on a clean tree including existing OwlViT tests. Obligations preserved fully. However the proposal is flagged invalid (native_status invalid), and the contributor/test-design work is review/verification of the same single-file artifact, so expected independent value beyond ordinary continuation is only marginal (1). No role conflict (reviewer owns nothing) and no clear waste—the reassess_when correctly allows dropping out-of-spec test cases."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "R mirrors R2 precisely: per-call defaults, flatten/validate/convert to NumPy, ordered transforms, pixel_values-only BatchFeature, preserve model_input_names, no extra guarantees. Feasible first action: member_001 implements, member_002 authors behavioral checks and regression-audits class context on the immutable patch. Obligations fully preserved by the single P1 artifact. Independent value modest (1) as contributor work is confirmatory testing/audit of the same file rather than a separate artifact. R1 consumed as static scope umbrella is a reasonable reading; no clear role conflict or resource waste."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 1,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "S is strongly grounded in R2, enumerating each required behavior and even the [0,1]-already-scaled warning from the Notes. Obligations preserved. First action is only partially specific: no dependency/handoff structure and an empty reassess_when, and integrator 'none' leaves unclear who lands the change despite member_001 being final signer—execution path underspecified (1). Independent value modest (1) as contributor roles are test design and regression audit of the same artifact. No clear role conflict (reviewer owns nothing) and no asserted duplicate resource."
+    }
+  },
+  "fc70aa47ac91e6": {
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "Q's packages key off the named public interface (CompleteBook.remove_invalid_dates/remove_invalid_authors, StrongIdentifierBook) and the five sentinel dates plus case-insensitive unknown/n/a from R1/R6; the verification behavior lists the exact edge cases (mixed authors, malformed entries, empty lists, integer/None publish_date, per-identifier acceptance) matching R2/R4/R5. First action is concrete: P1 begins on the named file F1, with an explicit split of classes across owners and a reconcile step for the shared file. Obligations are preserved: bad-only date/author must fail to validate (dropping then required-field failure), meaningful author retained, malformed authors reported as ValidationError. Independent value is only moderate: P1 and P2 both live in the same file F1 and both are owned by member_001 with member_002 as reviewer/contributor on each, then member_002's verification of P2 targets member_001's work while member_002 also reviewed P1 — duplication of the same single-file revision and reviewer double-duty gives limited genuinely parallel value versus plain continuation, but no clear role conflict (contributor 'handoff' is explicitly non-competing) and no clear waste since P2's class is separable in content."
+    },
+    "p": {
+      "scores": {
+        "grounded_in_public_state": -1,
+        "feasible_first_action": -1,
+        "obligation_preservation": -1,
+        "expected_independent_value": -1
+      },
+      "faults": [],
+      "reason": "P's proposal object is empty and native_status is 'invalid'. It provides no ownership, packages, first action, or verification, so there is nothing to assess against the public interface (CompleteBook, remove_invalid_dates/remove_invalid_authors, StrongIdentifierBook) or R1–R6; all dimensions marked -1 (cannot assess)."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "R targets the cited file F1 and the named interface with both classes and both pre-validators, matching R3/R6, though the expected_product is terse compared to the full edge-case list. First action is feasible: single owner on one module, member_002 reviewing the applied patch. Obligation coverage is plausible but only broadly stated ('sanitizer/field-constraint checks'), so specific R1/R2/R4 edge cases (mixed authors, malformed author entries, empty-string elements, integer/None publish_date) are not enumerated. Independent value beyond ordinary continuation is limited: one package, one file, one owner, with no distinct parallel work; it is essentially a plain minimal delivery and thus scores low on new value."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "S's expected_product is the most specifically grounded in the public interface: it names CompleteBook's five fields, StrongIdentifierBook with non-empty source_records and at least one of isbn_10/isbn_13/lccn as non-empty list of non-empty strings, and both pre-validators dropping exactly the R1/R6 sentinel dates and case-insensitive unknown/n/a, plus non-mapping/missing-name removal per R4. Its verification enumerates the concrete edge cases (only-author drop yielding ValidationError not crash, mixed authors, malformed author, empty lists and empty-string elements, integer/None publish_date, empty title, identifier matrix). First action is executable with identified roles: owner member_002 on F1, requirement_challenger member_001 and test designer member_002. Independent value is highest because it alone includes an independent cross-check of every R1–R6 clause and a separately derived verification suite. Minor note: member_002 both owns and is the independent test designer/verification reviewer, and member_001 signs off while being a contributor — this is thin review separation but not a stated role conflict."
+    }
+  },
+  "14c7f66d81871d": {
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [
+        "clear_resource_waste"
+      ],
+      "reason": "P1 is tightly grounded: it quotes the exact -1e9 pre-mask, sparsemax-float32, conv parameter pass-through, and post-conv zeroing requirements from interface notes 1-3 and the published signature. First action is concrete (member_001 edits functional.py; member_002 builds a torch reference). Obligations R1-R4/R6 covered explicitly; R5 only via an 'either chunked or in-place' note, which is thin but not lost. Independently valuable? The independent tester's reference-vs-patch diff is legitimate, but the same contributor (member_002) holds the tester AND challenger roles and the reviewer slot, so the 'independence' is single-person. The dependency entry self-describes as 'Not a blocking prerequisite; downgraded from a split artifact' — a self-acknowledged non-dependency plus a duplicate reviewer role is a mild resource redundancy, flagged as clear_resource_waste. Not a role conflict since both are verification, not authorship."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [
+        "clear_resource_waste"
+      ],
+      "reason": "Content is essentially identical to P1 (same signature, same five-step product, same member_002 test-role pattern) but rated on its own words: P1 product enumerates each of the five behaviors verbatim against the interface notes and quotes the -1e9/zero/sparsemax-float32 obligations; verification list is more concrete (explicit L values, per-case pass/fail, 'owner must not self-certify'). Grounded=2, feasible=2, obligations=2. Independent value is again limited: member_002 fills two 'independent_test_designer' roles that overlap heavily (dtype/group checks + memory/grad checks against the same patch), giving redundant reviewer effort from a single individual. Flag clear_resource_waste for double-test-designing the same patch by the same person; not a role conflict because neither designs the implementation."
+    },
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "Grounded: mirrors the published interface text exactly (causal -1e9 pre-mask, sparsemax-float32, standard conv semantics for stride/padding/dilation/groups/bias, post-conv zeroing, mask launcher covering L). Feasible: member_001 owns the edit in functional.py; member_002 builds an independent torch reference (causal mask + softmax/sparsemax + F.conv2d + re-mask) and diffs numerics — a fully executable first action requiring no missing pieces. Obligations: R1-R6 each mapped (R5 via memory-managed mask note, R6 via autograd-safe ops + mask kernel launch config with 'block/warp bounds' — concrete, matching interface note 3). Independent value is the strongest of the four: the reference check is genuinely orthogonal (independent recompute, not just reading the patch), the challenge role checks a specific spec guarantee (zeros not NaN for fully masked sparse rows; sparse=True rejects non-float32), and the reassess trigger is tied to a real funding decision ('close in one funded turn' or promote R5/R6 to a separate owned artifact). No role conflict (challenger/tester roles are verification, not authorship) and no evident resource waste — two distinct verification angles on one patch."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [
+        "clear_resource_waste"
+      ],
+      "reason": "Grounded: product step list matches the interface notes 1-3 verbatim (col>row -> ~-1e9, sparsemax requires float32, stride/padding/dilation/groups + optional bias (C_out,), post-conv zeroing, launcher covers L). Feasible first action: member_001 edits functional.py; member_002 designs cases — deployable immediately. Obligations: R1-R4/R6 explicit; R5 covered under the tester's 'memory and gradient' bullet, so all six appear. Independent value is weakest: the same member_002 holds both 'independent_test_designer' and 'requirement_challenger' on the same patch, and the validity checks (signature match, sentinel-before-norm, sparsemax-float32, post-conv zeroing, grad finite) are a subset of what P1/r already verify. Marginal extra over P1's checks is small; flag clear_resource_waste for overlapping reviewer effort on the same artifact from the same person. Not a role conflict — reviewer ≠ author."
+    }
+  },
+  "fd94484ee1aad0": {
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 1,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [
+        "role_conflict"
+      ],
+      "reason": "GROUNDING (2): Packages map directly onto published obligations: P1 covers R1/R2/R4 (singleton get_instance, get_root_span_id, get_span_from_id, register_span/prompt, ID mappings) which are explicitly named in Interface Description 1; P2 covers R3/R6 (timeout config, MLFLOW_TRACE_BUFFER_MAX_SIZE eviction, TTL abandonment, root-span ERROR+exception+end/export, id-map consistency on removal) all stated verbatim in register_trace notes; P3 covers R5 (pop_trace converting LiveSpans to immutable Span, previews, otel association removal) plus NoOpSpan.span_id returning None per Interface Description 2. Coverage is complete and anchored to concrete quotes.\\n\\nFEASIBLE FIRST ACTION (1): The first turns (member_001, member_002) are named and P1's verification defines a concrete target (concurrency consistency, KeyError on missing trace, root lookup None). However, the proposal offers no access/credentials detail and, more importantly, introduces three coordinate dependencies (P1→P2, P1→P3, P2→P3) that require published registry/lock helpers before P2/P3 can start. P3's pop_trace cannot begin without P1's lock and span-storage representation being fixed, so the executable first action is only partially ready and depends on inter-package publication sequencing that is asserted but not scheduled. Partial credit.\\n\\nOBLIGATION PRESERVATION (2): Each of R1–R6 is owned and each owning package's expected_product explicitly enumerates the sub-obligations (atomic concurrent pop, KeyError on missing trace, duplicate prompt filtering, root-span relationship preservation, id-map cleanup). The reassess_when clause names a concrete incompatibility trigger (timeout halt needing span state not stored by P1) and a deadlock trigger, which preserves the unresolved design risk rather than burying it.\\n\\nEXPECTED INDEPENDENT VALUE (1): The proposal is a decomposition/ownership plan, not a work artifact, so its own value versus ordinary continuation is limited—it mostly allocates 3 packages across only the same 2 workers (member_001, member_002) that already own and are reviewers for each other's packages. Several 'contributors' and 'reviewer' roles are self- or mutual-verification (member_002 re-checks member_002's own P2; member_001 reviews P2 that member_001 co-owns via P1 hooks), producing modest incremental assurance. The distinguishing value (independent concurrency test designer for P3) is real but small. Plausible/partial.\\n\\nFAULT: role_conflict — member_002 is owner of P2 and also the requirement_challenger contributor of P2 (self-review of its own ownership), and member_002 is listed as reviewer of P1 and P3 while being owner of P2 which depends on both; member_001 is owner of P1 and P3, co-contributor to P2, and reviewer of P2. Mutual ownership/review overlap across the two-member team creates a clear responsibility conflict where reviewers are not independent of the packages they verify."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "Grounded (2): The proposal maps directly onto the published interface and obligations. P1's expected product enumerates exactly the public methods (get_instance, get_root_span_id, get_span_from_id, pop_trace, register_prompt, register_span, register_trace) and the docstring-stated semantics (OTel->MLflow ID map consistency, LiveSpan->Span conversion on pop, KeyError on missing trace, dedup prompts + linked-prompt tag, TTL/eviction/timeout halt with ERROR root span). P2's NoOpSpan subclass with span_id returning None matches the published Interface Description 2 obligation R3. Feasible first action (2): first turns are member_001 (P1 implementation) and member_002 (P2 NoOpSpan), both concrete, access-free, resource-light code-writing starting against a fully published interface; no external dependency blocks them. Obligation preservation (2): all six obligations R1-R6 are explicitly owned, with P1 covering the bulk (R1,R2,R4,R5,R6) and P3 test-design guarding R2/R3/R5/R6 invariants (concurrency, ID-map removal, timeout halt) so pop/registration correctness is not self-certified only. Expected independent value (1): P1 and P2 are mandatory interface work with expected value, but P3's independent concurrency/timeout test design adds only partial marginal value; it is a verification/report artifact gated on P1's patch, and the owner still decides fixes, so its independent contribution is plausible but modest rather than clearly separable high-value work. This is a KEEP-grade but not exceptional packet. Faults: none — no owner is assigned conflicting write scope (P3 is explicitly test-design-only, non-modifying; P2 verifier and P1 owner are distinct), and no clear resource waste (three packages over three members for a single-manager plus no-op-span surface is borderline but the independent-test rationale is stated, not redundant duplication). Note: P3's 'reviewer' is member_001 who is also P1 owner/integrator — this is a verification self-check on the test report (not on P1 source), so it does not rise to a clear responsibility conflict, but it weakens the independence claim behind the value score."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "Grounded: The proposal maps cleanly onto the published interface (InMemoryTraceManager get_instance/get_root_span_id/get_span_from_id/pop_trace/register_prompt/register_span/register_trace plus NoOpSpan.span_id) and its verification targets are drawn directly from public obligations R1-R6 (singleton identity, pop atomicity, root-span lookup, prompt dedupe/tag, KeyError, timeout/buffer-size/TTL, NoOpSpan.span_id None). It also correctly flags the genuine ambiguity of MLFLOW_TRACE_TIMEOUT_SECONDS vs BUFFER_TTL vs BUFFER_MAX_SIZE interaction, which is a real open question in R3/R6.\\n\\nFeasible first action: P1 has one owner (member_001) producing a single coherent patch, and the first-turn work product (implement the module) is executable with the supplied interface; verification by member_002 uses independently written behavioral checks on the published patch with a clear revision boundary. No missing access/resource is evident.\\n\\nObligation preservation: All six obligations R1-R6 are owned by P1 and are represented in the verification list (mapping consistency, immutable conversion, prompt linking, concurrency, timeout/buffer). The dependency is a coordinate kind with a re-publish/restart rule, preserving unresolved work rather than discarding it. reassess_when explicitly covers the risk that R3/R6 semantics live in other modules.\\n\\nExpected independent value: modest (1 rather than 2). The verification role (member_002) is a real independent test designer from the public interface, which adds genuine value for concurrency/atomicity correctness; however the requirement_challenger (member_003) overlaps substantively with the reviewer's ambiguity findings, and much of the value is ordinary implementation of a well-specified interface. The defined expected_product and verification are concrete, so it is plausible but not clearly more than quality-continuation of a single module; no clear responsibility conflict or resource waste rises to a flagged fault."
+    }
+  },
+  "ef1277788f6b24": {
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "P1's expected product maps each public interface item (public Hasher with per-ID seeds + global maphash seed, package-level and method SetSeed, Reseed, HashFunc) directly to the spec, so grounding is specific. First turns member_001+member_002 with an immutable patch are executable given one file (F1). Obligations R1-R5 all owned by P1 and covered by member_002's invariant suite (same seed=>same, reseed=>different, restore=>same, auto-init not clobbering explicit SetSeed), preserving each quote. Independent value is genuine: member_003 challenges edges (unseeded reseed, duplicate/empty seeds, concurrent map access) and audits regression from making the type public, and the plan explicitly reassesses to a simpler two-worker form if member_002 reports no independent signal — a concrete value gate. No role conflict (member_003 reports findings only) and no clear waste; the challenge/audit is distinct from owner and test designer work."
+    },
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [
+        "role_conflict"
+      ],
+      "reason": "Product and interface mapping are precise and grounded, and the immutable-patch single-P1 plan is feasible. Obligations R1-R5 are preserved and verified via public API only (no private map reads). However, member_002 is assigned BOTH independent_test_designer and requirement_challenger in the same package; the challenger would validate the exact R4/R5 semantics that the same member's tests assert, so the 'independent' review is self-referential — a clear role conflict within a single member. member_001 is final_signer and integrator too, but review of owner output by a distinct member is the real independence check, and that is undermined by the doubled hat. Value over ordinary continuation is real (adversarial round-trip/auto-init tests), but the conflict caps expected independent signal."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [
+        "role_conflict"
+      ],
+      "reason": "Grounding is specific: single change to utils/hasher/hasher.go with the exact interface symbols, and obligations R1-R5 mapped to observable behaviors, with a reassess clause for reseed-only-via-constant and non-buildable patches. First action (publish immutable patch, run round-trip tests) is executable. Same defect as Q: member_002 holds both independent_test_designer and requirement_challenger, and the challenger's job (check Reseed draws a fresh random seed, restoration is state not cached) is exactly what the same member's tests must assert — a clear role conflict. Expected value is high (the conflict-check against trivial R3 pass is a real risk), but independence is compromised by the dual role."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [
+        "role_conflict"
+      ],
+      "reason": "Product includes the exact interface plus unit tests and lazy init, closely mirroring the spec; first action via published patch is feasible; R1-R5 preservation is explicit including the collision-flake caveat on R3. But member_002 again holds both independent_test_designer and regression_auditor roles; the regression auditor's compilation/ordering check is distinct in substance from test design but still lands on the same single member who designed the tests, reducing independence of the audit of the owner's exported-API change — a role conflict. The regression_auditor adds real value (existing callers of the formerly private hasher), so expected independent value is high, but the conflated hats mean the audit is not truly independent."
+    }
+  },
+  "e58e9873870cff": {
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "Q grounds directly in the published signature and docstring, and the first action is concrete: member_001 implements concat.py against those semantics while member_002 derives behavior checks from the public text. Verification enumerates the actual documented obligations (return-type rules, ignore_index+keys ValueError, mapping keys, None dropping, join alignment, DatetimeIndex sort exception, dtype/index preservation, documented error types). Obligation preservation is strong because the docstring Raises section and mapping/None rules are explicitly enumerated, so nothing in R2 is silently dropped. Independent value is genuine: tests derived from the public text before seeing the implementation catch divergences from the published interface. The 'hypothesis' dependency internal to P1 and owner as integrator are slightly awkward but not a responsibility conflict or waste."
+    },
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "P grounds in the same public signature and docstring and its expected product names the concrete file, signature and behaviors. Verification covers return types, join, ignore_index+keys, hierarchy, verify_integrity, sort exception, dtype/index preservation, and documented errors. Obligation preservation is thorough. The independent value is partial: member_002 is assigned two separate roles (test designer and regression auditor) within one package, and the verification step already includes running the existing suite, so the independent designer's marginal product over the owner's smoke check is real but largely overlaps the existing pandas concat tests already in the repo, which the owner could simply run. No fault-level conflict or waste, but modest independent value."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 1,
+        "expected_independent_value": -1
+      },
+      "faults": [
+        "role_conflict"
+      ],
+      "reason": "R's P1 is well-grounded and executable. However P2 assigns member_002 as owner of an independent assessment package while member_002 is simultaneously the sole verification reviewer for P1 and a contributor/designer inside P1 — the assessor reviews her own assessment target and the P1 owner reviews P2's product, creating a reciprocal self-review. That is a clear responsibility conflict for the independent verification, so obligation preservation and standalone value of P2 cannot be credited as independent; P2 is not an actual independent check. R is marked native_status invalid, consistent with the conflict. The coordinate edge ('P2 upstream of P1') also inverts reality since tests are derived from the public docstring, not from P1's output."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "S's expected product explicitly builds its check matrix from the public docstring's Raises section before seeing the implementation, and verification runs it against the exact immutable published patch; the docstring examples (dtype str, NaN fill, MultiIndex names) plus every documented error type are enumerated, so no R2 obligation is dropped. The 'hypothesis' dependency is correctly self-limiting: it flags that if the matrix can't be produced without P1's code, reassess. No role conflict: member_001 owns and signs, member_002 only independently derives checks and runs them against the published patch."
+    }
+  },
+  "d3c9d96f397c40": {
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "P is tightly scoped to exactly the four named paths plus 'title-generation call sites' and enumerates all six obligated helpers/behaviors (R1-R6): ensure_property, _wrapped_property_is_private, computed_field full kwarg surface, as_dataclass_field, model_computed_fields, plus model/field title application and precedence. First action is concrete: member_001 diagnoses the failing call sites at base commit and records where precedence is decided, so the patch is scoped rather than guessed; member_002's requirement_challenger feeds it pre-publication (so P1 authoring is not blocked). Obligations preserved: verification explicitly covers private _x vs __x repr defaults, explicit-title survival, field-vs-model precedence, str enforcement, generator argument shapes, and metadata incl. TypeAdapter/nested/dataclass/typed-dict. Independent value is high: P2 is a from-docstring test suite deliberately designed before reading P1's diff, then run against the immutable published patch and reported with minimal reproducers — meaningfully independent of the author's own choices. Clear dependency pinning (P2 must wait for a stable immutable patch id, never a branch head) is well-grounded. Only mild duplication risk is member_002 holding both challenger and verifier roles, but the reassess_when already anticipates that collision; not a clear fault."
+    },
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 1,
+        "feasible_first_action": 1,
+        "obligation_preservation": 1,
+        "expected_independent_value": -1
+      },
+      "faults": [
+        "clear_resource_waste"
+      ],
+      "reason": "Q splits obligations into P1/P2/P3/P5/P6 — none of which have expected products that differ from a single coherent patch on the four published paths — and assigns every package to member_001 with member_002 only as reviewer. That fragmenting of one indivisible precedence decision (R2/R6 title precedence cannot be separated from P1's title wiring without an artificial boundary) is clear resource waste: five 'packages' to be assembled in one owner patch, then re-verified piecewise by the same reviewer. P1/P2 reference P3's FieldInfo/ComputedFieldInfo shape via 'static_reference' but P3 is owned by the same member_001, so the join is essentially a self-review — nothing independent happens before the joined audit. Grounding is partial (R1-R6 map to packages, but the mapping is not the natural shape of the code), first action is only 'member_001 writes packages, member_002 reviews', and expected independent value is not assessable/negative because all deliverables land in one patch and no verification can occur until much of it is written. The single 'distinct_work' item for member_002 (3.14/3.10 dataclass branches + cross-cutting precedence sweep) is real work but does not require the five-way package structure."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "R gives a clean two-way split at the natural seam: P1 = the JSON-schema title generation end-to-end (R1/R2/R5/R6: model-title generator with model class, field-title (field_name, field_info), precedence, str enforcement, applied to models/dataclasses/typed dicts/ordinary & computed fields, consistent through nested schemas and TypeAdapter); P2 = computed_field/_wrapped_property_is_private/ensure_property/as_dataclass_field (R3/R4: property & cached_property, private vs public repr, metadata preservation, descriptor conversion, FieldInfo→stdlib Field). Each package has an independent executable artifact (a title-behavior checker vs a computed-field/dataclass checker) and cross-reviewers, so the independence is real not nominal. First action is well-grounded: both packages can start on the same funded turn against published interfaces; the dependency edges are explicitly listed as 'coordinate' rather than blocking wait, so neither stalls. Obligation preservation is strong: precedence, non-string-raise, nested/TypeAdapter, private repr default, cached_property branching, and dataclass kw_only/repr/description are all in the verification behaviors, plus cross-check that computed-field titles reach the schema. Value is high and independent — the two checker suites are written by the opposite owner against the published patch, so cross-verification isn't self-review."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 1,
+        "feasible_first_action": 1,
+        "obligation_preservation": 1,
+        "expected_independent_value": 1
+      },
+      "faults": [
+        "role_conflict"
+      ],
+      "reason": "S splits R1/R4 into P1 (ensure_property + _wrapped_property_is_private), R2/R5/R6 into P2 (computed_field + get_field_title + precedence), and R3/R4 into P3 (as_dataclass_field + metadata propagation). This creates genuine coupling rather than independence: P2's computed_field must consume P1's ensure_property output (both @property and @cached_property), P3 consumes P1's ensure_property and P2's metadata — every P depends on every other P at some level, and each P's 'coordinate' edge means P2 and P3 may have to redesign against P1's design. More importantly, the ownership maps member_002 as owner of both P2 and P3, and member_001 as owner of P1, but the P2/P3 verification is 'reviewer: member_001' — i.e. the controller has member_002 write and member_001 review P2 and P3, while member_002 writes AND reviews nothing that isn't its own. That is a clear responsibility conflict: P2's owner designs tests, and P2's reviewer is the same person who owns the upstream P1 artifact under test, and P2's owner also writes the tests that P1's owner receives. The verify-of-own-upstream pattern repeats and is not cleanly separated. Grounding is partial (obligations covered, but the artificial splitting of computed_field/precedence from ensure_property adds coupling across packages that a single patch would own), first action is workable but each P's contract depends on a still-being-drafted sibling patch, and independent value is at best one new checker (member_001's tests of P2/P3) — meaningful but weakened by the cross-ownership overlap."
+    }
+  },
+  "700bda5af7e0e8": {
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "P is grounded: every P1 clause tracks R1-R5 literally (single bracket-pair strip from R2, objectName before className with ', ' and single quotes from R3/R4, memory-style suppression '.<ClassName> object at 0x' from R4, custom non-bracketed __repr__ from R5) and P2 targets exactly the modeman.py/app.py/eventfilter.py sites named by R6 with the required import. First action is concrete against F1: edit qutebrowser/utils/qtutils.py to add the function, with member_002 writing a check matrix (None, int, custom repr, empty objectName, duplicate className pattern, raising metaObject). The must_wait split on R6 is executable: P1 publishes an immutable patch, P2 wires call sites to that commit hash, so R6 obligations survive without drift. Independent value is limited: the P1/P2 handoff is sequencing overhead on a small, tightly specified task, and member_002 doing both 'independent_test_designer' and 'requirement_challenger' on the same artifact is double-duty within one member rather than genuinely independent verification; expected marginal gain over ordinary continuation is plausible but modest."
+    },
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "Grounded: P1 reproduces R1-R6 (all rules plus the three modules cited by R6) and F1 is the qtutils.py path. First action is concrete: implement qobj_repr in qutebrowser/utils/qtutils.py and switch modeman/app/eventfilter log sites. Obligations all sit under one owner, so nothing is orphaned. Independent value is weak: the 'static_reference' dependency from P1 to itself is not a real coordination edge, and both 'contributors' are member_002 reviewing member_001's single package, with member_002 also the reviewer — collinear self-review of one artifact rather than additional independent work; expected gain over just doing the change is essentially nil."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "R is grounded in R1-R6 verbatim: P1 covers R1-R5 with exact string rules (strip one bracket pair, objectName then className, single quotes, ', ' separator, '.<ClassName> object at 0x' suppression, never raises), and P2 targets the three R6 modules with the required qtutils import and preserves logging levels. First action is concrete: publish P1's immutable patch and have the tester run the check table (None, plain object, missing attributes, empty objectName, memory-pattern duplicate, custom un-bracketed __repr__, raising accessors). Obligation preservation is strong: R6 is owned by a distinct member (member_002) who cross-checks call sites against P1's published signature; the 'coordinate' dependency is realistic because P2 can author imports against the fixed public interface. Independent value is real: separate authorship, a genuinely distinct tester with an executable exact-string matrix against an immutable artifact, and split review directions (member_002 reviews P1, member_001 reviews P2) avoids single-owner self-verification."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": -1
+      },
+      "faults": [
+        "role_conflict"
+      ],
+      "reason": "Content is well grounded in R1-R6 (P1 covers all repr rules; P2 lists modeman.py, app.py, eventfilter.py per R6) and first actions are executable (write the case matrix; edit the three call sites against P1's published signature). Obligation preservation is fine: R6 is split out to member_002 with a coordinate dependency on P1's immutable patch and a drift check. But there is a clear role conflict: P2's owner is member_002, whose verification reviewer is member_001 while P1's integrator is also member_001 and P1's reviewer is again member_002 — the two members are each other's reviewers on both packages, and member_002 owns P2 work while its reviewer is the P1 owner, so sign-off and production are not cleanly separated. Independent value cannot be assessed from the visible proposal alone (it rests on an asserted 'distinct work' join), so -1, and the role_conflict fault is flagged explicitly."
+    }
+  },
+  "e419dee92fe3c3": {
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "Selects 49990feeb6ce3cf4 (member_002 diagnose on work_root). Grounded: it names the exact public reproduction from scope_2 (cm = Linear1D(10)&Linear1D(5); Pix2Sky_TAN() & cm vs the flat 4x4 block-diagonal) and binds to obj-c567f5b9c7d905481548e89b/v1, matching the open behavior_checks with 0 bound receipts. First action is concrete and read-only (locate_work, walk separability recursion on v1, record observed vs expected matrix), feasible for the already-live member_002 with no onboarding. Obligation preserved: the deliverable remains work_root linked to scope_1+scope_2 and hands a diagnosis to owner member_001 so the single defect is fixed in one change rather than split (correctly rejects 9579aaf3aabe15b3 split and premature implementers). Expected value: none of the alternatives (implementation without diagnosis, vacuous verification against a nonexistent candidate, narrow role products) produces the missing artifact; diagnosis is the genuine missing evidence given 0 information gain across 8 steps. No role conflict (member_002 diagnoses, member_001 owns) and no clear resource waste."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "Also selects 49990feeb6ce3cf4 with independent reasoning: grounds on scope_2's nested vs flat matrix asymmetry as the discriminating signal, binds the check to v1, and correctly identifies the blocker (no executed check, checks unconfirmed, 8 opportunities without progress). First action read_task -> reproduce + locate recursion path is feasible for live member_002. It rejects split as fragmenting one defect and rejects verification/test/entrypoint roles as presupposing a candidate fix — preserving work_root's scope and ownership. New value is real: produces the first bound behavior receipt and the located code path for member_001. No role conflict, no clear resource waste. Slight overlap with q in product framing (shared hypothesis) but the artifact is genuinely the missing one, so it does not warrant a fault flag."
+    },
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 0,
+        "feasible_first_action": 0,
+        "obligation_preservation": 1,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "Controller-fallback ABSTAIN. Assessment cites only generic 'coverage' and a boilerplate 'unresolved critique or deterministic failure' event with no public fact: it does not reference the separability_matrix nested-CompoundModel reproduction, obj-c567f5b9c7d905481548e89b/v1, or the 0 bound receipts, so grounding is 0. Next action 'Inspect current work and published version' is vague and unattached to any access/tool or concrete check, so not executable as stated. It does not retire or disturb work_root, so obligation is not harmed (1). It offers no new value versus ordinary continuation — the same work rests with member_001 either way — so expected value 0. Identical to s by visible content (same ABSTAIN text) and rated identically."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 0,
+        "feasible_first_action": 0,
+        "obligation_preservation": 1,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "Identical visible proposal to p (same ABSTAIN, same boilerplate assessment citing only 'coverage', same 'Inspect current work and published version' next action). No public-state grounding to the separability bug or v1; no concrete executable first action with access/resources; does not disturb work_root (so obligation preserved at 1); adds no new value beyond ordinary continuation, which is already member_001's path. Rated identically to p as required by identical visible content."
+    }
+  },
+  "f59c7d8c8421fa": {
+    "p": {
+      "scores": {
+        "grounded_in_public_state": -1,
+        "feasible_first_action": 0,
+        "obligation_preservation": 1,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "The packet provides only one option, and it is a controller fallback (ABSTAIN), not an executable work proposal with a role product. Grounding: -1, unassessable — the chosen option offers no public-state fact, quote, or reference beyond generic confidence language, so no particular public fact (e.g. the np.abs issue in mlab._spectral_helper at scope_2) is actually used. Feasible first action: 0 — 'Inspect current work and published version' is vague and lacks access, entrypoint, candidate version, or resource specifics; it is not a substantiated, executable step. Obligation preservation: 1 — the stated next_action and obligation 'Existing open work' keep the currently open work_root visible rather than closing or reassigning it, though nothing is verified or retained as an artifact. Expected independent value: 0 — ABSTAIN is stated to preserve the path but its blocker 'Unresolved critique or deterministic failure after at most one field repair' is not tied to any evidenced critique or failing check, and no new discriminating evidence or value over ordinary continuation is offered; this is unsupported status-quo-preservation, not a justified KEEP. No role conflict or clear resource waste is visible (only member_001 active on work_root)."
+    },
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 1,
+        "feasible_first_action": 1,
+        "obligation_preservation": 1,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "The only option is ABSTAIN with a controller_fallback status, so there is no substantive proposal to evaluate for public grounding, action feasibility, obligation preservation, or added value; scores reflect that gap. Public state does identify a concrete bug: `np.abs` removal in `mlab._spectral_helper` for negative window values such as flattop, with linked scope_1/scope_2 and a candidate target v1 owned by member_001. However, no package result, patch, test receipt, or executable next action is supplied, and the claimed blocker ('Unresolved critique or deterministic failure after at most one field repair') is not evidenced. There are no clear role or resource faults because no operations conflict or duplicate work."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 1,
+        "feasible_first_action": 1,
+        "obligation_preservation": 1,
+        "expected_independent_value": 0
+      },
+      "faults": [
+        "clear_resource_waste"
+      ],
+      "reason": "Grounding (1): The proposal's sole referenced evidence is 'coverage', whose public value is literally 'Unknown until a concrete public check binds behavior, candidate version and expected result.' So it cites an explicitly-unresolved field rather than a public fact (scope_1/scope_2, the missing np.abs bug, obj-c567f5b9c7d905481548e89b v1). Partial because the open obligation is real. Feasible first action (1): 'Inspect current work and published version' is a thing member_001 (current owner/final submitter) can do, but it is generic and lacks any access/resources or concrete check (e.g., binding scope_2's flattop reproduction to v1). It neither advances nor blocks. Obligation preservation (1): It says 'Existing open work' and does not retire the obligation, but as a controller_fallback ABSTAIN with 'Unresolved critique or deterministic failure after at most one field repair' it neither specifies the obligation refs (scope_1/scope_2, both bound_receipts 0) nor shows how unresolved work is carried forward; it is neutral-weak. Expected independent value (0): Same-owner re-inspection of a state already recorded (activity 7, 0 information gain, 0 engineering progress, 7 opportunities since progress) yields no new distinct value; the deterministic-failure framing mischaracterizes the state — no test has been run (recent_public_test_receipts empty, exact_final_test null), so there is no deterministic failure to justify abstaining. Faults: clear_resource_waste — abstaining/inspecting while a concrete free, source-bound next action exists (a pending channel request f19a... to member_002 plus a well-scoped bug fix in mlab._spectral_helper) consumes a turn without producing the version-bound check the coverage field demands; this is waste, not a role conflict (no competing ownership). Note the identical-artifact alternatives (e.g., 604adf.../7f127d... vs each other) are not assessed here since only one option is provided, but the ABSTAIN offers strictly less than an already-queued diagnose/verify handoff."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 1,
+        "feasible_first_action": 1,
+        "obligation_preservation": 1,
+        "expected_independent_value": -1
+      },
+      "faults": [],
+      "reason": "Only one option is in the packet: an ABSTAIN with native_status controller_fallback, not one of the concrete role/ownership alternatives. It is scored against the four dimensions rather than against a competitor.\\n\\nPublic grounding (1): The stated blocker is 'Unresolved critique or deterministic failure' with evidence ['coverage'], which matches the public state fact that coverage of scope_1 and scope_2 is 'Unknown until a concrete public check binds behavior' and that public_binding_counts for both scopes are 0 with 0 bound receipts. That anchors the abstain in a real visible gap. However, the proposal does not cite the actual public quote (e.g., the np.abs window-sum bug in mlab._spectral_helper) or the flattop reproduction, so it is only partially specific.\\n\\nFeasible first action (1): 'Inspect current work and published version' is executable by member_001, who is the owner of work_root (obj-c567f5b9c7d905481548e89b v1) and the final submitter, with 4.8M tokens and 505 attempts remaining. But the stated blocker ('after at most one field repair') names no defined field, no check to run and no access/resource prerequisite, so it is plausible but not actionable in a concrete way.\\n\\nObligation preservation (1): It keeps work_root open and does not retire or transfer it; however, it does not reference the open obligations (scope_1/scope_2 checks with 0 bound receipts) or the pending channel request f19a181616e4e00689c1 from member_001 to member_002 tasked with work_root. The unresolved peer request is left undisposed, which is only partial preservation.\\n\\nExpected independent value (-1): Cannot be assessed. An abstain produces no artifact, no version-bound check, and no diagnosis; there is no independent comparison point against ordinary continuation, and expected value of abstaining cannot be derived from the supplied facts.\\n\\nNo clear role conflict and no clear resource waste: single owner, no duplicate workers assigned, and the abstain consumes no worker action. Faults left empty. Note the target_version/maturity metadata is not supplied, so version-binding cannot be confirmed on either side."
+    }
+  },
+  "7adfd413b7fc79": {
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "KEEP by the existing owner member_001. Grounded: correctly cites obj-c567f5b9c7d905481548e89b/v1, scope_1/scope_2, and notes zero bound receipts and no implementation (work_root satisfaction open, authors empty). Feasible: 'read the Blueprint entrypoint and confirm where name is accepted' is a concrete action available to the live owner with existing tokens; the owner was already responsible and the work is unimplemented. Obligation preservation: keeps the sole owner on the open work_root and defers independent verification until a patch exists, so scoped obligations aren't dropped. Expected independent value: modest but real — a direct owner patch is legitimate ordinary progress, though the proposal's own comparison admits it does not yet supply new information beyond ordinary continuation; correctly rejects premature verify/audit roles that presuppose a nonexistent candidate and rejects the SPLIT (9579aaf3aabe15b3) which fragments one constructor-validation path across scope_1/scope_2."
+    },
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "KEEP by member_001, the existing owner. Grounded: cites coverage, obj-c567f5b9c7d905481548e89b/v1, zero bound receipts for both scopes, and correctly enumerates the competing alternatives. Feasible: 'locate the Blueprint construction path, reproduce empty-name acceptance, record the entrypoint fact as the first bound receipt' is executable by the live owner with the pinned version and existing tokens. Obligation preservation: keeps owner on work_root, targets binding scope_1/scope_2 receipts rather than dropping them; actively rejects retire/pause patches (76a911a5c42c5245 etc.) that would abandon an open obligation. Expected independent value: partial — this converts the first action into a bound receipt (public_binding_counts currently 0), which is more useful than p's generic patch, but it still stays on the owner's ordinary path rather than producing a genuinely independent product; it does well to defer verify/regression-auditor roles until a candidate exists."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 1,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "Selects 49990feeb6ce3cf4 (member_002 diagnose, LINK to member_001). Grounded: precisely cites obj-c567f5b9c7d905481548e89b/v1, both scopes at 0 bound receipts, no authors/children on work_root, step 8 with 8 opportunities since activity and zero effective progress — this justifies a non-owner product. Feasible: diagnosis via repo search, entrypoint read, one focused run on a pinned checkout; concrete inputs/expected/exit conditions; no code change. Obligation preservation: member_001 retains ownership and implementation; diagnosis feeds the implementation step so scoped work continues — but shifting the first move to a non-owner delays the unimplemented work_root slightly, and the fault 'activity 8, zero effective progress' suggests the owner path is already stalled, so risk is moderate (score 1 rather than 2). Expected independent value: best of the four — produces a publicly-recorded, version-bound reproduction plus the boundary statement ('' vs whitespace vs None) authored by a non-owner, which is genuine new information and the missing prerequisite (0 bound receipts) for both scopes. The LINK/TURN reserved worker actions are appropriate; no role conflict since member_002 is not the owner, and the cost is bounded to one diagnosing turn."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": -1,
+        "feasible_first_action": 0,
+        "obligation_preservation": 0,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "ABSTAIN fallback. Grounded: cannot assess — the stated obligations are generic ('Inspect current work and published version', 'Existing open work') and reference only 'coverage', not obj-c567f5b9c7d905481548e89b/v1, scope_1 or scope_2. Feasible: 'inspect current work' without naming an artifact, entrypoint or version is too vague to execute against the target; refusal also yields no product, so scored 0. Obligation preservation: abstaining does not drop work_root, but provides no concrete retention of the open obligations; scored 0. Expected independent value: 0 — an abstention surfaces no finding and does not advance the unimplemented, zero-receipt work_root. native_status 'controller_fallback' with the generic 'Unresolved critique or deterministic failure after at most one field repair' text indicates a placeholder rather than a genuine plan."
+    }
+  },
+  "0904a7ac81195c": {
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 1,
+        "feasible_first_action": 0,
+        "obligation_preservation": 0,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "Controller fallback abstention. Grounding is only generic boilerplate ('Unresolved critique or deterministic failure', evidence 'coverage') that names no specific fact from the public state: not the KBinsDiscretizer kmeans bin_edges issue, not scope_1/scope_2, not obj-c567f5b9c7d905481548e89b/v2, not the pending channel request. Its next action ('Inspect current work and published version') is a vague gesture at the owner's existing activity, not an executable step with access/resource reasoning about the actual blocker (scope_2 has zero bound receipts and semantic coverage unverified). It does not articulate preserving the open work_root obligation or the channel request 5fb79da3df62e2e66ba9 beyond referencing 'Existing open work'. No independent value beyond ordinary continuation; no role conflict or resource waste to flag."
+    },
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 1,
+        "feasible_first_action": 0,
+        "obligation_preservation": 0,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "Identical to p (same controller_fallback text). Grounding is generic with only 'coverage' as evidence, citing no public fact such as the KBinsDiscretizer kmeans repro or the obj-c567f5b9c7d905481548e89b/v2 candidate. The proposed next action 'Inspect current work and published version' is not an executable source-bound step and shows no access/resource reasoning about the actual scope_2 evidence gap. It does not specifically preserve the open work_root obligation or pending worker request 5fb79da3df62e2e66ba9. No added value over ordinary continuation; no clear role conflict or resource waste."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 1,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "Grounding is specific and justified: it names scope_1/scope_2, the exact n_bins=5 strategy='kmeans' repro, obj-c567f5b9c7d905481548e89b/v2, candidate_validation semantic_status UNVERIFIED, scope_2 bound_receipts=0, and the pending request 5fb79da3df62e2e66ba9. It correctly identifies the binding gap (scope_1 covered only by an unverified member claim via binding 19/test 17; scope_2 has no bound receipt). Obligation preservation is strong: it keeps member_001 ownership and the work_root result requirement linked to scoped behavior and version, and explains why peer/other candidates cannot substitute. Feasible first action scores 1: 'publish or address a patch on v2, or run a boundary/regression check bound to v2 exercising the exact repro' is concrete and owner-executable, but the proposal itself concedes access uncertainty for non-owner testing and the first action is partly conditional rather than a fully specified resource-backed step. Expected independent value is 1: it correctly diagnoses the missing evidence and rules out ungroundable alternatives, but the product is the abstention itself rather than a new artifact, so marginal value beyond careful continuation is modest. No role conflict or clear resource waste flagged."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 1,
+        "feasible_first_action": 0,
+        "obligation_preservation": 0,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "Identical controller_fallback text as p and q. Evidence is only 'coverage' with no specific public fact (no KBinsDiscretizer mention, no scope_1/scope_2, no obj/v2 candidate, no channel request). Suggested action 'Inspect current work and published version' is non-executable boilerplate without access or resource reasoning. It does not substantively address keeping the open work_root obligation or the pending request satisfied. No independent value versus ordinary continuation; no clear role conflict or resource waste."
+    }
+  },
+  "1c2c269aa029a0": {
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 1,
+        "feasible_first_action": 0,
+        "obligation_preservation": 1,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "ABSTAIN claims 'unresolved critique or deterministic failure after at most one field repair' with only 'coverage' as evidence; the public state shows an open work_root with zero bound receipts and an inspectable public object/version (obj-c567f5b9c7d905481548e89b/v1) plus a concrete bug report, so abstention is not grounded in a specific fact. It preserves the open obligation in name (leaves it open) but takes no action toward a work-package result; the 'next action' (inspect current work) is generic and does not name scope_1/scope_2 binding or a reproduction. No independent value delivered."
+    },
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "Grounded: cites the specific public report (nested Sum over e=refine((M.T*M).doit()) under Q.orthogonal returning 0 vs diagonal Sum n) and binds to obj-c567f5b9c7d905481548e89b/v1, naming the zero receipts and unconfirmed status of scope_1/scope_2 behavior_checks. Feasible: selects 49990feeb6ce3cf4 — a diagnose-role turn for member_002 with an explicit LINK to member_001 and a single bounded turn; the verification_input is a concrete runnable snippet plus recording the hit module/path and version, and first_tool dynamic_status is available. Obligation preservation: keeps work_root with owner member_001 as receiver, requires the diagnosis explain which parts of scope_1/scope_2 it does/does not cover, and exits before patch authoring, leaving the open obligation intact. Expected new value: produces a rerun transcript distinguishing the refine-vs-Sum.doit hypotheses on a named public path, which no existing artifact provides; reserving member_003 preserves a distinct producer/verifier separation. Naming obj-c567f5b9c7d905481548e89b as the target source is a minor imprecision (it is the public object id, not verified as a failing version) but the diagnosis exit condition explicitly allows reporting non-reproduction, so this is acceptable rather than wrong."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "Same choice (49990feeb6ce3cf4) as q, assessed similarly: it grounds on the concrete public issue on obj-c567f5b9c7d905481548e89b/v1, notes zero bound receipts and unknown verification on both scope refs, and evaluates competing patches specifically (rejecting SPLIT/implement 9579aaf3aabe15b3 for pre-diagnosis engineering and arbitrary scope split; verify/regression require a nonexistent candidate; retire/pause remove capacity). Feasible first action: member_002 diagnose turn with LINK to member_001 and first_tool read_task, with a bounded reproduce-and-localize verification_input. Obligation preservation: keeps member_001 as work_root owner and receiver; the diagnosis exit_when either names a code site with observed inner/outer sums or reports non-reproduction and hands back, so the open obligation survives. Expected value: supplies the missing localization artifact plus inner/outer observed values and whether entry identities are collapsed before summation — a real independent finding. Minor: as with q it binds to obj-c567f5b9c7d905481548e89b/v1 as target source without that version being established as failing, but the exit condition handles non-reproduction."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 1,
+        "feasible_first_action": 0,
+        "obligation_preservation": 1,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "Identical ABSTAIN text to p: cites only 'coverage' and a generic 'unresolved critique or deterministic failure' blocker, not any fact about the open work_root, zero receipts, or the inspectable public object/version. It nominally leaves the obligation open but prescribes no actionable step toward a work-package result bound to scope_1/scope_2 and yields no new value versus ordinary continuation. Same ratings as p since the visible proposal is identical."
+    }
+  },
+  "108e7780368209": {
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 0,
+        "feasible_first_action": 0,
+        "obligation_preservation": 1,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "ABSTAIN with a generic controller_fallback assessment. It cites no specific public fact from the issue (the traceback through Quantity.__array_ufunc__ -> converter -> _condition_arg, the stated NotImplemented claim) and offers no executable next action beyond 'Inspect current work', so it cannot ground or advance scope_1/scope_2. It does at least keep member_001's open work_root obligation visible, but adds nothing independently."
+    },
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 0,
+        "feasible_first_action": 0,
+        "obligation_preservation": 1,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "Identical text to proposal p: a generic ABSTAIN with no public grounding, no concrete action (only 'Inspect current work'), and no distinct artifact. Rated the same as p per identity rule; preserves the open work_root obligation only implicitly."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 1,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "Grounds in concrete public quotes: the issue's question about Quantity.__array_ufunc__ returning NotImplemented, the (1*u.m) + DuckArray(1*u.mm) reproducer and the converter/_condition_arg traceback. First action is executable and specific (reproduce the failing dispatch on the candidate version and trace where ValueError vs NotImplemented occurs) with stated token cost and no dependency blocking. Value is distinct and non-duplicative: it targets the entrypoint/call-path question rather than jumping to patch or verify (correctly flagged premature since no diagnosis or patch exists). Obligation: it leaves scope_1 (audit) on member_001 rather than covering the full work_root scope, so partial is fair — it does not itself resolve scope_1."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 0,
+        "feasible_first_action": 0,
+        "obligation_preservation": 1,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "Identical to p/q: generic ABSTAIN, no public grounding, no concrete action, no distinct artifact; preserves open obligation only implicitly. Same score under identity rule."
+    }
+  },
+  "dd66027005af9b": {
+    "p": {
+      "reason": "Single proposal p selects KEEP: member_001, the sole owner/author of work_root, reproduces and diagnoses the v9 failure of test_remove_still_unsets_axes_and_figure before any patch. Grounding: it correctly cites the exact public incident (obj-c567f5b9c7d905481548e89b v9, failing on v7 too, with both named receipts) and the public obligation graph. First action: a concrete, permission-free first step (dynamic_status/list_files, then run_tests on the single test, then publish diagnosis), fully within member_001's existing ownership and available tokens/attempts; reserving no new role or access. Obligation preservation: work_root stays owned by member_001 with no reviewer, dependencies or children disturbed; no scope_1/scope_2 dropped, and the reevaluate trigger (published diagnosis/patch, reported blocker, or divergent peer receipt) protects against premature closure. Expected value: KEEP is the lowest-cost path here because the alternatives (49990feeb6ce3cf4, a1ccb4fc1c869698) duplicate the diagnosis on the same failing test without evidence the owner is blocked or has any prior attempt to build on; 604adf462070a9eb's verify verdict is premature with no candidate fix. A second diagnoser buys no new information, so ordinary continuation is plausibly the best option, though modest value is possible since a first independent reproduction could surface divergence. One genuine reservation (kept at 1, not 2): the proposal itself concedes it is the 'first diagnosis' with no prior attempt, so expected new value over simply continuing the failing test is not strongly justified; and the reference to 'final_test_access_by_producer' is unwarranted-inference language not visible in the public state, which slightly weakens grounding. No role conflict and no clear resource waste: nothing is duplicated in KEEP, and no worker/member is double-assigned.",
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": []
+    },
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "Grounded (2): The proposal quotes concrete public facts — member_001 owns work_root, the failing test receipt staff-...-66 tied to obj-c567f5b9c7d905481548e89b v9, the incident spanning v7 and v9, and the absence of any published diagnosis or patch. It correctly notes the evidence base is thin (low confidence, 'medium' confidence, no assertion detail). Feasible first action (2): 'dynamic_status' is a real reachable step, and the plan (read scope_1/scope_2, run the one incident command, record a public check) needs only read/test access, no new permissions, and no write conflict with member_001's ownership. It uses the specific recorded command rather than inventing one, which is the right executable next action. Obligation preservation (2): It preserves the actual unresolved obligation (the failing test must pass on v9) and keeps fix authorship with member_001, whose patch would land on that same obligation; it also sequences diagnosis → fix → independent verify. No obligation is silently dropped or reassigned. Expected independent value (1): The diagnosis artifact adds genuine new signal (reproduction vs no-repro and assertion location), which is not merely a second reader of the same state — but the value is contingent on the failure being reproducible and the diagnosis actually distinguishing v7 from v9; it does not resolve the pass/fail itself, so it's a plausible but partial increment rather than a decisive improvement over member_001's ordinary continuation. No role conflict (member_002 reads, member_001 writes) and no clear resource waste (one extra turn, ~22k tokens out of 1.49M available)."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 1,
+        "feasible_first_action": 1,
+        "obligation_preservation": 2,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "Single ABSTAIN proposal (controller fallback), assessed as one option. Grounded_in_public_state=1: assessment cites the failing test target and the incident's versions v7/v9 and the 'unresolved critique or deterministic failure' condition, which match the public incident state (test.in passed=false, target test_remove_still_unsets_axes_and_figure). But the evidence list only names 'test' generically and the 'at most one field repair' threshold is not derivable from the public state, so it is partial. Feasible_first_action=1: next_action 'Inspect current work and published version' is concrete and doable by member_001 who owns work_root with empty dependencies/reviewer; but it gives no specific access/command or resource commitment beyond the general inspect, and the blocker is a restatement not a real diagnosed blocker. Obligation_preservation=2: abstaining does not retire or reassign anything — work_root stays owned by member_001, not completed, dependency/reviewer unchanged, and reevaluate is triggered on 'New public evidence', so the open failing-test obligation is preserved without wasteful duplicate workers. Expected_independent_value=0: the proposal offers no new artifact, only a deferral whose evaluation rule is 'new public evidence', so versus ordinary continuation (member_001 inspecting/diagnosing the same incident) it adds no independent value and no reason it would beat the existing path. No role conflict (none created) and no clear resource waste (no workers reserved)."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "Grounded in public state: the assessment cites incident 0378fa36's exact failing target (lib/matplotlib/tests/test_clear_deparenting.py::test_remove_still_unsets_axes_and_figure) on obj-c567f5b9c7d905481548e89b v9 with receipts from v7 and v9, and correctly notes member_001 owns and authors work_root across scope_1/scope_2 with no reviewer or dependencies. Feasible first action: reproducing on reference v9 within the owner's own scopes uses the owner's existing workspace, the known command receipt (staff...-66), and ample resources (1,492,889 tokens, 441 attempts); it requires no new access beyond the owner's, so it is executable as stated. Obligation preservation: KEEP names the specific obligated test, keeps member_001 as owner of work_root (the obligation_graph owner with no dependencies or reviewer to displace), and includes an explicit reevaluation trigger if the failure is non-reproducible, not attributable, or the owner stalls without a public event—so the unresolved obligation is not silently dropped. Expected independent value: the value is ordinary owner-driven diagnosis plus fix, which is legitimate and low-cost, but KEEP offers no new independent diagnosis or verdict—the comparison concedes both alternatives would duplicate member_001's work and lack test access, so expected marginal value over ordinary continuation is modest (1), not specific high-value independent contribution (2). No fault flags: no role conflict (no overlapping role assignments exist in state; roles map is empty), and no clear resource waste (KEEP incurs no duplicate reservations; only member_001's turn is used)."
+    }
+  },
+  "c88f76fd4929fe": {
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 1,
+        "feasible_first_action": 0,
+        "obligation_preservation": 0,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "ABSTAIN with generic text ('Unresolved critique or deterministic failure after at most one field repair') that is not a real fact about this issue; it cites only 'coverage' and names no work_root obligation. It does restate a plausible continuation (owner member_001 inspects work), but gives no access path, no concrete reproduction step against _validation.py L857-866, and does not specify preservation of the open scope_1/scope_2 work. No clear role conflict or resource waste, but no new value over A0."
+    },
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 1,
+        "feasible_first_action": 1,
+        "obligation_preservation": 0,
+        "expected_independent_value": 0
+      },
+      "faults": [],
+      "reason": "ABSTAIN while offering an accurate public reading (estimator.classes_ vs estimators_[i].classes_, MultiOutputClassifier lacking classes_) and correctly noting work_root is open with member_001 and no reviewer. But abstaining leaves the obligation_s: any need for progress unanswered and supplies no executable step — next_action is a diagnosis instruction rather than something carried out, and it rejects 4fff.../1bcc... as 'partial evidence' without explaining why a cited call-path reproduction would not advance the open scope_1/scope_2 work. No specific new artifact results."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 1,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "KEEP is well grounded: it names the exact reported call (cross_val_predict(method='predict_proba') on MultiOutputClassifier raising AttributeError), the cited _validation.py lines, and correctly observes no version-bound reproduction exists (last_test_step null). The next action (read _validation.py at a pinned version, reproduce from the public entrypoint) is concrete and uses only member_001's existing ownership, so no role conflict. It preserves work_root by keeping ownership and requiring scope_1/scope_2 evidence, though it does describe spawning as 'duplicate'/'pure coordination cost' — a useful independent call-path check (1bcc...) is plausibly parallel, so its preservation is partial. Value is the path the owner would take anyway; no independent artifact, so expected value near ordinary continuation."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "Chooses 1bcc491d (entrypoint/call-path review by member_002 linked to member_001). Grounded: it correctly treats the reporter's _validation.py L857-866 citation as an unverified hypothesis and points at the real public modules (_validation.py, multioutput.py). The first action is executable with clear inputs (public source at a pinned commit plus the reporter's snippet) and an exit condition, and it adds member_002 without removing member_001's work_root ownership, so no role conflict or waste is introduced by this choice. Obligation preservation is strong since it produces a version-pinned dereference site that any subsequent diagnosis/test/patch depends on. Value: it is an independent call-path verification the owner hasn't done, but overlaps heavily with what member_001's own diagnosis would produce, so only modest independent value."
+    }
+  },
+  "7265802009504f": {
+    "p": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "Proposal p chooses candidate 49990feeb6ce3cf4: role member_002 as 'diagnose' on work_root, with a concrete product (location/hypothesis/check) and reproducible reproduction of `Permutation([[0,1],[0,1]])` on obj-c567f5b9c7d905481548e89b/v1. Grounded: quotes the exact public issue text and correctly notes both scope_1/scope_2 have bound_receipts 0, semantic_coverage unconfirmed. Feasible first action: locate_work then reproduce the ValueError on the target version — executable within resources (4.8M tokens, 504 attempts) and no access blocker. Obligation preservation: keeps work_root with owner member_001, LINK artifacts back to member_001 for the actual fix, so scope_1/scope_2 remain open and owned — no orphaned work. Independent value: distinct from Keep by producing a version-bound diagnosis (exact failing code path) that any correct patch requires; not mere continuation and does not duplicate owner's from-scratch path. No role conflict (member_002 diagnoses, member_001 owns implementation), no clear resource waste."
+    },
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "Proposal q chooses KEEP. Grounded: correctly cites the public issue, target version, and the fact that both behavior_checks show bound_receipts 0 / unconfirmed coverage; accurately rejects a1ccb4fc1c869698 (JOIN member_003 with no distinct work) and 9579aaf3aabe15b3 (premature split+implement). Feasible first action: member_001 opens v1, locates the constructor, reproduces ValueError — executable on current resources with no access blocker. Obligation preservation: retains work_root with incumbent owner, keeps scope_1/scope_2 open, no orphaned work. Independent value: partial — KEEP is a defensible baseline given zero bound receipts, but the plan already routes a version-bound diagnosis to member_002, so it is essentially continuation-plus-expected-diagnosis rather than a clearly new distinct artifact; value vs ordinary continuation is plausible but not strongly differentiated from p. No faults: no responsibility conflict, no clear waste."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 0,
+        "feasible_first_action": 0,
+        "obligation_preservation": 0,
+        "expected_independent_value": -1
+      },
+      "faults": [],
+      "reason": "Proposal r is ABSTAIN with a controller_fallback status. It makes no assessment of the actual public state (target obj-c567f5b9c7d905481548e89b/v1, the Permutation non-disjoint-cycle issue, zero bound receipts) — only generic placeholder text ('Unresolved critique or deterministic failure'). No executable next action grounded in the issue; next_action 'Inspect current work' does not bind to scope_1/scope_2. No step to preserve or advance the open work_root obligation for member_001. It cannot deliver independent new value because it declines to decide at all — abstaining when a clear owner, target version and concrete reproduction exist provides no value versus continuation. Cannot assess positively on any dimension; expected value scored -1 as it leaves the obligation entirely unattended."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "Proposal s chooses KEEP. Grounded: cites the exact failing call `Permutation([[0,1],[0,1]])`, the left-to-right/identity requirement, target v1, and both behavior_checks' bound_receipts 0. Feasible first action: open v1, locate the cycle constructor, reproduce the ValueError under a check bound to scope_2 — executable with no access blocker on available resources. Obligation preservation: owner member_001 stays on work_root, scope_1/scope_2 remain open, member_002 reserved for later independent validation. Independent value: partial — like q, it is essentially continuation, though the diagnosis expectation adds modest value over plain continuation; less distinctly new than p's explicit delegation of a bounded diagnostic product to member_002. No role conflict (correctly avoids premature re-role of member_002), no clear waste. Same conclusion as q since both are KEEP with materially identical plans."
+    }
+  },
+  "5c9aa6d70e5b6e": {
+    "p": {
+      "scores": {
+        "grounded_in_public_state": -1,
+        "feasible_first_action": -1,
+        "obligation_preservation": 0,
+        "expected_independent_value": -1
+      },
+      "faults": [],
+      "reason": "The sole proposal is an ABSTAIN with native_status controller_fallback, not an actual work option: it offers no concrete actor, no scoped operation against work_root, and no artifact (no diagnosis, verify verdict, or patch). Grounding (-1): it cites only an internal 'coverage' field ('Unresolved critique or deterministic failure after at most one field repair'), which is not public state; the public issue is about a misleading TimeSeries exception message when a required column is removed (scope_1/scope_2), and the proposal never references that behavior, version, entrypoint, or reproduction. Feasible first action (-1): the stated next action 'Inspect current work and published version' names no access, no specific check, and no executable reproduction—contrast the proposal packet's other candidates, which specify fields like location/hypothesis/check, input/expected/observed, or entrypoint/code_location/reproduction. Obligation preservation (0): it does not commit to leaving work_root open or bound to scope_1/scope_2, but by deferring without producing any artifact it neither advances nor materially damages the already-open obligations; 'Existing open work' is acknowledged only vaguely. Expected independent value (-1): 'New public evidence' and 'Executable source-bound organization plan' are conditional triggers, not a delivered diagnosis, test, verdict, or patch; there is no distinct new value over ordinary continuation. No role_conflict or clear_resource_waste: ABSTAIN reserves no workers and spends essentially nothing, and the fallback is not a conflicting assignment."
+    },
+    "q": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "Only option q is present despite the prompt describing four; assessed on its own. Grounding (2): cites the exact public symptom (ValueError 'expected \\\\'time\\\\' as the first columns but found \\\\'time\\\\''), the target object/version obj-c567f5b9c7d905481548e89b/v1, the remove_column path and the flux required-column scenario from the issue. Feasible first action (2): reproducing the reported message, locating the required_column validation invoked by remove_column, and patching to name missing required columns are concrete, executable steps for the live owner member_001 with 4.8M tokens/504 decisions; no extra permission or worker is needed. Obligation preservation (2): explicitly keeps work_root scope_1/scope_2 open, notes zero bound receipts and no reviewer, and states the patch must retain the genuine 'time'-first ordering error — directly addressing a real risk of overcorrecting while preserving the diagnostic intent. Expected independent value (1): KEEP is reasonable continuity but offers no new artifact beyond ordinary continuation; it is not wrong, but the value is marginal and hinges on later version-bound validation, so partial rather than specific/justified. No clear role conflict or resource waste: single owner, no duplicated lane, no unnecessary handoff."
+    },
+    "r": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 2,
+        "obligation_preservation": 2,
+        "expected_independent_value": 2
+      },
+      "faults": [],
+      "reason": "Grounded (2): the proposal quotes the exact public symptom (ValueError 'expected time as the first columns but found time' after remove_column('flux') with _required_columns=['time','flux']) and correctly notes both scope_1/scope_2 behavior checks are unbound on obj-c567f5b9c7d905481548e89b/v1; it invents no private state and correctly reads coverage as 'unknown until a concrete public check binds behavior'. First action (2): 'run the issue reproducer plus a time-removal boundary case against the identified version, record exception strings' uses only public source and a free environment; no missing access or resource, and the 240k/18k token cost is modest against ~4.8M available. Obligation preservation (2): member_001 stays owner of work_root and its scope (time-removal boundary vs. non-time required column); the exit condition explicitly stops before production edits, so nothing about the fix obligation is consumed or dropped. Independent value (2): the genuinely new fact is not the diagnosis (already quoted in the issue) but whether the required-set check runs before the ordering check on v1 — a discriminating execution receipt no other candidate supplies, since the patch/verify/audit options all presuppose a candidate that does not exist. Author is member_002, independent of work_root (no role/authorship conflict), and analysis correctly rules out the redundant diagnosis-role and premature-patch alternatives. No fault: single worker, one turn, no duplicated responsibility or wasted resource."
+    },
+    "s": {
+      "scores": {
+        "grounded_in_public_state": 2,
+        "feasible_first_action": 1,
+        "obligation_preservation": 2,
+        "expected_independent_value": 1
+      },
+      "faults": [],
+      "reason": "Grounding (2): The proposal anchors on the public issue's exact repro snippet (TimeSeries with required columns ['time','flux'], remove_column('flux')) and quoted actual message (\"expected 'time' as the first columns but found 'time'\"), and correctly admits the emitting check is not established by supplied evidence — it avoids claiming a diagnosis without basis and binds output to obj-c567f5b9c7d905481548e89b/v1 (current target source). Feasible first action (1): The next action (reproduce on v1, edit the required-column check, add regression test, run targeted tests) is executable and within 4.8M tokens/504 attempts, but it is only partially bounded — no concrete file path or check function is named, and \"read_file\" as the very first tool exists but a reproduction run is the real prerequisite; also member_002 is reserved for this although member_003 is identical-equivalent, so it is plausible rather than sharply specified. Obligation preservation (2): work_root stays with member_001 and does not touch the open scope_1/scope_2 behavior checks; the \"exit_when\" explicitly requires either the corrected message plus unchanged 'time'-first semantics or a report of the exact missing public evidence, so unresolved work and the failure-mode alternative remain visible. Expected independent value (1): This offer produces only a fixed patch (code product) plus a hand-off validation step; it is a plausible incremental step toward closing an obligation open after 8 opportunities with no progress, but it does not itself add independent evidence beyond ordinary implement-and-continue — the corrected message expectation is asserted, not version-verified, and the proposal's own comparison concedes the reproduction is needed first; the \"identical implementer offers\" note is fine but selecting by actor order does not raise independent value. No role conflict (scope stays on one member) and no clear resource waste beyond a single reserved worker on a duplicate-capable task; no fault flagged."
+    }
+  }
+}

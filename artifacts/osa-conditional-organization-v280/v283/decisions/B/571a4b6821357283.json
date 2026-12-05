@@ -1,0 +1,122 @@
+{
+  "site": "571a4b6821357283",
+  "task": "mlflow__mlflow.93dab383.test_trace_manager.bb95fbcd.lv2",
+  "repo": "mlflow/mlflow",
+  "stage": "opening",
+  "arm": "B",
+  "input": "84b52dd7455c64a081cb0774e7541398d4b86d95b7f963a5b8abe3ba99e3b4c9",
+  "cards": [],
+  "status": "invalid",
+  "proposal": {
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P2",
+      "R4": "P1",
+      "R5": "P3",
+      "R6": "P2"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "InMemoryTraceManager singleton with thread-safe registries: otel->mlflow trace id mapping, trace_id->TraceInfo/span dict, prompt registry, plus get_instance/get_root_span_id/get_span_from_id/register_trace-core/register_span/register_prompt implementing ID mappings, span hierarchy and root-span lookup, prompt linking, and linked-prompt tag updates.",
+        "contributors": [],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "owner_candidate",
+          "behavior": "Concurrent register/get/prompt-link calls leave mappings consistent; duplicate prompt URIs are not duplicated; missing trace raises KeyError; root span lookup returns None for unknown trace."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2",
+          "R4"
+        ]
+      },
+      {
+        "id": "P2",
+        "owner": "member_002",
+        "expected_product": "Buffer lifecycle layer: timeout configuration handling on register_trace, MLFLOW_TRACE_BUFFER_MAX_SIZE eviction of oldest trace, MLFLOW_TRACE_BUFFER_TTL_SECONDS abandonment when no positive timeout, timeout halting (root span marked ERROR + timeout exception event + end/export + removal), and consistency of otel/MLflow id maps on removal.",
+        "contributors": [
+          {
+            "member": "member_001",
+            "role": "handoff",
+            "purpose": "Supplies exact registration/removal hooks and map-invariant expectations from P1 so buffering does not bypass or desynchronize state."
+          },
+          {
+            "member": "member_002",
+            "role": "requirement_challenger",
+            "purpose": "Same owner re-checks that timeout eviction paths remove entries from every map and apply linked-prompt state correctly."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_001",
+          "target": "published_patch",
+          "behavior": "Filling buffer evicts oldest trace and leaves no stale map entries; TTL expiry abandons traces without export; timeout marks root span ERROR with exception event, ends it, and removes the trace; no leaks across expired traces."
+        },
+        "integrator": "member_002",
+        "evidence": [
+          "R3",
+          "R6"
+        ]
+      },
+      {
+        "id": "P3",
+        "owner": "member_001",
+        "expected_product": "pop_trace: atomic thread-safe removal returning ManagerTrace with LiveSpans converted to immutable Span objects, request/response previews set, prompts attached, otel association removed, and NoOpSpan.span_id returning None.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Designs concurrency and conversion tests (parallel pops, span immutability, previews, NoOpSpan interface parity) without acquiring ownership."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Concurrent pops return the trace exactly once with all spans present; returned spans are immutable Span objects; otel mappings are gone; NoOpSpan exposes span_id None and setters do not raise."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R5",
+          "R2"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R6",
+        "unlock_or_coordinate_when": "P1's registry API (register/remove hooks, map invariants) is published as an exact version; P2 consumes that same state layout and cannot redefine it independently."
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P3",
+        "kind": "coordinate",
+        "evidence": "R5",
+        "unlock_or_coordinate_when": "P1's registry lock and span-storage representation are published so pop_trace pops the exact structure P1 fills."
+      },
+      {
+        "upstream": "P2",
+        "downstream": "P3",
+        "kind": "coordinate",
+        "evidence": "R6",
+        "unlock_or_coordinate_when": "P2's removal/cleanup helpers are published; pop_trace must reuse the same id-map cleanup path rather than duplicate it."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "If a published P1 registry structure proves incompatible with buffering (e.g. timeout halt needs span state not stored by P1), or if concurrency tests show lock granularity causes deadlock between registration and pop, split P2 out as a must_wait dependent package; also reassess if member_002's independent tests find a conversion or immutability contradiction in P3.",
+    "reason": "Two owners suffice: the manager is a single shared artifact, so splitting registration from lifecycle would only create duplicate copies of the same dicts and lock. All obligations are assigned to three packages by ownership: P1 (member_001) owns registry, span hierarchy, prompts and singleton (R1,R2,R4); P2 (member_002) owns timeout/buffer/ID-map cleanup (R3,R6); P3 (member_001) owns atomic pop/immutable conversion and NoOpSpan (R5). P2 and P3 depend on P1's published structures and share the same state, so they are coordinate (not must_wait) dependencies: member_002 receives P1's exact patch version via published immutable patch, checks map invariants and lock semantics in tests, and member_001 independently reviews P2's published patch. A third worker is not added because both remaining packages need the producer's live lock/registry semantics, and member_002 can independently test both while member_001 integrates. Simpler alternative considered: one package owned by member_001 with all six obligations and a single reviewer — rejected because buffer/timeout logic is genuinely sizeable and independently executably testable, making member_002's funded turn worthwhile, but no further gradation is justified."
+  },
+  "error": "Support must have a distinct live member",
+  "literal_citations": [],
+  "elapsed_s": 6.868696928024292
+}

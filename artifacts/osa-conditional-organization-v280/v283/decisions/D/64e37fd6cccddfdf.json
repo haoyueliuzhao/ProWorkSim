@@ -1,0 +1,388 @@
+{
+  "site": "64e37fd6cccddfdf",
+  "task": "pydantic__pydantic.e1dcaf9e.test_titles.e806bda8.lv1",
+  "repo": "pydantic/pydantic",
+  "stage": "opening",
+  "arm": "D",
+  "input": "1701223d9d17ed1692d16766b16654565109a62595992fd5727ae14b3639af6e",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "config_path"
+        ],
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "config_path"
+        ],
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "status": "valid",
+  "proposal": {
+    "reason": "Four interface files (_decorators.ensure_property, _dataclasses.as_dataclass_field, fields.computed_field/_wrapped_property_is_private, main.BaseModel.model_computed_fields) sit on a single tightly-coupled path: JSON-schema title generation and computed-field metadata flow from computed_field/FieldInfo into core schema generation. R1/R2 (title generation everywhere, precedence, string validation) and R5/R6 (nested schemas, TypeAdapter, precedence, generator call conventions) share the same JSON-schema generation artifact — splitting them would create two owners editing the same files. R3/R4 share the computed-field metadata and descriptor plumbing owned by the same functions. Hence two accountable packages by artifact boundary: P1 = JSON-schema/title generation (R1,R2,R5,R6) and P2 = computed-field descriptors/dataclass metadata (R3,R4), with each an independent reviewer on the other's candidate for the shared computed-field→title handoff. The historical cards match only the generic opening_two_workers + compatibility + funded_second conditions; they lack public_output, static_import_reference and user_example, have a different config path, and record a no-product failure as a counterexample of unknown cause. Independent value is not established, so we keep the minimal two-worker shape rather than adding a third worker or splitting into more packages; a third worker is only justified if a concrete independent verification gap appears.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P2",
+      "R4": "P2",
+      "R5": "P1",
+      "R6": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "JSON-schema title generation restored end-to-end: model-title generator invoked with the model class, field-title generators invoked with (field_name, field_info) and preferred over config, explicit titles preserved, generators returning non-strings rejected, applied to models/dataclasses/typed dicts/fields/computed fields and consistent through nested schemas and TypeAdapter.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Design precedence/validation tests (explicit title vs field vs config generator) and nested/TypeAdapter title cases against the shared JSON-schema artifact, independent of owner's implementation."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Apply owner's immutable patch to the base commit; run the pydantic JSON-schema title tests plus new precedence/nesting/TypeAdapter tests; confirm non-string generator output raises and explicit titles are not overwritten."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "id": "P2",
+        "owner": "member_002",
+        "expected_product": "computed_field, _wrapped_property_is_private, ensure_property and as_dataclass_field restored: property and cached_property handled, private vs public repr defaults, metadata (alias, title, description, deprecation, examples, json_schema_extra, return type) preserved, functions wrapped into descriptors, FieldInfo translated into stdlib dataclasses.Field.",
+        "contributors": [
+          {
+            "member": "member_001",
+            "role": "independent_test_designer",
+            "purpose": "Verify the computed-field metadata handoff into P1's title generation (computed fields carry title/alias/return type into schema) using the published patch rather than owner assertions."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_001",
+          "target": "published_patch",
+          "behavior": "Apply owner's immutable patch to the base commit; run computed-field/dataclass tests covering property vs cached_property, private repr=False defaults, metadata preservation, and dataclass field construction; check computed-field titles reach schema."
+        },
+        "integrator": "member_002",
+        "evidence": [
+          "R3",
+          "R4"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P2",
+        "downstream": "P1",
+        "kind": "coordinate",
+        "evidence": "R3",
+        "unlock_or_coordinate_when": "P2's computed_field/ComputedFieldInfo candidate is published as an immutable patch; P1 must consume that exact patch's computed-field metadata (title/alias/return type) when generating computed-field schemas, and P1's owner rebases or confirms compatibility before final sign-off."
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R6",
+        "unlock_or_coordinate_when": "P1 publishes its title-precedence and generator-call-convention patch; P2's reviewer checks computed-field titles/aliases traverse P1's generation path without modification."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if (a) P2's published patch changes the computed-field metadata shape P1 consumes and a rebase cycle reveals a genuine upstream build prerequisite, (b) an independent test shows titles diverge between nested schemas, TypeAdapter and top-level models requiring more than adjust-fix within P1, (c) either package fails to publish a verifiable candidate or the cross-review finds undiscovered coupling in _decorators/_fields, or (d) the controller can publish an immutable verification patch that lets a third worker run an independent executable check whose expected value justifies the coordination cost."
+  },
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1",
+          "R2",
+          "R5",
+          "R6"
+        ],
+        "owner": "member_001",
+        "product": "JSON-schema title generation restored end-to-end: model-title generator invoked with the model class, field-title generators invoked with (field_name, field_info) and preferred over config, explicit titles preserved, generators returning non-strings rejected, applied to models/dataclasses/typed dicts/fields/computed fields and consistent through nested schemas and TypeAdapter.",
+        "verify_behavior": "Apply owner's immutable patch to the base commit; run the pydantic JSON-schema title tests plus new precedence/nesting/TypeAdapter tests; confirm non-string generator output raises and explicit titles are not overwritten.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R3",
+          "R4"
+        ],
+        "owner": "member_002",
+        "product": "computed_field, _wrapped_property_is_private, ensure_property and as_dataclass_field restored: property and cached_property handled, private vs public repr defaults, metadata (alias, title, description, deprecation, examples, json_schema_extra, return type) preserved, functions wrapped into descriptors, FieldInfo translated into stdlib dataclasses.Field.",
+        "verify_behavior": "Apply owner's immutable patch to the base commit; run computed-field/dataclass tests covering property vs cached_property, private repr=False defaults, metadata preservation, and dataclass field construction; check computed-field titles reach schema.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_002",
+        "evidence": [
+          "R3",
+          "R4"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "P2",
+        "downstream": "P1",
+        "kind": "coordinate",
+        "evidence": "R3"
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R6"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Four interface files (_decorators.ensure_property, _dataclasses.as_dataclass_field, fields.computed_field/_wrapped_property_is_private, main.BaseModel.model_computed_fields) sit on a single tightly-coupled path: JSON-schema title generation and computed-field metadata flow from computed_field/FieldInfo into core schema generation. R1/R2 (title generation everywhere, precedence, string validation) and R5/R6 (nested schemas, TypeAdapter, precedence, generator call conventions) share the same JSON-schema generation artifact — splitting them would create two owners editing the same files. R3/R4 share the computed-field metadata and descriptor plumbing owned by the same functions. Hence two accountable packages by artifact boundary: P1 = JSON-schema/title generation (R1,R2,R5,R6) and P2 = computed-field descriptors/dataclass metadata (R3,R4), with each an independent reviewer on the other's candidate for the shared computed-field→title handoff. The historical cards match only the generic opening_two_workers + compatibility + funded_second conditions; they lack public_output, static_import",
+    "simpler_alternative": "Current owner continues."
+  },
+  "routes": [],
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1",
+            "R2",
+            "R5",
+            "R6"
+          ],
+          "description": "JSON-schema title generation restored end-to-end: model-title generator invoked with the model class, field-title generators invoked with (field_name, field_info) and preferred over config, explicit titles preserved, generators returning non-strings rejected, applied to models/dataclasses/typed dicts/fields/computed fields and consistent through nested schemas and TypeAdapter."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R3",
+            "R4"
+          ],
+          "description": "computed_field, _wrapped_property_is_private, ensure_property and as_dataclass_field restored: property and cached_property handled, private vs public repr defaults, metadata (alias, title, description, deprecation, examples, json_schema_extra, return type) preserved, functions wrapped into descriptors, FieldInfo translated into stdlib dataclasses.Field."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P1",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P1",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P1",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P1"
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "P2",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_002",
+      "task": "P2",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "P2"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "literal_citations": [],
+  "elapsed_s": 6.395427703857422
+}

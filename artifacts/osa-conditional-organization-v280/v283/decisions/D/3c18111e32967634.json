@@ -1,0 +1,364 @@
+{
+  "site": "3c18111e32967634",
+  "task": "Lightning-AI__pytorch-lightning.126fa6f1.test_data.12056068.lv1",
+  "repo": "Lightning-AI/pytorch-lightning",
+  "stage": "opening",
+  "arm": "D",
+  "input": "ed0f50975dcabf4ba7acf4fcb3d6fde39b0f2e99b173e0f0d7610fe9a62ea7e4",
+  "cards": [
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "type_contract"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "issue_names_source_file"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ]
+      ],
+      "current_differences": [],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "28d471e8261c6c18",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "type_contract"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "issue_names_source_file"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ]
+      ],
+      "current_differences": [],
+      "action": "Historical feasible operations: INTEGRATE, LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "status": "valid",
+  "proposal": {
+    "reason": "Two obligations map to two distinct public interface files (Fabric utilities/data.py and PyTorch utilities/data.py). R1 is the published task statement plus complete Fabric interface; R2 is the narrower PyTorch-layer addition (mode-aware prediction batch-sampler handling). Splitting by file gives exactly one accountable owner per artifact and avoids conflicting edits to the same module. The PyTorch variant reuses the Fabric reconstruction contract conceptually, but it lives in a separate module and can be written concurrently against the documented contract; the only genuine coordination point is that P2's prediction-mode behavior must remain consistent with P1's reconstruction semantics (error types, saved-arg replacement, iterable handling). Two workers is the minimal viable team; no third worker is justified because there is no distinct executable work whose expected value exceeds the coordination cost. Verification uses an independent reviewer on the owner's candidate for the PyTorch variant (the riskiest, mode-conditional part), and the Fabric owner self-checks against its own interface, with final sign-off by member_001.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P2"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "Restored Fabric helpers in src/lightning/fabric/utilities/data.py: has_iterable_dataset, has_len, _get_dataloader_init_args_and_kwargs, _replace_dunder_methods, _replace_value_in_saved_args, _set_sampler_epoch, _update_dataloader, suggested_max_num_workers, with documented signatures, returns, and error behavior.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger",
+            "purpose": "Cross-check Fabric helper semantics (iterable/batch_sampler None-ing, TypeGuard narrowing, TypeError/NotImplementedError-only length fallback, sched_getaffinity fallback, max(1, cpu//world-1)) against the published interface before P1 owner finalizes."
+          }
+        ],
+        "verification": {
+          "reviewer": "none",
+          "target": "owner_candidate",
+          "behavior": "Owner runs the listed functions against the documented contract: len/iterable edge cases, dunder-patch capture of constructor and post-init attribute ops without double-recording across inheritance, saved-arg replacement precedence (positional before kwargs/defaults), sampler-epoch deduplication, and worker suggestion bounds/ValueError."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R1"
+        ]
+      },
+      {
+        "id": "P2",
+        "owner": "member_002",
+        "expected_product": "Restored PyTorch-layer variants _get_dataloader_init_args_and_kwargs(dataloader, sampler, mode=None) and _update_dataloader(dataloader, sampler, mode=None) in src/lightning/pytorch/utilities/data.py, including PREDICTING-mode drop_last forcing, warning when not guaranteed, prediction-index tracking, and Fabric-consistent constructor/post-init error behavior.",
+        "contributors": [
+          {
+            "member": "member_001",
+            "role": "entrypoint_reviewer",
+            "purpose": "Confirm P2 import surface and delegation align with fabric utilities and that the public entry points match the interface template."
+          },
+          {
+            "member": "member_001",
+            "role": "independent_test_designer",
+            "purpose": "Design prediction-mode cases (drop_last True custom batch sampler, index-tracking wrapper, constructor-conflict TypeError/MisconfigurationException) executed against the published candidate version."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_001",
+          "target": "published_patch",
+          "behavior": "Independent reviewer runs prediction-mode batch-sampler scenarios against the exact published patch: drop_last forced False where possible, warning emitted when it cannot be guaranteed, prediction indices tracked, and constructor-conflict/post-init-attribute errors raised consistently with the Fabric contract."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R2",
+        "unlock_or_coordinate_when": "P2 owner obtains P1's published candidate for src/lightning/fabric/utilities/data.py through the controller's immutable patch reference, checks that the shared reconstruction contract (iterable handling, saved-arg replacement, error types) is stable, then finalizes prediction-mode behavior; reassess if P1's contract changes error types or parameter names."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if P1's Fabric contract changes (signatures, error types, or saved-argument semantics), if the PyTorch layer turns out to import Fabric helpers directly such that P2 cannot start without P1's final artifact (upgrade to must_wait), if evaluation reveals P2 prediction-mode work is large enough to justify a third independent worker, or if either package fails its verification gate."
+  },
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1"
+        ],
+        "owner": "member_001",
+        "product": "Restored Fabric helpers in src/lightning/fabric/utilities/data.py: has_iterable_dataset, has_len, _get_dataloader_init_args_and_kwargs, _replace_dunder_methods, _replace_value_in_saved_args, _set_sampler_epoch, _update_dataloader, suggested_max_num_workers, with documented signatures, returns, and error behavior.",
+        "verify_behavior": "Owner runs the listed functions against the documented contract: len/iterable edge cases, dunder-patch capture of constructor and post-init attribute ops without double-recording across inheritance, saved-arg replacement precedence (positional before kwargs/defaults), sampler-epoch deduplication, and worker suggestion bounds/ValueError.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "none",
+        "integrator": "none",
+        "evidence": [
+          "R1"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R2"
+        ],
+        "owner": "member_002",
+        "product": "Restored PyTorch-layer variants _get_dataloader_init_args_and_kwargs(dataloader, sampler, mode=None) and _update_dataloader(dataloader, sampler, mode=None) in src/lightning/pytorch/utilities/data.py, including PREDICTING-mode drop_last forcing, warning when not guaranteed, prediction-index tracking, and Fabric-consistent constructor/post-init error behavior.",
+        "verify_behavior": "Independent reviewer runs prediction-mode batch-sampler scenarios against the exact published patch: drop_last forced False where possible, warning emitted when it cannot be guaranteed, prediction indices tracked, and constructor-conflict/post-init-attribute errors raised consistently with the Fabric contract.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "entrypoint_reviewer"
+          },
+          {
+            "member": "member_001",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R2"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Two obligations map to two distinct public interface files (Fabric utilities/data.py and PyTorch utilities/data.py). R1 is the published task statement plus complete Fabric interface; R2 is the narrower PyTorch-layer addition (mode-aware prediction batch-sampler handling). Splitting by file gives exactly one accountable owner per artifact and avoids conflicting edits to the same module. The PyTorch variant reuses the Fabric reconstruction contract conceptually, but it lives in a separate module and can be written concurrently against the documented contract; the only genuine coordination point is that P2's prediction-mode behavior must remain consistent with P1's reconstruction semantics (error types, saved-arg replacement, iterable handling). Two workers is the minimal viable team; no third worker is justified because there is no distinct executable work whose expected value exceeds the coordination cost. Verification uses an independent reviewer on the owner's candidate for the PyTorch variant (the riskiest, mode-conditional part), and the Fabric owner self-checks against its own i",
+    "simpler_alternative": "Current owner continues."
+  },
+  "routes": [],
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1"
+          ],
+          "description": "Restored Fabric helpers in src/lightning/fabric/utilities/data.py: has_iterable_dataset, has_len, _get_dataloader_init_args_and_kwargs, _replace_dunder_methods, _replace_value_in_saved_args, _set_sampler_epoch, _update_dataloader, suggested_max_num_workers, with documented signatures, returns, and error behavior."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R2"
+          ],
+          "description": "Restored PyTorch-layer variants _get_dataloader_init_args_and_kwargs(dataloader, sampler, mode=None) and _update_dataloader(dataloader, sampler, mode=None) in src/lightning/pytorch/utilities/data.py, including PREDICTING-mode drop_last forcing, warning when not guaranteed, prediction-index tracking, and Fabric-consistent constructor/post-init error behavior."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P1",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P1"
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "P2",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "entrypoint_reviewer"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "P2"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "literal_citations": [],
+  "elapsed_s": 5.559993505477905
+}

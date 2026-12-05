@@ -1,0 +1,105 @@
+{
+  "site": "64e37fd6cccddfdf",
+  "task": "pydantic__pydantic.e1dcaf9e.test_titles.e806bda8.lv1",
+  "repo": "pydantic/pydantic",
+  "stage": "opening",
+  "arm": "C",
+  "input": "1701223d9d17ed1692d16766b16654565109a62595992fd5727ae14b3639af6e",
+  "cards": [],
+  "status": "invalid",
+  "proposal": {
+    "reason": "All six obligations live in one tightly coupled subsystem (schema title generation + computed-field/descriptor plumbing) across five files that share in-memory data structures (FieldInfo, ComputedFieldInfo, DecoratorInfos, config). No historical cards exist, no confirmed prerequisites, and no source import blocks work: each interface has a published signature and the base commit already contains the surrounding machinery. Splitting the entrypoints (ensure_property, _wrapped_property_is_private, computed_field, as_dataclass_field, model_computed_fields) across owners would create mid-flight interface churn, because computed_field's PrivateAttr/repr logic consumes _wrapped_property_is_private, dataclass construction consumes both ensure_property and as_dataclass_field, and schema title precedence (generator vs explicit title, field-level vs model-config) is decided in one place that ordinary fields, dataclasses, typed dicts, computed fields and TypeAdapter all route through. One artifact package (P1) with two co-equal contributors is therefore simpler and cheaper than parallel ownership with handoffs, and the simpler organization is preferred unless evidence of separable work appears. The only genuinely separable work is independent verification, which by definition must not own the artifact: P2 (member_002) is a distinct, executable review/test-design package that receives the exact immutable patch of P1's candidate and produces executable evidence for the trickiest behaviors (property vs cached_property, private repr default, generator return-type enforcement, precedence, TypeAdapter/nested propagation). member_002 does not gate P1's start — only publication — so it is a contributor-to-verification, not a blocking upstream. member_003 is not brought in: no third piece of independent executable work is identified whose expected value justifies a funded turn.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P1",
+      "R4": "P1",
+      "R5": "P1",
+      "R6": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "A single candidate patch across pydantic/fields.py, pydantic/_internal/_decorators.py, pydantic/_internal/_dataclasses.py, pydantic/main.py and the JSON-schema title-generation call sites, implementing: ensure_property, _wrapped_property_is_private, computed_field (full documented kwarg surface), as_dataclass_field, and model_computed_fields; with title application to models, dataclasses, typed dicts, ordinary and computed fields; explicit-title preservation; field-level generator over model config; string-return enforcement; PrivateAttr/repr default for private property and cached_property; and metadata/return-type schema preservation. Delivered as an immutable patch plus a written precedence/no-overwrite rationale keyed to R2/R6.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger",
+            "purpose": "Re-read R2/R6 and the docstrings against the candidate and flag any place where a generator could overwrite an explicit title, where a non-str return is not rejected, or where alias/deprecated/return-type metadata is dropped."
+          },
+          {
+            "member": "member_001",
+            "role": "diagnose",
+            "purpose": "Diagnose the failing title-generation and computed-field paths at base commit and record the exact call sites where precedence is decided, so the patch is scoped rather than guessed."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Against the controller-published immutable patch: assert @property and @cached_property both work under computed_field; private names (_x not __x) yield repr=False by default while public default to repr=True and explicit repr wins; explicit title survives while field_title_generator beats model_config title, and every generator's non-str return raises; model-title generator receives the model class and field-title generator receives (field_name, field_info); metadata (alias, description, deprecated, examples, json_schema_extra, return-type schema) is preserved incl. through TypeAdapter and nested/dataclass/typed-dict schemas; ensure_property leaves method/data descriptors untouched and wraps plain callables; as_dataclass_field sets FieldInfo as default and carries description/doc, kw_only and non-default repr."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "id": "P2",
+        "owner": "member_002",
+        "expected_product": "An independent executable check suite plus a written findings note, derived from the obligation text and docstrings rather than from P1's implementation choices, run against the published patch; each failure reported with the minimal reproducing snippet and the obligation it violates.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Design the checks from the public interface descriptions (signatures, docstring guarantees, precedence rules) before reading P1's diff, so the tests are not reverse-engineered from the candidate."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_001",
+          "target": "published_patch",
+          "behavior": "Owner confirms each reported failure reproduces on the published patch at the stated path and either fixes it in a new candidate or records a justified disagreement; the package is only closed when every P2 finding is either fixed or explicitly rebutted with evidence."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "must_wait",
+        "evidence": "R1",
+        "unlock_or_coordinate_when": "P2 cannot begin its executable verification until the controller publishes member_001's exact candidate version as an immutable patch with a stable patch id/commit; member_002 then checks out precisely that id (never a branch head) and records the id in its findings. P1's authoring is NOT blocked: member_002's requirement_challenger contribution feeds P1 before publication."
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R6",
+        "unlock_or_coordinate_when": "Title precedence (explicit title > field_level_generator > model_config) and generator argument shape are the highest-risk claims; member_001 must state in the patch note exactly which call site enforces each rule so member_002 can target it, rather than asserting precedence was tested."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if: (a) the published patch shows the title-generation helpers divide cleanly into disjoint file-level work with no shared precedence decision, making parallel ownership cheaper than sequencing; (b) P2's findings show a fifth-file defect (e.g. json_schema.py precedence) that is itself an independent executable task large enough to justify a third worker on its own funded turn; (c) any obligation turns out to require upstream code absent at base_commit e1dcaf9e; (d) the generated test set reveals that dataclass integration and computed-field plumbing fail independently and a separate owner would cut revision round-trips; or (e) member_002's challenger role starts colliding with its verifier role, in which case a third independent reviewer is substituted for one of the two."
+  },
+  "error": "Every referenced package must exist once and own work; attach supporting or review work to its existing package",
+  "literal_citations": [],
+  "elapsed_s": 8.162155151367188
+}

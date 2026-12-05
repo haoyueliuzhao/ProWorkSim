@@ -1,0 +1,268 @@
+{
+  "site": "4b7f9797129eaf98",
+  "task": "instance_qutebrowser__qutebrowser-0d2afd58f3d0e34af21cee7d8a3fc9d855594e9f-vnan",
+  "repo": "qutebrowser/qutebrowser",
+  "stage": "opening",
+  "arm": "A",
+  "input": "49d9828e7086275f09bb72a2dd08b8325d2c5d0053db7688e8f91adcb4077ad9",
+  "cards": [],
+  "status": "valid",
+  "proposal": {
+    "reason": "R1–R5 are one tightly coupled pure-function contract in a single file (qutebrowser/utils/qtutils.py, F1): identical repr/prefix/angle-bracket/objectName/className/exception-fallback rules, all appending into the same string and all verified by the same test set. Splitting them would create a shared artifact with no benefit and force cross-package coordination of one return value's formatting, so they form one ownership package (P1, owner member_001). R6 has two parts: the same fallback-safety rule as R2/R3 (not possible to access objectName/metaObject -> plain repr), which is the same code path as P1, plus call-site updates in modeman.py, app.py and eventfilter.py. Those call sites are independent, mechanically executable edits that only need the exact qobj_repr signature — they do not need P1's internals to start, only the public name and import path, which are already fixed by the public interface. They are executable independently, so they merit a second worker, and P2 receives P1's exact module version through the controller's immutable patch for its integration check. Order of issue sentences does not create a wait: the call sites can be written against the published signature and only need to be checked against P1's actual artifact at handoff. Independent review: P1's candidate (owner_candidate, published as an immutable patch) gets an independent reviewer (member_002) to probe the formatting edge cases (custom __repr__, memory-style className suppression, missing names, raises) because those are the highest-uncertainty, most testable rules; P2's call-site diffs are reviewed by member_001 as requirement challenger to confirm no stray non-QObject displays were converted and imports are correct. Join is null: no third worker's expected value justifies a funded turn beyond these two, and P2's remaining exit condition (final check against P1's published version plus running the log paths) ends its participation.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P1",
+      "R4": "P1",
+      "R5": "P1",
+      "R6": "P2"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "qobj_repr(obj) implemented in qutebrowser/utils/qtutils.py returning repr(obj) exactly for None/non-QObject/access-failure cases, and for QObjects building a single angle-bracketed string from the original repr (stripped of one bracket pair), then objectName='...' when non-empty, then className='...' when available and the stripped repr does not contain '.<ClassName> object at 0x', comma-space separated; single quotes; never raises.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Design an executable check table against the public requirements: None, plain object, non-QObject with attributes missing, QObject with/without objectName, className whose memory-style pattern is present vs absent, custom __repr__ without angle brackets, and objectName/metaObject access raising; verify exact strings including quote style and single bracket pair."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Controller publishes the owner's exact candidate as an immutable patch; the independent tester runs the check table against that exact version and confirms every R1–R5 output matches the stated exact-string rules, including no-exception fallbacks and the memory-style className suppression."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "F1"
+        ]
+      },
+      {
+        "id": "P2",
+        "owner": "member_002",
+        "expected_product": "modeman.py, app.py and eventfilter.py log messages that display QObjects routed through qtutils.qobj_repr (with qtutils imported where missing), no behavior change to logging levels or message bodies, and a handoff check confirming the call sites match the exact qobj_repr signature in P1's published version.",
+        "contributors": [
+          {
+            "member": "member_001",
+            "role": "requirement_challenger",
+            "purpose": "Challenge each edited call site: confirm it displays a QObject-capable value (focus object, child added/removed, focused widget in key handling), that the import is correct and non-duplicative, and that no None-only or non-QObject displays were needlessly converted."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_001",
+          "target": "published_patch",
+          "behavior": "Compare the call-site patch against P1's immutable published module version for signature and import correctness, and confirm each edited log statement previously displayed a QObject; flag any call site where the conversion changes formatting of non-QObject values."
+        },
+        "integrator": "member_002",
+        "evidence": [
+          "R6"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R6",
+        "unlock_or_coordinate_when": "P1's exact qobj_repr signature and exact output format are published as an immutable patch; P2 writes its call sites against the published public name and finalizes only after diffing imports and argument types against that exact version. Not must_wait: P2 can author import and call-site edits from the fixed public interface, but it must not declare done until aligned to the published artifact."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if the independent tester finds the exact-string rules ambiguous or contradictory (e.g. custom __repr__ already bracketed vs not, className pattern with a different memory address form, or objectName returning non-str), if a call site in modeman.py/app.py/eventfilter.py turns out to display values that are not QObject-compatible and would need extra guards (then R6 may warrant its own split or a third package), if P1's published version changes qobj_repr's signature so P2's call sites no longer type-check, or if new public requirements appear for additional modules.\""
+  },
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5"
+        ],
+        "owner": "member_001",
+        "product": "qobj_repr(obj) implemented in qutebrowser/utils/qtutils.py returning repr(obj) exactly for None/non-QObject/access-failure cases, and for QObjects building a single angle-bracketed string from the original repr (stripped of one bracket pair), then objectName='...' when non-empty, then className='...' when available and the stripped repr does not contain '.<ClassName> object at 0x', comma-space separated; single quotes; never raises.",
+        "verify_behavior": "Controller publishes the owner's exact candidate as an immutable patch; the independent tester runs the check table against that exact version and confirms every R1–R5 output matches the stated exact-string rules, including no-exception fallbacks and the memory-style className suppression.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "F1"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R6"
+        ],
+        "owner": "member_002",
+        "product": "modeman.py, app.py and eventfilter.py log messages that display QObjects routed through qtutils.qobj_repr (with qtutils imported where missing), no behavior change to logging levels or message bodies, and a handoff check confirming the call sites match the exact qobj_repr signature in P1's published version.",
+        "verify_behavior": "Compare the call-site patch against P1's immutable published module version for signature and import correctness, and confirm each edited log statement previously displayed a QObject; flag any call site where the conversion changes formatting of non-QObject values.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_002",
+        "evidence": [
+          "R6"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R6"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "R1–R5 are one tightly coupled pure-function contract in a single file (qutebrowser/utils/qtutils.py, F1): identical repr/prefix/angle-bracket/objectName/className/exception-fallback rules, all appending into the same string and all verified by the same test set. Splitting them would create a shared artifact with no benefit and force cross-package coordination of one return value's formatting, so they form one ownership package (P1, owner member_001). R6 has two parts: the same fallback-safety rule as R2/R3 (not possible to access objectName/metaObject -> plain repr), which is the same code path as P1, plus call-site updates in modeman.py, app.py and eventfilter.py. Those call sites are independent, mechanically executable edits that only need the exact qobj_repr signature — they do not need P1's internals to start, only the public name and import path, which are already fixed by the public interface. They are executable independently, so they merit a second worker, and P2 receives P1's exact module version through the controller's immutable patch for its integration check. Order of i",
+    "simpler_alternative": "Current owner continues."
+  },
+  "routes": [],
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1",
+            "R2",
+            "R3",
+            "R4",
+            "R5"
+          ],
+          "description": "qobj_repr(obj) implemented in qutebrowser/utils/qtutils.py returning repr(obj) exactly for None/non-QObject/access-failure cases, and for QObjects building a single angle-bracketed string from the original repr (stripped of one bracket pair), then objectName='...' when non-empty, then className='...' when available and the stripped repr does not contain '.<ClassName> object at 0x', comma-space separated; single quotes; never raises."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R6"
+          ],
+          "description": "modeman.py, app.py and eventfilter.py log messages that display QObjects routed through qtutils.qobj_repr (with qtutils imported where missing), no behavior change to logging levels or message bodies, and a handoff check confirming the call sites match the exact qobj_repr signature in P1's published version."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P1",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P1",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P1",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P1"
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "P2",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_002",
+      "task": "P2",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "P2"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "literal_citations": [],
+  "elapsed_s": 7.627853631973267
+}

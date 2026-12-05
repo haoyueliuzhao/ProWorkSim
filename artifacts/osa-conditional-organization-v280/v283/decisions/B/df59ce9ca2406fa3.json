@@ -1,0 +1,269 @@
+{
+  "site": "df59ce9ca2406fa3",
+  "task": "linkedin__Liger-Kernel.c856fbab.test_multi_token_attention.4c06a35b.lv1",
+  "repo": "linkedin/Liger-Kernel",
+  "stage": "opening",
+  "arm": "B",
+  "input": "c832d656e506807044e2022f35896820b2e9914579a3d95030860091e5eea5d9",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "status": "valid",
+  "proposal": {
+    "reason": "The issue describes one coherent artifact: a public functional `liger_multi_token_attention` in `transformers/functional.py` that causally normalizes scores (softmax or sparsemax), applies a 2D convolution with standard parameters and optional bias, and reapplies the causal mask. R1–R6 are all statements about that single function's behavior — none of them is an independent shippable product, and no confirmed prerequisite or public source import creates a real blocking edge. The convolution parameters, bias handling, mask semantics and gradient flow are all exercised through the same entrypoint, so splitting them into separate owned packages would create coordination cost without independent executable output. The historical cards only show that the two-worker opening topology has been used and, in one case, ended without delivery; they do not establish that a third worker or extra packages would help. I therefore keep the simpler organization: member_001 owns the functional implementation and its candidate; member_002 independently reviews the exact owner candidate against the interface signature, mask-before/after semantics, convolution parameter pass-through, sparsemax float32 requirement, and gradient flow. No join is requested — the review is a verification of the same package, not a separate owned deliverable. The controller should publish the owner's exact candidate as an immutable patch for the reviewer; the reviewer's findings (interface mismatch, mask ordering, missing bias/sparsemax paths, non-differentiable masking) are the reassessment trigger, not issue sentence order.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P1",
+      "R4": "P1",
+      "R5": "P1",
+      "R6": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "A single functional `liger_multi_token_attention(scores, weight, bias=None, stride=1, padding=0, dilation=1, groups=1, sparse=False)` in `src/liger_kernel/transformers/functional.py` that: validates the 4D (B, C_in, L, L) scores and weight shape per the published interface; builds a causal mask (column > row) with a large negative sentinel (~-1e9) applied BEFORE normalization; normalizes with softmax, or with sparsemax requiring float32 when sparse=True; applies a 2D convolution honoring stride, padding, dilation, groups and optional bias with standard PyTorch convolution semantics; reapplies the causal mask (future positions set to zero) to the convolution output; and keeps all masking in differentiable tensor ops so gradients flow to scores and weight. A callable candidate file plus a short note on mask semantics and shape behavior.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Design independent checks (not implementation) for: wrong tensor rank / channel mismatch rejection, group/stride/dilation parameter pass-through, bias=None vs bias given, sparse=True requiring float32, zero mass on future columns after both masks, and finite gradient flow to scores and weight."
+          },
+          {
+            "member": "member_002",
+            "role": "requirement_challenger",
+            "purpose": "Challenge the owner's interpretation where the interface leaves room: output shape under non-unit stride/padding, whether the post-conv mask is applied on the padded or unpadded layout, and whether -1e9 truly yields zero sparsemax probability."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Reviewer inspects the controller-published immutable patch of the owner's exact candidate and runs the independent checks: signature matches the published interface exactly; causal sentinel mask is applied before normalization for both softmax and sparsemax; sparsemax path enforces float32; stride/padding/dilation/groups/bias are forwarded to the 2D convolution with standard semantics; post-conv causal mask zeroes future positions; gradients to scores and weight are finite and nonzero where expected. Record concrete failing cases as findings."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Add a third worker or a second owned package only if the reviewer produces concrete evidence of an independently executable deliverable not inside P1 — e.g. the convolution must be a separate kernel/module with its own public entrypoint that cannot be verified through `liger_multi_token_attention` — or if the owner's candidate cannot cover the sparse/sparsemax float32 path and standard convolution semantics in one reviewed patch. Also reassess if the controller cannot publish an immutable patch of the exact candidate for the reviewer, or if the historical no-delivery outcome recurs with the P1 candidate in hand (then inspect which specific behavior was missing before changing topology). Issue sentence order or obligation count alone does not trigger a change."
+  },
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ],
+        "owner": "member_001",
+        "product": "A single functional `liger_multi_token_attention(scores, weight, bias=None, stride=1, padding=0, dilation=1, groups=1, sparse=False)` in `src/liger_kernel/transformers/functional.py` that: validates the 4D (B, C_in, L, L) scores and weight shape per the published interface; builds a causal mask (column > row) with a large negative sentinel (~-1e9) applied BEFORE normalization; normalizes with softmax, or with sparsemax requiring float32 when sparse=True; applies a 2D convolution honoring stride, padding, dilation, groups and optional bias with standard PyTorch convolution semantics; reapplies the causal mask (future positions set to zero) to the convolution output; and keeps all masking in differentiable tensor ops so gradients flow to scores and weight. A callable candidate file plus a short note on mask semantics and shape behavior.",
+        "verify_behavior": "Reviewer inspects the controller-published immutable patch of the owner's exact candidate and runs the independent checks: signature matches the published interface exactly; causal sentinel mask is applied before normalization for both softmax and sparsemax; sparsemax path enforces float32; stride/padding/dilation/groups/bias are forwarded to the 2D convolution with standard semantics; post-conv causal mask zeroes future positions; gradients to scores and weight are finite and nonzero where expected. Record concrete failing cases as findings.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          },
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "The issue describes one coherent artifact: a public functional `liger_multi_token_attention` in `transformers/functional.py` that causally normalizes scores (softmax or sparsemax), applies a 2D convolution with standard parameters and optional bias, and reapplies the causal mask. R1–R6 are all statements about that single function's behavior — none of them is an independent shippable product, and no confirmed prerequisite or public source import creates a real blocking edge. The convolution parameters, bias handling, mask semantics and gradient flow are all exercised through the same entrypoint, so splitting them into separate owned packages would create coordination cost without independent executable output. The historical cards only show that the two-worker opening topology has been used and, in one case, ended without delivery; they do not establish that a third worker or extra packages would help. I therefore keep the simpler organization: member_001 owns the functional implementation and its candidate; member_002 independently reviews the exact owner candidate against the inter",
+    "simpler_alternative": "Current owner continues."
+  },
+  "routes": [],
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "literal_citations": [],
+  "elapsed_s": 6.923703193664551
+}

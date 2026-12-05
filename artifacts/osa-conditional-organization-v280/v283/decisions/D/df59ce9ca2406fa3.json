@@ -1,0 +1,297 @@
+{
+  "site": "df59ce9ca2406fa3",
+  "task": "linkedin__Liger-Kernel.c856fbab.test_multi_token_attention.4c06a35b.lv1",
+  "repo": "linkedin/Liger-Kernel",
+  "stage": "opening",
+  "arm": "D",
+  "input": "c832d656e506807044e2022f35896820b2e9914579a3d95030860091e5eea5d9",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "status": "valid",
+  "proposal": {
+    "reason": "All six obligations (R1-R6) describe ONE coherent deliverable: a single functional `liger_multi_token_attention(scores, weight, bias, stride, padding, dilation, groups, sparse)` in `transformers/functional.py` wiring causal mask -> softmax/sparsemax normalize -> 2D conv -> causal mask. There is no public evidence of an upstream module, patch, or shared artifact that any obligation depends on; the interface is self-contained with confirmed_prerequisites empty. Splitting R1/R2/R3/R4 (core computation + conv params + bias/normalization + standard-conv compatibility) into separate owned packages would force every obligation to edit the same function, creating merge contention without any executable independent product — a simpler one-owner package is correct. R5 (memory: causal row/col chunking or in-place masking to avoid materializing 1e9 masks) and R6 (differentiability through mask+normalize+conv, including smooth sparsemax gradient and a valid mask-kernel launch config per interface note 3) are genuine risk areas on the same artifact, so they stay with the single owner rather than becoming a shared artifact with an upstream prerequisite. A second worker is justified only as a binding-independent reviewer of the owner's exact version: they build a reference implementation from the published interface (torch conv2d on the causal-normalized scores) and diff numerics across stride/padding/dilation/groups/bias/sparse combos, plus check gradient flow and the mask kernel launch bounds. This is executable, funded, and catches the highest-likelihood failure (mask/threshold or padding/dilation edge semantics) that a solo owner would miss. The third worker join is NOT justified: the obligations do not decompose into autonomous executable work; the candidate member is eligible but no distinct work item has expected value above the review already assigned to member_002. Historical cards are all E2/effect-unknown with negative evidence (a same-topology execution produced no recorded product), and they are missing public_output/static_import_reference/user_example conditions, so they neither support nor justify expanding the team; they only counsel keeping a well-defined owner and a concrete verification target. Comparison: the minimal plan (2 members, P1 owner + P2 independent reference test) costs one extra funded turn and yields a verified numeric equivalence product; adding a third member yields no separate artifact and would only add coordination cost against unknown benefit.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P1",
+      "R4": "P1",
+      "R5": "P1",
+      "R6": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "Revised `src/liger_kernel/transformers/functional.py` implementing `liger_multi_token_attention(scores, weight, bias=None, stride=1, padding=0, dilation=1, groups=1, sparse=False)`: apply causal mask (col>row -> ~-1e9) to scores, softmax (or sparsemax over causally masked scores when sparse=True, requiring float32), 2D conv with standard PyTorch stride/padding/dilation/groups semantics and optional bias, then reapply causal mask (future -> 0) to output (R1,R2,R3,R4). Memory-managed masking (row/col-chunked or in-place fill) so no full-sequence 1e9 mask allocation dominates (R5). Autograd-safe ops (smooth sparsemax gradient, no in-place writes on leaf tensors requiring grad) and a mask kernel launch config that covers L with valid block/warp bounds (R6, interface note 3).",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Build an independent reference from the published interface (torch causal_mask + softmax/sparsemax + F.conv2d + re-mask) and diff numerics against the owner's exact published version over stride/padding/dilation/groups/bias/sparse combos, L values that force mask-kernel tiling edges (e.g. 1, 63, 64, 65, 128, 257), and autograd (gradcheck or finite-difference) on scores/weight/bias."
+          },
+          {
+            "member": "member_002",
+            "role": "requirement_challenger",
+            "purpose": "Check the -1e9 future-fill and post-conv zeroing against interface notes 1-2, and confirm sparse=True enforces float32 input and returns zeros (not NaN) for fully masked positions."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Numeric equivalence to an independent torch reference within tolerance for all of stride/padding/dilation/groups in {1,2} and bias None/not-None and sparse False/True; strictly triangular support (out[b,c,i,j]==0 for j>i) after convolution, including with padding>0; finite gradients for scores, weight and bias (no NaN/Inf, matches finite differences); mask kernel launch config covers L (verified for L up to a large case and non-multiple-of-block L) and has valid block/warp bounds; sparse=True with non-float32 input is rejected or documented per interface."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P1",
+        "kind": "hypothesis",
+        "evidence": "R5",
+        "unlock_or_coordinate_when": "Only if R5's memory approach (chunked vs full-mask) changes the numeric path: owner and independent tester must agree the chunked result is bit-comparable to the reference before treating diffs as bugs. Not a blocking prerequisite; downgraded from a split artifact."
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P1",
+        "kind": "hypothesis",
+        "evidence": "R6",
+        "unlock_or_coordinate_when": "Only if the mask-kernel launch config choice (block/warp thresholds) affects correctness at L edge sizes; the interface note says thresholds are an implementation choice, so this is a hypothesis to test on the published patch, not a dependency."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if (a) the owner publishes a candidate and the independent tester finds numeric or triangular-support mismatches on the published patch that the owner cannot close in one funded turn; (b) evidence appears that R5's memory strategy or R6's mask kernel must live in a separate module with its own owner (then promote it to a P2-owned artifact with an explicit must_wait edge); (c) sparse sparsemax requires a distinct upstream implementation not present in the repo, making an upstream prerequisite real; or (d) a third member's executable work becomes independently funded and demonstrably higher-value than the existing review. Historical cards carry no matched public_output or static_import_reference conditions and recorded a failed delivery in this topology, so absence of a delivered artifact is not itself grounds to expand the team, but a repeated failed review cycle without a corrected product is."
+  },
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ],
+        "owner": "member_001",
+        "product": "Revised `src/liger_kernel/transformers/functional.py` implementing `liger_multi_token_attention(scores, weight, bias=None, stride=1, padding=0, dilation=1, groups=1, sparse=False)`: apply causal mask (col>row -> ~-1e9) to scores, softmax (or sparsemax over causally masked scores when sparse=True, requiring float32), 2D conv with standard PyTorch stride/padding/dilation/groups semantics and optional bias, then reapply causal mask (future -> 0) to output (R1,R2,R3,R4). Memory-managed masking (row/col-chunked or in-place fill) so no full-sequence 1e9 mask allocation dominates (R5). Autograd-safe ops (smooth sparsemax gradient, no in-place writes on leaf tensors requiring grad) and a mask kernel launch config that covers L with valid block/warp bounds (R6, interface note 3).",
+        "verify_behavior": "Numeric equivalence to an independent torch reference within tolerance for all of stride/padding/dilation/groups in {1,2} and bias None/not-None and sparse False/True; strictly triangular support (out[b,c,i,j]==0 for j>i) after convolution, including with padding>0; finite gradients for scores, weight and bias (no NaN/Inf, matches finite differences); mask kernel launch config covers L (verified for L up to a large case and non-multiple-of-block L) and has valid block/warp bounds; sparse=True with non-float32 input is rejected or documented per interface.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          },
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "hypothesis",
+        "evidence": "R5"
+      },
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "hypothesis",
+        "evidence": "R6"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "All six obligations (R1-R6) describe ONE coherent deliverable: a single functional `liger_multi_token_attention(scores, weight, bias, stride, padding, dilation, groups, sparse)` in `transformers/functional.py` wiring causal mask -> softmax/sparsemax normalize -> 2D conv -> causal mask. There is no public evidence of an upstream module, patch, or shared artifact that any obligation depends on; the interface is self-contained with confirmed_prerequisites empty. Splitting R1/R2/R3/R4 (core computation + conv params + bias/normalization + standard-conv compatibility) into separate owned packages would force every obligation to edit the same function, creating merge contention without any executable independent product — a simpler one-owner package is correct. R5 (memory: causal row/col chunking or in-place masking to avoid materializing 1e9 masks) and R6 (differentiability through mask+normalize+conv, including smooth sparsemax gradient and a valid mask-kernel launch config per interface note 3) are genuine risk areas on the same artifact, so they stay with the single owner rather than b",
+    "simpler_alternative": "Current owner continues."
+  },
+  "routes": [],
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "literal_citations": [],
+  "elapsed_s": 9.262248754501343
+}

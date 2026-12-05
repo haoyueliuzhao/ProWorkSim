@@ -1,0 +1,151 @@
+{
+  "site": "64e37fd6cccddfdf",
+  "task": "pydantic__pydantic.e1dcaf9e.test_titles.e806bda8.lv1",
+  "repo": "pydantic/pydantic",
+  "stage": "opening",
+  "arm": "A",
+  "input": "1701223d9d17ed1692d16766b16654565109a62595992fd5727ae14b3639af6e",
+  "cards": [],
+  "status": "invalid",
+  "proposal": {
+    "reason": "All six obligations are tightly coupled implementation work on a single repository at a fixed base commit: `_decorators.ensure_property` (R3/R4) feeds `fields.computed_field` (R3/R4/R5), which feeds `_generate_schema` JSON-Schema title logic (R1/R2/R5/R6), and `_dataclasses.as_dataclass_field` (R3) is an independent dataclass-construction helper. Every obligation lives in the same patch, is verified by the same test surface, and cannot be meaningfully delegated to isolated work packages without creating integration overhead. The smallest viable organization is therefore two initial workers: one implementer who owns a coherent set of core packages and one independent reviewer who reviews the owner's candidate and audits the upstream coupling between packages. There is no genuine upstream prerequisite between obligations that would justify a third worker — dataclass field translation (R3) depends on FieldInfo shape but is not gated by the title logic, and title generators (R2/R6) build on FieldInfo/ComputedFieldInfo but share the same FieldInfo module as computed_field. Static references (the interface signatures in the prompt) are `static_reference` dependencies, not `must_wait`. A join is provided defensively for a third worker to help with dataclass integration and cross-cutting precedence audit and exit once dataclass round-trip and precedence tests pass, but only if the owner requests it — keeping the simpler two-worker organization is the default and is compared in the reason.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P2",
+      "R3": "P3",
+      "R4": "P3",
+      "R5": "P5",
+      "R6": "P2"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "Model/field title generators wired into JSON schema construction for models, dataclasses, and typed dicts in `_generate_schema`/`json_schema` config paths; explicit titles preserved.",
+        "contributors": [],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Generate JSON schemas for models, dataclasses and typed dicts with and without model_title_generator/field_title_generator; assert configured titles appear and explicit `title=` is not overwritten."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R1"
+        ]
+      },
+      {
+        "id": "P2",
+        "owner": "member_001",
+        "expected_product": "Title precedence and validation logic: field-level generator wins over model config; every title generator's return value is validated to be a string (raising if not); model-title generator receives the model class, field-title generator receives `(field_name, field_info)`.",
+        "contributors": [],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Tests that a non-str return raises, that field_title_generator beats model config, and that generators receive the documented arguments."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R2",
+          "R6"
+        ]
+      },
+      {
+        "id": "P3",
+        "owner": "member_001",
+        "expected_product": "`_decorators.ensure_property` and `fields.computed_field` / `_wrapped_property_is_private` / `ComputedFieldInfo` restored so property and cached_property are handled, functions wrapped into descriptors, and metadata preserved.",
+        "contributors": [],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Decorating with @property, @cached_property and bare functions; assert ComputedFieldInfo carries alias, title, description, deprecated, examples, json_schema_extra, repr, return_type."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R3",
+          "R4"
+        ]
+      },
+      {
+        "id": "P5",
+        "owner": "member_001",
+        "expected_product": "Private vs public computed property handling: default `repr=False` for private properties, correct visibility, and consistent title generation through nested schemas and TypeAdapter.",
+        "contributors": [],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Private `_foo` computed properties default to repr=False; nested models and TypeAdapter JSON schema show the generated titles."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R5"
+        ]
+      },
+      {
+        "id": "P6",
+        "owner": "member_001",
+        "expected_product": "`_dataclasses.as_dataclass_field` translating FieldInfo into stdlib dataclasses.Field (default=FieldInfo, doc on 3.14+, kw_only, repr).",
+        "contributors": [],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Constructing pydantic dataclasses with description/kw_only/repr fields and asserting stdlib Field attributes match."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R3"
+        ]
+      }
+    ],
+    "join": {
+      "distinct_work": "Independent audit of the dataclass field translation on Python 3.14/3.10 version-gated branches and a cross-cutting precedence sweep over nested schemas and TypeAdapter paths that the owner may have under-tested.",
+      "recipient": "member_002",
+      "exit_after": "Dataclass round-trip tests pass and precedence sweep shows explicit titles preserved and field-level generator winning over model config; owner confirms remaining packages are on track."
+    },
+    "dependencies": [
+      {
+        "upstream": "P3",
+        "downstream": "P2",
+        "kind": "static_reference",
+        "evidence": "R6",
+        "unlock_or_coordinate_when": "P2's field-title generator signature `(field_name, field_info)` must match the ComputedFieldInfo/FieldInfo shape defined by P3; consumer just references the shape, no blocking wait."
+      },
+      {
+        "upstream": "P3",
+        "downstream": "P1",
+        "kind": "static_reference",
+        "evidence": "R1",
+        "unlock_or_coordinate_when": "P1 iterates FieldInfo/ComputedFieldInfo to apply title generators; consumer references P3's metadata shape."
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P5",
+        "kind": "coordinate",
+        "evidence": "R5",
+        "unlock_or_coordinate_when": "P5's nested-schema and TypeAdapter title consistency needs P1's title application surface to exist; coordinate test behavior only."
+      },
+      {
+        "upstream": "P2",
+        "downstream": "P5",
+        "kind": "coordinate",
+        "evidence": "R5",
+        "unlock_or_coordinate_when": "P5's private-vs-public repr and title consistency depends on P2's precedence decisions; align in same review."
+      },
+      {
+        "upstream": "P5",
+        "downstream": "P6",
+        "kind": "static_reference",
+        "evidence": "R3",
+        "unlock_or_coordinate_when": "P6's dataclass field translation consumes FieldInfo repr and metadata from P3/P5; reference only, compiles in same patch."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if: (a) the owner's candidate fails dataclass round-trip or precedence tests and version-gated branches (3.14/3.10) need separate attention, warranting the defensive join; (b) `ensure_property` turns out to require a signature or return shape different from the published interface, breaking the static_reference assumptions; (c) tests reveal that title generation must be wired through a different internal schema walker than assumed in P1, splitting P1 and P2 into genuinely independent work; or (d) an unstated upstream prerequisite (e.g., a missing core-schema helper) blocks all packages."
+  },
+  "error": "Every referenced package must exist once and own work; attach supporting or review work to its existing package",
+  "literal_citations": [],
+  "elapsed_s": 7.912287473678589
+}

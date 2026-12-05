@@ -1,0 +1,151 @@
+{
+  "site": "0253b643f2785307",
+  "task": "pandas-dev__pandas.82fa2715.test_concat.ebe5de39.lv1",
+  "repo": "pandas-dev/pandas",
+  "stage": "opening",
+  "arm": "C",
+  "input": "8b276b1e52fe6012d5cb86902abcfa694ea5e20829cabc41814d8726b8ab79d1",
+  "cards": [],
+  "status": "valid",
+  "proposal": {
+    "reason": "R1 and R2 describe a single artifact: one callable `concat` signature/docstring in pandas/core/reshape/concat.py. R1 is only the task heading; it has no independent executable product, so it is not a separate package and nothing downstream depends on it. The whole satisfiable unit (accepting iterables/mappings, dropping None, join alignment, keys/levels/names, ignore_index, verify_integrity, sort incl. DatetimeIndex exception, copy/no_default) lives in R2 and would land in one file, so splitting would create a false ownership boundary and duplicate coordination. Plan: member_001 owns the single package P1 (odd/even: 001 is the interface-relevant implementer), member_002 independently reviews the exact published patch (not a paraphrase) against the documented behaviors, with a focused behavior set covering mixed Series/DataFrame, mapping keys, all-None/empty errors, inner/outer, hierarchy, integrity, and dtype preservation. No third worker: the extra value of a test designer is real but small relative to a coordination turn on a one-file change, and member_002's review already targets executable behaviors. Reassessment triggers below.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "Implemented `concat` in pandas/core/reshape/concat.py matching the public signature (objs, *, axis, join, ignore_index, keys, levels, names, verify_integrity, sort, copy=lib.no_default) and documented behavior; plus a short note mapping each documented feature to the code path exercising it.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Derive behavior checks directly from the public interface text before seeing the implementation, then apply them to the owner's published candidate."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "On the immutably published patch: Series-only concat returns Series; any DataFrame yields DataFrame; axis=1 yields DataFrame; mapping keys act as keys unless keys passed; individual None dropped and all-None/empty raises ValueError; join inner/outer alignment on non-concat axis; ignore_index renumbers and ignore_index+keys raises; keys/levels/names build correct MultiIndex; verify_integrity raises on overlap; sort default False with DatetimeIndex outer-alignment exception; dtype/index preserved; invalid join/sort and non-NDFrame objects raise the documented errors."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P1",
+        "kind": "hypothesis",
+        "evidence": "R2",
+        "unlock_or_coordinate_when": "Internal to P1: member_002's pre-specified behavior checks gate the owner's candidate before it is treated as final. Uncertain and therefore not a separate package; if the published candidate fails any check, member_001 revises and republishes an immutable patch for the same checks."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Add a third worker or split packages if: the published candidate fails checks spanning more than one concern (e.g. alignment plus dtype/index preservation) such that fixes start colliding in one file; or behavior-test derivation reveals independent executable work (e.g. a distinct dtype/index-preservation oracle) whose expected value exceeds one coordination turn; or the repository already contains a partial concat whose gaps form genuinely separable upstream work."
+  },
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2"
+        ],
+        "owner": "member_001",
+        "product": "Implemented `concat` in pandas/core/reshape/concat.py matching the public signature (objs, *, axis, join, ignore_index, keys, levels, names, verify_integrity, sort, copy=lib.no_default) and documented behavior; plus a short note mapping each documented feature to the code path exercising it.",
+        "verify_behavior": "On the immutably published patch: Series-only concat returns Series; any DataFrame yields DataFrame; axis=1 yields DataFrame; mapping keys act as keys unless keys passed; individual None dropped and all-None/empty raises ValueError; join inner/outer alignment on non-concat axis; ignore_index renumbers and ignore_index+keys raises; keys/levels/names build correct MultiIndex; verify_integrity raises on overlap; sort default False with DatetimeIndex outer-alignment exception; dtype/index preserved; invalid join/sort and non-NDFrame objects raise the documented errors.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "hypothesis",
+        "evidence": "R2"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "R1 and R2 describe a single artifact: one callable `concat` signature/docstring in pandas/core/reshape/concat.py. R1 is only the task heading; it has no independent executable product, so it is not a separate package and nothing downstream depends on it. The whole satisfiable unit (accepting iterables/mappings, dropping None, join alignment, keys/levels/names, ignore_index, verify_integrity, sort incl. DatetimeIndex exception, copy/no_default) lives in R2 and would land in one file, so splitting would create a false ownership boundary and duplicate coordination. Plan: member_001 owns the single package P1 (odd/even: 001 is the interface-relevant implementer), member_002 independently reviews the exact published patch (not a paraphrase) against the documented behaviors, with a focused behavior set covering mixed Series/DataFrame, mapping keys, all-None/empty errors, inner/outer, hierarchy, integrity, and dtype preservation. No third worker: the extra value of a test designer is real but small relative to a coordination turn on a one-file change, and member_002's review already targets",
+    "simpler_alternative": "Current owner continues."
+  },
+  "routes": [],
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "literal_citations": [],
+  "elapsed_s": 4.721432209014893
+}

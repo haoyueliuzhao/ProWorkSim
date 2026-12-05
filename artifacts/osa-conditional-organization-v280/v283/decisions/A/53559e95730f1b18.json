@@ -1,0 +1,167 @@
+{
+  "site": "53559e95730f1b18",
+  "task": "huggingface__transformers.e2e8dbed.test_processing_owlvit.56ec5dc9.lv1",
+  "repo": "huggingface/transformers",
+  "stage": "opening",
+  "arm": "A",
+  "input": "a48908bad8b2effc37e261673486ccdb7ebf56b8d648c8a63d8608501d98a109",
+  "cards": [],
+  "status": "valid",
+  "proposal": {
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "Restored OwlViTImageProcessor.preprocess in src/transformers/models/owlvit/image_processing_owlvit.py: resolves per-call options from processor defaults; flattens supported single/batched/nested PIL, NumPy, torch inputs; validates and converts to NumPy; applies resize, center crop, rescale (multiplication by rescale_factor), normalize, then channel-format conversion in that order; returns BatchFeature containing only pixel_values with requested return_tensors conversion. model_input_names = [\"pixel_values\"] preserved unchanged; no extra performance/quality/model guarantees added.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Author independent behavioral checks from the public interface only: default resolution, nested flattening per input type, validation error paths, ordering of the five transforms, pixel_values-only key set, return_tensors variants, data_format channels_first/last, and preservation of model_input_names."
+          },
+          {
+            "member": "member_002",
+            "role": "regression_auditor",
+            "purpose": "Confirm the restored method does not disturb surrounding class context (existing model_input_names and sibling methods) and that no out-of-scope guarantees were introduced."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Reviewer checks the exact immutable published patch version: method signature and decorator match the public interface; model_input_names unchanged; transformation order is resize→center_crop→rescale→normalize→format; BatchFeature keys are exactly {pixel_values}; defaults fall back to processor attributes per call rather than hardcoded; nested flattening and validation raise ValueError for invalid structures; return_tensors 'pt'/'np'/None behave as specified. Reviewer does not re-implement; discrepancies are reported to owner."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P1",
+        "kind": "static_reference",
+        "evidence": "R1",
+        "unlock_or_coordinate_when": "R1 is the scope umbrella over the single method restored under R2; it is consumed as a static scope constraint (no extra guarantees) at the moment the owner writes the method, and requires no separate producer artifact or handoff."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if the public interface or issue changes to require a second distinct artifact (e.g., a separate processor/mixin or supporting helper module) or an upstream prerequisite; if independent tests reveal the method must be split across files; if the reviewer finds the candidate conflicts with existing class context; or if a third worker offers independently executable, funded work (e.g., cross-backend NumPy/torch parity harness) with clear expected value. A pure ordering of issue sentences or the reviewer's independent tests alone do not trigger a split.",
+    "reason": "Both R1 and R2 describe one restored method in one file; R2 is the concrete contract and R1 is its scope framing (R2 explicitly notes model_input_names is existing context, not a second implementation). Ownership must be single, so both obligations map to P1. The second worker supports the SAME package as independent reviewer (test design + regression audit) against the exact immutable published patch, which requires no duplicate ownership and no third worker. The only relation (R1→P1 static_reference) is not a blocking dependency: it constrains scope, not sequence. This simpler organization is preferred over a P1/P2 split because a split would duplicate authority over one method with no real upstream producer, adding coordination cost without separable value. Reassessment is gated on genuine new artifacts, discovered conflicts, or a real executable third-work opportunity — not on sentence order or the existence of a second worker."
+  },
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2"
+        ],
+        "owner": "member_001",
+        "product": "Restored OwlViTImageProcessor.preprocess in src/transformers/models/owlvit/image_processing_owlvit.py: resolves per-call options from processor defaults; flattens supported single/batched/nested PIL, NumPy, torch inputs; validates and converts to NumPy; applies resize, center crop, rescale (multiplication by rescale_factor), normalize, then channel-format conversion in that order; returns BatchFeature containing only pixel_values with requested return_tensors conversion. model_input_names = [\"pixel_values\"] preserved unchanged; no extra performance/quality/model guarantees added.",
+        "verify_behavior": "Reviewer checks the exact immutable published patch version: method signature and decorator match the public interface; model_input_names unchanged; transformation order is resize→center_crop→rescale→normalize→format; BatchFeature keys are exactly {pixel_values}; defaults fall back to processor attributes per call rather than hardcoded; nested flattening and validation raise ValueError for invalid structures; return_tensors 'pt'/'np'/None behave as specified. Reviewer does not re-implement; discrepancies are reported to owner.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          },
+          {
+            "member": "member_002",
+            "role": "regression_auditor"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "static_reference",
+        "evidence": "R1"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Both R1 and R2 describe one restored method in one file; R2 is the concrete contract and R1 is its scope framing (R2 explicitly notes model_input_names is existing context, not a second implementation). Ownership must be single, so both obligations map to P1. The second worker supports the SAME package as independent reviewer (test design + regression audit) against the exact immutable published patch, which requires no duplicate ownership and no third worker. The only relation (R1→P1 static_reference) is not a blocking dependency: it constrains scope, not sequence. This simpler organization is preferred over a P1/P2 split because a split would duplicate authority over one method with no real upstream producer, adding coordination cost without separable value. Reassessment is gated on genuine new artifacts, discovered conflicts, or a real executable third-work opportunity — not on sentence order or the existence of a second worker.",
+    "simpler_alternative": "Current owner continues."
+  },
+  "routes": [],
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "regression_auditor"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "literal_citations": [],
+  "elapsed_s": 6.988615274429321
+}

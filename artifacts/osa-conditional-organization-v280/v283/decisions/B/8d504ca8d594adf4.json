@@ -1,0 +1,283 @@
+{
+  "site": "8d504ca8d594adf4",
+  "task": "instance_navidrome__navidrome-3977ef6e0f287f598b6e4009876239d6f13b686d",
+  "repo": "navidrome/navidrome",
+  "stage": "opening",
+  "arm": "B",
+  "input": "43477e6bf39b460a634aa8305ef6f8ba3dba0a89b06ec7d3457d3efe0ad3bac4",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "status": "valid",
+  "proposal": {
+    "reason": "All five obligations (R1 same seed→same hash, R2 per-ID seeding reproducible, R3 reseed changes output, R4 restoring seed restores output, R5 auto-initialization when no seed exists) concern one file, utils/hasher/hasher.go, and one shared artifact: the hasher package's seeding state and HashFunc. They are not separable deliverables — R3/R4 are only meaningful relative to R1/R2's behavior on the same instance, and R5 supplies the default path that R2 must not break. So there is exactly one accountable package (P1) owned by one worker; the other initial worker supports the same package as an independent test designer / requirement challenger, without acquiring ownership or a duplicate package. No genuine upstream prerequisite exists: the public spec does not cite another package, and sentence order in the issue is not evidence of blocking. A third worker is not funded — the work fits in one source directory with no executable split whose expected value would justify coordination cost, and the historical cards (which matched a two-worker, one-source-directory setup but ended without a recorded product) give no positive value evidence for expanding the team. Plan compared with the simpler alternative: keeping a single owner plus one reviewer is the simplest organization; the only additional step is that the reviewer must check the owner's exact version, which the controller can publish as an immutable patch so the reviewer reviews the same bytes rather than a paraphrase. Uncertainty: F1 says source contents were not independently inspected, so the package product must name concrete hash-equality observations (same seed twice, reseed differs, restored seed matches original, absent-seed auto-init stable) rather than assume the current implementation shape.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P1",
+      "R4": "P1",
+      "R5": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "A single change to utils/hasher/hasher.go: public Hasher with a per-ID seeds map plus global maphash seed, package-level SetSeed(id, seed), method SetSeed(id, seed), method Reseed(id) generating a fresh random seed, and method HashFunc() returning func(id, str string) uint64 that uses the ID's seed (auto-initializing one when absent, R5) and is stable for a fixed seed (R1/R2), differs after Reseed (R3), and returns to the original value when the original seed is restored (R4).",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Write seed-round-trip tests against the exact published candidate: hash twice under one seed, Reseed and observe a changed value, restore the original seed and observe the identical value, and hash an unseeded ID to confirm auto-initialization is stable across calls; report mismatches without editing the owner's file."
+          },
+          {
+            "member": "member_002",
+            "role": "requirement_challenger",
+            "purpose": "Check the candidate against the exact public quotes, specifically that Reseed genuinely draws a new random seed (not a constant) and that restoration is seed-state restoration, not cached results, so R3 cannot pass trivially via R1."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Review the controller-published immutable patch of the owner's candidate, then run the seed round-trip tests: same-ID/same-seed equality, reseed change, restore-to-original equality, and absent-seed auto-init stability; confirm each of R1–R5 maps to an observed result and flag any obligation whose evidence is missing."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "F1"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if (a) implementing utils/hasher/hasher.go reveals a real upstream dependency on another package not cited in the public spec, (b) the reviewer's tests show R3 passing only because Reseed is deterministic/constant and the seed state model must be redesigned (then add a second contributor round on P1, still one owner), or (c) the published patch cannot be produced because the candidate is not buildable, in which case the owner must land a compiling minimal version before review."
+  },
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5"
+        ],
+        "owner": "member_001",
+        "product": "A single change to utils/hasher/hasher.go: public Hasher with a per-ID seeds map plus global maphash seed, package-level SetSeed(id, seed), method SetSeed(id, seed), method Reseed(id) generating a fresh random seed, and method HashFunc() returning func(id, str string) uint64 that uses the ID's seed (auto-initializing one when absent, R5) and is stable for a fixed seed (R1/R2), differs after Reseed (R3), and returns to the original value when the original seed is restored (R4).",
+        "verify_behavior": "Review the controller-published immutable patch of the owner's candidate, then run the seed round-trip tests: same-ID/same-seed equality, reseed change, restore-to-original equality, and absent-seed auto-init stability; confirm each of R1–R5 maps to an observed result and flag any obligation whose evidence is missing.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          },
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "F1"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "All five obligations (R1 same seed→same hash, R2 per-ID seeding reproducible, R3 reseed changes output, R4 restoring seed restores output, R5 auto-initialization when no seed exists) concern one file, utils/hasher/hasher.go, and one shared artifact: the hasher package's seeding state and HashFunc. They are not separable deliverables — R3/R4 are only meaningful relative to R1/R2's behavior on the same instance, and R5 supplies the default path that R2 must not break. So there is exactly one accountable package (P1) owned by one worker; the other initial worker supports the same package as an independent test designer / requirement challenger, without acquiring ownership or a duplicate package. No genuine upstream prerequisite exists: the public spec does not cite another package, and sentence order in the issue is not evidence of blocking. A third worker is not funded — the work fits in one source directory with no executable split whose expected value would justify coordination cost, and the historical cards (which matched a two-worker, one-source-directory setup but ended without a ",
+    "simpler_alternative": "Current owner continues."
+  },
+  "routes": [],
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "literal_citations": [],
+  "elapsed_s": 5.371655225753784
+}

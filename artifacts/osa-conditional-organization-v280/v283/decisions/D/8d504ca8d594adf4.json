@@ -1,0 +1,298 @@
+{
+  "site": "8d504ca8d594adf4",
+  "task": "instance_navidrome__navidrome-3977ef6e0f287f598b6e4009876239d6f13b686d",
+  "repo": "navidrome/navidrome",
+  "stage": "opening",
+  "arm": "D",
+  "input": "43477e6bf39b460a634aa8305ef6f8ba3dba0a89b06ec7d3457d3efe0ad3bac4",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "status": "valid",
+  "proposal": {
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P1",
+      "R4": "P1",
+      "R5": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "A single implementation of utils/hasher/hasher.go providing: exported Hasher struct holding an internal seeds map[string]uint64 plus a global maphash seed, package-level SetSeed(id, seed) delegating to the global instance, method SetSeed(id, seed), method Reseed(id), and method HashFunc() returning func(id, str string) uint64 that resolves the per-ID seed and lazily initializes a seed (via maphash.MakeSeed-derived value) when none exists. All five obligations are one artifact because each requirement is only observable through the same seed map and the same HashFunc closure.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Write a test suite against the published candidate: (a) same seed+id => equal hash (R1/R2), (b) Reseed changes hash for same input, allowing a vanishingly small collision allowance (R3), (c) save-seed -> Reseed -> SetSeed(original) => original hash restored (R4), (d) HashFunc on an unseen id auto-initializes without panic and is stable on a second call (R5). Tests must not read the internal map, only the public API."
+          },
+          {
+            "member": "member_002",
+            "role": "requirement_challenger",
+            "purpose": "Check the R4 round-trip and R5 auto-init semantics against the exact public interface text: confirm Reseed must not lose the ability to restore by string seed, and that the map key is the string id with a uint64 seed (or equivalent) consistent with the spec's stated fields."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Run the independent tests against the immutable patch of member_001's exact candidate; all of R1-R5 pass with no reads of private state, and the reviewer records the exact commit/patch hash reviewed."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "F1"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P1",
+        "kind": "coordinate",
+        "evidence": "R4",
+        "unlock_or_coordinate_when": "member_002's tests are written against the published patch (not the owner's working tree); member_002 needs the immutable patch hash before asserting R4/R5, and member_001 must freeze the candidate so the tested version is the shipped version."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if: (1) F1 inspection shows the file also hosts other exported symbols or callers outside utils/hasher, which would split P1 into an implementation package plus a caller-migration package; (2) member_002 reports R4 cannot be satisfied by the specified API alone (e.g. Reseed must preserve a recoverable seed, requiring an accessor not in the public interface) — escalate the interface gap rather than silently adding one; (3) the repo has an existing hasher test file whose expected API differs; (4) a genuine upstream prerequisite appears (e.g. a build/vet gate that must pass before the patch can be published).",
+    "reason": "All five obligations are properties of a single artifact: one seed map plus one HashFunc closure. R1 (consistency), R2 (reproducibility), R3 (reseed changes output), R4 (restore restores), and R5 (auto-init) cannot be owned or shipped separately — any split would produce two writers to the same file and a shared map with no single accountable owner, which is strictly worse than one package. F1 names one source file in one directory, and the interface lists no other path, so there is no second artifact and no upstream prerequisite (confirmed_prerequisites is empty). member_001 owns P1 and integrates; member_002 does not acquire ownership but contributes two distinct, executable roles on the SAME package: independent test designer and requirement challenger. The dependency is 'coordinate', not 'must_wait': member_002 writes tests against the published immutable patch and reviews the exact version the controller publishes; member_001's candidate must be frozen so the tested bytes equal the shipped bytes. No third worker is introduced because there is no independent executable work stream beyond testing/migration, and the historical cards show the two-worker topology matched but with unknown effect and a negative counterexample (no recorded product) — so we keep the minimal organization and reduce the historical failure mode by pinning verification to a published patch hash and requiring explicit reassess triggers. Simpler organization (single owner, no reviewer) is strictly cheaper but would leave R3/R4/R5 unverified since the owner cannot independently confirm the round-trip semantics; the reviewer adds verification value at one extra locked turn, not a duplicate package."
+  },
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5"
+        ],
+        "owner": "member_001",
+        "product": "A single implementation of utils/hasher/hasher.go providing: exported Hasher struct holding an internal seeds map[string]uint64 plus a global maphash seed, package-level SetSeed(id, seed) delegating to the global instance, method SetSeed(id, seed), method Reseed(id), and method HashFunc() returning func(id, str string) uint64 that resolves the per-ID seed and lazily initializes a seed (via maphash.MakeSeed-derived value) when none exists. All five obligations are one artifact because each requirement is only observable through the same seed map and the same HashFunc closure.",
+        "verify_behavior": "Run the independent tests against the immutable patch of member_001's exact candidate; all of R1-R5 pass with no reads of private state, and the reviewer records the exact commit/patch hash reviewed.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          },
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "F1"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "coordinate",
+        "evidence": "R4"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "All five obligations are properties of a single artifact: one seed map plus one HashFunc closure. R1 (consistency), R2 (reproducibility), R3 (reseed changes output), R4 (restore restores), and R5 (auto-init) cannot be owned or shipped separately — any split would produce two writers to the same file and a shared map with no single accountable owner, which is strictly worse than one package. F1 names one source file in one directory, and the interface lists no other path, so there is no second artifact and no upstream prerequisite (confirmed_prerequisites is empty). member_001 owns P1 and integrates; member_002 does not acquire ownership but contributes two distinct, executable roles on the SAME package: independent test designer and requirement challenger. The dependency is 'coordinate', not 'must_wait': member_002 writes tests against the published immutable patch and reviews the exact version the controller publishes; member_001's candidate must be frozen so the tested bytes equal the shipped bytes. No third worker is introduced because there is no independent executable work strea",
+    "simpler_alternative": "Current owner continues."
+  },
+  "routes": [],
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "literal_citations": [],
+  "elapsed_s": 6.743670463562012
+}

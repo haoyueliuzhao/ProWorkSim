@@ -1,0 +1,200 @@
+{
+  "site": "571a4b6821357283",
+  "task": "mlflow__mlflow.93dab383.test_trace_manager.bb95fbcd.lv2",
+  "repo": "mlflow/mlflow",
+  "stage": "opening",
+  "arm": "C",
+  "input": "84b52dd7455c64a081cb0774e7541398d4b86d95b7f963a5b8abe3ba99e3b4c9",
+  "cards": [],
+  "status": "valid",
+  "proposal": {
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P1",
+      "R4": "P1",
+      "R5": "P1",
+      "R6": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "Single coherent implementation of the in-memory trace management module (InMemoryTraceManager with get_instance/get_root_span_id/get_span_from_id/pop_trace/register_prompt/register_span/register_trace and the buffering/timeout policy) plus NoOpSpan.span_id, as one candidate patch on the base commit.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Independently derive executable checks from the published interface and obligation quotes: singleton identity under concurrency, pop_trace atomicity (no double pop, no partial state), root-span lookup, duplicate prompt filtering and linked-prompts tag, KeyError on unknown trace, timeout/buffer-size/TTL behaviors, and NoOpSpan.span_id is None."
+          },
+          {
+            "member": "member_003",
+            "role": "requirement_challenger",
+            "purpose": "Challenge ambiguous or risky readings before the owner finalizes: interplay of MLFLOW_TRACE_TIMEOUT_SECONDS vs MLFLOW_TRACE_BUFFER_TTL_SECONDS vs MLFLOW_TRACE_BUFFER_MAX_SIZE, what 'timeout discarded' means for buffered traces, whether spans convert to immutable Span without dropping trace_info, and consistency of the otel<->mlflow ID mapping on eviction and pop."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Reviewer runs its own independently written checks against the exact published patch: singleton reuse from many threads, concurrent pop_trace yields exactly one non-None result and leaves no residual mapping, get_root_span_id finds the parentless span and returns None for unknown traces, register_prompt dedupes and updates linked-prompts tags, unknown trace_id raises KeyError, pop_trace returns immutable spans and clears otel/MLflow mappings, buffer-size eviction drops the oldest and TTL expiry abandons without export, positive timeout marks root span ERROR with a timeout event and removes it, and NoOpSpan.span_id is None and other setters do not raise."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "join": {
+      "distinct_work": "Independent verification of the published patch (behavioral checks for concurrency, pop atomicity, timeout/buffer policy, prompt linking, NoOpSpan) written from the public interface without seeing owner code, plus pre-finalization challenge of ambiguous timeout/TTL/MaxSize semantics.",
+      "recipient": "member_001",
+      "exit_after": "Verification verdict on the published patch (pass/fail per named behavior with reproduction detail) and a short challenge memo of ambiguity findings; both are evidence only — the owner retains candidate ownership and any fix."
+    },
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P1",
+        "kind": "coordinate",
+        "evidence": "R6",
+        "unlock_or_coordinate_when": "Owner and reviewer agree on the exact revision boundary: the published immutable patch (from the base commit) is the only artifact under review; reviewer raises mismatches and ambiguity findings back, owner re-publishes a new patch and verification restarts from scratch on that new exact version."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002",
+      "member_003"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if (a) the test harness or repo conventions reveal that the timeout/buffer/TTL behavior is spread across other modules (e.g. an existing buffer or exporter module) that must own part of R3/R6, (b) reviewer finds a behavioral contradiction among obligation quotes that requires splitting the candidate, (c) reviewer's checks repeatedly fail on concurrency semantics that would justify a dedicated independent diagnose/rewrite turn, or (d) the public interface changes (new fields, additional methods, different signatures). Also reassess if member_002 reports no distinct findings after one verification cycle, since the join then adds no expected value.",
+    "reason": "All six obligations describe one cohesive module: a single InMemoryTraceManager whose mappings, locking, pop conversion, prompt tags, and timeout/buffer policy are tightly coupled, plus the trivial NoOpSpan.span_id. There is no genuine upstream prerequisite: root-span lookup, prompt linking, immutable conversion, and timeout behavior all read or mutate the same in-memory registries and share one lock, so splitting them into separate owning packages would force repeated re-coupling and duplicated test scaffolding without added executable value. Simpler organization: one owner (member_001) with one candidate patch covering R1-R6; member_002 independently derives and runs behavioral checks on the exact published patch (immutable, controller-published); member_003 challenges ambiguous timeout/TTL/MaxSize semantics before finalization. Contributors support the same package and acquire no ownership. No third code-owning package or integration step is created because there is no independently valuable executable work beyond verification. Evidence source is the public interface text only; historical cards are absent, so no matched-condition or counterexample evidence is claimed, and no card is treated as proof that any choice is effective."
+  },
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002",
+      "member_003"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ],
+        "owner": "member_001",
+        "product": "Single coherent implementation of the in-memory trace management module (InMemoryTraceManager with get_instance/get_root_span_id/get_span_from_id/pop_trace/register_prompt/register_span/register_trace and the buffering/timeout policy) plus NoOpSpan.span_id, as one candidate patch on the base commit.",
+        "verify_behavior": "Reviewer runs its own independently written checks against the exact published patch: singleton reuse from many threads, concurrent pop_trace yields exactly one non-None result and leaves no residual mapping, get_root_span_id finds the parentless span and returns None for unknown traces, register_prompt dedupes and updates linked-prompts tags, unknown trace_id raises KeyError, pop_trace returns immutable spans and clears otel/MLflow mappings, buffer-size eviction drops the oldest and TTL expiry abandons without export, positive timeout marks root span ERROR with a timeout event and removes it, and NoOpSpan.span_id is None and other setters do not raise.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          },
+          {
+            "member": "member_003",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "coordinate",
+        "evidence": "R6"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002",
+      "member_003"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "Independent verification of the published patch (behavioral checks for concurrency, pop atomicity, timeout/buffer policy, prompt linking, NoOpSpan) written from the public interface without seeing owner code, plus pre-finalization challenge of ambiguous timeout/TTL/MaxSize semantics.",
+      "recipient": "member_001",
+      "exit_condition": "Verification verdict on the published patch (pass/fail per named behavior with reproduction detail) and a short challenge memo of ambiguity findings; both are evidence only — the owner retains candidate ownership and any fix.",
+      "reserved_tokens": 131072
+    },
+    "reason": "All six obligations describe one cohesive module: a single InMemoryTraceManager whose mappings, locking, pop conversion, prompt tags, and timeout/buffer policy are tightly coupled, plus the trivial NoOpSpan.span_id. There is no genuine upstream prerequisite: root-span lookup, prompt linking, immutable conversion, and timeout behavior all read or mutate the same in-memory registries and share one lock, so splitting them into separate owning packages would force repeated re-coupling and duplicated test scaffolding without added executable value. Simpler organization: one owner (member_001) with one candidate patch covering R1-R6; member_002 independently derives and runs behavioral checks on the exact published patch (immutable, controller-published); member_003 challenges ambiguous timeout/TTL/MaxSize semantics before finalization. Contributors support the same package and acquire no ownership. No third code-owning package or integration step is created because there is no independently valuable executable work beyond verification. Evidence source is the public interface text only; hi",
+    "simpler_alternative": "Current owner continues."
+  },
+  "routes": [],
+  "operations": [
+    {
+      "dimension": "D0",
+      "operation": "JOIN",
+      "member": "member_003"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_003",
+      "task": "work_root",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_003",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_003"
+    }
+  ],
+  "literal_citations": [],
+  "elapsed_s": 6.44292688369751
+}

@@ -1,0 +1,99 @@
+{
+  "site": "571a4b6821357283",
+  "task": "mlflow__mlflow.93dab383.test_trace_manager.bb95fbcd.lv2",
+  "repo": "mlflow/mlflow",
+  "stage": "opening",
+  "arm": "A",
+  "input": "84b52dd7455c64a081cb0774e7541398d4b86d95b7f963a5b8abe3ba99e3b4c9",
+  "cards": [],
+  "status": "invalid",
+  "proposal": {
+    "reason": "All six obligations converge on one cohesive in-memory registry whose invariants (OTel<->MLflow ID maps, live spans, prompts, timeout/buffer cleanup, atomic pop with LiveSpan->Span conversion) are internally coupled by shared state and locking. Splitting these across packages would force duplicate locking redesigns and merge coordination with no expected value. The NoOpSpan requirement (R3, span_id property) is trivially small and belongs in the same file/surface but carries no upstream blocker. So: two packages, not six. P1 owns the InMemoryTraceManager singleton and all state/invariants (R1,R2,R4,R5,R6 and the timeout-buffering half of R3); P2 owns the NoOpSpan surface. Initial workers: member_001 (P1 owner) and member_002 (P2 owner). member_002 is not a meaningful independent reviewer of P1 because P2 is trivial; instead the plan keeps only two initial workers and member_003 is joined only conditionally, for a distinct executable job: independent concurrency/timeout test design against P1's published immutable patch, exiting after evidence lands so continuation cost is bounded. Static references between P1 and P2 need no gate. The only dependency is the conditional review handoff (P1 -> P3), marked hypothesis because review value is uncertain until candidate exists.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P3",
+      "R4": "P1",
+      "R5": "P1",
+      "R6": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "Implemented InMemoryTraceManager singleton with _instance_lock/_instance, lazily initialized get_instance(), thread-safe registration/retrieval/removal of traces and LiveSpans, OTel->MLflow ID maps kept consistent on pop, get_root_span_id, get_span_from_id, register_prompt (dedup + linked-prompt tag), register_span (type-check + KeyError on missing trace), register_trace (timeout check, buffer max-size eviction, TTL abandonment, timeout halting root span as ERROR with exception event), and pop_trace (atomic destructive pop, LiveSpan->Span conversion, request/response previews).",
+        "contributors": [],
+        "verification": {
+          "reviewer": "member_003",
+          "target": "published_patch",
+          "behavior": "Independent published immutable patch reviewed for desired invariants: singleton identity under concurrent get_instance, root-span relationship preserved across pop, prompt dedup and tag update, exception surfaces (KeyError), buffer eviction/TTL/timeout halt semantics, ID map consistency after pop. Non-proof: passing these checks does not establish full concurrency correctness."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "id": "P2",
+        "owner": "member_002",
+        "expected_product": "NoOpSpan(Span) subclass with span_id property returning None and full Span-compatible no-op setters, plus its export/wiring so span creation failures yield this instance from the start_span path.",
+        "contributors": [],
+        "verification": {
+          "reviewer": "member_001",
+          "target": "owner_candidate",
+          "behavior": "Check the NoOpSpan class satisfies the published interface exactly (span_id returns None; setter calls do not raise; import path resolvable and used as the failure fallback)."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R3"
+        ]
+      },
+      {
+        "id": "P3",
+        "owner": "member_003",
+        "expected_product": "Independent concurrency, timeout and buffer test-design report against P1's published immutable patch, flagging concrete defects or missing invariants; does not modify P1 source.",
+        "contributors": [],
+        "verification": {
+          "reviewer": "member_001",
+          "target": "published_patch",
+          "behavior": "Reviewer evaluates test coverage of concurrent register/pop, buffer eviction, TTL abandonment, timeout halt, and ID map removal against the published patch; owner confirms each finding is either fixed or explicitly out of scope."
+        },
+        "integrator": "none",
+        "evidence": [
+          "R2",
+          "R3",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "join": {
+      "distinct_work": "Independent test design for concurrency/timeout/buffer invariants of P1's published immutable patch; separate executable work not duplicating P1 or P2, whose only review path would otherwise be the P1 owner self-checking.",
+      "recipient": "member_001",
+      "exit_after": "Report with concrete findings delivered to member_001; owner decides fixes and reassesses if findings show missing invariants."
+    },
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P3",
+        "kind": "hypothesis",
+        "evidence": "R6",
+        "unlock_or_coordinate_when": "Only once P1's implementation is complete and published as an immutable patch; member_003 then designs independent concurrency/timeout tests against that exact published version, reassessing only if findings reveal a missing invariant needing design change."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "If P1 grows past the single-manager surface (e.g. split storage for buffered vs exported traces, or a required separate timeout/lifecycle subsystem), or if independent review shows a concurrency invariant cannot be met with one lock; or if NoOpSpan becomes non-trivial enough to need real independent review. Simpler baseline (two packages, one owner-driven implementation, owner self-verifies) applies until one of those is evidenced."
+  },
+  "error": "Every referenced package must exist once and own work; attach supporting or review work to its existing package",
+  "literal_citations": [],
+  "elapsed_s": 6.8562140464782715
+}

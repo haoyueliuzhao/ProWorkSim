@@ -1,0 +1,194 @@
+{
+  "site": "4b7f9797129eaf98",
+  "task": "instance_qutebrowser__qutebrowser-0d2afd58f3d0e34af21cee7d8a3fc9d855594e9f-vnan",
+  "repo": "qutebrowser/qutebrowser",
+  "stage": "opening",
+  "arm": "C",
+  "input": "49d9828e7086275f09bb72a2dd08b8325d2c5d0053db7688e8f91adcb4077ad9",
+  "cards": [],
+  "status": "valid",
+  "proposal": {
+    "reason": "R1-R6 describe a single small public helper (qtutils.qobj_repr) plus call-site updates; all obligations modify the same module surface, so one accountable package is sufficient and minimal. member_001 owns P1 (implement qobj_repr in qutebrowser/utils/qtutils.py satisfying R1-R6 and switch modeman.py/app.py/eventfilter.py call sites), member_002 independently reviews the owner candidate against R2-R6 edge cases (None, non-QObject, no-angle-bracket custom repr, missing objectName/metaObject, duplicate className suppression). No genuine upstream blocker exists: F1 is only a static reference to the file path, not a producer. A third worker adds no executable value beyond the funded reviewer, so no join.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P1",
+      "R4": "P1",
+      "R5": "P1",
+      "R6": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "qtutils.qobj_repr implemented in qutebrowser/utils/qtutils.py returning str for any input: repr(obj) for None/non-QObject/failed attribute access; single angle-bracket wrapping with objectName='...' then className='...' appended, className omitted when repr contains '.<ClassName> object at 0x'; plus modeman.py, app.py, eventfilter.py logging call sites switched to qutebrowser.utils.qtutils.qobj_repr.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Derive edge-case checks from R2-R6 (None, non-QObject, plain repr, custom non-bracketed repr, empty objectName, missing metaObject, duplicate className pattern) and run them against the owner candidate."
+          },
+          {
+            "member": "member_002",
+            "role": "requirement_challenger",
+            "purpose": "Confirm the three call-site modules import qtutils and no log format string breaks."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "owner_candidate",
+          "behavior": "Published immutable version of the owner candidate is run against the R2-R6 edge-case cases and the three updated log sites; any mismatch (extra/missing quotes, ordering, stray brackets, raised exception) is reported to member_001 as a defect."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "F1"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P1",
+        "kind": "static_reference",
+        "evidence": "F1",
+        "unlock_or_coordinate_when": "Always: modeman.py/app.py/eventfilter.py import from the same qtutils module being edited; coordinate within the single owning package, no separate upstream producer."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if the reviewer finds that call-site changes require edits outside qtutils.py with an ordering constraint on the helper (then split into two sequenced packages), or if the required repr formatting turns out to depend on a different module/helper being produced first."
+  },
+  "plan": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ],
+        "owner": "member_001",
+        "product": "qtutils.qobj_repr implemented in qutebrowser/utils/qtutils.py returning str for any input: repr(obj) for None/non-QObject/failed attribute access; single angle-bracket wrapping with objectName='...' then className='...' appended, className omitted when repr contains '.<ClassName> object at 0x'; plus modeman.py, app.py, eventfilter.py logging call sites switched to qutebrowser.utils.qtutils.qobj_repr.",
+        "verify_behavior": "Published immutable version of the owner candidate is run against the R2-R6 edge-case cases and the three updated log sites; any mismatch (extra/missing quotes, ordering, stray brackets, raised exception) is reported to member_001 as a defect.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          },
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "F1"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "static_reference",
+        "evidence": "F1"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "R1-R6 describe a single small public helper (qtutils.qobj_repr) plus call-site updates; all obligations modify the same module surface, so one accountable package is sufficient and minimal. member_001 owns P1 (implement qobj_repr in qutebrowser/utils/qtutils.py satisfying R1-R6 and switch modeman.py/app.py/eventfilter.py call sites), member_002 independently reviews the owner candidate against R2-R6 edge cases (None, non-QObject, no-angle-bracket custom repr, missing objectName/metaObject, duplicate className suppression). No genuine upstream blocker exists: F1 is only a static reference to the file path, not a producer. A third worker adds no executable value beyond the funded reviewer, so no join.",
+    "simpler_alternative": "Current owner continues."
+  },
+  "routes": [
+    {
+      "package": "P1",
+      "producer": "member_001",
+      "reviewer": "member_002",
+      "target": "owner_candidate",
+      "via": "published_patch",
+      "condition": "Owner fixes the intended candidate; reviewer obtains its exact immutable patch and checks that version. Subsequent edits need a new reference."
+    }
+  ],
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ],
+  "literal_citations": [],
+  "elapsed_s": 3.800123453140259
+}

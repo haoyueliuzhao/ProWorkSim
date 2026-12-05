@@ -1,0 +1,64 @@
+{
+  "site": "53559e95730f1b18",
+  "task": "huggingface__transformers.e2e8dbed.test_processing_owlvit.56ec5dc9.lv1",
+  "repo": "huggingface/transformers",
+  "stage": "opening",
+  "arm": "C",
+  "input": "a48908bad8b2effc37e261673486ccdb7ebf56b8d648c8a63d8608501d98a109",
+  "cards": [],
+  "status": "invalid",
+  "proposal": {
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "Single restored `OwlViTImageProcessor.preprocess` implementation in src/transformers/models/owlvit/image_processing_owlvit.py: signature/`filter_out_non_signature_kwargs` and `model_input_names = [\"pixel_values\"]` preserved verbatim; per-call option resolution from processor defaults; size/crop_size normalized to {'height','width'}; single/batched/nested PIL/NumPy/torch inputs flattened, validated, converted to NumPy (with the documented one-time [0,1]-looks-already-scaled warning); pipeline order resize -> center crop -> rescale multiplication -> normalize -> channel format conversion; returns BatchFeature with only 'pixel_values' and requested tensor conversion. Plus a short self-check note listing which inputs/options were exercised locally.",
+        "contributors": [
+          {
+            "member": "member_001",
+            "role": "requirement_challenger",
+            "purpose": "Author the implementation and explicitly self-check it against every sentence of R2 (order of steps, BatchFeature keys, no extra guarantees, flattened nested inputs, warning-once behavior) before handing to review."
+          },
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Independently derive executable test cases from R1/R2 alone (defaults resolution, int/tuple/dict size, nested batch flattening, type validation errors, each do_* toggle, order-sensitive case e.g. rescale before normalize, return_tensors np/pt, data_format channels_first/last, no extra BatchFeature keys) and run them against the owner's published exact candidate patch."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Controller publishes member_001's exact candidate as an immutable patch; member_002 applies it in a clean tree, runs its independently derived cases plus the repo's existing OwlViT image-processor tests, and reports pass/fail per behavior: defaults resolution, size/crop_size dict normalization for int/tuple/dict, flattening of single/batched/nested PIL/NumPy/torch, ValueError on unsupported structure, exact step order (resize, crop, rescale factor multiplication, normalize, channel conversion), return_tensors 'np'/'pt'/None outputs, data_format channels_first/channels_last, BatchFeature keys == {'pixel_values'}, model_input_names preserved. Reviewer has no ownership and cannot edit the candidate."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P1",
+        "kind": "coordinate",
+        "evidence": "R2",
+        "unlock_or_coordinate_when": "member_002 must receive member_001's exact frozen candidate as an immutable patch (not a branch that can drift) before running its independently derived tests; member_002 publishes its test cases and results, member_001 either lands fixes in a new immutable patch revision or records a justified disagreement, and member_001 signs final."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if member_002's independent tests fail on behavior R2 does not actually require (drop those cases rather than forcing a fix), if the published interface's signature or `model_input_names` line cannot be preserved verbatim, if the controller cannot publish an immutable patch for member_002 to review, or if existing repo OwlViT tests reveal additional expected contract (e.g. required kwargs/validation not stated in R2) that would justify a third worker or a widened package.\", \"reason\": \"R1 and R2 both describe one artifact: a single restored `OwlViTImageProcessor.preprocess` method in one file. R1 is only the task heading; R2 is the functional spec for the same method, so splitting them would create two owners of one file with no genuine upstream prerequisite — an artificial dependency. The minimal correct shape is one accountable package (P1, owned by member_001, who also integrates) with member_002 as a contributor doing independent, executable test design against the owner's exact published patch. Reviewer and owner on the same package is consistent with the rule that reviewers do not acquire ownership; no duplicate package is needed. No third worker: the surface is a well-specified pure-function-style pipeline, so the expected value of a second implementer does not justify the coordination cost. Keeping the simpler organization (one package, owner self-checks) was rejected because the order-sensitive, batch-flattening, shape/dtype-sensitive behaviors are exactly where owner-blind-spot regressions survive; an independent executable suite is cheap and high-value. package/dependency: only a coordinate edge inside P1 (no must_wait), since nothing can start before the owner produces a candidate and no other work depends on it.\"}"
+  },
+  "error": "'reason' is a required property",
+  "literal_citations": [],
+  "elapsed_s": 6.503062725067139
+}

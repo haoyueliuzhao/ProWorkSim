@@ -1,0 +1,93 @@
+{
+  "site": "3c18111e32967634",
+  "task": "Lightning-AI__pytorch-lightning.126fa6f1.test_data.12056068.lv1",
+  "repo": "Lightning-AI/pytorch-lightning",
+  "stage": "opening",
+  "arm": "C",
+  "input": "ed0f50975dcabf4ba7acf4fcb3d6fde39b0f2e99b173e0f0d7610fe9a62ea7e4",
+  "cards": [],
+  "status": "invalid",
+  "proposal": {
+    "reason": "Both requirements describe one coherent restoration of DataLoader reconstruction utilities across two files: the Fabric layer (R2's enumerated helpers) and the thin PyTorch-layer variants that reuse them and add prediction-mode batch-sampler handling (R2's second sentence, also R1's interface description 2). The PyTorch layer genuinely depends on the Fabric helpers' exact semantics (sampler resolution, saved-argument replacement, constructor/attribute capture, prediction drop_last and index-tracking behavior), so a real upstream contract exists — but it is a semantic dependency, not a code-sharing artifact, and it can proceed in parallel against the published interface. Splitting by module keeps each package small and fully executable by one owner, needing zero duplication. For practical reasons I will fix ownership as R2→P1... but the canonical product is: P1 covers /testbed/src/lightning/fabric/utilities/data.py (has_iterable_dataset, has_len, _get_dataloader_init_args_and_kwargs, _replace_dunder_methods, _replace_value_in_saved_args, _set_sampler_epoch, _update_dataloader, suggested_max_num_workers); P2 covers /testbed/src/lightning/pytorch/utilities/data.py (mode-aware variants). The simplest alternative — one package, one owner, both files — is considered below and rejected only because it forces a single turn to hold both the wide Fabric tests matrix and the prediction-mode review, whereas the two-package split costs one extra funded turn and gets an independent prediction-mode reviewer with no ownership. We do not add a third worker: no independent executable work justifies a separate funded turn; the reviewer role is a contributor inside P2's verification.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P2"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "Implemented /testbed/src/lightning/fabric/utilities/data.py restoration: has_iterable_dataset and has_len with TypeError/NotImplementedError-as-unavailable semantics plus zero-length and IterableDataset-num_workers warnings returning TypeGuard[Sized]; suggested_max_num_workers using sched_getaffinity/cpu_count fallback with ValueError for local_world_size<1 and max(1, ...) floor; _replace_value_in_saved_args prioritizing positional args over kwargs/default_kwargs and returning (bool, args, kwargs); _replace_dunder_methods as a non-thread-safe context manager patching __init__/__setattr__/__delattr__ across the base class and existing subclasses exactly once per operation, recording post-init attribute state without replaying constructor-time mutations, and honoring store_explicit_arg as __<name>; _get_dataloader_init_args_and_kwargs handling wrapped loaders, IterableDataset (sampler/batch_sampler None), subclass **kwargs and required-arg errors (MisconfigurationException/TypeError), raising ValueError for non-DataLoader input; _update_dataloader preserving loader class, batch-sampler configuration and all other args; _set_sampler_epoch setting epoch once per unique sampler across dataloader.sampler and dataloader.batch_sampler.sampler.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "regression_auditor",
+            "purpose": "Independently enumerate the Fabric helper contract edge cases from the published docstrings (wrapped loader round-trip, **kwargs subclass, missing required arg, IterableDataset sampler=None, duplicate sampler set_epoch-once, TypeError/NotImplementedError length) and check the owner's candidate covers each without adding thread-safety or auto-tuning claims."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "owner_candidate",
+          "behavior": "Run the existing Fabric data-utility tests against the candidate; additionally assert reconstruction round-trips preserve observable DataLoader configuration, error paths raise the documented exception types, and no new thread-safety or worker-tuning behavior is introduced."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R2"
+        ]
+      },
+      {
+        "id": "P2",
+        "owner": "member_002",
+        "expected_product": "Implemented /testbed/src/lightning/pytorch/utilities/data.py: _get_dataloader_init_args_and_kwargs(dataloader, sampler, mode=None) delegating to the Fabric extraction contract and, for RunningStage.PREDICTING, forcing the reconstructed batch sampler's drop_last to False where achievable, warning when that cannot be guaranteed, and ensuring prediction indices remain trackable through the resulting batch sampler; _update_dataloader(dataloader, sampler, mode=None) reinstantiating the same class with the same constructor-conflict and recorded-attribute behavior, passing mode through to the extraction step.",
+        "contributors": [
+          {
+            "member": "member_001",
+            "role": "handoff",
+            "purpose": "Provide the exact landed Fabric helper version and its resolved semantics (sampler resolution, saved-argument replacement, attribute recording) so the PyTorch variants call rather than reimplement them; flag any signature or error-type assumption the PyTorch layer makes."
+          },
+          {
+            "member": "member_001",
+            "role": "independent_test_designer",
+            "purpose": "Author prediction-mode checks: drop_last forced False when the batch sampler exposes it, warning emitted otherwise, index-trackability preserved, and mode=None matching Fabric behavior exactly."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_001",
+          "target": "published_patch",
+          "behavior": "Independently run the PyTorch data-utility tests plus the prediction-mode checks against the immutable published patch: PREDICTING reconstruction yields drop_last False or a warning, indices are trackable, and mode=None is byte-for-byte equivalent in behavior to the Fabric path; confirm no duplicate Fabric helper implementations were introduced."
+        },
+        "integrator": "member_002",
+        "evidence": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R2",
+        "unlock_or_coordinate_when": "P2 imports and calls P1's helpers rather than reimplementing them, so P2's mode-aware logic is only confirmed compatible once P1's exact landed version of _get_dataloader_init_args_and_kwargs/_update_dataloader and its error types are available via the owner's handoff; P2 may start from the published interface description and reconcile on receipt."
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "hypothesis",
+        "evidence": "R1",
+        "unlock_or_coordinate_when": "Assumption under test: prediction-mode drop_last forcing and index trackability can be layered on the Fabric batch-sampler reconstruction without changing P1's sampler-resolution contract. Reassess if P2 finds the Fabric helper discards batch-sampler constructor state needed for the drop_last override."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if (a) P2's handoff shows the Fabric extraction drops batch-sampler state required for prediction drop_last/index tracking (dependency becomes must_wait with an upstream split of the batch-sampler logic), (b) the two-package split produces duplicated helper implementations or conflicting edits to shared imports, in which case collapse to a single package owned by member_001, or (c) one owner's candidate fails its independent review twice, warranting a third funded turn for a fresh owner on that package only."
+  },
+  "error": "P1.product: use at most 1100 characters to describe the executable work",
+  "literal_citations": [],
+  "elapsed_s": 8.977201223373413
+}

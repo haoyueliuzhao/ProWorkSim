@@ -1,0 +1,92 @@
+{
+  "site": "df59ce9ca2406fa3",
+  "task": "linkedin__Liger-Kernel.c856fbab.test_multi_token_attention.4c06a35b.lv1",
+  "repo": "linkedin/Liger-Kernel",
+  "stage": "opening",
+  "arm": "A",
+  "input": "c832d656e506807044e2022f35896820b2e9914579a3d95030860091e5eea5d9",
+  "cards": [],
+  "status": "invalid",
+  "proposal": {
+    "reason": "The task is a single, tightly coupled deliverable: one new functional entry point `liger_multi_token_attention` whose causal-mask + softmax/sparsemax normalization, masked 2D convolution (stride/padding/dilation/groups/bias), and re-masking must share the exact same tensor and kernel contracts. R1-R6 are facets of one artifact, not separable products; splitting them into separate ownership packages would create duplicate artifacts and artificial handoffs. So the minimal plan is one accountable package (P1) covering R1, R2, R3, R4 and R6 (interface + conv semantics + gradient-flow correctness), plus a second package (P2) for R5's performance/memory aspect, which is genuinely distinct work: kernel launch configuration (block/warp sizing per obligation 3) and memory behavior for large LxL scores, cannot be verified by the same behavioral correctness candidate. P2 owns the mask-kernel launch validity and memory characterization only; the final function stays in P1. member_001 owns the combined artifact and is final signer (static reference: P2's launch config is consumed inside P1's masking kernels, but P1 need not wait). member_002 is the independent reviewer on the published patch, not a second owner. member_003 joins only to give P2 its own owner, with a bounded exit: deliver launch-config/memory findings + review note, then leave. No must_wait edges exist because there is no genuine upstream prerequisite in the public evidence; issue sentence order and the shared interface file are not blocking dependencies. Simpler alternative (member_001 alone, no third worker) is viable and is the fallback if P2's evidence value does not justify a turn; the present plan's advantage is an independent read on launch-config validity and memory, which a single author is prone to under-test.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P1",
+      "R4": "P1",
+      "R5": "P2",
+      "R6": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "Single implementation of `liger_multi_token_attention(scores, weight, bias=None, stride=1, padding=0, dilation=1, groups=1, sparse=False)` in src/liger_kernel/transformers/functional.py: causal -1e9 masking before softmax (fp32/sparsemax requires float32, else softmax), sparse-aware normalization, 2D convolution via standard torch conv semantics (stride/padding/dilation/groups, optional bias), and causal re-zeroing of future positions in the conv output; autograd-differentiable end to end; plus a short note mapping each of R1/R2/R3/R4/R6 to the code site.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "entrypoint_reviewer",
+            "purpose": "After controller publishes the exact candidate as an immutable patch, review signature/ordering of parameters, dtype/sparse guard, and causal-mask placement against the published interface text."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Run shape/dtype cases across stride, padding, dilation, groups and bias present/absent; assert all future (col>row) entries are exactly zero pre- and post-conv, normalized rows sum to 1 over causal region for both softmax and sparsemax; assert sparse=True with non-float32 raises/refuses; assert backward() yields finite gradients to scores, weight and bias."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R6"
+        ]
+      },
+      {
+        "id": "P2",
+        "owner": "member_003",
+        "expected_product": "Short written note plus a small runnable probe: (a) mask-kernel launch configuration argument — grid/block coverage of the sequence-length dimension, per-obligation-3 suitability (exact block/warp thresholds are implementation choice, so argue validity not tuning), (b) peak-memory measurement for a large LxL score tensor (e.g. L in a few thousands) comparing the reference path vs the candidate's in-place/chunked behavior, (c) whether any launch-config or memory fix is a code-owning change or a review-only finding for P1.",
+        "contributors": [
+          {
+            "member": "member_001",
+            "role": "handoff",
+            "purpose": "Hand member_003 the exact published patch/commit hash and the L values to probe; consume findings as review input, not as a replacement artifact."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_001",
+          "target": "owner_candidate",
+          "behavior": "member_001 checks that P2's launch-config claim is consistent with the masking kernel actually shipped in P1 (grid covers L, block size <= device limit) and that memory numbers were produced on the named accelerator with the named L; findings either become a small P1 edit or a documented non-blocking note."
+        },
+        "integrator": "member_003",
+        "evidence": [
+          "R5"
+        ]
+      }
+    ],
+    "join": {
+      "distinct_work": "P2 needs an owner independent of the author to establish mask-kernel launch validity and large-L memory behavior; those are empirical measurements that the author of the function is least likely to falsify, and they cannot be folded into P1's behavioral verification without turning P1's reviewer into a co-author.",
+      "recipient": "member_001",
+      "exit_after": "Deliver the launch-config argument, the large-L peak-memory numbers with accelerator and L stated, and an explicit verdict of code-fix-needed vs review-only; withdraw and take no further turns once member_001 confirms the note was integrated or rejected with reasons."
+    },
+    "dependencies": [
+      {
+        "upstream": "P2",
+        "downstream": "P1",
+        "kind": "static_reference",
+        "evidence": "R5",
+        "unlock_or_coordinate_when": "member_003 publishes its launch-config and memory note for the patch hash member_001 handed over; member_001 reads it before final sign-off but is not blocked from producing or revising the candidate in the meantime."
+      }
+    ],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "(1) P2's probe shows the chosen mask-kernel launch config does not cover L or exceeds the device block limit on the named accelerator — promotion from note to required P1 fix; (2) memory at target L exceeds budget so chunking/in-place is mandatory — new P2-owned chunking package with a must_wait edge to P1's final sign-off; (3) hidden-test or maintainer evidence shows separated graded artifacts for launcher vs functional API — split P1 by artifact; (4) member_002's published-patch review finds a contract mismatch needing a third independent opinion — add a reviewer role, not a new ownership package; (5) sparse/sparsemax dtype semantics contradict the published interface — reopen R3 ownership."
+  },
+  "error": "A new member needs executable work, a receiver, a funded turn and an exit condition",
+  "literal_citations": [],
+  "elapsed_s": 8.851223945617676
+}

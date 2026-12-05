@@ -1,0 +1,65 @@
+{
+  "site": "df59ce9ca2406fa3",
+  "task": "linkedin__Liger-Kernel.c856fbab.test_multi_token_attention.4c06a35b.lv1",
+  "repo": "linkedin/Liger-Kernel",
+  "stage": "opening",
+  "arm": "C",
+  "input": "c832d656e506807044e2022f35896820b2e9914579a3d95030860091e5eea5d9",
+  "cards": [],
+  "status": "invalid",
+  "proposal": {
+    "reason": "All six obligations concern one new public function, liger_multi_token_attention, in a single file (transformers/functional.py). There is no confirmed prerequisite, public source import, or genuine upstream artifact: the mask-before-normalize ordering (R1/R3), the causal normalize -> 2D conv (R2/R3/R4) pipeline, and the causal mask-after-conv output (R1) are all satisfiable inside one implementation candidate. Splitting them across workers would create duplicate packages for the same artifact and coordination cost with no independent executable work, so R1-R6 are owned by ONE package (P1) with member_001 as owner and integrator. The only genuinely independent, executable, value-justifying work is (a) independent verification of the exact owner candidate against the published interface and required behaviors, and (b) independent test design for the cases the interface makes easy to under-test: stride/padding/dilation/groups combinations, bias=None vs bias, sparse=True requiring float32 scores, empty/diagonal rows, and the kernel launch configuration covering the sequence-length dimension (R5/R6). These are contributed into the SAME package by member_002 as an independent reviewer/test designer — contributors do not acquire ownership and need no duplicate package. member_003 is not brought in: no obligation needs a second artifact or a funded parallel turn, so a third worker would be coordination without expected value. Historical cards: none matched (empty organization_experience), so no card is treated as evidence that any arrangement here is effective. Uncertainty: the internal softmax/sparsemax kernel split is not publicly visible; if it turns out a mask kernel must be changed under kernel/ and that file is separately owned or gated, or if a real numerical or shape mismatch appears between the conv semantics and the published (B,C,L,L) contract, the single-package plan becomes two artifacts and must be reassessed.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P1",
+      "R4": "P1",
+      "R5": "P1",
+      "R6": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_001",
+        "expected_product": "A single public function liger_multi_token_attention(scores, weight, bias=None, stride=1, padding=0, dilation=1, groups=1, sparse=False) in src/liger_kernel/transformers/functional.py that: (1) causally masks scores with about -1e9 where column index > row index on a (B, C_in, L, L) tensor; (2) normalizes those causally masked scores with softmax, or with sparsemax after requiring float32 when sparse=True, so masked positions get zero probability; (3) applies a 2D convolution (torch/F.conv2d or an equivalent custom op) honoring stride, padding, dilation, groups and optional bias of shape (C_out,); (4) re-applies the same causal mask to the convolution output, zeroing all future positions; and (5) uses a mask launch configuration that covers the sequence-length dimension and is valid for the current accelerator. Delivered with the exact file patch plus a short note on shapes, dtype requirements and the mask block/warp choice.",
+        "contributors": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Design, on the published interface alone, the cases the owner is most likely to under-test: stride>1, padding>0, dilation>1, groups>1 with C_in % groups == 0, bias given vs bias=None, sparse=False vs sparse=True (including that non-float32 scores with sparse=True is rejected or handled as the interface says), the single-position/diagonal row where softmax of one valid element is 1, a length L larger than any plausible block size so the mask launch config must actually cover seq-len, and a backward pass asserting shape-consistent gradients through normalize+conv."
+          },
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Check memory and gradient expectations explicitly (R5/R6): that the implementation does not materialize an extra full LxL mask tensor per layer beyond what is needed, does not cast scores to float64, and that gradients flow to both scores and weight (and bias when supplied), reporting any silent no-grad path such as an in-place mask on a leaf that breaks autograd."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "On the exact published immutable patch, independently: run the designed tests over stride/padding/dilation/groups, bias on/off, sparse on/off, L spanning at least one small and one large sequence length, and assert that all strictly upper-triangular output entries are exactly zero for every configuration, that softmax and sparsemax rows of causally masked scores sum to 1 (or to 1 on the diagonal row), that output shapes match F.conv2d semantics, that a single backward pass produces finite non-None gradients for scores and weight/bias, and that the mask kernel launch config covers L (including L greater than the chosen block size) and builds for the current accelerator. Report pass/fail per case plus the exact commands used; the owner must not self-certify."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [],
+    "first_turns": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if (a) the implementation requires changing a separately-owned kernel file under src/liger_kernel/ops/ so the work becomes two artifacts, (b) the published (B, C, L, L) contract cannot be reconciled with the required 2D-convolution output shape for a non-trivial stride/padding/dilation case, (c) member_002 finds a failing case in the exact published patch — then the owner reworks P1 and member_002 re-reviews the new immutable patch rather than opening a second package, or (d) a sparse=True float32 requirement turns out to be enforced by a distinct external component that must be prepared first. Also reassess if a third worker becomes justified by independent executable work with its own artifact."
+  },
+  "error": "Repeated contributor duty in P1",
+  "literal_citations": [],
+  "elapsed_s": 7.999858617782593
+}

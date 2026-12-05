@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adaptation_runtime as native
 from organization_learning_v280 import identity, read, save
 from proworksim import software_organization_evidence as evidence
+from proworksim.software_organization_decision_transport import strategy_response
 
 
 class DecisionHistory:
@@ -68,5 +69,24 @@ def generation(trail, observer_type, **limits):
             history.observe(outcome, self.rt.opportunities)
             return super().observe(outcome, facts)
 
-    policy = SimpleNamespace(**{**vars(current), "public_state": state})
+    def assess(public, ask):
+        def recorded(wire, phase):
+            body = ask(wire, phase)
+            reply = strategy_response(wire, body)
+            if reply is not body:
+                native.append(
+                    history.folder / "strategy-channels.jsonl",
+                    dict(
+                        decision=public["decision_key"],
+                        phase=phase,
+                        wire=identity(wire),
+                        response=identity(body),
+                        channel=reply["organization_response_channel"],
+                    ),
+                )
+            return reply
+
+        return current.assess(public, recorded)
+
+    policy = SimpleNamespace(**{**vars(current), "public_state": state, "assess": assess})
     return native.clone_function(generator, {**generator.__globals__, "policy": policy}), Observed

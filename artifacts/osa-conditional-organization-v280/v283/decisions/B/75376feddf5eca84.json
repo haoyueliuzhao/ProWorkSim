@@ -1,0 +1,183 @@
+{
+  "site": "75376feddf5eca84",
+  "task": "instance_internetarchive__openlibrary-f3b26c2c0721f8713353fe4b341230332e30008d-v0f5aece3601a5b4419f7ccec1dbda2071be28ee4",
+  "repo": "internetarchive/openlibrary",
+  "stage": "opening",
+  "arm": "B",
+  "input": "75c4adb1d4f8dba6bcef9cb725bfec0001cf4b5487a8571fbc311c642ada8507",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "status": "invalid",
+  "proposal": {
+    "reason": "All six obligations (R1–R6) target a single file, openlibrary/plugins/importapi/import_validator.py, and describe one coherent artifact: new pydantic models CompleteBook and StrongIdentifierBook plus their pre-validators (remove_invalid_dates, remove_invalid_authors) and shared list/string constraints (non-empty lists, non-empty string elements, author dict-with-string-name shape). The date/author sanitization (R1, R6), the survival and malformed-author behavior (R2), the model/field requirements (R3, R5) and the element constraints (R4) are mutually dependent: the pre-validators and the list/non-empty constraints must agree on the same normalized shape or the model either rejects valid records or crashes on malformed ones. Splitting them would create two writers on one file with no genuine upstream prerequisite, only a shared artifact. So one accountable owner package (P1) holds the implementation, with member_002 as an independent reviewer of the exact published patch (independent test design against the public examples \"1900\", \"January 1, 1900\", \"1900-01-01\", \"01-01-1900\", \"????\", \"unknown\"/\"n/a\" case-insensitive, malformed author entries, and empty-list/empty-string cases). member_001 signs off as final signer/integrator-side check. No third worker is justified: there is no independent, executable workstream whose expected value exceeds coordination cost, and the historical cards record a failure for this exact two-worker/single-directory topology, so I keep the organization minimal rather than adding roles. The card is treated as uncertainty, not proof either way; the simple plan stands unless new evidence (a second touched file, a migration/API consumer, or a test-infrastructure change outside this module) appears.",
+    "ownership": {
+      "R1": "P1",
+      "R2": "P1",
+      "R3": "P1",
+      "R4": "P1",
+      "R5": "P1",
+      "R6": "P1"
+    },
+    "packages": [
+      {
+        "id": "P1",
+        "owner": "member_002",
+        "expected_product": "Edited openlibrary/plugins/importapi/import_validator.py defining CompleteBook (title, authors, publishers, publish_date, source_records) and StrongIdentifierBook (title, non-empty source_records, at least one of isbn_10/isbn_13/lccn as non-empty list of non-empty strings), with remove_invalid_dates and remove_invalid_authors pre-validators that drop the listed bad dates and case-insensitive \"unknown\"/\"n/a\" authors and drop non-mapping/missing-name author entries, plus non-empty list and non-empty string element validation; published as an immutable patch for review.",
+        "contributors": [
+          {
+            "member": "member_001",
+            "role": "requirement_challenger",
+            "purpose": "Cross-check the candidate against every R1–R6 clause, especially that dropping the only author or the only publish_date yields ValidationError rather than a crash, and that malformed authors are removed rather than raising a non-validation exception."
+          },
+          {
+            "member": "member_002",
+            "role": "independent_test_designer",
+            "purpose": "Design the verification cases from the public quotes alone: bad dates list, case-insensitive unknown/n/a, mixed valid+invalid authors, non-mapping author, empty lists, empty string elements, integer/None publish_date, empty title, and StrongIdentifierBook with/without each identifier."
+          }
+        ],
+        "verification": {
+          "reviewer": "member_002",
+          "target": "published_patch",
+          "behavior": "Against the exact immutable patch: each listed bad publish_date (\"1900\", \"January 1, 1900\", \"1900-01-01\", \"01-01-1900\", \"????\") causes a complete record to fail validation; \"unknown\"/\"n/a\" in any letter case as the only author causes failure; a record retaining a meaningful author still validates; a non-mapping or name-less author entry is removed and reported as ValidationError; empty authors/source_records lists and empty-string elements fail; StrongIdentifierBook rejects empty title, missing/non-list/empty identifier, and integer/None publish_date, and accepts a minimal title+source_records+one strong id."
+        },
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "F1"
+        ]
+      }
+    ],
+    "join": null,
+    "dependencies": [],
+    "first_turns": [
+      "member_002",
+      "member_001"
+    ],
+    "final_signer": "member_001",
+    "reassess_when": "Reassess if the patch reveals that the change cannot be confined to import_validator.py (e.g. callers of CompleteBook/StrongIdentifierBook, a shared base model, or test-infrastructure changes outside the module), if the public issue's expectations conflict with existing behavior elsewhere in the import pipeline, or if the reviewer finds the sanitization cannot be expressed as a pre-validator without altering other models — any of these justifies a second package or a third worker."
+  },
+  "error": "Invalid accountable member or independent reviewer",
+  "literal_citations": [],
+  "elapsed_s": 5.447816848754883
+}
