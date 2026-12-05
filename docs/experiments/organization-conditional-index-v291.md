@@ -53,3 +53,7 @@ v293 的 60 个被动窗口按仓库和任务分为发现、修订、留出各 2
 在完整镜像导入期间，先用同一清单中经 SHA-256 验证的 1,647,187 字节仓库层复核任务初始化。原始遮蔽补丁能应用，1 个隐藏目标测试文件已从工作树排除，公开的 `tests/test_version.py` 保留。将该源码分别送入两个同配置、无网络、无 GPU 的临时 CPU 容器验证。第一次收集测试时发现容器缺少项目声明的 `pretend`，补入从国内源取得的 3.8 kB 测试依赖后，版本测试的 **18,060 个参数化用例全部通过**。这是一道任务的公开入口对照；它不产生 18,060 道任务成绩，也不构成 FeatureBench 原镜像运行证明。[源码与遮蔽验证](../../artifacts/osa-conditional-index-v291/featurebench-source-smoke.json) · [首次环境差异](../../artifacts/osa-conditional-index-v291/featurebench-public-entry-first.json) · [隔离公开测试结果](../../artifacts/osa-conditional-index-v291/featurebench-public-entry-control.json)
 
 两阶段盲审入口已在 40 个历史状态生成第一阶段包，仅用公开三图、预算和有来源的回执。两名审阅者各自锁定需要判断后，第二阶段才展示当前合法候选；审阅者只看到自己的原判断。缺任一份原判断、替换判断或更换现场均无法通过绑定。冻结需要与变换适用性的分母分开计算。本次完成包构造与流程控制，新增真实票数为 0。[双阶段回放](../../artifacts/osa-conditional-index-v291/two-stage-reference-replay.json) · [后续阶段设计](../../artifacts/osa-conditional-index-v291/next-stage-design.json)
+
+按用户确认的 12 仓库范围，先限定已有真实代码树的 Level 1 任务，再枚举满足至少 48 个候选任务的 12 仓库组合，以不同层的总压缩字节最少为选择标准。选中的池包含 54 题，去重后 63.02 GiB，6 个仓库要求 GPU。每仓预先指定一道环境控制；这一关只检查可执行初态、测试入口、资源和隐蔽材料隔离。池中 28 题来自 Transformers，若从中取 48 题，该仓库至少占 22 题。环境控制的选仓结果不能直接支持仓库均衡的总体推断。[冻结的 12 仓库与分批顺序](../../artifacts/osa-conditional-index-v291/featurebench-12-plan.json)
+
+宿主 GPU 驱动为 580.178.04，项目引擎既有 CDI 声明引用缺失的 580.173.02 图形库。标准单卡启动在测试程序运行前失败。开发控制改用一个明确选定的设备，将与宿主驱动匹配的两份计算库复制到临时容器；NVML 找到了选定 UUID，CUDA 初始化成功，只枚举到 1 张 GPU。该办法不更改宿主驱动、CDI 或已有服务。它验证设备可见性和驱动初始化，实际库内核和训练吞吐不在此次控制范围。[单卡控制实测](../../artifacts/osa-conditional-index-v291/featurebench-device-control.json)

@@ -1,6 +1,8 @@
 """Offline FeatureBench environment controls; the grading material is never serialized to an actor."""
 
 import argparse
+import fcntl
+import subprocess
 from hashlib import sha256
 import io
 import json
@@ -32,6 +34,94 @@ class LocalTransport:
             archive.add(src_path, arcname=Path(dest_path).name)
         if not container.put_archive(str(Path(dest_path).parent), blob.getvalue()):
             raise RuntimeError("Mask transfer failed")
+
+
+def gpu_visibility(client, image):
+    """Check enumeration on one available device. No model load, GPU allocation or host setup."""
+    query = subprocess.run(
+        ["nvidia-smi", "--query-gpu=uuid,memory.free", "--format=csv,noheader,nounits"],
+        text=True,
+        capture_output=True,
+        timeout=12,
+    )
+    if query.returncode:
+        return dict(available=False, reason="host GPU inventory unavailable")
+    devices = [
+        (int(free.strip()), uuid.strip())
+        for uuid, free in (line.split(",") for line in query.stdout.splitlines())
+    ]
+    if not devices:
+        return dict(available=False, reason="no visible devices")
+    _, device = max(devices)
+    saved = DEST / "featurebench-device-control.json"
+    if (
+        saved.exists()
+        and not Path("/usr/lib/x86_64-linux-gnu/libEGL_nvidia.so.580.173.02").exists()
+    ):
+        prior = json.loads(saved.read_text())
+        if prior["compute_probe"].get("available"):
+            from probe_featurebench_compute_v291 import check
+
+            receipt = check(client, image, device)
+            receipt["standard_interface_control"] = prior["cdi"]
+            return receipt
+    # Use the exact CDI device already advertised by the project daemon. The CLI
+    # handles CDI HostConfig differences across Docker API versions.
+    cdi = "nvidia.com/gpu=" + device
+    found = {r.get("ID") for r in client.info().get("DiscoveredDevices", [])}
+    request = ["--device", cdi] if cdi in found else ["--gpus", "device=" + device]
+    docker_cmd = [
+        "docker",
+        "-H",
+        "unix://" + str(ROOT / "runs/software-panel-v053/docker/docker.sock"),
+    ]
+    import uuid
+
+    name = "proworksim-v291-device-" + uuid.uuid4().hex
+    try:
+        res = subprocess.run(
+            [
+                *docker_cmd,
+                "run",
+                "--rm",
+                "--name",
+                name,
+                "--pull=never",
+                "--network",
+                "none",
+                "--cap-drop",
+                "ALL",
+                "--security-opt",
+                "no-new-privileges",
+                "--memory",
+                "1g",
+                "--cpus",
+                "1",
+                "--pids-limit",
+                "64",
+                "--label",
+                "proworksim.experiment=v291-featurebench-device-query",
+                *request,
+                "--entrypoint",
+                "nvidia-smi",
+                image,
+                "--query-gpu=uuid",
+                "--format=csv,noheader",
+            ],
+            text=True,
+            capture_output=True,
+            timeout=45,
+        )
+        return dict(
+            available=res.returncode == 0 and device in res.stdout.splitlines(),
+            exit=res.returncode,
+            selected_device_seen=device in res.stdout.splitlines(),
+            interface="CDI" if cdi in found else "device request",
+            diagnostic=res.stderr.strip()[-350:],
+        )
+    except subprocess.TimeoutExpired:
+        subprocess.run([*docker_cmd, "rm", "-f", "-v", name], capture_output=True, timeout=30)
+        return dict(available=False, reason="device enumeration timeout")
 
 
 def run(image):
@@ -105,6 +195,23 @@ def run(image):
         official_scores=0,
     )
     out = DEST / ("featurebench-smoke-" + task.instance_id + ".json")
+    # The pilot and the batch may become ready at the same instant.
+    lockdir = ROOT / "runs/osa-conditional-index-v291"
+    lockdir.mkdir(parents=True, exist_ok=True)
+    joblock = (lockdir / (task.instance_id + ".lock")).open("a")
+    fcntl.flock(joblock, fcntl.LOCK_EX)
+    if out.exists():
+        previous = json.loads(out.read_text())
+        if (
+            previous.get("image_id") == pinned["config"]
+            and previous.get("own_container_removed")
+            and previous.get("status")
+            in (
+                "isolated_workspace_and_public_entry_verified",
+                "workspace_verified_gpu_unavailable",
+            )
+        ):
+            return
     client = docker.DockerClient(
         base_url="unix://" + str(ROOT / "runs/software-panel-v053/docker/docker.sock"), timeout=180
     )
@@ -129,7 +236,7 @@ def run(image):
     def command(cmd):
         code, out = wire.exec_command(container, cmd, None)
         if code != 0:
-            raise ValueError("Environment command failed: " + str(code))
+            raise ValueError("Environment command failed: " + str(code) + " " + out.strip()[-250:])
         return out.strip()
 
     try:
@@ -141,6 +248,18 @@ def run(image):
                 None,
             )
             meta["image_source_head"] = git_base[1].strip() if git_base[0] == 0 else None
+            if (
+                meta["image_source_head"]
+                and meta["image_source_head"] != keys[task.instance_id]["base"]
+            ):
+                raise ValueError(
+                    "Available source repository HEAD differs from the public task baseline"
+                )
+            meta["source_binding"] = (
+                "source HEAD and pinned image"
+                if meta["image_source_head"]
+                else "pinned task image and matching task-specific mask; no source Git HEAD in image"
+            )
             prepared = RuntimeHandler(wire)._initialize_level1(
                 container, task, Path(temp) / "init.log", white_box=False
             )
@@ -160,11 +279,20 @@ def run(image):
             meta["test_entry"] = command(
                 "cd /testbed && /opt/miniconda3/envs/testbed/bin/python -m pytest --version"
             )
+            # An isolated public runner control exercises test collection without importing a model or hidden task tests.
+            meta["runner_control"] = command(
+                "cd /testbed && printf 'def test_checkout_visible():\n    import os\n    assert os.path.isdir(\"/testbed/.git\")\n' > /tmp/test_v291_public_runner.py && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 /opt/miniconda3/envs/testbed/bin/python -m pytest -c /dev/null -q /tmp/test_v291_public_runner.py"
+            ).splitlines()[-1]
+            meta["official_test_command"] = task.get_repo_settings().get("test_cmd")
             if task.instance_id.startswith("pypa__packaging."):
                 meta["public_smoke"] = command(
                     "cd /testbed && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=src /opt/miniconda3/envs/testbed/bin/python -m pytest tests/test_version.py -q --maxfail=1"
                 ).splitlines()[-1]
             meta["status"] = "isolated_workspace_and_public_entry_verified"
+            if task.get_docker_runtime_config()["need_gpu"]:
+                meta["gpu_probe"] = gpu_visibility(client, pinned["config"])
+                if not meta["gpu_probe"]["available"]:
+                    meta["status"] = "workspace_verified_gpu_unavailable"
     except Exception as error:
         meta.update(status="unresolved", error=str(error)[:200])
         raise
