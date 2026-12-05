@@ -1,0 +1,616 @@
+{
+  "site": "ef1a969b428371ab",
+  "public_state": {
+    "issue": "'.['  replaced with '[' in the headline shown of the test report\n```\r\nbug.py F                                                                 [100%]\r\n\r\n=================================== FAILURES ===================================\r\n_________________________________ test_boo[.[] _________________________________\r\n\r\na = '..['\r\n\r\n    @pytest.mark.parametrize(\"a\",[\"..[\"])\r\n    def test_boo(a):\r\n>       assert 0\r\nE       assert 0\r\n\r\nbug.py:6: AssertionError\r\n============================== 1 failed in 0.06s ===============================\r\n```\r\n\r\nThe `\"test_boo[..[]\"` replaced with `\"test_boo[.[]\"` in the headline shown with long report output.\r\n\r\n**The same problem also causing the vscode-pyth",
+    "native_trigger": {},
+    "obligations": {
+      "work_root": {
+        "owner": "member_001",
+        "dependencies": [],
+        "reviewer": null,
+        "expected_product": "work-package result linked to a scoped public behavior and version",
+        "requirement_refs": [
+          "scope_1",
+          "scope_2"
+        ],
+        "satisfaction": "open",
+        "readiness": "unknown",
+        "behavior_checks": [
+          {
+            "requirement_id": "scope_1",
+            "public_quote": "'.['  replaced with '[' in the headline shown of the test report",
+            "bound_receipts": 0,
+            "semantic_coverage": "unconfirmed",
+            "target_source": {
+              "object_id": "obj-c567f5b9c7d905481548e89b",
+              "version_id": "v1"
+            },
+            "check": null,
+            "verification_status": "unknown"
+          },
+          {
+            "requirement_id": "scope_2",
+            "public_quote": "```\r\nbug.py F                                                                 [100%]\r\n\r\n=================================== FAILURES ===================================\r\n_________________________________ test_boo[.[] _________________________________\r\n\r\na = '..['\r\n\r\n    @pytest.mark.parametrize(\"a\",[\"..[\"])\r\n    def test_boo(a):\r\n>       assert 0\r\nE       assert 0\r\n\r\nbug.py:6: AssertionError\r\n============================== 1 failed in 0.06s ===============================\r\n```\r\n\r\nThe `\"test_boo[..[]\"` replaced with `\"test_boo[.[]\"` in the headline shown with long report output.\r\n\r\n**The same problem also causing the vscode-python test discovery error.**\r\n\r\n## What causing the problem\r\n\r\nI trace back the source code.\r\n\r\n[https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/reports.py#L129-L149](https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/reports.py#L129-L149)\r\n\r\nThe headline comes from line 148.\r\n\r\n[https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/nodes.py#L432-L441](https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/nodes.py#L432-L441)\r\n\r\n`location` comes from line 437 `location = self.reportinfo()`\r\n\r\n[https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/python.py#L294-L308](https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/python.py#L294-L308)\r\n\r\nThe headline comes from line 306 `modpath = self.getmodpath() `\r\n\r\n[https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/python.py#L274-L292](https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/python.py#L274-L292)\r\n\r\nThis line of code `return s.replace(\".[\", \"[\")` causes the problem. We should replace it with `return s`. After changing this, run `tox -e linting,py37`, pass all the tests and resolve this issue. But I can't find this line of code for what purpose.",
+            "bound_receipts": 0,
+            "semantic_coverage": "unconfirmed",
+            "target_source": {
+              "object_id": "obj-c567f5b9c7d905481548e89b",
+              "version_id": "v1"
+            },
+            "check": null,
+            "verification_status": "unknown"
+          }
+        ]
+      }
+    },
+    "organization": {
+      "version": 0,
+      "members": {
+        "member_001": "live",
+        "member_002": "live"
+      },
+      "roles": {},
+      "priority": [],
+      "collaboration": [],
+      "work": {
+        "work_root": {
+          "owner": "member_001",
+          "dependencies": [],
+          "reviewer": null,
+          "authors": [],
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "children": [],
+          "completed": false
+        }
+      }
+    },
+    "budget": {
+      "available_tokens": 4932169,
+      "remaining_attempts": 508,
+      "remaining_decisions": 508
+    },
+    "permissions": {
+      "member_001": {
+        "workspace_tree": "d74a15df0d96d47926fcffd016c96679eb2a3a92fcb5d803f9a8b2ece062e074",
+        "workspace": "obj-c567f5b9c7d905481548e89b/v1",
+        "patches": [],
+        "published_versions": {},
+        "own_patches": [],
+        "review_grants_by_patch": {},
+        "review_patches": [],
+        "opened_reviews": [],
+        "incoming_patches": [],
+        "native_tools": [
+          "abort_episode",
+          "accept_joint_arrangement",
+          "accept_transfer",
+          "add_collaboration",
+          "adopt_evidence",
+          "assign_verification",
+          "assign_work",
+          "begin_work",
+          "change_dependency",
+          "complete_evidence",
+          "complete_work",
+          "create_file",
+          "decline_joint_arrangement",
+          "decline_transfer",
+          "delete_file",
+          "delivery_checklist",
+          "delivery_readiness",
+          "delivery_status",
+          "diff_workspace",
+          "dynamic_status",
+          "fix_patch",
+          "handoff_patch",
+          "integrate_patch",
+          "list_files",
+          "locate_work",
+          "offer_joint_arrangement",
+          "offer_transfer",
+          "open_patch_review",
+          "org_declare_role",
+          "org_review_patch",
+          "org_status",
+          "public_check_status",
+          "read_file",
+          "read_task",
+          "read_test_result",
+          "read_work_event",
+          "record_public_check",
+          "rename_file",
+          "reopen_work",
+          "replace_file",
+          "review_evidence",
+          "run_patch_review_tests",
+          "run_tests",
+          "search_file",
+          "search_repository",
+          "select_arrangement",
+          "send_message",
+          "split_work",
+          "submit_integration",
+          "work_readiness",
+          "write_file"
+        ],
+        "editable": [
+          "work_root"
+        ]
+      },
+      "member_002": {
+        "workspace_tree": "d74a15df0d96d47926fcffd016c96679eb2a3a92fcb5d803f9a8b2ece062e074",
+        "workspace": "obj-520aa9e6ee8ece99dce73855/v1",
+        "patches": [],
+        "published_versions": {},
+        "own_patches": [],
+        "review_grants_by_patch": {},
+        "review_patches": [],
+        "opened_reviews": [],
+        "incoming_patches": [],
+        "native_tools": [
+          "abort_episode",
+          "accept_joint_arrangement",
+          "accept_transfer",
+          "add_collaboration",
+          "adopt_evidence",
+          "assign_verification",
+          "assign_work",
+          "begin_work",
+          "change_dependency",
+          "complete_evidence",
+          "complete_work",
+          "create_file",
+          "decline_joint_arrangement",
+          "decline_transfer",
+          "delete_file",
+          "delivery_checklist",
+          "delivery_readiness",
+          "delivery_status",
+          "diff_workspace",
+          "dynamic_status",
+          "fix_patch",
+          "handoff_patch",
+          "integrate_patch",
+          "list_files",
+          "locate_work",
+          "offer_joint_arrangement",
+          "offer_transfer",
+          "open_patch_review",
+          "org_declare_role",
+          "org_review_patch",
+          "org_status",
+          "public_check_status",
+          "read_file",
+          "read_task",
+          "read_test_result",
+          "read_work_event",
+          "record_public_check",
+          "rename_file",
+          "reopen_work",
+          "replace_file",
+          "review_evidence",
+          "run_patch_review_tests",
+          "run_tests",
+          "search_file",
+          "search_repository",
+          "select_arrangement",
+          "send_message",
+          "split_work",
+          "submit_integration",
+          "work_readiness",
+          "write_file"
+        ],
+        "editable": []
+      }
+    },
+    "activity": {
+      "step": 4,
+      "opportunities_since_distinct_activity": 4,
+      "last_changed_version_step": null,
+      "last_test_step": null,
+      "members": {
+        "member_001": {
+          "opportunities": 2,
+          "distinct_read_requests": 1
+        },
+        "member_002": {
+          "opportunities": 2,
+          "distinct_read_requests": 1
+        }
+      },
+      "interpretation": "Activity proxies only. Reading a new query does not establish a correct diagnosis. Executed checks do not establish issue coverage.",
+      "transition_counts": {
+        "activity": 4,
+        "information_gain": 0,
+        "engineering_progress": 0
+      },
+      "opportunities_since_effective_progress": 4
+    },
+    "bindings": {
+      "scope_1": 0,
+      "scope_2": 0
+    },
+    "incident": null,
+    "check": null,
+    "compared_outcomes": null,
+    "handoff_requests": null,
+    "work_event": {},
+    "version": {
+      "stage": "CANDIDATE_CREATED",
+      "source_reference": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v1"
+      },
+      "patch_id": null,
+      "exact_final_test": null,
+      "stale_own_test_count": 0,
+      "semantic_status": "UNVERIFIED"
+    },
+    "recent_public_checks": [],
+    "worker_requests": [],
+    "candidates": {
+      "49990feeb6ce3cf4": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "diagnose"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "reproducible diagnosis",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "604adf462070a9eb": {
+        "operations": [
+          {
+            "dimension": "D5",
+            "operation": "VERIFY",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "verify"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "version-bound verdict",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "7f127d2c3bcfcead": {
+        "operations": [
+          {
+            "dimension": "D2",
+            "operation": "OWNER",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "implement"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "fixed patch",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "a1ccb4fc1c869698": {
+        "operations": [
+          {
+            "dimension": "D0",
+            "operation": "JOIN",
+            "member": "member_003"
+          },
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_003",
+            "task": "work_root",
+            "role": "diagnose"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_003",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_003"
+          }
+        ],
+        "producer": "member_003",
+        "consumer": "member_001",
+        "artifact": "independent diagnosis",
+        "reserved_worker_actions": [
+          "member_003"
+        ]
+      },
+      "87a13ea21684620a": {
+        "operations": [
+          {
+            "dimension": "D0",
+            "operation": "JOIN",
+            "member": "member_003"
+          },
+          {
+            "dimension": "D2",
+            "operation": "OWNER",
+            "member": "member_003",
+            "task": "work_root",
+            "role": "implement"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_003",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_003"
+          }
+        ],
+        "producer": "member_003",
+        "consumer": "member_001",
+        "artifact": "fixed patch",
+        "reserved_worker_actions": [
+          "member_003"
+        ]
+      },
+      "9579aaf3aabe15b3": {
+        "operations": [
+          {
+            "dimension": "D2",
+            "operation": "SPLIT",
+            "member": "member_001",
+            "task": "work_root",
+            "children": [
+              {
+                "task_id": "work_root_a",
+                "description": "Responsibility for scope_1",
+                "scope": [
+                  "scope_1"
+                ]
+              },
+              {
+                "task_id": "work_root_b",
+                "description": "Responsibility for remaining public scope",
+                "scope": [
+                  "scope_2"
+                ]
+              }
+            ]
+          },
+          {
+            "dimension": "D2",
+            "operation": "OWNER",
+            "member": "member_002",
+            "task": "work_root_b",
+            "role": "implement"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root_b"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "fixed patch",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "4fff0ab77ef81d88": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "requirement_challenger"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "cited public requirement, competing interpretation and discriminating check",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "1bcc491d7a3a2d7e": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "entrypoint_reviewer"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "public user entrypoint and call path, with a reproducible check",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "206589831bc11eac": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "independent_test_designer"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "version-bound independent boundary/regression test and its observed result",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "9dead86366aacffb": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "regression_auditor"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "compatibility check on the identified candidate and its execution receipt",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      }
+    },
+    "provenance": {
+      "coverage": "316a1231a3165c37496e66ead41a6a0e283c738b00161ef6b4b146021a787c8f",
+      "work_review": "8675e6ee8b2d029cb7306753bc1794a0f6cc651b03168b78d8b9ae07e05a3ec7",
+      "decision_context": "b5e324396d6fdd09aee071d433b06ecb5ffc34264ac4507b392a661047ae4a2c",
+      "structural_facts": "a0ef5f3c721bb6f5e79746b52f5df24ee20c7e9ff899647db898edaa137cff22",
+      "candidate_validation": "27d8bebd2941c5867dea484cb3d8c8256bf65838b0582284f92cf0c8d65bee1b",
+      "recent_public_test_receipts": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "organization_requests": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "owner_next_steps": "20a00db073301b5ebbeabcc7ffb79f16bd1799dc15250d9439fc614465dcf255",
+      "peer_findings": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "work_product_states": "db5f8b58cb4afcbf7b52b505aec9183443e71bc51c78df207842c922e86a74bc",
+      "same_selection_checks": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "test_relevance": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  },
+  "families": {
+    "diagnosis": [
+      "49990feeb6ce3cf4",
+      "4fff0ab77ef81d88",
+      "1bcc491d7a3a2d7e",
+      "206589831bc11eac",
+      "9dead86366aacffb"
+    ],
+    "membership": [
+      "a1ccb4fc1c869698",
+      "87a13ea21684620a"
+    ],
+    "responsibility": [
+      "7f127d2c3bcfcead",
+      "9579aaf3aabe15b3"
+    ],
+    "retain": [
+      "KEEP"
+    ],
+    "validate": [
+      "604adf462070a9eb"
+    ]
+  }
+}

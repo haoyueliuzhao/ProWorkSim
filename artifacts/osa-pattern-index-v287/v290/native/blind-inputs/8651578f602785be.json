@@ -1,0 +1,354 @@
+{
+  "site": "8651578f602785be",
+  "project": {
+    "coverage": {
+      "reason": "prespecified independent decision boundary",
+      "issue": "LassoLarsIC: unintuitive copy_X behaviour\nHi, I would like to report what seems to be a bug in the treatment of the `copy_X` parameter of the `LassoLarsIC` class. Because it's a simple bug, it's much easier to see in the code directly than in the execution, so I am not posting steps to reproduce it.\r\n\r\nAs you can see here, LassoLarsIC accepts a copy_X parameter.\r\nhttps://github.com/scikit-learn/scikit-learn/blob/7389dbac82d362f296dc2746f10e43ffa1615660/sklearn/linear_model/least_angle.py#L1487\r\n\r\nHowever, it also takes a copy_X parameter a few lines below, in the definition of ```fit```.\r\n    ```def fit(self, X, y, copy_X=True):```\r\n\r\nNow there are two values (potentially contradicting each other) for copy_X and each one is used once. Therefore ```fit``` can have a mixed behaviour. Even worse, this can be completely invisible to the user, since copy_X has a default value of True. Let's assume that I'd like it to be False, and have set it to False in the initialization, `my_lasso = LassoLarsIC(copy_X=False)`. I then call ```my_lasso.fit(X, y)``` and my choice will be silently overwritten. \r\n\r\nIdeally I think that copy_X should be removed as an argument in ```fit```. No other estimator seems to have a duplication in class parameters and fit arguments (I've checked more than ten in ",
+      "requirement_sources": [
+        {
+          "id": "scope_1",
+          "exact_public_quote": "LassoLarsIC: unintuitive copy_X behaviour"
+        },
+        {
+          "id": "scope_2",
+          "exact_public_quote": "Hi, I would like to report what seems to be a bug in the treatment of the `copy_X` parameter of the `LassoLarsIC` class. Because it's a simple bug, it's much easier to see in the code directly than in the execution, so I am not posting steps to reproduce it.\r\n\r\nAs you can see here, LassoLarsIC accepts a copy_X parameter.\r\nhttps://github.com/scikit-learn/scikit-learn/blob/7389dbac82d362f296dc2746f10e43ffa1615660/sklearn/linear_model/least_angle.py#L1487\r\n\r\nHowever, it also takes a copy_X parameter a few lines below, in the definition of ```fit```.\r\n    ```def fit(self, X, y, copy_X=True):```\r\n\r\nNow there are two values (potentially contradicting each other) for copy_X and each one is used once. Therefore ```fit``` can have a mixed behaviour. Even worse, this can be completely invisible to the user, since copy_X has a default value of True. Let's assume that I'd like it to be False, and have set it to False in the initialization, `my_lasso = LassoLarsIC(copy_X=False)`. I then call ```my_lasso.fit(X, y)``` and my choice will be silently overwritten. \r\n\r\nIdeally I think that copy_X should be removed as an argument in ```fit```. No other estimator seems to have a duplication in class parameters and fit arguments (I've checked more than ten in the linear models module). However, this would break existing code. Therefore I propose that ```fit``` takes a default value of `None` and only overwrites the existing value if the user has explicitly passed it as an argument to ```fit```. I will submit a PR to that effect."
+        }
+      ],
+      "verification_types": [
+        "version",
+        "requirement",
+        "entrypoint",
+        "boundary",
+        "regression",
+        "discriminating"
+      ],
+      "coverage": "Unknown until a concrete public check binds behavior, candidate version and expected result.",
+      "activity": {
+        "step": 6,
+        "opportunities_since_distinct_activity": 6,
+        "last_changed_version_step": null,
+        "last_test_step": null,
+        "members": {
+          "member_001": {
+            "opportunities": 3,
+            "distinct_read_requests": 2
+          },
+          "member_002": {
+            "opportunities": 3,
+            "distinct_read_requests": 2
+          }
+        },
+        "interpretation": "Activity proxies only. Reading a new query does not establish a correct diagnosis. Executed checks do not establish issue coverage.",
+        "transition_counts": {
+          "activity": 5,
+          "information_gain": 0,
+          "engineering_progress": 0
+        },
+        "opportunities_since_effective_progress": 6
+      },
+      "public_binding_counts": {
+        "scope_1": 0,
+        "scope_2": 0
+      }
+    },
+    "work_review": {
+      "packages": {
+        "work_root": {
+          "owner": "member_001",
+          "target": {
+            "object_id": "obj-c567f5b9c7d905481548e89b",
+            "version_id": "v1"
+          },
+          "latest_public_patch": [],
+          "latest_observed": {},
+          "observed_on_target": false,
+          "requirements": [
+            "scope_1",
+            "scope_2"
+          ],
+          "official_correctness": "unknown",
+          "question": "Can this owner finish and submit with current evidence? Identify one missing check before changing duties."
+        }
+      },
+      "prior_decisions": [],
+      "latest_scoped_receipts": {},
+      "report_status": [],
+      "unchanged_assignments": [],
+      "recipient_prior_knowledge": "unknown unless independently evidenced",
+      "limits": "Receipt metadata only. Reading is not use. Public success is not official correctness.",
+      "matched_reports": []
+    },
+    "decision_context": {
+      "public_report_index": {},
+      "worker_lookup": "Authorized recipient can use read_work_event(sequence). OSA receives public metadata only.",
+      "pending_plans": {},
+      "missing_history": "unknown",
+      "plan_receipts": {},
+      "primary_check_receipts": {}
+    },
+    "structural_facts": {
+      "available": [
+        "member_001",
+        "member_002"
+      ],
+      "active_work": {},
+      "owner_versions": {
+        "work_root": {
+          "object_id": "obj-c567f5b9c7d905481548e89b",
+          "version_id": "v1"
+        }
+      },
+      "handoffs": [],
+      "pending_transfers": [],
+      "final_submitter": "member_001",
+      "handover_orders": []
+    },
+    "candidate_validation": {
+      "target_member": "member_001",
+      "source_reference": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v1"
+      },
+      "files_sha256": "f6bc07d649dee6a32f6d4692011d1bc857cf64ae1c36ba48f4be6fe84424f0ff",
+      "entry_metadata_sha256": "225329c726a6fbe7f3419d4693a1a75e89658494ed06ab362f896f0787d8d919",
+      "tree_hash": "f9368c1ff5c0a6495d83ce8397c83eb0332d08bc4815b176a626a41a9a26b9e4",
+      "patch_id": null,
+      "patch_hash": null,
+      "stage": "CANDIDATE_CREATED",
+      "exact_final_test": null,
+      "exact_peer_test_sequences": [],
+      "semantic_status": "UNVERIFIED",
+      "stale_own_test_count": 0
+    },
+    "recent_public_test_receipts": [],
+    "organization_requests": [],
+    "owner_next_steps": {
+      "member_001": {
+        "writable": [
+          "work_root"
+        ],
+        "completed_owned": []
+      },
+      "member_002": {
+        "writable": [],
+        "completed_owned": []
+      }
+    },
+    "peer_findings": {},
+    "work_product_states": {
+      "work_root": {
+        "state": "ASSIGNED",
+        "milestones": {
+          "PENDING": 1,
+          "ASSIGNED": 2
+        },
+        "open_blockers": []
+      }
+    },
+    "same_selection_checks": [],
+    "test_relevance": []
+  },
+  "obligations": {
+    "work_root": {
+      "owner": "member_001",
+      "dependencies": [],
+      "reviewer": null,
+      "expected_product": "work-package result linked to a scoped public behavior and version",
+      "requirement_refs": [
+        "scope_1",
+        "scope_2"
+      ],
+      "satisfaction": "open",
+      "readiness": "unknown",
+      "behavior_checks": [
+        {
+          "requirement_id": "scope_1",
+          "public_quote": "LassoLarsIC: unintuitive copy_X behaviour",
+          "bound_receipts": 0,
+          "semantic_coverage": "unconfirmed",
+          "target_source": {
+            "object_id": "obj-c567f5b9c7d905481548e89b",
+            "version_id": "v1"
+          },
+          "check": null,
+          "verification_status": "unknown"
+        },
+        {
+          "requirement_id": "scope_2",
+          "public_quote": "Hi, I would like to report what seems to be a bug in the treatment of the `copy_X` parameter of the `LassoLarsIC` class. Because it's a simple bug, it's much easier to see in the code directly than in the execution, so I am not posting steps to reproduce it.\r\n\r\nAs you can see here, LassoLarsIC accepts a copy_X parameter.\r\nhttps://github.com/scikit-learn/scikit-learn/blob/7389dbac82d362f296dc2746f10e43ffa1615660/sklearn/linear_model/least_angle.py#L1487\r\n\r\nHowever, it also takes a copy_X parameter a few lines below, in the definition of ```fit```.\r\n    ```def fit(self, X, y, copy_X=True):```\r\n\r\nNow there are two values (potentially contradicting each other) for copy_X and each one is used once. Therefore ```fit``` can have a mixed behaviour. Even worse, this can be completely invisible to the user, since copy_X has a default value of True. Let's assume that I'd like it to be False, and have set it to False in the initialization, `my_lasso = LassoLarsIC(copy_X=False)`. I then call ```my_lasso.fit(X, y)``` and my choice will be silently overwritten. \r\n\r\nIdeally I think that copy_X should be removed as an argument in ```fit```. No other estimator seems to have a duplication in class parameters and fit arguments (I've checked more than ten in the linear models module). However, this would break existing code. Therefore I propose that ```fit``` takes a default value of `None` and only overwrites the existing value if the user has explicitly passed it as an argument to ```fit```. I will submit a PR to that effect.",
+          "bound_receipts": 0,
+          "semantic_coverage": "unconfirmed",
+          "target_source": {
+            "object_id": "obj-c567f5b9c7d905481548e89b",
+            "version_id": "v1"
+          },
+          "check": null,
+          "verification_status": "unknown"
+        }
+      ]
+    }
+  },
+  "organization": {
+    "version": 0,
+    "members": {
+      "member_001": "live",
+      "member_002": "live"
+    },
+    "roles": {},
+    "priority": [],
+    "collaboration": [],
+    "work": {
+      "work_root": {
+        "owner": "member_001",
+        "dependencies": [],
+        "reviewer": null,
+        "authors": [],
+        "scope": [
+          "scope_1",
+          "scope_2"
+        ],
+        "children": [],
+        "completed": false
+      }
+    }
+  },
+  "access": {
+    "member_001": {
+      "workspace_tree": "f9368c1ff5c0a6495d83ce8397c83eb0332d08bc4815b176a626a41a9a26b9e4",
+      "workspace": "obj-c567f5b9c7d905481548e89b/v1",
+      "patches": [],
+      "published_versions": {},
+      "own_patches": [],
+      "review_grants_by_patch": {},
+      "review_patches": [],
+      "opened_reviews": [],
+      "incoming_patches": [],
+      "native_tools": [
+        "abort_episode",
+        "accept_joint_arrangement",
+        "accept_transfer",
+        "add_collaboration",
+        "adopt_evidence",
+        "assign_verification",
+        "assign_work",
+        "begin_work",
+        "change_dependency",
+        "complete_evidence",
+        "complete_work",
+        "create_file",
+        "decline_joint_arrangement",
+        "decline_transfer",
+        "delete_file",
+        "delivery_checklist",
+        "delivery_readiness",
+        "delivery_status",
+        "diff_workspace",
+        "dynamic_status",
+        "fix_patch",
+        "handoff_patch",
+        "integrate_patch",
+        "list_files",
+        "locate_work",
+        "offer_joint_arrangement",
+        "offer_transfer",
+        "open_patch_review",
+        "org_declare_role",
+        "org_review_patch",
+        "org_status",
+        "public_check_status",
+        "read_file",
+        "read_task",
+        "read_test_result",
+        "read_work_event",
+        "record_public_check",
+        "rename_file",
+        "reopen_work",
+        "replace_file",
+        "review_evidence",
+        "run_patch_review_tests",
+        "run_tests",
+        "search_file",
+        "search_repository",
+        "select_arrangement",
+        "send_message",
+        "split_work",
+        "submit_integration",
+        "work_readiness",
+        "write_file"
+      ],
+      "editable": [
+        "work_root"
+      ]
+    },
+    "member_002": {
+      "workspace_tree": "f9368c1ff5c0a6495d83ce8397c83eb0332d08bc4815b176a626a41a9a26b9e4",
+      "workspace": "obj-520aa9e6ee8ece99dce73855/v1",
+      "patches": [],
+      "published_versions": {},
+      "own_patches": [],
+      "review_grants_by_patch": {},
+      "review_patches": [],
+      "opened_reviews": [],
+      "incoming_patches": [],
+      "native_tools": [
+        "abort_episode",
+        "accept_joint_arrangement",
+        "accept_transfer",
+        "add_collaboration",
+        "adopt_evidence",
+        "assign_verification",
+        "assign_work",
+        "begin_work",
+        "change_dependency",
+        "complete_evidence",
+        "complete_work",
+        "create_file",
+        "decline_joint_arrangement",
+        "decline_transfer",
+        "delete_file",
+        "delivery_checklist",
+        "delivery_readiness",
+        "delivery_status",
+        "diff_workspace",
+        "dynamic_status",
+        "fix_patch",
+        "handoff_patch",
+        "integrate_patch",
+        "list_files",
+        "locate_work",
+        "offer_joint_arrangement",
+        "offer_transfer",
+        "open_patch_review",
+        "org_declare_role",
+        "org_review_patch",
+        "org_status",
+        "public_check_status",
+        "read_file",
+        "read_task",
+        "read_test_result",
+        "read_work_event",
+        "record_public_check",
+        "rename_file",
+        "reopen_work",
+        "replace_file",
+        "review_evidence",
+        "run_patch_review_tests",
+        "run_tests",
+        "search_file",
+        "search_repository",
+        "select_arrangement",
+        "send_message",
+        "split_work",
+        "submit_integration",
+        "work_readiness",
+        "write_file"
+      ],
+      "editable": []
+    }
+  },
+  "resources": {
+    "available_tokens": 4892235,
+    "remaining_attempts": 506,
+    "remaining_decisions": 506
+  }
+}

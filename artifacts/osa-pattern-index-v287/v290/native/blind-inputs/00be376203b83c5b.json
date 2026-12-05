@@ -1,0 +1,410 @@
+{
+  "site": "00be376203b83c5b",
+  "project": {
+    "coverage": {
+      "reason": "prespecified independent decision boundary",
+      "issue": "Argument expected for short verbose option\n### Bug description\r\n\r\nThe short option of the `verbose` option expects an argument.\r\nAlso, the help message for the `verbose` option suggests a value `VERBOSE` should be provided.\r\n\r\nThe long option works ok & doesn't expect an argument:\r\n`pylint mytest.py --verbose`\r\n\r\n\r\n### Command used\r\n\r\n```shell\r\npylint mytest.py -v\r\n```\r\n\r\n\r\n### Pylint output\r\n\r\n```shell\r\nusage: pylint [options]\r\npylint: error: argument --verbose/-v: expected one argument\r\n```\r\n\r\n### Expected behavior\r\n\r\nSimilar behaviour to the long option.\r\n\r\n### Pylint version\r\n\r\n```shell\r\npylint 2.14.0-dev0\r\nastroid 2.11.2\r\nPython 3.10.0b2 (v3.10.0b2:317314165a, May 31 2021, 10:02:22) [Clang 12.0.5 (clang-1205.0.22.9)]\r\n```\r\n\n",
+      "requirement_sources": [
+        {
+          "id": "scope_1",
+          "exact_public_quote": "Argument expected for short verbose option"
+        },
+        {
+          "id": "scope_2",
+          "exact_public_quote": "### Bug description\r\n\r\nThe short option of the `verbose` option expects an argument.\r\nAlso, the help message for the `verbose` option suggests a value `VERBOSE` should be provided.\r\n\r\nThe long option works ok & doesn't expect an argument:\r\n`pylint mytest.py --verbose`\r\n\r\n\r\n### Command used\r\n\r\n```shell\r\npylint mytest.py -v\r\n```\r\n\r\n\r\n### Pylint output\r\n\r\n```shell\r\nusage: pylint [options]\r\npylint: error: argument --verbose/-v: expected one argument\r\n```\r\n\r\n### Expected behavior\r\n\r\nSimilar behaviour to the long option.\r\n\r\n### Pylint version\r\n\r\n```shell\r\npylint 2.14.0-dev0\r\nastroid 2.11.2\r\nPython 3.10.0b2 (v3.10.0b2:317314165a, May 31 2021, 10:02:22) [Clang 12.0.5 (clang-1205.0.22.9)]\r\n```"
+        }
+      ],
+      "verification_types": [
+        "version",
+        "requirement",
+        "entrypoint",
+        "boundary",
+        "regression",
+        "discriminating"
+      ],
+      "coverage": "Unknown until a concrete public check binds behavior, candidate version and expected result.",
+      "activity": {
+        "step": 10,
+        "opportunities_since_distinct_activity": 10,
+        "last_changed_version_step": null,
+        "last_test_step": null,
+        "members": {
+          "member_001": {
+            "opportunities": 5,
+            "distinct_read_requests": 4
+          },
+          "member_002": {
+            "opportunities": 5,
+            "distinct_read_requests": 2
+          }
+        },
+        "interpretation": "Activity proxies only. Reading a new query does not establish a correct diagnosis. Executed checks do not establish issue coverage.",
+        "transition_counts": {
+          "activity": 10,
+          "information_gain": 0,
+          "engineering_progress": 0
+        },
+        "opportunities_since_effective_progress": 10
+      },
+      "public_binding_counts": {
+        "scope_1": 0,
+        "scope_2": 0
+      }
+    },
+    "work_review": {
+      "packages": {
+        "work_root": {
+          "owner": "member_001",
+          "target": {
+            "object_id": "obj-c567f5b9c7d905481548e89b",
+            "version_id": "v1"
+          },
+          "latest_public_patch": [],
+          "latest_observed": {},
+          "observed_on_target": false,
+          "requirements": [
+            "scope_1",
+            "scope_2"
+          ],
+          "official_correctness": "unknown",
+          "question": "Can this owner finish and submit with current evidence? Identify one missing check before changing duties."
+        }
+      },
+      "prior_decisions": [],
+      "latest_scoped_receipts": {},
+      "report_status": [],
+      "unchanged_assignments": [],
+      "recipient_prior_knowledge": "unknown unless independently evidenced",
+      "limits": "Receipt metadata only. Reading is not use. Public success is not official correctness.",
+      "matched_reports": []
+    },
+    "decision_context": {
+      "public_report_index": {},
+      "worker_lookup": "Authorized recipient can use read_work_event(sequence). OSA receives public metadata only.",
+      "pending_plans": {},
+      "missing_history": "unknown",
+      "plan_receipts": {},
+      "primary_check_receipts": {}
+    },
+    "structural_facts": {
+      "available": [
+        "member_001",
+        "member_002"
+      ],
+      "active_work": {},
+      "owner_versions": {
+        "work_root": {
+          "object_id": "obj-c567f5b9c7d905481548e89b",
+          "version_id": "v1"
+        }
+      },
+      "handoffs": [],
+      "pending_transfers": [],
+      "final_submitter": "member_001",
+      "handover_orders": []
+    },
+    "channel_requests": [
+      {
+        "id": "5fb79da3df62e2e66ba9",
+        "status": "pending",
+        "sender": "member_002",
+        "recipient": "member_001",
+        "tasks": [
+          "work_root"
+        ],
+        "tool": "send_message",
+        "patch_id": null,
+        "request_basis": "fe06f7dd3c20ea36f584d224e77eee19fc271301b0b15c027612c31183eab1a3",
+        "routing_excerpt": "member_002 here (survey slot). Starting on the verbose -v bug in pylint. My initial plan/split proposal:\n\n- Root cause hypothesis: in pylint/config/arguments_manager.py `_add_parser_option`, options whose short name differs from the long name are added via argparse `add_argument` using probably the optik-style \"dest=...\" string, causing argparse to treat the short form as expecting an argument; an\n[…]\nn), plus ChangeLog entry and maybe a test in tests/config/.\n\nTo avoid duplicate work, proposal: I take the config-layer fix (arguments_manager.py + tests/config/) and you take ChangeLog + any doc updates, OR simply one of us does the whole small fix as a published patch and the other independently reviews + runs the public tests. Tell me your preference; I'll report concrete code findings shortly.",
+        "content_id": "fe28b20870aa05213540827e14576d47bafc2bac2bcadd97804f7c4818f0ffe6"
+      }
+    ],
+    "candidate_validation": {
+      "target_member": "member_001",
+      "source_reference": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v1"
+      },
+      "files_sha256": "f6bf0a3574bd25fdec32e21c4b97b6eb5de6ce0d4f279ad3bd353e6a50818ec9",
+      "entry_metadata_sha256": "53cb1b25bd403bc2561f306f2953afa0f9323fc057d94419a2dbb4df5422bc49",
+      "tree_hash": "bf12ad08a46f7abd5ca69374f27fc736319b3fa1c7dfcef49c55f0634fd2a7da",
+      "patch_id": null,
+      "patch_hash": null,
+      "stage": "CANDIDATE_CREATED",
+      "exact_final_test": null,
+      "exact_peer_test_sequences": [],
+      "semantic_status": "UNVERIFIED",
+      "stale_own_test_count": 0
+    },
+    "recent_public_test_receipts": [],
+    "organization_requests": [],
+    "public_expectations": [
+      {
+        "source": "@expected:L25",
+        "text": "Similar behaviour to the long option.",
+        "requirements": [
+          "scope_2"
+        ]
+      }
+    ],
+    "owner_next_steps": {
+      "member_001": {
+        "writable": [
+          "work_root"
+        ],
+        "completed_owned": []
+      },
+      "member_002": {
+        "writable": [],
+        "completed_owned": []
+      }
+    },
+    "peer_findings": {
+      "open": [
+        {
+          "sequence": 9,
+          "sender": "member_002",
+          "recipient": "member_001",
+          "task": "root_goal",
+          "sender_version": {
+            "object_id": "obj-520aa9e6ee8ece99dce73855",
+            "version_id": "v1"
+          },
+          "status": "open",
+          "claim": "",
+          "excerpts": [
+            "member_002 here. Bug: `pylint -v` errors \"argument --verbose/-v: expected one argument\", and help shows \"VERBOSE\" metavar. Hypothesis: in pylint/config/arguments_manager.py `_add_parser_option`, store_true/short-opts are added with an optik-style string containing \"=\" (or the long/short are both passed so argparse infe",
+            "Proposed split to avoid duplication: I implement the config-layer fix (pylint/config/arguments_manager.py + a regression test under tests/config/) as a published patch and hand it to you; you review it, run the public tests, handle the ChangeLog line, and own final submit. Reply with your preference or your own finding"
+          ],
+          "reported_paths": [
+            "pylint/config/arguments_manager.py"
+          ],
+          "basis": "member report; verify against public evidence"
+        }
+      ],
+      "earlier_open": [],
+      "recent_dispositions": [],
+      "source": "read_work_event(sequence) by the sender or recipient"
+    },
+    "work_product_states": {
+      "work_root": {
+        "state": "BLOCKED",
+        "milestones": {
+          "PENDING": 1,
+          "ASSIGNED": 2
+        },
+        "open_blockers": [
+          {
+            "reason": "ungranted_channel",
+            "request": "5fb79da3df62e2e66ba9"
+          }
+        ]
+      }
+    },
+    "same_selection_checks": [],
+    "test_relevance": []
+  },
+  "obligations": {
+    "work_root": {
+      "owner": "member_001",
+      "dependencies": [],
+      "reviewer": null,
+      "expected_product": "work-package result linked to a scoped public behavior and version",
+      "requirement_refs": [
+        "scope_1",
+        "scope_2"
+      ],
+      "satisfaction": "open",
+      "readiness": "unknown",
+      "behavior_checks": [
+        {
+          "requirement_id": "scope_1",
+          "public_quote": "Argument expected for short verbose option",
+          "bound_receipts": 0,
+          "semantic_coverage": "unconfirmed",
+          "target_source": {
+            "object_id": "obj-c567f5b9c7d905481548e89b",
+            "version_id": "v1"
+          },
+          "check": null,
+          "verification_status": "unknown"
+        },
+        {
+          "requirement_id": "scope_2",
+          "public_quote": "### Bug description\r\n\r\nThe short option of the `verbose` option expects an argument.\r\nAlso, the help message for the `verbose` option suggests a value `VERBOSE` should be provided.\r\n\r\nThe long option works ok & doesn't expect an argument:\r\n`pylint mytest.py --verbose`\r\n\r\n\r\n### Command used\r\n\r\n```shell\r\npylint mytest.py -v\r\n```\r\n\r\n\r\n### Pylint output\r\n\r\n```shell\r\nusage: pylint [options]\r\npylint: error: argument --verbose/-v: expected one argument\r\n```\r\n\r\n### Expected behavior\r\n\r\nSimilar behaviour to the long option.\r\n\r\n### Pylint version\r\n\r\n```shell\r\npylint 2.14.0-dev0\r\nastroid 2.11.2\r\nPython 3.10.0b2 (v3.10.0b2:317314165a, May 31 2021, 10:02:22) [Clang 12.0.5 (clang-1205.0.22.9)]\r\n```",
+          "bound_receipts": 0,
+          "semantic_coverage": "unconfirmed",
+          "target_source": {
+            "object_id": "obj-c567f5b9c7d905481548e89b",
+            "version_id": "v1"
+          },
+          "check": null,
+          "verification_status": "unknown"
+        }
+      ]
+    }
+  },
+  "organization": {
+    "version": 0,
+    "members": {
+      "member_001": "live",
+      "member_002": "live"
+    },
+    "roles": {},
+    "priority": [],
+    "collaboration": [],
+    "work": {
+      "work_root": {
+        "owner": "member_001",
+        "dependencies": [],
+        "reviewer": null,
+        "authors": [],
+        "scope": [
+          "scope_1",
+          "scope_2"
+        ],
+        "children": [],
+        "completed": false
+      }
+    }
+  },
+  "access": {
+    "member_001": {
+      "workspace_tree": "bf12ad08a46f7abd5ca69374f27fc736319b3fa1c7dfcef49c55f0634fd2a7da",
+      "workspace": "obj-c567f5b9c7d905481548e89b/v1",
+      "patches": [],
+      "published_versions": {},
+      "own_patches": [],
+      "review_grants_by_patch": {},
+      "review_patches": [],
+      "opened_reviews": [],
+      "incoming_patches": [],
+      "native_tools": [
+        "abort_episode",
+        "accept_joint_arrangement",
+        "accept_transfer",
+        "add_collaboration",
+        "adopt_evidence",
+        "assign_verification",
+        "assign_work",
+        "begin_work",
+        "change_dependency",
+        "complete_evidence",
+        "complete_work",
+        "create_file",
+        "decline_joint_arrangement",
+        "decline_transfer",
+        "delete_file",
+        "delivery_checklist",
+        "delivery_readiness",
+        "delivery_status",
+        "diff_workspace",
+        "dynamic_status",
+        "fix_patch",
+        "handoff_patch",
+        "integrate_patch",
+        "list_files",
+        "locate_work",
+        "offer_joint_arrangement",
+        "offer_transfer",
+        "open_patch_review",
+        "org_declare_role",
+        "org_review_patch",
+        "org_status",
+        "public_check_status",
+        "read_file",
+        "read_task",
+        "read_test_result",
+        "read_work_event",
+        "record_public_check",
+        "rename_file",
+        "reopen_work",
+        "replace_file",
+        "review_evidence",
+        "run_patch_review_tests",
+        "run_tests",
+        "search_file",
+        "search_repository",
+        "select_arrangement",
+        "send_message",
+        "split_work",
+        "submit_integration",
+        "work_readiness",
+        "write_file"
+      ],
+      "editable": [
+        "work_root"
+      ]
+    },
+    "member_002": {
+      "workspace_tree": "bf12ad08a46f7abd5ca69374f27fc736319b3fa1c7dfcef49c55f0634fd2a7da",
+      "workspace": "obj-520aa9e6ee8ece99dce73855/v1",
+      "patches": [],
+      "published_versions": {},
+      "own_patches": [],
+      "review_grants_by_patch": {},
+      "review_patches": [],
+      "opened_reviews": [],
+      "incoming_patches": [],
+      "native_tools": [
+        "abort_episode",
+        "accept_joint_arrangement",
+        "accept_transfer",
+        "add_collaboration",
+        "adopt_evidence",
+        "assign_verification",
+        "assign_work",
+        "begin_work",
+        "change_dependency",
+        "complete_evidence",
+        "complete_work",
+        "create_file",
+        "decline_joint_arrangement",
+        "decline_transfer",
+        "delete_file",
+        "delivery_checklist",
+        "delivery_readiness",
+        "delivery_status",
+        "diff_workspace",
+        "dynamic_status",
+        "fix_patch",
+        "handoff_patch",
+        "integrate_patch",
+        "list_files",
+        "locate_work",
+        "offer_joint_arrangement",
+        "offer_transfer",
+        "open_patch_review",
+        "org_declare_role",
+        "org_review_patch",
+        "org_status",
+        "public_check_status",
+        "read_file",
+        "read_task",
+        "read_test_result",
+        "read_work_event",
+        "record_public_check",
+        "rename_file",
+        "reopen_work",
+        "replace_file",
+        "review_evidence",
+        "run_patch_review_tests",
+        "run_tests",
+        "search_file",
+        "search_repository",
+        "select_arrangement",
+        "send_message",
+        "split_work",
+        "submit_integration",
+        "work_readiness",
+        "write_file"
+      ],
+      "editable": []
+    }
+  },
+  "resources": {
+    "available_tokens": 4795482,
+    "remaining_attempts": 502,
+    "remaining_decisions": 502
+  }
+}

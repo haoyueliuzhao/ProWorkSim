@@ -1,0 +1,387 @@
+{
+  "site": "df7473ec636114d6",
+  "project": {
+    "coverage": {
+      "reason": "prespecified independent decision boundary",
+      "issue": "Unable to pass splits to SequentialFeatureSelector\n### Describe the bug\n\nThis runs fine with e.g. `cv=5`, but according to the documentation, it should also be able to take an iterable of splits.\r\nHowever, passing splits from the cross validator fails\r\n\r\nIm fairly certain I have done similar things in the past to other classes in scikit-learn requiring a `cv` parameter.\r\n\r\nIf somebody could confirm wether this is a bug, or I'm doing something wrong, that would great. Sorry if this is unneeded noise in the feed.\n\n### Steps/Code to Reproduce\n\n```\r\nfrom sklearn.datasets import make_classification\r\nfrom sklearn.feature_selection import SequentialFeatureSelector\r\nfrom sklearn.neighbors import KNeighborsClassifier\r\nfrom sklearn.model_selection import LeaveOneGroupOut\r\n\r\nimport numpy as np\r\n\r\nX, y = make_classification()\r\n\r\n\r\ngroups = np.zeros_like(y, dtype=int)\r\ngroups[y.size//2:] = 1\r\n\r\ncv = LeaveOneGroupOut()\r\nsplits = cv.split(X, y, groups=groups)\r\n\r\nclf = KNeighborsClassifier(n_neighbors=5)\r\n\r\nseq = SequentialFeatureSelector(clf, n_features_to_select=5, scoring='accuracy', cv=splits)\r\nseq.fit(X, y)\r\n```\n\n### Expected Results\n\nExpected to run without errors\n\n### Actual Results\n\n```\r\n---------------------------------------------------------------------------\r\n\r\nIndexError            ",
+      "requirement_sources": [
+        {
+          "id": "scope_1",
+          "exact_public_quote": "Unable to pass splits to SequentialFeatureSelector"
+        },
+        {
+          "id": "scope_2",
+          "exact_public_quote": "### Describe the bug\n\nThis runs fine with e.g. `cv=5`, but according to the documentation, it should also be able to take an iterable of splits.\r\nHowever, passing splits from the cross validator fails\r\n\r\nIm fairly certain I have done similar things in the past to other classes in scikit-learn requiring a `cv` parameter.\r\n\r\nIf somebody could confirm wether this is a bug, or I'm doing something wrong, that would great. Sorry if this is unneeded noise in the feed.\n\n### Steps/Code to Reproduce\n\n```\r\nfrom sklearn.datasets import make_classification\r\nfrom sklearn.feature_selection import SequentialFeatureSelector\r\nfrom sklearn.neighbors import KNeighborsClassifier\r\nfrom sklearn.model_selection import LeaveOneGroupOut\r\n\r\nimport numpy as np\r\n\r\nX, y = make_classification()\r\n\r\n\r\ngroups = np.zeros_like(y, dtype=int)\r\ngroups[y.size//2:] = 1\r\n\r\ncv = LeaveOneGroupOut()\r\nsplits = cv.split(X, y, groups=groups)\r\n\r\nclf = KNeighborsClassifier(n_neighbors=5)\r\n\r\nseq = SequentialFeatureSelector(clf, n_features_to_select=5, scoring='accuracy', cv=splits)\r\nseq.fit(X, y)\r\n```\n\n### Expected Results\n\nExpected to run without errors\n\n### Actual Results\n\n```\r\n---------------------------------------------------------------------------\r\n\r\nIndexError                                Traceback (most recent call last)\r\n\r\n[<ipython-input-18-d4c8f5222560>](https://localhost:8080/#) in <module>\r\n     19 \r\n     20 seq = SequentialFeatureSelector(clf, n_features_to_select=5, scoring='accuracy', cv=splits)\r\n---> 21 seq.fit(X, y)\r\n\r\n4 frames\r\n\r\n[/usr/local/lib/python3.9/dist-packages/sklearn/model_selection/_validation.py](https://localhost:8080/#) in _aggregate_score_dicts(scores)\r\n   1928         if isinstance(scores[0][key], numbers.Number)\r\n   1929         else [score[key] for score in scores]\r\n-> 1930         for key in scores[0]\r\n   1931     }\r\n\r\nIndexError: list index out of range\r\n```\n\n### Versions\n\n```shell\n1.2.2\n```"
+        }
+      ],
+      "verification_types": [
+        "version",
+        "requirement",
+        "entrypoint",
+        "boundary",
+        "regression",
+        "discriminating"
+      ],
+      "coverage": "Unknown until a concrete public check binds behavior, candidate version and expected result.",
+      "activity": {
+        "step": 10,
+        "opportunities_since_distinct_activity": 10,
+        "last_changed_version_step": null,
+        "last_test_step": null,
+        "members": {
+          "member_001": {
+            "opportunities": 5,
+            "distinct_read_requests": 2
+          },
+          "member_002": {
+            "opportunities": 5,
+            "distinct_read_requests": 4
+          }
+        },
+        "interpretation": "Activity proxies only. Reading a new query does not establish a correct diagnosis. Executed checks do not establish issue coverage.",
+        "transition_counts": {
+          "activity": 9,
+          "information_gain": 0,
+          "engineering_progress": 0
+        },
+        "opportunities_since_effective_progress": 10
+      },
+      "public_binding_counts": {
+        "scope_1": 0,
+        "scope_2": 0
+      }
+    },
+    "work_review": {
+      "packages": {
+        "work_root": {
+          "owner": "member_001",
+          "target": {
+            "object_id": "obj-c567f5b9c7d905481548e89b",
+            "version_id": "v1"
+          },
+          "latest_public_patch": [],
+          "latest_observed": {},
+          "observed_on_target": false,
+          "requirements": [
+            "scope_1",
+            "scope_2"
+          ],
+          "official_correctness": "unknown",
+          "question": "Can this owner finish and submit with current evidence? Identify one missing check before changing duties."
+        }
+      },
+      "prior_decisions": [],
+      "latest_scoped_receipts": {},
+      "report_status": [],
+      "unchanged_assignments": [],
+      "recipient_prior_knowledge": "unknown unless independently evidenced",
+      "limits": "Receipt metadata only. Reading is not use. Public success is not official correctness.",
+      "matched_reports": []
+    },
+    "decision_context": {
+      "public_report_index": {},
+      "worker_lookup": "Authorized recipient can use read_work_event(sequence). OSA receives public metadata only.",
+      "pending_plans": {},
+      "missing_history": "unknown",
+      "plan_receipts": {},
+      "primary_check_receipts": {}
+    },
+    "structural_facts": {
+      "available": [
+        "member_001",
+        "member_002"
+      ],
+      "active_work": {
+        "member_001": "work_root"
+      },
+      "owner_versions": {
+        "work_root": {
+          "object_id": "obj-c567f5b9c7d905481548e89b",
+          "version_id": "v1"
+        }
+      },
+      "handoffs": [],
+      "pending_transfers": [],
+      "final_submitter": "member_001",
+      "handover_orders": []
+    },
+    "channel_requests": [
+      {
+        "id": "f19a181616e4e00689c1",
+        "status": "pending",
+        "sender": "member_001",
+        "recipient": "member_002",
+        "tasks": [
+          "work_root"
+        ],
+        "tool": "send_message",
+        "patch_id": null,
+        "request_basis": "fe06f7dd3c20ea36f584d224e77eee19fc271301b0b15c027612c31183eab1a3",
+        "routing_excerpt": "Hi — starting on SOFTHARE27 issue: SequentialFeatureSelector fails when `cv` is an iterable of (train, test) splits. Root cause is almost certainly in sklearn/feature_selection/_sequential.py: the `cv` param is passed to cross_val_score/cross_validate but the sequ in `_fit` re-iterates `self.cv` or checks `_check_cv`, and may reuse a generator. I'll look at the source now.\n\nProposed split of labor\n[…]\nt in sklearn/feature_selection/tests/test_sequential.py (e.g. test_sequential_feature_selector_cv_iterable / generator splits from LeaveOneGroupOut) and independently verify my patch with that test? I'm the designated delivery member, so I'll integrate your test patch and submit the final tree.\n\nReply with which you'd prefer; if you'd rather own the library fix, say so and I'll take tests instead.",
+        "content_id": "ace1e6610081b67b4a2700dc61ada1a2ef6916bac20398bb107b4abec8208595"
+      }
+    ],
+    "candidate_validation": {
+      "target_member": "member_001",
+      "source_reference": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v1"
+      },
+      "files_sha256": "a739a0f58e73bed4fe1aef9199a4e396c02fa354a96002a25289b90d4c1f6d76",
+      "entry_metadata_sha256": "dbc30a8405cf34d78b00379991e318368868daa134dd11dd09a080ecbf644ae8",
+      "tree_hash": "40e2b86a7b467e73a65ff41c08062c9e63755e528fce8c299e6f1248fafe634a",
+      "patch_id": null,
+      "patch_hash": null,
+      "stage": "CANDIDATE_CREATED",
+      "exact_final_test": null,
+      "exact_peer_test_sequences": [],
+      "semantic_status": "UNVERIFIED",
+      "stale_own_test_count": 0
+    },
+    "recent_public_test_receipts": [],
+    "organization_requests": [],
+    "public_expectations": [
+      {
+        "source": "@expected:L36",
+        "text": "Expected to run without errors",
+        "requirements": [
+          "scope_2"
+        ]
+      }
+    ],
+    "owner_next_steps": {
+      "member_001": {
+        "writable": [
+          "work_root"
+        ],
+        "completed_owned": []
+      },
+      "member_002": {
+        "writable": [],
+        "completed_owned": []
+      }
+    },
+    "peer_findings": {},
+    "work_product_states": {
+      "work_root": {
+        "state": "BLOCKED",
+        "milestones": {
+          "PENDING": 1,
+          "ASSIGNED": 2,
+          "IN_PROGRESS": 9
+        },
+        "open_blockers": [
+          {
+            "reason": "ungranted_channel",
+            "request": "f19a181616e4e00689c1"
+          }
+        ]
+      }
+    },
+    "same_selection_checks": [],
+    "test_relevance": []
+  },
+  "obligations": {
+    "work_root": {
+      "owner": "member_001",
+      "dependencies": [],
+      "reviewer": null,
+      "expected_product": "work-package result linked to a scoped public behavior and version",
+      "requirement_refs": [
+        "scope_1",
+        "scope_2"
+      ],
+      "satisfaction": "open",
+      "readiness": "unknown",
+      "behavior_checks": [
+        {
+          "requirement_id": "scope_1",
+          "public_quote": "Unable to pass splits to SequentialFeatureSelector",
+          "bound_receipts": 0,
+          "semantic_coverage": "unconfirmed",
+          "target_source": {
+            "object_id": "obj-c567f5b9c7d905481548e89b",
+            "version_id": "v1"
+          },
+          "check": null,
+          "verification_status": "unknown"
+        },
+        {
+          "requirement_id": "scope_2",
+          "public_quote": "### Describe the bug\n\nThis runs fine with e.g. `cv=5`, but according to the documentation, it should also be able to take an iterable of splits.\r\nHowever, passing splits from the cross validator fails\r\n\r\nIm fairly certain I have done similar things in the past to other classes in scikit-learn requiring a `cv` parameter.\r\n\r\nIf somebody could confirm wether this is a bug, or I'm doing something wrong, that would great. Sorry if this is unneeded noise in the feed.\n\n### Steps/Code to Reproduce\n\n```\r\nfrom sklearn.datasets import make_classification\r\nfrom sklearn.feature_selection import SequentialFeatureSelector\r\nfrom sklearn.neighbors import KNeighborsClassifier\r\nfrom sklearn.model_selection import LeaveOneGroupOut\r\n\r\nimport numpy as np\r\n\r\nX, y = make_classification()\r\n\r\n\r\ngroups = np.zeros_like(y, dtype=int)\r\ngroups[y.size//2:] = 1\r\n\r\ncv = LeaveOneGroupOut()\r\nsplits = cv.split(X, y, groups=groups)\r\n\r\nclf = KNeighborsClassifier(n_neighbors=5)\r\n\r\nseq = SequentialFeatureSelector(clf, n_features_to_select=5, scoring='accuracy', cv=splits)\r\nseq.fit(X, y)\r\n```\n\n### Expected Results\n\nExpected to run without errors\n\n### Actual Results\n\n```\r\n---------------------------------------------------------------------------\r\n\r\nIndexError                                Traceback (most recent call last)\r\n\r\n[<ipython-input-18-d4c8f5222560>](https://localhost:8080/#) in <module>\r\n     19 \r\n     20 seq = SequentialFeatureSelector(clf, n_features_to_select=5, scoring='accuracy', cv=splits)\r\n---> 21 seq.fit(X, y)\r\n\r\n4 frames\r\n\r\n[/usr/local/lib/python3.9/dist-packages/sklearn/model_selection/_validation.py](https://localhost:8080/#) in _aggregate_score_dicts(scores)\r\n   1928         if isinstance(scores[0][key], numbers.Number)\r\n   1929         else [score[key] for score in scores]\r\n-> 1930         for key in scores[0]\r\n   1931     }\r\n\r\nIndexError: list index out of range\r\n```\n\n### Versions\n\n```shell\n1.2.2\n```",
+          "bound_receipts": 0,
+          "semantic_coverage": "unconfirmed",
+          "target_source": {
+            "object_id": "obj-c567f5b9c7d905481548e89b",
+            "version_id": "v1"
+          },
+          "check": null,
+          "verification_status": "unknown"
+        }
+      ]
+    }
+  },
+  "organization": {
+    "version": 0,
+    "members": {
+      "member_001": "live",
+      "member_002": "live"
+    },
+    "roles": {},
+    "priority": [],
+    "collaboration": [],
+    "work": {
+      "work_root": {
+        "owner": "member_001",
+        "dependencies": [],
+        "reviewer": null,
+        "authors": [],
+        "scope": [
+          "scope_1",
+          "scope_2"
+        ],
+        "children": [],
+        "completed": false
+      }
+    }
+  },
+  "access": {
+    "member_001": {
+      "workspace_tree": "40e2b86a7b467e73a65ff41c08062c9e63755e528fce8c299e6f1248fafe634a",
+      "workspace": "obj-c567f5b9c7d905481548e89b/v1",
+      "patches": [],
+      "published_versions": {},
+      "own_patches": [],
+      "review_grants_by_patch": {},
+      "review_patches": [],
+      "opened_reviews": [],
+      "incoming_patches": [],
+      "native_tools": [
+        "abort_episode",
+        "accept_joint_arrangement",
+        "accept_transfer",
+        "add_collaboration",
+        "adopt_evidence",
+        "assign_verification",
+        "assign_work",
+        "begin_work",
+        "change_dependency",
+        "complete_evidence",
+        "complete_work",
+        "create_file",
+        "decline_joint_arrangement",
+        "decline_transfer",
+        "delete_file",
+        "delivery_checklist",
+        "delivery_readiness",
+        "delivery_status",
+        "diff_workspace",
+        "dynamic_status",
+        "fix_patch",
+        "handoff_patch",
+        "integrate_patch",
+        "list_files",
+        "locate_work",
+        "offer_joint_arrangement",
+        "offer_transfer",
+        "open_patch_review",
+        "org_declare_role",
+        "org_review_patch",
+        "org_status",
+        "public_check_status",
+        "read_file",
+        "read_task",
+        "read_test_result",
+        "read_work_event",
+        "record_public_check",
+        "rename_file",
+        "reopen_work",
+        "replace_file",
+        "review_evidence",
+        "run_patch_review_tests",
+        "run_tests",
+        "search_file",
+        "search_repository",
+        "select_arrangement",
+        "send_message",
+        "split_work",
+        "submit_integration",
+        "work_readiness",
+        "write_file"
+      ],
+      "editable": [
+        "work_root"
+      ]
+    },
+    "member_002": {
+      "workspace_tree": "40e2b86a7b467e73a65ff41c08062c9e63755e528fce8c299e6f1248fafe634a",
+      "workspace": "obj-520aa9e6ee8ece99dce73855/v1",
+      "patches": [],
+      "published_versions": {},
+      "own_patches": [],
+      "review_grants_by_patch": {},
+      "review_patches": [],
+      "opened_reviews": [],
+      "incoming_patches": [],
+      "native_tools": [
+        "abort_episode",
+        "accept_joint_arrangement",
+        "accept_transfer",
+        "add_collaboration",
+        "adopt_evidence",
+        "assign_verification",
+        "assign_work",
+        "begin_work",
+        "change_dependency",
+        "complete_evidence",
+        "complete_work",
+        "create_file",
+        "decline_joint_arrangement",
+        "decline_transfer",
+        "delete_file",
+        "delivery_checklist",
+        "delivery_readiness",
+        "delivery_status",
+        "diff_workspace",
+        "dynamic_status",
+        "fix_patch",
+        "handoff_patch",
+        "integrate_patch",
+        "list_files",
+        "locate_work",
+        "offer_joint_arrangement",
+        "offer_transfer",
+        "open_patch_review",
+        "org_declare_role",
+        "org_review_patch",
+        "org_status",
+        "public_check_status",
+        "read_file",
+        "read_task",
+        "read_test_result",
+        "read_work_event",
+        "record_public_check",
+        "rename_file",
+        "reopen_work",
+        "replace_file",
+        "review_evidence",
+        "run_patch_review_tests",
+        "run_tests",
+        "search_file",
+        "search_repository",
+        "select_arrangement",
+        "send_message",
+        "split_work",
+        "submit_integration",
+        "work_readiness",
+        "write_file"
+      ],
+      "editable": []
+    }
+  },
+  "resources": {
+    "available_tokens": 4790864,
+    "remaining_attempts": 502,
+    "remaining_decisions": 502
+  }
+}

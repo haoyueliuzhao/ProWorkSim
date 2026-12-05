@@ -1,0 +1,616 @@
+{
+  "site": "8ab3835734617613",
+  "public_state": {
+    "issue": "In v5.3, NDDataRef mask propagation fails when one of the operand does not have a mask\n### Description\n\nThis applies to v5.3. \r\n\r\nIt looks like when one of the operand does not have a mask, the mask propagation when doing arithmetic, in particular with `handle_mask=np.bitwise_or` fails.  This is not a problem in v5.2.\r\n\r\nI don't know enough about how all that works, but it seems from the error that the operand without a mask is set as a mask of None's and then the bitwise_or tries to operate on an integer and a None and fails.\n\n### Expected behavior\n\nWhen one of the operand does not have mask, the mask that exists should just be copied over to the output.  Or whatever was done in that situat",
+    "native_trigger": {},
+    "obligations": {
+      "work_root": {
+        "owner": "member_001",
+        "dependencies": [],
+        "reviewer": null,
+        "expected_product": "work-package result linked to a scoped public behavior and version",
+        "requirement_refs": [
+          "scope_1",
+          "scope_2"
+        ],
+        "satisfaction": "open",
+        "readiness": "unknown",
+        "behavior_checks": [
+          {
+            "requirement_id": "scope_1",
+            "public_quote": "In v5.3, NDDataRef mask propagation fails when one of the operand does not have a mask",
+            "bound_receipts": 0,
+            "semantic_coverage": "unconfirmed",
+            "target_source": {
+              "object_id": "obj-c567f5b9c7d905481548e89b",
+              "version_id": "v1"
+            },
+            "check": null,
+            "verification_status": "unknown"
+          },
+          {
+            "requirement_id": "scope_2",
+            "public_quote": "### Description\n\nThis applies to v5.3. \r\n\r\nIt looks like when one of the operand does not have a mask, the mask propagation when doing arithmetic, in particular with `handle_mask=np.bitwise_or` fails.  This is not a problem in v5.2.\r\n\r\nI don't know enough about how all that works, but it seems from the error that the operand without a mask is set as a mask of None's and then the bitwise_or tries to operate on an integer and a None and fails.\n\n### Expected behavior\n\nWhen one of the operand does not have mask, the mask that exists should just be copied over to the output.  Or whatever was done in that situation in v5.2 where there's no problem.\n\n### How to Reproduce\n\nThis is with v5.3.   With v5.2, there are no errors.\r\n\r\n```\r\n>>> import numpy as np\r\n>>> from astropy.nddata import NDDataRef\r\n\r\n>>> array = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]])\r\n>>> mask = np.array([[0, 1, 64], [8, 0, 1], [2, 1, 0]])\r\n\r\n>>> nref_nomask = NDDataRef(array)\r\n>>> nref_mask = NDDataRef(array, mask=mask)\r\n\r\n# multiply no mask by constant (no mask * no mask)\r\n>>> nref_nomask.multiply(1., handle_mask=np.bitwise_or).mask   # returns nothing, no mask,  OK\r\n\r\n# multiply no mask by itself (no mask * no mask)\r\n>>> nref_nomask.multiply(nref_nomask, handle_mask=np.bitwise_or).mask # return nothing, no mask, OK\r\n\r\n# multiply mask by constant (mask * no mask)\r\n>>> nref_mask.multiply(1., handle_mask=np.bitwise_or).mask\r\n...\r\nTypeError: unsupported operand type(s) for |: 'int' and 'NoneType'\r\n\r\n# multiply mask by itself (mask * mask)\r\n>>> nref_mask.multiply(nref_mask, handle_mask=np.bitwise_or).mask\r\narray([[ 0,  1, 64],\r\n       [ 8,  0,  1],\r\n       [ 2,  1,  0]])\r\n\r\n# multiply mask by no mask (mask * no mask)\r\n>>> nref_mask.multiply(nref_nomask, handle_mask=np.bitwise_or).mask\r\n...\r\nTypeError: unsupported operand type(s) for |: 'int' and 'NoneType'\r\n```\r\n\n\n### Versions\n\n>>> import sys; print(\"Python\", sys.version)\r\nPython 3.10.11 | packaged by conda-forge | (main, May 10 2023, 19:07:22) [Clang 14.0.6 ]\r\n>>> import astropy; print(\"astropy\", astropy.__version__)\r\nastropy 5.3\r\n>>> import numpy; print(\"Numpy\", numpy.__version__)\r\nNumpy 1.24.3\r\n>>> import erfa; print(\"pyerfa\", erfa.__version__)\r\npyerfa 2.0.0.3\r\n>>> import scipy; print(\"Scipy\", scipy.__version__)\r\nScipy 1.10.1\r\n>>> import matplotlib; print(\"Matplotlib\", matplotlib.__version__)\r\nMatplotlib 3.7.1",
+            "bound_receipts": 0,
+            "semantic_coverage": "unconfirmed",
+            "target_source": {
+              "object_id": "obj-c567f5b9c7d905481548e89b",
+              "version_id": "v1"
+            },
+            "check": null,
+            "verification_status": "unknown"
+          }
+        ]
+      }
+    },
+    "organization": {
+      "version": 0,
+      "members": {
+        "member_001": "live",
+        "member_002": "live"
+      },
+      "roles": {},
+      "priority": [],
+      "collaboration": [],
+      "work": {
+        "work_root": {
+          "owner": "member_001",
+          "dependencies": [],
+          "reviewer": null,
+          "authors": [],
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "children": [],
+          "completed": false
+        }
+      }
+    },
+    "budget": {
+      "available_tokens": 4931062,
+      "remaining_attempts": 508,
+      "remaining_decisions": 508
+    },
+    "permissions": {
+      "member_001": {
+        "workspace_tree": "942c6924767e3df5274d8eda88cdfe6109a489efa4ad58cac7b04189e52ebe8c",
+        "workspace": "obj-c567f5b9c7d905481548e89b/v1",
+        "patches": [],
+        "published_versions": {},
+        "own_patches": [],
+        "review_grants_by_patch": {},
+        "review_patches": [],
+        "opened_reviews": [],
+        "incoming_patches": [],
+        "native_tools": [
+          "abort_episode",
+          "accept_joint_arrangement",
+          "accept_transfer",
+          "add_collaboration",
+          "adopt_evidence",
+          "assign_verification",
+          "assign_work",
+          "begin_work",
+          "change_dependency",
+          "complete_evidence",
+          "complete_work",
+          "create_file",
+          "decline_joint_arrangement",
+          "decline_transfer",
+          "delete_file",
+          "delivery_checklist",
+          "delivery_readiness",
+          "delivery_status",
+          "diff_workspace",
+          "dynamic_status",
+          "fix_patch",
+          "handoff_patch",
+          "integrate_patch",
+          "list_files",
+          "locate_work",
+          "offer_joint_arrangement",
+          "offer_transfer",
+          "open_patch_review",
+          "org_declare_role",
+          "org_review_patch",
+          "org_status",
+          "public_check_status",
+          "read_file",
+          "read_task",
+          "read_test_result",
+          "read_work_event",
+          "record_public_check",
+          "rename_file",
+          "reopen_work",
+          "replace_file",
+          "review_evidence",
+          "run_patch_review_tests",
+          "run_tests",
+          "search_file",
+          "search_repository",
+          "select_arrangement",
+          "send_message",
+          "split_work",
+          "submit_integration",
+          "work_readiness",
+          "write_file"
+        ],
+        "editable": [
+          "work_root"
+        ]
+      },
+      "member_002": {
+        "workspace_tree": "942c6924767e3df5274d8eda88cdfe6109a489efa4ad58cac7b04189e52ebe8c",
+        "workspace": "obj-520aa9e6ee8ece99dce73855/v1",
+        "patches": [],
+        "published_versions": {},
+        "own_patches": [],
+        "review_grants_by_patch": {},
+        "review_patches": [],
+        "opened_reviews": [],
+        "incoming_patches": [],
+        "native_tools": [
+          "abort_episode",
+          "accept_joint_arrangement",
+          "accept_transfer",
+          "add_collaboration",
+          "adopt_evidence",
+          "assign_verification",
+          "assign_work",
+          "begin_work",
+          "change_dependency",
+          "complete_evidence",
+          "complete_work",
+          "create_file",
+          "decline_joint_arrangement",
+          "decline_transfer",
+          "delete_file",
+          "delivery_checklist",
+          "delivery_readiness",
+          "delivery_status",
+          "diff_workspace",
+          "dynamic_status",
+          "fix_patch",
+          "handoff_patch",
+          "integrate_patch",
+          "list_files",
+          "locate_work",
+          "offer_joint_arrangement",
+          "offer_transfer",
+          "open_patch_review",
+          "org_declare_role",
+          "org_review_patch",
+          "org_status",
+          "public_check_status",
+          "read_file",
+          "read_task",
+          "read_test_result",
+          "read_work_event",
+          "record_public_check",
+          "rename_file",
+          "reopen_work",
+          "replace_file",
+          "review_evidence",
+          "run_patch_review_tests",
+          "run_tests",
+          "search_file",
+          "search_repository",
+          "select_arrangement",
+          "send_message",
+          "split_work",
+          "submit_integration",
+          "work_readiness",
+          "write_file"
+        ],
+        "editable": []
+      }
+    },
+    "activity": {
+      "step": 4,
+      "opportunities_since_distinct_activity": 4,
+      "last_changed_version_step": null,
+      "last_test_step": null,
+      "members": {
+        "member_001": {
+          "opportunities": 2,
+          "distinct_read_requests": 1
+        },
+        "member_002": {
+          "opportunities": 2
+        }
+      },
+      "interpretation": "Activity proxies only. Reading a new query does not establish a correct diagnosis. Executed checks do not establish issue coverage.",
+      "transition_counts": {
+        "activity": 3,
+        "information_gain": 0,
+        "engineering_progress": 0
+      },
+      "opportunities_since_effective_progress": 4
+    },
+    "bindings": {
+      "scope_1": 0,
+      "scope_2": 0
+    },
+    "incident": null,
+    "check": null,
+    "compared_outcomes": null,
+    "handoff_requests": null,
+    "work_event": {},
+    "version": {
+      "stage": "CANDIDATE_CREATED",
+      "source_reference": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v1"
+      },
+      "patch_id": null,
+      "exact_final_test": null,
+      "stale_own_test_count": 0,
+      "semantic_status": "UNVERIFIED"
+    },
+    "recent_public_checks": [],
+    "worker_requests": [],
+    "candidates": {
+      "49990feeb6ce3cf4": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "diagnose"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "reproducible diagnosis",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "604adf462070a9eb": {
+        "operations": [
+          {
+            "dimension": "D5",
+            "operation": "VERIFY",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "verify"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "version-bound verdict",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "7f127d2c3bcfcead": {
+        "operations": [
+          {
+            "dimension": "D2",
+            "operation": "OWNER",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "implement"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "fixed patch",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "a1ccb4fc1c869698": {
+        "operations": [
+          {
+            "dimension": "D0",
+            "operation": "JOIN",
+            "member": "member_003"
+          },
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_003",
+            "task": "work_root",
+            "role": "diagnose"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_003",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_003"
+          }
+        ],
+        "producer": "member_003",
+        "consumer": "member_001",
+        "artifact": "independent diagnosis",
+        "reserved_worker_actions": [
+          "member_003"
+        ]
+      },
+      "87a13ea21684620a": {
+        "operations": [
+          {
+            "dimension": "D0",
+            "operation": "JOIN",
+            "member": "member_003"
+          },
+          {
+            "dimension": "D2",
+            "operation": "OWNER",
+            "member": "member_003",
+            "task": "work_root",
+            "role": "implement"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_003",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_003"
+          }
+        ],
+        "producer": "member_003",
+        "consumer": "member_001",
+        "artifact": "fixed patch",
+        "reserved_worker_actions": [
+          "member_003"
+        ]
+      },
+      "9579aaf3aabe15b3": {
+        "operations": [
+          {
+            "dimension": "D2",
+            "operation": "SPLIT",
+            "member": "member_001",
+            "task": "work_root",
+            "children": [
+              {
+                "task_id": "work_root_a",
+                "description": "Responsibility for scope_1",
+                "scope": [
+                  "scope_1"
+                ]
+              },
+              {
+                "task_id": "work_root_b",
+                "description": "Responsibility for remaining public scope",
+                "scope": [
+                  "scope_2"
+                ]
+              }
+            ]
+          },
+          {
+            "dimension": "D2",
+            "operation": "OWNER",
+            "member": "member_002",
+            "task": "work_root_b",
+            "role": "implement"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root_b"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "fixed patch",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "4fff0ab77ef81d88": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "requirement_challenger"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "cited public requirement, competing interpretation and discriminating check",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "1bcc491d7a3a2d7e": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "entrypoint_reviewer"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "public user entrypoint and call path, with a reproducible check",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "206589831bc11eac": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "independent_test_designer"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "version-bound independent boundary/regression test and its observed result",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "9dead86366aacffb": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "regression_auditor"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "compatibility check on the identified candidate and its execution receipt",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      }
+    },
+    "provenance": {
+      "coverage": "262b175fa6f81794154e738de8982d8493e66c3c6a0d6bfa67a169c137ade06e",
+      "work_review": "8675e6ee8b2d029cb7306753bc1794a0f6cc651b03168b78d8b9ae07e05a3ec7",
+      "decision_context": "b5e324396d6fdd09aee071d433b06ecb5ffc34264ac4507b392a661047ae4a2c",
+      "structural_facts": "a0ef5f3c721bb6f5e79746b52f5df24ee20c7e9ff899647db898edaa137cff22",
+      "candidate_validation": "9ae2de0c32efc22fab250412c2c1ea15f77a9033587b9037845d2982d56a1d92",
+      "recent_public_test_receipts": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "organization_requests": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "public_expectations": "da88af2b7117bbc2d10f485e1d5d7061c37a88ba6b98c947fa361663a17cdc86",
+      "owner_next_steps": "20a00db073301b5ebbeabcc7ffb79f16bd1799dc15250d9439fc614465dcf255",
+      "peer_findings": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "work_product_states": "db5f8b58cb4afcbf7b52b505aec9183443e71bc51c78df207842c922e86a74bc",
+      "same_selection_checks": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "test_relevance": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  },
+  "families": {
+    "diagnosis": [
+      "49990feeb6ce3cf4",
+      "4fff0ab77ef81d88",
+      "1bcc491d7a3a2d7e",
+      "206589831bc11eac",
+      "9dead86366aacffb"
+    ],
+    "membership": [
+      "a1ccb4fc1c869698",
+      "87a13ea21684620a"
+    ],
+    "responsibility": [
+      "7f127d2c3bcfcead",
+      "9579aaf3aabe15b3"
+    ],
+    "retain": [
+      "KEEP"
+    ],
+    "validate": [
+      "604adf462070a9eb"
+    ]
+  }
+}
