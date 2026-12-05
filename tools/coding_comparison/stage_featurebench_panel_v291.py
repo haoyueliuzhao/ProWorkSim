@@ -97,6 +97,17 @@ def plan(inventory):
     )
 
 
+def pilot_active():
+    for f in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            cmd = f.read_bytes().split(b"\0")
+        except OSError:
+            continue
+        if b"tools/coding_comparison/stage_featurebench_image_v291.py" in cmd:
+            return True
+    return False
+
+
 def run():
     inventory = json.loads((DEST / "featurebench-environment.json").read_text())
     p = plan(inventory)
@@ -134,6 +145,8 @@ def run():
             # The existing pilot is the sole writer for those identities.
             path = pkgdir / digest[7:]
             while not path.exists():
+                if not pilot_active():
+                    return get_blob(IMAGE, blob, pkgdir)
                 time.sleep(15)
             if path.stat().st_size != blob["size"]:
                 raise ValueError("Invalid inherited pilot blob")
@@ -166,16 +179,7 @@ def run():
                 for _ in range(120):
                     if flag.exists():
                         break
-                    active = False
-                    for proc in Path("/proc").glob("[0-9]*/cmdline"):
-                        try:
-                            cmd = proc.read_bytes().split(b"\0")
-                        except OSError:
-                            continue
-                        if b"tools/coding_comparison/stage_featurebench_image_v291.py" in cmd:
-                            active = True
-                            break
-                    if not active:
+                    if not pilot_active():
                         break
                     time.sleep(10)
             inspected = load_pinned(name, spec, paths)
