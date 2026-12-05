@@ -32,7 +32,12 @@ class LocalTransport:
     def copy_to_container(self, container, src_path, dest_path):
         blob = io.BytesIO()
         with tarfile.open(fileobj=blob, mode="w") as archive:
-            archive.add(src_path, arcname=Path(dest_path).name)
+            entry = tarfile.TarInfo(Path(dest_path).name)
+            entry.size = Path(src_path).stat().st_size
+            entry.uid = entry.gid = 0
+            entry.mode = 0o600
+            with Path(src_path).open("rb") as f:
+                archive.addfile(entry, f)
         if not container.put_archive(str(Path(dest_path).parent), blob.getvalue()):
             raise RuntimeError("Mask transfer failed")
 
@@ -217,6 +222,13 @@ def run(image):
             )
         ):
             return
+    if out.exists():
+        old = out.read_bytes()
+        history = DEST / "featurebench-smoke-history"
+        history.mkdir(exist_ok=True)
+        (history / (task.instance_id + "-" + sha256(old).hexdigest()[:12] + ".json")).write_bytes(
+            old
+        )
     client = docker.DockerClient(
         base_url="unix://" + str(ROOT / "runs/software-panel-v053/docker/docker.sock"), timeout=180
     )

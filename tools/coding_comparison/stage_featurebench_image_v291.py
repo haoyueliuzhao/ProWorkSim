@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import time
+import threading
 from urllib.parse import urlencode, urlsplit
 from admit_featurebench_v291 import DEST, ROOT, TYPES
 
@@ -64,15 +65,44 @@ def credential(url):
     return 'header = "Authorization: Bearer ' + token + '"\n'
 
 
-def manifest(image, record):
-    url = HOST + "/v2/" + image + "/manifests/" + record["manifest"]
-    raw = capture(url, ["-H", "Accept: " + TYPES], credential(url))
+AUTH_LOCK = threading.Lock()
+AUTH_CACHE = {}
+
+
+def scoped_credential(image, host=HOST):
+    # One anonymous token per registry/repository, shared between concurrent layers.
+    with AUTH_LOCK:
+        key = (host, image)
+        cached = AUTH_CACHE.get(key)
+        if cached and cached[0] > time.monotonic():
+            return cached[1]
+        if host == HOST:
+            result = credential(host + "/v2/" + image + "/manifests/latest")
+        elif host == "https://docker.1ms.run":
+            url = (
+                host
+                + "/openapi/v1/auth/token?"
+                + urlencode(dict(service="docker.1ms.run", scope="repository:" + image + ":pull"))
+            )
+            token = json.loads(capture(url))["token"]
+            if not re.fullmatch(r"[A-Za-z0-9_.+/=\-]+", token):
+                raise ValueError("Unexpected token format")
+            result = 'header = "Authorization: Bearer ' + token + '"\n'
+        else:
+            raise ValueError("Unknown registry")
+        AUTH_CACHE[key] = (time.monotonic() + 100, result)
+        return result
+
+
+def manifest(image, record, host=HOST):
+    url = host + "/v2/" + image + "/manifests/" + record["manifest"]
+    raw = capture(url, ["-H", "Accept: " + TYPES], scoped_credential(image, host))
     if "sha256:" + sha256(raw).hexdigest() != record["manifest"]:
         raise ValueError("Mirror manifest differs from the frozen reference")
     return json.loads(raw)
 
 
-def get_blob(image, blob, directory):
+def get_blob(image, blob, directory, host=HOST):
     digest = blob["digest"]
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
         raise ValueError("Invalid OCI descriptor")
@@ -81,8 +111,24 @@ def get_blob(image, blob, directory):
     tmp = target.with_suffix(".partial")
     if target.is_file() and target.stat().st_size == total:
         return target
-    url = HOST + "/v2/" + image + "/blobs/" + digest
-    auth = credential(url)
+    url = host + "/v2/" + image + "/blobs/" + digest
+    auth = scoped_credential(image, host)
+    if host != HOST:
+        h = capture(url, ["--max-filesize", "4096", "-D", "-", "-o", "/dev/null"], auth).decode()
+        dest = next(
+            (v.partition(": ")[2] for v in h.splitlines() if v.lower().startswith("location: ")),
+            None,
+        )
+        if (
+            not dest
+            or urlsplit(dest).scheme != "https"
+            or urlsplit(dest).hostname != "cloudfront-docker-cf.mrs.1ms.run"
+            or any(c in dest for c in '"\r\n\\')
+        ):
+            raise ValueError("Unexpected delivery route")
+        # The origin credential never goes to the cross-origin CDN; keep the signed URL out of argv.
+        auth = 'url = "' + dest + '"\n'
+        url = None
     # Both known mirrors can ignore Range. Preserve existing bytes and verify the prefix on replay.
     existing = tmp.stat().st_size if tmp.exists() else 0
     if existing > total:
@@ -99,6 +145,7 @@ def get_blob(image, blob, directory):
             str(total),
             url,
         ]
+        cmd = [x for x in cmd if x is not None]
         with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
             proc.stdin.write(auth.encode())
             proc.stdin.close()
