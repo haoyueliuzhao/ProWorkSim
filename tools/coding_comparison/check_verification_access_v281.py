@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_organization_openings_v281 as trial
-from organization_learning_v280 import ROOT, ART, read, save, digest, identity, design
+from organization_learning_v280 import ROOT, read, save, digest, design
 from proworksim import software_verification_access as access
 from proworksim.software_fixed_organization_clone_v131 import clone_function
 

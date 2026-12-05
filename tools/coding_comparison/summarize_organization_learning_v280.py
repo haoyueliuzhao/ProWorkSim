@@ -157,6 +157,7 @@ def summary():
             rel(f): digest(f)
             for f in (
                 ART / "gate.json",
+                ART / "live-sdk.json",
                 ART / "v281/results.json",
                 ART / "v281/access-replay.json",
                 ART / "v282/cross-family.json",
@@ -166,6 +167,8 @@ def summary():
                 ART / "v283/native-diagnostics.json",
                 ART / "v283/source-normalization-replay.json",
                 ART / "v283/strategy-transport-replay.json",
+                ART / "v283/transport-qualification/results.json",
+                ART / "v283/transport-qualification/final.json",
             )
         },
     )
