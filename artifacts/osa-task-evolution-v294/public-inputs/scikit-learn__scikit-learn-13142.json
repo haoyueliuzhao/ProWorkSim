@@ -1,0 +1,324 @@
+{
+  "task": "scikit-learn__scikit-learn-13142",
+  "repo": "scikit-learn/scikit-learn",
+  "base_commit": "1c8668b0a021832386470ddf740d834e02c66f69",
+  "base_tree": "cb0484e30c8a6d9e7351f18c4202f7f57236a9df",
+  "issue": "GaussianMixture predict and fit_predict disagree when n_init>1\n#### Description\r\nWhen `n_init` is specified in GaussianMixture, the results of fit_predict(X) and predict(X) are often different.  The `test_gaussian_mixture_fit_predict` unit test doesn't catch this because it does not set `n_init`.\r\n\r\n#### Steps/Code to Reproduce\r\n```\r\npython\r\nfrom sklearn.mixture import GaussianMixture\r\nfrom sklearn.utils.testing import assert_array_equal\r\nimport numpy\r\nX = numpy.random.randn(1000,5)\r\nprint 'no n_init'\r\ngm = GaussianMixture(n_components=5)\r\nc1 = gm.fit_predict(X)\r\nc2 = gm.predict(X)\r\nassert_array_equal(c1,c2)\r\nprint 'n_init=5'\r\ngm = GaussianMixture(n_components=5, n_init=5)\r\nc1 = gm.fit_predict(X)\r\nc2 = gm.predict(X)\r\nassert_array_equal(c1,c2)\r\n```\r\n\r\n#### Expected Results\r\n```\r\nno n_init\r\nn_init=5\r\n```\r\nNo exceptions.\r\n\r\n#### Actual Results\r\n```\r\nno n_init\r\nn_init=5\r\nTraceback (most recent call last):\r\n  File \"test_gm.py\", line 17, in <module>\r\n    assert_array_equal(c1,c2)\r\n  File \"/home/scott/.local/lib/python2.7/site-packages/numpy/testing/_private/utils.py\", line 872, in assert_array_equal\r\n    verbose=verbose, header='Arrays are not equal')\r\n  File \"/home/scott/.local/lib/python2.7/site-packages/numpy/testing/_private/utils.py\", line 796, in assert_array_compare\r\n    raise AssertionError(msg)\r\nAssertionError: \r\nArrays are not equal\r\n\r\n(mismatch 88.6%)\r\n x: array([4, 0, 1, 1, 1, 3, 3, 4, 4, 2, 0, 0, 1, 2, 0, 2, 0, 1, 3, 1, 1, 3,\r\n       2, 1, 0, 2, 1, 0, 2, 0, 3, 1, 2, 3, 3, 1, 0, 2, 2, 0, 3, 0, 2, 0,\r\n       4, 2, 3, 0, 4, 2, 4, 1, 0, 2, 2, 1, 3, 2, 1, 4, 0, 2, 2, 1, 1, 2,...\r\n y: array([4, 1, 0, 2, 2, 1, 1, 4, 4, 0, 4, 1, 0, 3, 1, 0, 2, 2, 1, 2, 0, 0,\r\n       1, 0, 4, 1, 0, 4, 0, 1, 1, 2, 3, 1, 4, 0, 1, 4, 4, 4, 0, 1, 0, 2,\r\n       4, 1, 1, 2, 4, 3, 4, 0, 2, 3, 2, 3, 0, 0, 2, 3, 3, 3, 3, 0, 3, 2,...\r\n```\r\n\r\n#### Versions\r\n```\r\nSystem:\r\n    python: 2.7.15rc1 (default, Nov 12 2018, 14:31:15)  [GCC 7.3.0]\r\n   machine: Linux-4.15.0-43-generic-x86_64-with-Ubuntu-18.04-bionic\r\nexecutable: /usr/bin/python\r\n\r\nBLAS:\r\n    macros: HAVE_CBLAS=None, NO_ATLAS_INFO=-1\r\ncblas_libs: cblas\r\n  lib_dirs: /usr/lib/x86_64-linux-gnu\r\n\r\nPython deps:\r\n    Cython: 0.28.5\r\n     scipy: 1.2.0\r\nsetuptools: 39.0.1\r\n       pip: 19.0.1\r\n     numpy: 1.16.0\r\n    pandas: 0.23.1\r\n   sklearn: 0.20.2\r\n```\n",
+  "repository_roots": [
+    "sklearn",
+    "examples",
+    "doc",
+    "benchmarks",
+    "build_tools",
+    ".circleci",
+    ".codecov.yml",
+    ".coveragerc",
+    ".gitattributes",
+    ".gitignore",
+    ".landscape.yml",
+    ".mailmap",
+    ".travis.yml",
+    "CONTRIBUTING.md",
+    "COPYING",
+    "ISSUE_TEMPLATE.md",
+    "MANIFEST.in",
+    "Makefile",
+    "PULL_REQUEST_TEMPLATE.md",
+    "README.rst"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "sklearn/mixture/base.py",
+      "sha256": "0d24ba0f9a12e8dca935c2423009120853aa8e1db488981ebd5c631134fcfb5d",
+      "symbols": [
+        {
+          "name": "fit_predict",
+          "line": 194,
+          "declaration": "def fit_predict(self, X, y=None):"
+        },
+        {
+          "name": "predict",
+          "line": 358,
+          "declaration": "def predict(self, X):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "sklearn/mixture/gaussian_mixture.py",
+      "sha256": "0e56f451963559903c6482e435d6061173c4251abc58d92aa2ca88dcc15eed7c",
+      "symbols": [
+        {
+          "name": "GaussianMixture",
+          "line": 434,
+          "declaration": "class GaussianMixture(BaseMixture):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "sklearn/cluster/k_means_.py",
+      "sha256": "6409e6f35c3729db05b57860fe85be9fbca6e9c3e26d52f1a68213d29286e4a7",
+      "symbols": [
+        {
+          "name": "fit_predict",
+          "line": 972,
+          "declaration": "def fit_predict(self, X, y=None, sample_weight=None):"
+        },
+        {
+          "name": "predict",
+          "line": 1051,
+          "declaration": "def predict(self, X, sample_weight=None):"
+        },
+        {
+          "name": "predict",
+          "line": 1719,
+          "declaration": "def predict(self, X, sample_weight=None):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "sklearn/neighbors/lof.py",
+      "sha256": "7c7e2806af608e1090108b7986b31104165619cd4360a101e4183e0f13c3f2f1",
+      "symbols": [
+        {
+          "name": "fit_predict",
+          "line": 162,
+          "declaration": "def fit_predict(self):"
+        },
+        {
+          "name": "predict",
+          "line": 278,
+          "declaration": "def predict(self):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "sklearn/mixture/tests/test_gaussian_mixture.py",
+      "sha256": "5a2a075c314ce16abfe402320e62965eed0b291b0d41fc2368ee24559821c83e",
+      "symbols": [
+        {
+          "name": "test_gaussian_mixture_fit_predict",
+          "line": 580,
+          "declaration": "def test_gaussian_mixture_fit_predict(seed, max_iter, tol):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "sklearn/tests/test_pipeline.py",
+      "sha256": "04e9adb6979a0f24eb5e69995227bcbb2d4f64ec9a7ba7ca1a7c827eef23112e",
+      "symbols": [
+        {
+          "name": "predict",
+          "line": 103,
+          "declaration": "def predict(self, X):"
+        },
+        {
+          "name": "predict",
+          "line": 122,
+          "declaration": "def predict(self, X):"
+        },
+        {
+          "name": "fit_predict",
+          "line": 125,
+          "declaration": "def fit_predict(self, X, y, should_succeed=False):"
+        },
+        {
+          "name": "predict",
+          "line": 152,
+          "declaration": "def predict(self, X, got_attribute=False):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "sklearn/mixture/base.py",
+      "target": "sklearn/exceptions.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "sklearn/mixture/base.py",
+      "target": "sklearn/externals/joblib/externals/loky/backend/utils.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "sklearn/mixture/base.py",
+      "target": "sklearn/utils/fixes.py",
+      "line": 18,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "sklearn/mixture/gaussian_mixture.py",
+      "target": "sklearn/externals/joblib/externals/loky/backend/utils.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "sklearn/mixture/gaussian_mixture.py",
+      "target": "sklearn/utils/validation.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "sklearn/mixture/gaussian_mixture.py",
+      "target": "sklearn/utils/extmath.py",
+      "line": 14,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "sklearn/cluster/k_means_.py",
+      "target": "sklearn/metrics/pairwise.py",
+      "line": 20,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "sklearn/cluster/k_means_.py",
+      "target": "sklearn/metrics/pairwise.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "sklearn/cluster/k_means_.py",
+      "target": "sklearn/utils/extmath.py",
+      "line": 22,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "sklearn/neighbors/lof.py",
+      "target": "sklearn/utils/validation.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "sklearn/neighbors/lof.py",
+      "target": "sklearn/externals/joblib/externals/loky/backend/utils.py",
+      "line": 14,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "sklearn/mixture/tests/test_gaussian_mixture.py",
+      "target": "sklearn/datasets/samples_generator.py",
+      "line": 14,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "sklearn/mixture/tests/test_gaussian_mixture.py",
+      "target": "sklearn/mixture/gaussian_mixture.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "sklearn/mixture/tests/test_gaussian_mixture.py",
+      "target": "sklearn/mixture/gaussian_mixture.py",
+      "line": 18,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E15",
+      "source": "sklearn/tests/test_pipeline.py",
+      "target": "sklearn/utils/testing.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E16",
+      "source": "sklearn/tests/test_pipeline.py",
+      "target": "sklearn/utils/testing.py",
+      "line": 14,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E17",
+      "source": "sklearn/tests/test_pipeline.py",
+      "target": "sklearn/utils/testing.py",
+      "line": 15,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "GaussianMixture predict and fit_predict disagree when n_init>1"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "fit_predict(X) and predict(X)"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

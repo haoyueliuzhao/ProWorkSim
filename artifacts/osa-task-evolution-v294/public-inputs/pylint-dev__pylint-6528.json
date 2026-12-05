@@ -1,0 +1,225 @@
+{
+  "task": "pylint-dev__pylint-6528",
+  "repo": "pylint-dev/pylint",
+  "base_commit": "273a8b25620467c1e5686aa8d2a1dbb8c02c78d0",
+  "base_tree": "8fa1f4743fd5fbc9390b1075b9f30d433d7431d0",
+  "issue": "Pylint does not respect ignores in `--recursive=y` mode\n### Bug description\r\n\r\nPylint does not respect the `--ignore`, `--ignore-paths`, or `--ignore-patterns` setting when running in recursive mode. This contradicts the documentation and seriously compromises the usefulness of recursive mode.\r\n\r\n### Configuration\r\n\r\n_No response_\r\n\r\n### Command used\r\n\r\n```shell\r\n### .a/foo.py\r\n# import re\r\n\r\n### bar.py\r\n# import re\r\n\r\npylint --recursive=y .\r\npylint --recursive=y --ignore=.a .\r\npylint --recursive=y --ignore-paths=.a .\r\npylint --recursive=y --ignore-patterns=\"^\\.a\" .\r\n```\r\n\r\n\r\n### Pylint output\r\n\r\nAll of these commands give the same output:\r\n\r\n```\r\n************* Module bar\r\nbar.py:1:0: C0104: Disallowed name \"bar\" (disallowed-name)\r\nbar.py:1:0: C0114: Missing module docstring (missing-module-docstring)\r\nbar.py:1:0: W0611: Unused import re (unused-import)\r\n************* Module foo\r\n.a/foo.py:1:0: C0104: Disallowed name \"foo\" (disallowed-name)\r\n.a/foo.py:1:0: C0114: Missing module docstring (missing-module-docstring)\r\n.a/foo.py:1:0: W0611: Unused import re (unused-import)\r\n```\r\n\r\n\r\n### Expected behavior\r\n\r\n`foo.py` should be ignored by all of the above commands, because it is in an ignored directory (even the first command with no ignore setting should skip it, since the default value of `ignore-patterns` is `\"^\\.\"`.\r\n\r\nFor reference, the docs for the various ignore settings from `pylint --help`:\r\n\r\n```\r\n    --ignore=<file>[,<file>...]\r\n                        Files or directories to be skipped. They should be\r\n                        base names, not paths. [current: CVS]\r\n    --ignore-patterns=<pattern>[,<pattern>...]\r\n                        Files or directories matching the regex patterns are\r\n                        skipped. The regex matches against base names, not\r\n                        paths. The default value ignores emacs file locks\r\n                        [current: ^\\.#]\r\n    --ignore-paths=<pattern>[,<pattern>...]\r\n                        Add files or directories matching the regex patterns\r\n                        to the ignore-list. The regex matches against paths\r\n                        and can be in Posix or Windows format. [current: none]\r\n```\r\n\r\n### Pylint version\r\n\r\n```shell\r\npylint 2.13.7\r\npython 3.9.12\r\n```\r\n\r\n\r\n### OS / Environment\r\n\r\n_No response_\r\n\r\n### Additional dependencies\r\n\r\n_No response_\n",
+  "repository_roots": [
+    "tests",
+    "doc",
+    "pylint",
+    ".github",
+    "script",
+    "examples",
+    "elisp",
+    ".coveragerc",
+    ".flake8",
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    ".pre-commit-hooks.yaml",
+    ".pyenchant_pylint_custom_dict.txt",
+    ".readthedocs.yaml",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTORS.txt",
+    "ChangeLog",
+    "Dockerfile",
+    "LICENSE",
+    "MANIFEST.in"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "doc/data/messages/m/missing-module-docstring/bad.py",
+      "sha256": "a16690a2dfaf3f71f51bfdfc02c968470fe9522b19dd05085b58158b51175a61",
+      "symbols": [
+        {
+          "name": "print_python_version",
+          "line": 4,
+          "declaration": "def print_python_version():"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "doc/data/messages/m/missing-module-docstring/good.py",
+      "sha256": "b5944f2ac92041b549ef20ef8d8538c3d600912e3d8af32ffa718ba1c6f77357",
+      "symbols": [
+        {
+          "name": "print_python_version",
+          "line": 5,
+          "declaration": "def print_python_version():"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "pylint/config/find_default_config_files.py",
+      "sha256": "2a5a69fc03a7ef39712b650bedb84b0655e68a8c53b1be9fb2d437d245db54e6",
+      "symbols": [
+        {
+          "name": "_toml_has_config",
+          "line": 23,
+          "declaration": "def _toml_has_config(path: Path | str) -> bool:"
+        },
+        {
+          "name": "_cfg_has_config",
+          "line": 33,
+          "declaration": "def _cfg_has_config(path: Path | str) -> bool:"
+        },
+        {
+          "name": "find_default_config_files",
+          "line": 42,
+          "declaration": "def find_default_config_files() -> Iterator[Path]:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "pylint/testutils/functional/lint_module_output_update.py",
+      "sha256": "1c9dd1f59565c0e8890cfc6944546eb62359e41f71c8904c50a0e2f3b89e21d0",
+      "symbols": [
+        {
+          "name": "LintModuleOutputUpdate",
+          "line": 18,
+          "declaration": "class LintModuleOutputUpdate(LintModuleTest):"
+        },
+        {
+          "name": "TestDialect",
+          "line": 21,
+          "declaration": "class TestDialect(csv.excel):"
+        },
+        {
+          "name": "__init__",
+          "line": 29,
+          "declaration": "def __init__("
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "tests/test_self.py",
+      "sha256": "483c4f9217f2e01b73c6857bebfb64e1cbeb5a9252b880401afd6feb25c41c5a",
+      "symbols": [
+        {
+          "name": "_configure_lc_ctype",
+          "line": 59,
+          "declaration": "def _configure_lc_ctype(lc_ctype: str) -> Iterator:"
+        },
+        {
+          "name": "_test_sys_path",
+          "line": 72,
+          "declaration": "def _test_sys_path() -> Generator[None, None, None]:"
+        },
+        {
+          "name": "_test_cwd",
+          "line": 81,
+          "declaration": "def _test_cwd() -> Generator[None, None, None]:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "tests/functional/m/missing/missing_module_docstring.py",
+      "sha256": "71c2bd2eba8f59a9e9e7c8dfd367f4b0c752eaf0ea7f50d2afc86f9351b345b9",
+      "symbols": [],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "pylint/testutils/functional/lint_module_output_update.py",
+      "target": "pylint/constants.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "pylint/testutils/functional/lint_module_output_update.py",
+      "target": "pylint/testutils/functional/test_file.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "pylint/testutils/functional/lint_module_output_update.py",
+      "target": "pylint/testutils/lint_module_test.py",
+      "line": 14,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "tests/test_self.py",
+      "target": "pylint/constants.py",
+      "line": 32,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "tests/test_self.py",
+      "target": "pylint/lint/pylinter.py",
+      "line": 33,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "tests/test_self.py",
+      "target": "pylint/reporters/text.py",
+      "line": 36,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "Pylint does not respect ignores in `--recursive=y` mode"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "--ignore-paths"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}
