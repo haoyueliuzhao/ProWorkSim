@@ -2,6 +2,7 @@
 
 import argparse
 import fcntl
+import signal
 import subprocess
 from hashlib import sha256
 import io
@@ -158,10 +159,14 @@ def run(image):
             raise ValueError("Public task mismatch")
         if task.level == 1 and not (task.patch or "").strip():
             raise ValueError("Missing Level 1 initialization patch")
+        short_ref = task.get_repo_settings().get("commit", "")
+        if not (len(short_ref) >= 7 and entry["base"].startswith(short_ref)):
+            raise ValueError("Official repository settings disagree with the public source commit")
         rows[k] = task
         specs.append(
             dict(
                 task=k,
+                official_source_prefix=short_ref,
                 level=task.level,
                 repo=r["repo"],
                 need_gpu=task.get_docker_runtime_config()["need_gpu"],
@@ -239,6 +244,12 @@ def run(image):
             raise ValueError("Environment command failed: " + str(code) + " " + out.strip()[-250:])
         return out.strip()
 
+    def expire(signum, frame):
+        raise TimeoutError("Official workspace control exceeded its time allowance")
+
+    old_alarm = signal.signal(signal.SIGALRM, expire)
+    old_term = signal.signal(signal.SIGTERM, expire)
+    signal.alarm(780)
     try:
         container.start()
         with tempfile.TemporaryDirectory() as temp:
@@ -297,6 +308,9 @@ def run(image):
         meta.update(status="unresolved", error=str(error)[:200])
         raise
     finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGTERM, old_term)
+        signal.signal(signal.SIGALRM, old_alarm)
         try:
             container.remove(force=True, v=True)
             meta["own_container_removed"] = True
