@@ -1,0 +1,359 @@
+{
+  "public_issue": "## Task\n**Task Statement: Restore Four Pydantic Compatibility Helpers**\n\nRestore Pydantic-v1 `get_model_fields` and its no-op\n`with_info_plain_validator_function`, plus the cross-version `_get_model_config` and\n`_is_model_field` compatibility helpers. The first returns the model's ordered v1 field\ndefinitions, the validator-schema shim accepts its compatibility arguments but returns\n`{}`, and the two main-module helpers recognize the applicable v1/v2 representation.\nBroader schema generation,\nvalidation, serialization, caching, and annotation analysis are outside these four helpers.\n\n**NOTE**: \n- This test comes from the `fastapi` library, and we have given you the content of this code repository under `/testbed/`, and you need to complete based on this code repository and supplement the files we specify. Remember, all your changes must be in this codebase, and changes that are not in this codebase will not be discovered and tested by us.\n- We've already installed all the environments and dependencies you need, you don't need to install any dependencies, just focus on writing the code!\n- **CRITICAL REQUIREMENT**: After completing the task, pytest will be used to test your implementation. **YOU MUST** match the exact interface shown in the **Interface Description** (I will give you this later)\n\nYou are forbidden to access the following URLs:\nblack_links:\n- https://github.com/fastapi/fastapi\n\nYour final deliverable should be code under the `/testbed/` directory, and after completing the codebase, we will evaluate your completion and it is important that you complete our tasks with integrity and precision.\n\nThe final structure is like below.\n```\n/testbed                   # all your work should be put into this codebase and match the specific dir structure\n├── dir1/\n│   ├── file1.py\n│   ├── ...\n├── dir2/\n```\n\n## Interface Descriptions\n\n### Clarification\nThe **Interface Description**  describes what the functions we are testing do and the input and output formats.\n\nfor example, you will get things like this:\n\nPath: `/testbed/fastapi/_compat/v1.py`\n```python\ndef get_model_fields(model: Type[BaseModel]) -> List[ModelField]:\n    \"\"\"\n    Extract all model fields from a Pydantic BaseModel class.\n    \n    This function retrieves all field definitions from a Pydantic model class and returns\n    them as a list of ModelField objects, preserving model field-definition order.\n    \n    Parameters:\n        model (Type[BaseModel]): A Pydantic BaseModel class (not an instance) from which\n                               to extract the field definitions.\n    \n    Returns:\n        List[ModelField]: A list of ModelField objects representing all fields defined\n                         in the model. Each ModelField contains metadata about the field\n                         including its name, type, validation rules, default values, and\n                         other field-specific configuration.\n    \n    Notes:\n        - This function is designed to work with Pydantic V1 models and uses the V1\n          compatibility layer when running with Pydantic V2\n        - The returned ModelField objects contain comprehensive information about each\n          field's configuration, validation rules, and type annotations\n        - This function expects a model class, not a model instance\n    \"\"\"\n    # <your code>\n...\n```\nThe value of Path declares the path under which the following interface should be implemented and you must generate the interface class/function given to you under the specified path. \n\nIn addition to the above path requirement, you may try to modify any file in codebase that you feel will help you accomplish our task. However, please note that you may cause our test to fail if you arbitrarily modify or delete some generic functions in existing files, so please be careful in completing your work.\n\nAll required dependencies are already installed. Do not fetch or install additional packages; focus on the interfaces and behavior specified here. You **MUST** fulfill the input/output format described by this interface, otherwise the test will not pass and you will get zero points for this feature.\n\nAnd note that there may be not only one **Interface Description**, you should match all **Interface Description {n}**\n\n### Interface Description 1\nBelow is **Interface Description 1**\n\nPath: `/testbed/fastapi/_compat/v1.py`\n```python\ndef get_model_fields(model: Type[BaseModel]) -> List[ModelField]:\n    \"\"\"\n    Extract all model fields from a Pydantic BaseModel class.\n    \n    This function retrieves all field definitions from a Pydantic model class and returns\n    them as a list of ModelField objects, preserving model field-definition order.\n    \n    Parameters:\n        model (Type[BaseModel]): A Pydantic BaseModel class (not an instance) from which\n                               to extract the field definitions.\n    \n    Returns:\n        List[ModelField]: A list of ModelField objects representing all fields defined\n                         in the model. Each ModelField contains metadata about the field\n                         including its name, type, validation rules, default values, and\n                         other field-specific configuration.\n    \n    Notes:\n        - This function is designed to work with Pydantic V1 models and uses the V1\n          compatibility layer when running with Pydantic V2\n        - The returned ModelField objects contain comprehensive information about each\n          field's configuration, validation rules, and type annotations\n        - This function expects a model class, not a model instance\n    \"\"\"\n    # <your code>\n\ndef with_info_plain_validator_function(\n    function: Callable[..., Any],\n    *,\n    ref: Union[str, None] = None,\n    metadata: Any = None,\n    serialization: Any = None,\n) -> Any:\n    \"\"\"\n    Provide the Pydantic-v1 compatibility shim for a plain validator schema.\n    \n    This compatibility implementation accepts the same callable and optional schema\n    arguments as its counterpart, ignores them, and returns an empty dictionary.\n    \n    Args:\n        function (Callable[..., Any]): Accepted for signature compatibility and ignored.\n        ref (Union[str, None], optional): Accepted and ignored. Defaults to None.\n        metadata (Any, optional): Accepted and ignored. Defaults to None.\n        serialization (Any, optional): Accepted and ignored. Defaults to None.\n    \n    Returns:\n        Any: An empty dictionary ({}).\n    \n    Note:\n        No validator is wrapped and no metadata is stored by the Pydantic-v1 shim.\n    \"\"\"\n    # <your code>\n```\n\n### Interface Description 2\nBelow is **Interface Description 2**\n\nPath: `/testbed/fastapi/_compat/main.py`\n```python\ndef _get_model_config(model: BaseModel) -> Any:\n    \"\"\"\n    Retrieve the configuration object from a Pydantic BaseModel instance.\n    \n    This function acts as a compatibility layer that handles both Pydantic v1 and v2 models\n    for both Pydantic v1 and v2 model instances.\n    \n    Args:\n        model (BaseModel): A Pydantic BaseModel instance from which to extract the configuration.\n                          Can be either a Pydantic v1 or v2 model instance.\n    \n    Returns:\n        Any: The model's configuration object. The exact type and structure depends on the\n             Pydantic version:\n             - For Pydantic v1: Returns the model's Config class or configuration dict\n             - For Pydantic v2: Returns the model's ConfigDict or configuration object\n    \n    Notes:\n        - This function automatically detects the Pydantic version of the input model\n        - The function may return None if no configuration is found or if the model\n          type is not recognized\n        - This is an internal function used for maintaining compatibility across\n          different Pydantic versions in FastAPI\n    \"\"\"\n    # <your code>\n\ndef _is_model_field(value: Any) -> bool:\n    \"\"\"\n    Check if a given value is a ModelField instance from either Pydantic v1 or v2.\n    \n    This function provides compatibility checking across different versions of Pydantic by\n    determining whether the provided value is a ModelField from either supported\n    Pydantic generation.\n    \n    Parameters:\n        value (Any): The value to check for being a ModelField instance.\n    \n    Returns:\n        bool: True if the value is a ModelField instance from either Pydantic v1 or v2,\n              False otherwise.\n    \n    Notes:\n        - This function handles version compatibility between Pydantic v1 and v2\n        - Pydantic-v2 fields are recognized when v2 support is active\n        - Returns False if the value is not a ModelField instance from any supported version\n    \"\"\"\n    # <your code>\n```\n\nRemember, **the interface template above is extremely important**. You must generate callable interfaces strictly according to the specified requirements, as this will directly determine whether you can pass our tests. If your implementation has incorrect naming or improper input/output formats, it may directly result in a 0% pass rate for this case.\n",
+  "span_convention": "zero-based character offsets [start,end) into public_issue",
+  "site": "04dbb6b7c0426545f67c09b683adff0d233d589a3a379b41c4e4bb8849e55260",
+  "stage": "need",
+  "evidence": {
+    "coverage": {
+      "reason": "registered passive observation",
+      "issue": {
+        "public_issue_span": [
+          0,
+          9073
+        ]
+      },
+      "requirement_sources": [
+        {
+          "id": "scope_1",
+          "exact_public_quote": {
+            "public_issue_span": [
+              0,
+              4523
+            ]
+          }
+        },
+        {
+          "id": "scope_2",
+          "exact_public_quote": {
+            "public_issue_span": [
+              4523,
+              9073
+            ]
+          }
+        }
+      ],
+      "verification_types": [
+        "version",
+        "requirement",
+        "entrypoint",
+        "boundary",
+        "regression",
+        "discriminating"
+      ],
+      "coverage": "Unknown until a concrete public check binds behavior, candidate version and expected result.",
+      "activity": {
+        "step": 4,
+        "opportunities_since_distinct_activity": 4,
+        "last_changed_version_step": null,
+        "last_test_step": null,
+        "members": {
+          "member_001": {
+            "opportunities": 2,
+            "distinct_read_requests": 1
+          },
+          "member_002": {
+            "opportunities": 2,
+            "distinct_read_requests": 1
+          }
+        },
+        "interpretation": "Activity proxies only. Reading a new query does not establish a correct diagnosis. Executed checks do not establish issue coverage.",
+        "transition_counts": {
+          "activity": 4,
+          "information_gain": 0,
+          "engineering_progress": 0
+        },
+        "opportunities_since_effective_progress": 4
+      },
+      "public_binding_counts": {
+        "scope_1": 0,
+        "scope_2": 0
+      }
+    },
+    "structural_facts": {
+      "available": [
+        "member_001",
+        "member_002"
+      ],
+      "active_work": {},
+      "owner_versions": {
+        "work_root": {
+          "object_id": "obj-c567f5b9c7d905481548e89b",
+          "version_id": "v1"
+        }
+      },
+      "handoffs": [],
+      "pending_transfers": [],
+      "final_submitter": "member_001",
+      "handover_orders": []
+    },
+    "work_product_states": {
+      "work_root": {
+        "state": "ASSIGNED",
+        "milestones": {
+          "PENDING": 1,
+          "ASSIGNED": 2
+        },
+        "open_blockers": []
+      }
+    },
+    "candidate_validation": {
+      "target_member": "member_001",
+      "source_reference": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v1"
+      },
+      "files_sha256": "5c57c7c9f6b1d8a01544e0df2ed8755f8ea74b3b2036d44be100e52d9f8f0449",
+      "entry_metadata_sha256": "17d5ca0436f29c829570d9a89fc198a163bbcb669361e4f299d113078eaca077",
+      "tree_hash": "5b83be40d0c972ae4519f60c89dfb6a2cb428f36e360a4ab045b9e8763eff53f",
+      "patch_id": null,
+      "patch_hash": null,
+      "stage": "CANDIDATE_CREATED",
+      "exact_final_test": null,
+      "exact_peer_test_sequences": [],
+      "semantic_status": "UNVERIFIED",
+      "stale_own_test_count": 0
+    },
+    "recent_public_test_receipts": [],
+    "peer_findings": {},
+    "owner_next_steps": {
+      "member_001": {
+        "writable": [
+          "work_root"
+        ],
+        "completed_owned": []
+      },
+      "member_002": {
+        "writable": [],
+        "completed_owned": []
+      }
+    },
+    "same_selection_checks": [],
+    "organization": {
+      "version": 0,
+      "members": {
+        "member_001": "live",
+        "member_002": "live"
+      },
+      "roles": {},
+      "priority": [],
+      "collaboration": [],
+      "work": {
+        "work_root": {
+          "owner": "member_001",
+          "dependencies": [],
+          "reviewer": null,
+          "authors": [],
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "children": [],
+          "completed": false
+        }
+      }
+    },
+    "obligations": {
+      "work_root": {
+        "owner": "member_001",
+        "dependencies": [],
+        "reviewer": null,
+        "expected_product": "work-package result linked to a scoped public behavior and version",
+        "requirement_refs": [
+          "scope_1",
+          "scope_2"
+        ],
+        "satisfaction": "open",
+        "readiness": "unknown",
+        "behavior_checks": [
+          {
+            "requirement_id": "scope_1",
+            "public_quote": {
+              "public_issue_span": [
+                0,
+                4523
+              ]
+            },
+            "bound_receipts": 0,
+            "semantic_coverage": "unconfirmed",
+            "target_source": {
+              "object_id": "obj-c567f5b9c7d905481548e89b",
+              "version_id": "v1"
+            },
+            "check": null,
+            "verification_status": "unknown"
+          },
+          {
+            "requirement_id": "scope_2",
+            "public_quote": {
+              "public_issue_span": [
+                4523,
+                9073
+              ]
+            },
+            "bound_receipts": 0,
+            "semantic_coverage": "unconfirmed",
+            "target_source": {
+              "object_id": "obj-c567f5b9c7d905481548e89b",
+              "version_id": "v1"
+            },
+            "check": null,
+            "verification_status": "unknown"
+          }
+        ]
+      }
+    },
+    "resources": {
+      "available_tokens": 4924866,
+      "remaining_attempts": 508,
+      "remaining_decisions": 508
+    },
+    "permissions": {
+      "member_001": {
+        "workspace_tree": "5b83be40d0c972ae4519f60c89dfb6a2cb428f36e360a4ab045b9e8763eff53f",
+        "workspace": "obj-c567f5b9c7d905481548e89b/v1",
+        "patches": [],
+        "published_versions": {},
+        "own_patches": [],
+        "review_grants_by_patch": {},
+        "review_patches": [],
+        "opened_reviews": [],
+        "incoming_patches": [],
+        "native_tools": [
+          "abort_episode",
+          "accept_joint_arrangement",
+          "accept_transfer",
+          "add_collaboration",
+          "adopt_evidence",
+          "assign_verification",
+          "assign_work",
+          "begin_work",
+          "change_dependency",
+          "complete_evidence",
+          "complete_work",
+          "create_file",
+          "decline_joint_arrangement",
+          "decline_transfer",
+          "delete_file",
+          "delivery_checklist",
+          "delivery_readiness",
+          "delivery_status",
+          "diff_workspace",
+          "dynamic_status",
+          "fix_patch",
+          "handoff_patch",
+          "integrate_patch",
+          "list_files",
+          "locate_work",
+          "offer_joint_arrangement",
+          "offer_transfer",
+          "open_patch_review",
+          "org_declare_role",
+          "org_review_patch",
+          "org_status",
+          "public_check_status",
+          "read_file",
+          "read_task",
+          "read_test_result",
+          "read_work_event",
+          "record_public_check",
+          "rename_file",
+          "reopen_work",
+          "replace_file",
+          "review_evidence",
+          "run_patch_review_tests",
+          "run_tests",
+          "search_file",
+          "search_repository",
+          "select_arrangement",
+          "send_message",
+          "split_work",
+          "submit_integration",
+          "work_readiness",
+          "write_file"
+        ],
+        "editable": [
+          "work_root"
+        ]
+      },
+      "member_002": {
+        "workspace_tree": "5b83be40d0c972ae4519f60c89dfb6a2cb428f36e360a4ab045b9e8763eff53f",
+        "workspace": "obj-520aa9e6ee8ece99dce73855/v1",
+        "patches": [],
+        "published_versions": {},
+        "own_patches": [],
+        "review_grants_by_patch": {},
+        "review_patches": [],
+        "opened_reviews": [],
+        "incoming_patches": [],
+        "native_tools": [
+          "abort_episode",
+          "accept_joint_arrangement",
+          "accept_transfer",
+          "add_collaboration",
+          "adopt_evidence",
+          "assign_verification",
+          "assign_work",
+          "begin_work",
+          "change_dependency",
+          "complete_evidence",
+          "complete_work",
+          "create_file",
+          "decline_joint_arrangement",
+          "decline_transfer",
+          "delete_file",
+          "delivery_checklist",
+          "delivery_readiness",
+          "delivery_status",
+          "diff_workspace",
+          "dynamic_status",
+          "fix_patch",
+          "handoff_patch",
+          "integrate_patch",
+          "list_files",
+          "locate_work",
+          "offer_joint_arrangement",
+          "offer_transfer",
+          "open_patch_review",
+          "org_declare_role",
+          "org_review_patch",
+          "org_status",
+          "public_check_status",
+          "read_file",
+          "read_task",
+          "read_test_result",
+          "read_work_event",
+          "record_public_check",
+          "rename_file",
+          "reopen_work",
+          "replace_file",
+          "review_evidence",
+          "run_patch_review_tests",
+          "run_tests",
+          "search_file",
+          "search_repository",
+          "select_arrangement",
+          "send_message",
+          "split_work",
+          "submit_integration",
+          "work_readiness",
+          "write_file"
+        ],
+        "editable": []
+      }
+    }
+  },
+  "source_refs": {
+    "coverage": "77dcbfe5c48e340210300b431f2d7cec8ea28eebe4610567f202d6a4e170507a",
+    "structural_facts": "a0ef5f3c721bb6f5e79746b52f5df24ee20c7e9ff899647db898edaa137cff22",
+    "work_product_states": "db5f8b58cb4afcbf7b52b505aec9183443e71bc51c78df207842c922e86a74bc",
+    "candidate_validation": "87d1b8084d313c02f8b6411236066f3af6d145cf13564c635107eee3b82599db",
+    "recent_public_test_receipts": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "peer_findings": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "owner_next_steps": "20a00db073301b5ebbeabcc7ffb79f16bd1799dc15250d9439fc614465dcf255",
+    "same_selection_checks": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "organization": "7276860c667a21393d55d27d7f04b93da691624e88879fa6bb86a9f9fef04c87",
+    "obligations": "0ec513167ee8c9f8413a9739c9b19f942ee4e71daaf57886aa80502b0fa44da0",
+    "resources": "c7cb02e6d01e23ddc4c999c250bf6f7a2d7901c25af7e0b151a09b43f6ccb59a",
+    "permissions": "9a6306d27b3556efe157188c773c0c1c660085f7cd31b91372da96c69b8cb42b"
+  }
+}

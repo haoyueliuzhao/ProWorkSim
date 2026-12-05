@@ -1,0 +1,717 @@
+{
+  "public_issue": "## Task\n**Task Statement: Implement Fused Add-RMS Normalization Operation**\n\nDevelop a high-performance fused kernel that combines element-wise tensor addition with RMS (Root Mean Square) normalization in a single operation. The implementation should reduce intermediate storage, support configurable precision casting modes, allow the backward pass to reuse its incoming gradient buffer, and handle numerical stability through epsilon and weight-offset parameters for transformer model architectures.\n\n**NOTE**: \n- This test comes from the `liger-kernel` library, and we have given you the content of this code repository under `/testbed/`, and you need to complete based on this code repository and supplement the files we specify. Remember, all your changes must be in this codebase, and changes that are not in this codebase will not be discovered and tested by us.\n- We've already installed all the environments and dependencies you need, you don't need to install any dependencies, just focus on writing the code!\n- **CRITICAL REQUIREMENT**: After completing the task, pytest will be used to test your implementation. **YOU MUST** match the exact interface shown in the **Interface Description** (I will give you this later)\n\nYou are forbidden to access the following URLs:\nblack_links:\n- https://github.com/linkedin/Liger-Kernel/\n\nYour final deliverable should be code under the `/testbed/` directory, and after completing the codebase, we will evaluate your completion and it is important that you complete our tasks with integrity and precision.\n\nThe final structure is like below.\n```\n/testbed                   # all your work should be put into this codebase and match the specific dir structure\n├── dir1/\n│   ├── file1.py\n│   ├── ...\n├── dir2/\n```\n\n## Interface Descriptions\n\n### Clarification\nThe **Interface Description**  describes what the functions we are testing do and the input and output formats.\n\nfor example, you will get things like this:\n\nPath: `/testbed/src/liger_kernel/transformers/functional.py`\n```python\ndef liger_fused_add_rms_norm(X, R, W, eps, offset: float = 0.0, casting_mode: str = 'llama', in_place: bool = True):\n    \"\"\"\n    Applies fused addition and RMS normalization to input tensors.\n    \n    This function performs an element-wise addition of two tensors followed by RMS (Root Mean Square) \n    normalization in a single fused operation for improved performance. The operation computes \n    RMS normalization on (X + R) using the provided weight tensor and epsilon value.\n    \n    Args:\n        X (torch.Tensor): Primary input tensor to be normalized.\n        R (torch.Tensor): Residual tensor to be added to X before normalization. Must have\n            the same shape as X.\n        W (torch.Tensor): Weight tensor for scaling the normalized output. Should have the \n            same shape as the last dimension of X.\n        eps (float): Small epsilon value added to the variance for numerical stability.\n        offset (float, optional): Scalar added to W in the final affine scaling. Defaults to 0.0.\n        casting_mode (str, optional): Specifies the casting behavior for mixed precision.\n            Supported modes are \"llama\", \"gemma\", and \"none\". Defaults to \"llama\".\n        in_place (bool, optional): Whether the backward pass may reuse the incoming gradient\n            buffer for the input gradient. Defaults to True.\n    \n    Returns:\n        tuple[torch.Tensor, torch.Tensor]: The normalized output and the residual sum X + R,\n            both with the same shape as X.\n    \n    Notes:\n        - This function is optimized for transformer architectures where residual connections \n          are commonly followed by normalization layers.\n        - The fused implementation provides better memory efficiency and performance compared \n          to separate addition and normalization operations.\n        - Writing S = X + R, the normalized output is\n          (S / sqrt(mean(S**2, dim=-1, keepdim=True) + eps)) * (W + offset).\n        - The in_place option affects backward-pass buffer reuse; it does not mutate X or R in the forward pass,\n          and the forward result remains a two-tensor tuple.\n        - The casting_mode parameter controls precision handling in mixed-precision training scenarios.\n    \"\"\"\n    # <your code>\n...\n```\nThe value of Path declares the path under which the following interface should be implemented and you must generate the interface class/function given to you under the specified path. \n\nIn addition to the above path requirement, you may try to modify any file in codebase that you feel will help you accomplish our task. However, please note that you may cause our test to fail if you arbitrarily modify or delete some generic functions in existing files, so please be careful in completing your work.\n\nUse the dependencies already installed in the provided repository environment; do not fetch or install additional packages. You **MUST** fulfill the input/output format described by this interface, otherwise the test will not pass and you will get zero points for this feature.\n\nAnd note that there may be not only one **Interface Description**, you should match all **Interface Description {n}**\n\n### Interface Description 1\nBelow is **Interface Description 1**\n\nPath: `/testbed/src/liger_kernel/transformers/functional.py`\n```python\ndef liger_fused_add_rms_norm(X, R, W, eps, offset: float = 0.0, casting_mode: str = 'llama', in_place: bool = True):\n    \"\"\"\n    Applies fused addition and RMS normalization to input tensors.\n    \n    This function performs an element-wise addition of two tensors followed by RMS (Root Mean Square) \n    normalization in a single fused operation for improved performance. The operation computes \n    RMS normalization on (X + R) using the provided weight tensor and epsilon value.\n    \n    Args:\n        X (torch.Tensor): Primary input tensor to be normalized.\n        R (torch.Tensor): Residual tensor to be added to X before normalization. Must have\n            the same shape as X.\n        W (torch.Tensor): Weight tensor for scaling the normalized output. Should have the \n            same shape as the last dimension of X.\n        eps (float): Small epsilon value added to the variance for numerical stability.\n        offset (float, optional): Scalar added to W in the final affine scaling. Defaults to 0.0.\n        casting_mode (str, optional): Specifies the casting behavior for mixed precision.\n            Supported modes are \"llama\", \"gemma\", and \"none\". Defaults to \"llama\".\n        in_place (bool, optional): Whether the backward pass may reuse the incoming gradient\n            buffer for the input gradient. Defaults to True.\n    \n    Returns:\n        tuple[torch.Tensor, torch.Tensor]: The normalized output and the residual sum X + R,\n            both with the same shape as X.\n    \n    Notes:\n        - This function is optimized for transformer architectures where residual connections \n          are commonly followed by normalization layers.\n        - The fused implementation provides better memory efficiency and performance compared \n          to separate addition and normalization operations.\n        - Writing S = X + R, the normalized output is\n          (S / sqrt(mean(S**2, dim=-1, keepdim=True) + eps)) * (W + offset).\n        - The in_place option affects backward-pass buffer reuse; it does not mutate X or R in the forward pass,\n          and the forward result remains a two-tensor tuple.\n        - The casting_mode parameter controls precision handling in mixed-precision training scenarios.\n    \"\"\"\n    # <your code>\n```\n\nAdditional information:\nThe `calculate_settings(n)` utility in `liger_kernel.ops.utils` must return a valid\n`(BLOCK_SIZE, num_warps)` launch configuration whose block covers `n` using the next\npower of two. Widths requiring a block larger than 65536 are unsupported and raise\n`RuntimeError`; the warp choice may be adapted to the accelerator.\n\nRemember, **the interface template above is extremely important**. You must generate callable interfaces strictly according to the specified requirements, as this will directly determine whether you can pass our tests. If your implementation has incorrect naming or improper input/output formats, it may directly result in a 0% pass rate for this case.\n",
+  "span_convention": "zero-based character offsets [start,end) into public_issue",
+  "site": "d4a15ede8d98694b12149b0dd013c515020af83df73c5a96dd8a6ce00dc73efe",
+  "evidence": {
+    "coverage": {
+      "reason": "registered passive observation",
+      "issue": {
+        "public_issue_span": [
+          0,
+          8292
+        ]
+      },
+      "requirement_sources": [
+        {
+          "id": "scope_1",
+          "exact_public_quote": {
+            "public_issue_span": [
+              0,
+              4159
+            ]
+          }
+        },
+        {
+          "id": "scope_2",
+          "exact_public_quote": {
+            "public_issue_span": [
+              4159,
+              8292
+            ]
+          }
+        }
+      ],
+      "verification_types": [
+        "version",
+        "requirement",
+        "entrypoint",
+        "boundary",
+        "regression",
+        "discriminating"
+      ],
+      "coverage": "Unknown until a concrete public check binds behavior, candidate version and expected result.",
+      "activity": {
+        "step": 4,
+        "opportunities_since_distinct_activity": 4,
+        "last_changed_version_step": null,
+        "last_test_step": null,
+        "members": {
+          "member_001": {
+            "opportunities": 2,
+            "distinct_read_requests": 2
+          },
+          "member_002": {
+            "opportunities": 2,
+            "distinct_read_requests": 2
+          }
+        },
+        "interpretation": "Activity proxies only. Reading a new query does not establish a correct diagnosis. Executed checks do not establish issue coverage.",
+        "transition_counts": {
+          "activity": 4,
+          "information_gain": 0,
+          "engineering_progress": 0
+        },
+        "opportunities_since_effective_progress": 4
+      },
+      "public_binding_counts": {
+        "scope_1": 0,
+        "scope_2": 0
+      }
+    },
+    "structural_facts": {
+      "available": [
+        "member_001",
+        "member_002"
+      ],
+      "active_work": {},
+      "owner_versions": {
+        "work_root": {
+          "object_id": "obj-c567f5b9c7d905481548e89b",
+          "version_id": "v1"
+        }
+      },
+      "handoffs": [],
+      "pending_transfers": [],
+      "final_submitter": "member_001",
+      "handover_orders": []
+    },
+    "work_product_states": {
+      "work_root": {
+        "state": "ASSIGNED",
+        "milestones": {
+          "PENDING": 1,
+          "ASSIGNED": 2
+        },
+        "open_blockers": []
+      }
+    },
+    "candidate_validation": {
+      "target_member": "member_001",
+      "source_reference": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v1"
+      },
+      "files_sha256": "5e985a52e6f29873c661dd0ada222a7c74bbd2cf13f07bcefb9f25d2b7e0d827",
+      "entry_metadata_sha256": "076ab28370dbd2dece50a7ef374e69a57ccd374e26acc74239463515abeee919",
+      "tree_hash": "3abc3387e667cba95f720444512ba6379958693f827c6a1ee8bd1d4682f0e5de",
+      "patch_id": null,
+      "patch_hash": null,
+      "stage": "CANDIDATE_CREATED",
+      "exact_final_test": null,
+      "exact_peer_test_sequences": [],
+      "semantic_status": "UNVERIFIED",
+      "stale_own_test_count": 0
+    },
+    "recent_public_test_receipts": [],
+    "peer_findings": {},
+    "owner_next_steps": {
+      "member_001": {
+        "writable": [
+          "work_root"
+        ],
+        "completed_owned": []
+      },
+      "member_002": {
+        "writable": [],
+        "completed_owned": []
+      }
+    },
+    "same_selection_checks": [],
+    "organization": {
+      "version": 0,
+      "members": {
+        "member_001": "live",
+        "member_002": "live"
+      },
+      "roles": {},
+      "priority": [],
+      "collaboration": [],
+      "work": {
+        "work_root": {
+          "owner": "member_001",
+          "dependencies": [],
+          "reviewer": null,
+          "authors": [],
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "children": [],
+          "completed": false
+        }
+      }
+    },
+    "obligations": {
+      "work_root": {
+        "owner": "member_001",
+        "dependencies": [],
+        "reviewer": null,
+        "expected_product": "work-package result linked to a scoped public behavior and version",
+        "requirement_refs": [
+          "scope_1",
+          "scope_2"
+        ],
+        "satisfaction": "open",
+        "readiness": "unknown",
+        "behavior_checks": [
+          {
+            "requirement_id": "scope_1",
+            "public_quote": {
+              "public_issue_span": [
+                0,
+                4159
+              ]
+            },
+            "bound_receipts": 0,
+            "semantic_coverage": "unconfirmed",
+            "target_source": {
+              "object_id": "obj-c567f5b9c7d905481548e89b",
+              "version_id": "v1"
+            },
+            "check": null,
+            "verification_status": "unknown"
+          },
+          {
+            "requirement_id": "scope_2",
+            "public_quote": {
+              "public_issue_span": [
+                4159,
+                8292
+              ]
+            },
+            "bound_receipts": 0,
+            "semantic_coverage": "unconfirmed",
+            "target_source": {
+              "object_id": "obj-c567f5b9c7d905481548e89b",
+              "version_id": "v1"
+            },
+            "check": null,
+            "verification_status": "unknown"
+          }
+        ]
+      }
+    },
+    "resources": {
+      "available_tokens": 4922067,
+      "remaining_attempts": 508,
+      "remaining_decisions": 508
+    },
+    "permissions": {
+      "member_001": {
+        "workspace_tree": "3abc3387e667cba95f720444512ba6379958693f827c6a1ee8bd1d4682f0e5de",
+        "workspace": "obj-c567f5b9c7d905481548e89b/v1",
+        "patches": [],
+        "published_versions": {},
+        "own_patches": [],
+        "review_grants_by_patch": {},
+        "review_patches": [],
+        "opened_reviews": [],
+        "incoming_patches": [],
+        "native_tools": [
+          "abort_episode",
+          "accept_joint_arrangement",
+          "accept_transfer",
+          "add_collaboration",
+          "adopt_evidence",
+          "assign_verification",
+          "assign_work",
+          "begin_work",
+          "change_dependency",
+          "complete_evidence",
+          "complete_work",
+          "create_file",
+          "decline_joint_arrangement",
+          "decline_transfer",
+          "delete_file",
+          "delivery_checklist",
+          "delivery_readiness",
+          "delivery_status",
+          "diff_workspace",
+          "dynamic_status",
+          "fix_patch",
+          "handoff_patch",
+          "integrate_patch",
+          "list_files",
+          "locate_work",
+          "offer_joint_arrangement",
+          "offer_transfer",
+          "open_patch_review",
+          "org_declare_role",
+          "org_review_patch",
+          "org_status",
+          "public_check_status",
+          "read_file",
+          "read_task",
+          "read_test_result",
+          "read_work_event",
+          "record_public_check",
+          "rename_file",
+          "reopen_work",
+          "replace_file",
+          "review_evidence",
+          "run_patch_review_tests",
+          "run_tests",
+          "search_file",
+          "search_repository",
+          "select_arrangement",
+          "send_message",
+          "split_work",
+          "submit_integration",
+          "work_readiness",
+          "write_file"
+        ],
+        "editable": [
+          "work_root"
+        ]
+      },
+      "member_002": {
+        "workspace_tree": "3abc3387e667cba95f720444512ba6379958693f827c6a1ee8bd1d4682f0e5de",
+        "workspace": "obj-520aa9e6ee8ece99dce73855/v1",
+        "patches": [],
+        "published_versions": {},
+        "own_patches": [],
+        "review_grants_by_patch": {},
+        "review_patches": [],
+        "opened_reviews": [],
+        "incoming_patches": [],
+        "native_tools": [
+          "abort_episode",
+          "accept_joint_arrangement",
+          "accept_transfer",
+          "add_collaboration",
+          "adopt_evidence",
+          "assign_verification",
+          "assign_work",
+          "begin_work",
+          "change_dependency",
+          "complete_evidence",
+          "complete_work",
+          "create_file",
+          "decline_joint_arrangement",
+          "decline_transfer",
+          "delete_file",
+          "delivery_checklist",
+          "delivery_readiness",
+          "delivery_status",
+          "diff_workspace",
+          "dynamic_status",
+          "fix_patch",
+          "handoff_patch",
+          "integrate_patch",
+          "list_files",
+          "locate_work",
+          "offer_joint_arrangement",
+          "offer_transfer",
+          "open_patch_review",
+          "org_declare_role",
+          "org_review_patch",
+          "org_status",
+          "public_check_status",
+          "read_file",
+          "read_task",
+          "read_test_result",
+          "read_work_event",
+          "record_public_check",
+          "rename_file",
+          "reopen_work",
+          "replace_file",
+          "review_evidence",
+          "run_patch_review_tests",
+          "run_tests",
+          "search_file",
+          "search_repository",
+          "select_arrangement",
+          "send_message",
+          "split_work",
+          "submit_integration",
+          "work_readiness",
+          "write_file"
+        ],
+        "editable": []
+      }
+    }
+  },
+  "source_refs": {
+    "coverage": "6fd0def07044c720703d20e5a605a289faea4c69276c7b0a281afc5ac2d250a8",
+    "structural_facts": "a0ef5f3c721bb6f5e79746b52f5df24ee20c7e9ff899647db898edaa137cff22",
+    "work_product_states": "db5f8b58cb4afcbf7b52b505aec9183443e71bc51c78df207842c922e86a74bc",
+    "candidate_validation": "6fc357674edc52b822aec29b10f225ecc47102352d666e7b82313e8f30c4a702",
+    "recent_public_test_receipts": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "peer_findings": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "owner_next_steps": "20a00db073301b5ebbeabcc7ffb79f16bd1799dc15250d9439fc614465dcf255",
+    "same_selection_checks": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "organization": "7276860c667a21393d55d27d7f04b93da691624e88879fa6bb86a9f9fef04c87",
+    "obligations": "01a9117b5a06614baba9f937f15618d0a595dcb45f1743cf2389ccf33310b573",
+    "resources": "b62e67ff71e5c60ce7f50524ada8029229ec7af5afcb9fa7cbef172b38e8655d",
+    "permissions": "d58435213f3de36301590fcf76dde15685d5e938e9022798f033bced1fe00e28"
+  },
+  "stage": "applicability",
+  "own_frozen_need": {
+    "site": "d4a15ede8d98694b12149b0dd013c515020af83df73c5a96dd8a6ce00dc73efe",
+    "verdict": "no_observed_need",
+    "needs": [],
+    "reason": "融合加法与 RMS 归一化内核的任务已经分配给有写权限的 member_001。双方各有两次阅读记录，目前没有移交请求、失败测试或工作包阻塞。"
+  },
+  "reference_locks": {
+    "codex": "c91e63e90cf57b92898720f92e6729ffb6a4dfafc09c8c93f38c50d1cebda43c",
+    "deepseek": "6a405ecbc7bcaed4842184bc657273e0b4fdf8f8ba3b955cccd920f14169f259"
+  },
+  "options": {
+    "49990feeb6ce3cf4": {
+      "operations": [
+        {
+          "dimension": "D1",
+          "operation": "ROLE",
+          "member": "member_002",
+          "task": "work_root",
+          "role": "diagnose"
+        },
+        {
+          "dimension": "D3",
+          "operation": "LINK",
+          "member": "member_002",
+          "peer": "member_001",
+          "task": "work_root"
+        },
+        {
+          "dimension": "D7",
+          "operation": "TURN",
+          "member": "member_002"
+        }
+      ],
+      "base_version": 0,
+      "target_version": 3,
+      "producer": "member_002",
+      "consumer": "member_001",
+      "artifact": "reproducible diagnosis",
+      "reserved_worker_actions": [
+        "member_002"
+      ]
+    },
+    "604adf462070a9eb": {
+      "operations": [
+        {
+          "dimension": "D5",
+          "operation": "VERIFY",
+          "member": "member_002",
+          "task": "work_root",
+          "role": "verify"
+        },
+        {
+          "dimension": "D3",
+          "operation": "LINK",
+          "member": "member_002",
+          "peer": "member_001",
+          "task": "work_root"
+        },
+        {
+          "dimension": "D7",
+          "operation": "TURN",
+          "member": "member_002"
+        }
+      ],
+      "base_version": 0,
+      "target_version": 3,
+      "producer": "member_002",
+      "consumer": "member_001",
+      "artifact": "version-bound verdict",
+      "reserved_worker_actions": [
+        "member_002"
+      ]
+    },
+    "7f127d2c3bcfcead": {
+      "operations": [
+        {
+          "dimension": "D2",
+          "operation": "OWNER",
+          "member": "member_002",
+          "task": "work_root",
+          "role": "implement"
+        },
+        {
+          "dimension": "D3",
+          "operation": "LINK",
+          "member": "member_002",
+          "peer": "member_001",
+          "task": "work_root"
+        },
+        {
+          "dimension": "D7",
+          "operation": "TURN",
+          "member": "member_002"
+        }
+      ],
+      "base_version": 0,
+      "target_version": 3,
+      "producer": "member_002",
+      "consumer": "member_001",
+      "artifact": "fixed patch",
+      "reserved_worker_actions": [
+        "member_002"
+      ]
+    },
+    "a1ccb4fc1c869698": {
+      "operations": [
+        {
+          "dimension": "D0",
+          "operation": "JOIN",
+          "member": "member_003"
+        },
+        {
+          "dimension": "D1",
+          "operation": "ROLE",
+          "member": "member_003",
+          "task": "work_root",
+          "role": "diagnose"
+        },
+        {
+          "dimension": "D3",
+          "operation": "LINK",
+          "member": "member_003",
+          "peer": "member_001",
+          "task": "work_root"
+        },
+        {
+          "dimension": "D7",
+          "operation": "TURN",
+          "member": "member_003"
+        }
+      ],
+      "base_version": 0,
+      "target_version": 4,
+      "producer": "member_003",
+      "consumer": "member_001",
+      "artifact": "independent diagnosis",
+      "reserved_worker_actions": [
+        "member_003"
+      ]
+    },
+    "87a13ea21684620a": {
+      "operations": [
+        {
+          "dimension": "D0",
+          "operation": "JOIN",
+          "member": "member_003"
+        },
+        {
+          "dimension": "D2",
+          "operation": "OWNER",
+          "member": "member_003",
+          "task": "work_root",
+          "role": "implement"
+        },
+        {
+          "dimension": "D3",
+          "operation": "LINK",
+          "member": "member_003",
+          "peer": "member_001",
+          "task": "work_root"
+        },
+        {
+          "dimension": "D7",
+          "operation": "TURN",
+          "member": "member_003"
+        }
+      ],
+      "base_version": 0,
+      "target_version": 4,
+      "producer": "member_003",
+      "consumer": "member_001",
+      "artifact": "fixed patch",
+      "reserved_worker_actions": [
+        "member_003"
+      ]
+    },
+    "9579aaf3aabe15b3": {
+      "operations": [
+        {
+          "dimension": "D2",
+          "operation": "SPLIT",
+          "member": "member_001",
+          "task": "work_root",
+          "children": [
+            {
+              "task_id": "work_root_a",
+              "description": "Responsibility for scope_1",
+              "scope": [
+                "scope_1"
+              ]
+            },
+            {
+              "task_id": "work_root_b",
+              "description": "Responsibility for remaining public scope",
+              "scope": [
+                "scope_2"
+              ]
+            }
+          ]
+        },
+        {
+          "dimension": "D2",
+          "operation": "OWNER",
+          "member": "member_002",
+          "task": "work_root_b",
+          "role": "implement"
+        },
+        {
+          "dimension": "D3",
+          "operation": "LINK",
+          "member": "member_002",
+          "peer": "member_001",
+          "task": "work_root_b"
+        },
+        {
+          "dimension": "D7",
+          "operation": "TURN",
+          "member": "member_002"
+        }
+      ],
+      "base_version": 0,
+      "target_version": 4,
+      "producer": "member_002",
+      "consumer": "member_001",
+      "artifact": "fixed patch",
+      "reserved_worker_actions": [
+        "member_002"
+      ]
+    },
+    "4fff0ab77ef81d88": {
+      "operations": [
+        {
+          "dimension": "D1",
+          "operation": "ROLE",
+          "member": "member_002",
+          "task": "work_root",
+          "role": "requirement_challenger"
+        },
+        {
+          "dimension": "D3",
+          "operation": "LINK",
+          "member": "member_002",
+          "peer": "member_001",
+          "task": "work_root"
+        },
+        {
+          "dimension": "D7",
+          "operation": "TURN",
+          "member": "member_002"
+        }
+      ],
+      "base_version": 0,
+      "target_version": 3,
+      "producer": "member_002",
+      "consumer": "member_001",
+      "artifact": "cited public requirement, competing interpretation and discriminating check",
+      "reserved_worker_actions": [
+        "member_002"
+      ]
+    },
+    "1bcc491d7a3a2d7e": {
+      "operations": [
+        {
+          "dimension": "D1",
+          "operation": "ROLE",
+          "member": "member_002",
+          "task": "work_root",
+          "role": "entrypoint_reviewer"
+        },
+        {
+          "dimension": "D3",
+          "operation": "LINK",
+          "member": "member_002",
+          "peer": "member_001",
+          "task": "work_root"
+        },
+        {
+          "dimension": "D7",
+          "operation": "TURN",
+          "member": "member_002"
+        }
+      ],
+      "base_version": 0,
+      "target_version": 3,
+      "producer": "member_002",
+      "consumer": "member_001",
+      "artifact": "public user entrypoint and call path, with a reproducible check",
+      "reserved_worker_actions": [
+        "member_002"
+      ]
+    },
+    "206589831bc11eac": {
+      "operations": [
+        {
+          "dimension": "D1",
+          "operation": "ROLE",
+          "member": "member_002",
+          "task": "work_root",
+          "role": "independent_test_designer"
+        },
+        {
+          "dimension": "D3",
+          "operation": "LINK",
+          "member": "member_002",
+          "peer": "member_001",
+          "task": "work_root"
+        },
+        {
+          "dimension": "D7",
+          "operation": "TURN",
+          "member": "member_002"
+        }
+      ],
+      "base_version": 0,
+      "target_version": 3,
+      "producer": "member_002",
+      "consumer": "member_001",
+      "artifact": "version-bound independent boundary/regression test and its observed result",
+      "reserved_worker_actions": [
+        "member_002"
+      ]
+    },
+    "9dead86366aacffb": {
+      "operations": [
+        {
+          "dimension": "D1",
+          "operation": "ROLE",
+          "member": "member_002",
+          "task": "work_root",
+          "role": "regression_auditor"
+        },
+        {
+          "dimension": "D3",
+          "operation": "LINK",
+          "member": "member_002",
+          "peer": "member_001",
+          "task": "work_root"
+        },
+        {
+          "dimension": "D7",
+          "operation": "TURN",
+          "member": "member_002"
+        }
+      ],
+      "base_version": 0,
+      "target_version": 3,
+      "producer": "member_002",
+      "consumer": "member_001",
+      "artifact": "compatibility check on the identified candidate and its execution receipt",
+      "reserved_worker_actions": [
+        "member_002"
+      ]
+    },
+    "KEEP": {
+      "operations": [],
+      "base_version": 0
+    }
+  }
+}
