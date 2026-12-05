@@ -1,0 +1,503 @@
+{
+  "task": "instance_qutebrowser__qutebrowser-99029144b5109bb1b2a53964a7c129e009980cd9-va0fd88aac89cde702ec1ba84877234da33adce8a",
+  "arm": "D",
+  "source_packet": "2773ac3ca382aab99993083b3bd61bbfffb738a4b300f971c3a29e62b76b7024",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "133381d0504b0fc95003366e9a7fc9f07242d4771c97a5ea63b06b1236ece522",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Patch adding Variant.qt_67, _Definition.copy_remove_setting(name) (copy, original unchanged, ValueError 'Setting <name> not found in ...'), and the _DEFINITIONS entry derived via Variant.qt_66.copy_remove_setting('enabled') so only dark-mode-settings is emitted.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Independently check the ValueError message prefix and that the original qt_66 definition object stays unmutated when qt_67 is built."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Run/extend a unit check: qt_67 prefixed_settings() yields no blink-settings group and no 'enabled'; a temporary setting drop leaves the source _Definition's prefixed_settings() unchanged; unknown name raises ValueError with the required prefix."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Patch to _variant(): return Variant.qt_67 when the QtWebEngine version is >= 6.7 and QWebEngineSettings.WebAttribute has ForceDarkMode; else qt_66 for 6.7+; otherwise the previous mapping unchanged.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Supply the exact Variant member name from P1 and integrate the _variant() change into the final patch without altering P2's branch logic."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "published_patch",
+              "behavior": "Tests with a monkeypatched version/WebAttribute: 6.7+ with ForceDarkMode -> qt_67; 6.7+ without attribute -> qt_66; ≤6.6 -> prior variant; confirm no import-time failure when ForceDarkMode is absent."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R4"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "member_002 gets P1's exact variant name and signature by pulling the named commit/branch of member_001's patch (or its diff text, verbatim) before fixing the return value; no code from P1 is needed to write the branch logic, so P2 proceeds in parallel."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "static_reference",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "P2's returned enum member must resolve; checked at final-signature time by member_001 confirming Variant.qt_67 exists in the integrated patch."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if the base commit already contains part of this (e.g. an existing qt_67 or copy_remove_setting), if tests make the definition tuple immutable in a way that needs a different copy mechanism, if P2 cannot test the version/attribute branch without a larger refactor, or if P1 and P2 touch the same lines in a way that produces repeated merge conflicts (then a single package owner with a reviewer is preferred over the split). A third worker is not justified: no independent artifact, no separate test suite, and no genuine upstream prerequisite exists.",
+        "reason": "Four obligations map onto two artifacts in one module: the definitions/enum work (R1, R2, R3) is a single cohesive edit with the copy_remove_setting helper directly consumed by the _DEFINITIONS entry, so it is one accountable package owned by member_001. R4 (_variant() selection) is a separate function with its own controlled inputs (version + WebAttribute presence) and its own testable branch matrix; it can be written in parallel and only needs member_001's exact variant name as a static reference, not a blocked handoff. member_002 owns R4 and independently reviews P1 (the copy-does-not-mutate-original and ValueError-prefix subtleties are where the issue is most likely to be mis-implemented). member_001 owns P1 and gives the final signature, since it alone assembles the patch. Keeping one worker doing both would be simpler, but the split is cheap and gives an independent review of the copy semantics without any third worker: no obligation requires a shared artifact between the two packages beyond a static name reference, and neither has a genuine upstream prerequisite."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 2907,
+        "completion_tokens": 1202,
+        "total_tokens": 4109,
+        "prompt_tokens_details": {
+          "cached_tokens": 2688
+        },
+        "prompt_cache_hit_tokens": 2688,
+        "prompt_cache_miss_tokens": 219
+      },
+      "provider_response": "c78faa77-4c51-486f-a611-c20236d27ff1"
+    },
+    {
+      "phase": "refine",
+      "wire": "b2fb82612e9da48aca4c9ca7cd69cda26e9eb4a35aed59149eaf78c704fbe426",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Patch adding Variant.qt_67, _Definition.copy_remove_setting(name) (returns a new _Definition, original unchanged, raises ValueError 'Setting <name> not found in ...'), and the _DEFINITIONS[Variant.qt_67] entry derived via Variant.qt_66.copy_remove_setting('enabled'), so qt_67 emits only dark-mode-settings and no blink-settings group.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Check from the patch/diff that copy_remove_setting does not mutate the source definition and that the ValueError message starts with the exact 'Setting ' + name + ' not found in ' phrasing."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Read/execute the published patch: qt_67 prefixed_settings()/exported switches contain no 'blink-settings' group and no 'enabled'; a copy_remove_setting call leaves the original _Definition's prefixed_settings() unchanged; unknown name raises ValueError with the required prefix."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Patch to _variant(): return Variant.qt_67 when the QtWebEngine version is >= 6.7 and QWebEngineSettings.WebAttribute exposes ForceDarkMode; qt_66 when 6.7+ without that attribute; otherwise the previous mapping unchanged, with no import-time reference to ForceDarkMode that would fail on older PyQt.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Confirm the exact enum member name Variant.qt_67 from P1 and integrate P2's _variant() change verbatim into the final patch."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "With monkeypatched version/WebAttribute: 6.7+ with ForceDarkMode -> qt_67; 6.7+ without attribute -> qt_66; <=6.6 -> prior variant; confirm Variant.qt_67 resolves in the integrated tree and no attribute lookup happens at import time."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R4"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "static_reference",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "P2 writes Variant.qt_67 as the return value using the enum member name fixed by the issue text; member_001 confirms at integration that Variant.qt_67 exists in the merged patch. No blocked handoff: P2's branch logic needs no code from P1."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if the base commit already contains part of this (existing qt_67, copy_remove_setting, or ForceDarkMode handling); if the definition tuple is immutable in a way that forbids the copy-based removal; if P2's branch cannot be exercised without a larger refactor of _variant(); or if P1 and P2 edits collide on the same lines and produce repeated conflicts, in which case fold both into one package with member_002 as independent reviewer. Do not add a third worker: no separate artifact, suite, or genuine upstream prerequisite exists.",
+        "reason": "Four obligations map onto two artifacts in one module. R1/R2/R3 are a single cohesive edit — the enum member, the copy_remove_setting helper, and the _DEFINITIONS entry that directly consumes that helper — so member_001 owns them as P1. R4 is a distinct function with its own inputs (version plus WebAttribute presence) and branch matrix, writable in parallel; member_002 owns it as P2 and its only link to P1 is a static enum-name reference, not a blocking dependency. Cross-review (member_001 signs P2, member_002 reviews P1's copy semantics and ValueError phrasing) gives independent verification without duplicating packages or adding a worker. Keeping it simpler with one worker doing both would be acceptable, but the split is cheap, parallel, and targets the two subtlest failure modes (mutation of the shared qt_66 definition and the exact error prefix) with a genuinely independent check. All verification targets are accessible: patches can be read/run and the branch matrix can be driven by monkeypatching version and WebAttribute. Historical cards match only the two-worker opening under a type contract; they differ on obligation count and config path, and one shows an unsuccessful topology outcome, so they inform but do not prove this design. No third turn is funded since no distinct executable work with expected value exists."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 4011,
+        "completion_tokens": 1244,
+        "total_tokens": 5255,
+        "prompt_tokens_details": {
+          "cached_tokens": 2304
+        },
+        "prompt_cache_hit_tokens": 2304,
+        "prompt_cache_miss_tokens": 1707
+      },
+      "provider_response": "0a3698e2-2edd-4c99-bdb8-dae420aa6cef"
+    }
+  ],
+  "status": "valid",
+  "cards": [
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "type_contract"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "issue_names_source_file"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "config_path"
+        ],
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "28d471e8261c6c18",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "type_contract"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "issue_names_source_file"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "config_path"
+        ],
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: INTEGRATE, LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 11.024096488952637,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "owner": "member_001",
+        "product": "Patch adding Variant.qt_67, _Definition.copy_remove_setting(name) (returns a new _Definition, original unchanged, raises ValueError 'Setting <name> not found in ...'), and the _DEFINITIONS[Variant.qt_67] entry derived via Variant.qt_66.copy_remove_setting('enabled'), so qt_67 emits only dark-mode-settings and no blink-settings group.",
+        "verify_behavior": "Read/execute the published patch: qt_67 prefixed_settings()/exported switches contain no 'blink-settings' group and no 'enabled'; a copy_remove_setting call leaves the original _Definition's prefixed_settings() unchanged; unknown name raises ValueError with the required prefix.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R4"
+        ],
+        "owner": "member_002",
+        "product": "Patch to _variant(): return Variant.qt_67 when the QtWebEngine version is >= 6.7 and QWebEngineSettings.WebAttribute exposes ForceDarkMode; qt_66 when 6.7+ without that attribute; otherwise the previous mapping unchanged, with no import-time reference to ForceDarkMode that would fail on older PyQt.",
+        "verify_behavior": "With monkeypatched version/WebAttribute: 6.7+ with ForceDarkMode -> qt_67; 6.7+ without attribute -> qt_66; <=6.6 -> prior variant; confirm Variant.qt_67 resolves in the integrated tree and no attribute lookup happens at import time.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "handoff"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_001",
+        "evidence": [
+          "R4"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "static_reference",
+        "evidence": "R4"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Four obligations map onto two artifacts in one module. R1/R2/R3 are a single cohesive edit — the enum member, the copy_remove_setting helper, and the _DEFINITIONS entry that directly consumes that helper — so member_001 owns them as P1. R4 is a distinct function with its own inputs (version plus WebAttribute presence) and branch matrix, writable in parallel; member_002 owns it as P2 and its only link to P1 is a static enum-name reference, not a blocking dependency. Cross-review (member_001 signs P2, member_002 reviews P1's copy semantics and ValueError phrasing) gives independent verification without duplicating packages or adding a worker. Keeping it simpler with one worker doing both would be acceptable, but the split is cheap, parallel, and targets the two subtlest failure modes (mutation of the shared qt_66 definition and the exact error prefix) with a genuinely independent check. All verification targets are accessible: patches can be read/run and the branch matrix can be driven by monkeypatching version and WebAttribute. Historical cards match only the two-worker opening under ",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "description": "Patch adding Variant.qt_67, _Definition.copy_remove_setting(name) (returns a new _Definition, original unchanged, raises ValueError 'Setting <name> not found in ...'), and the _DEFINITIONS[Variant.qt_67] entry derived via Variant.qt_66.copy_remove_setting('enabled'), so qt_67 emits only dark-mode-settings and no blink-settings group."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R4"
+          ],
+          "description": "Patch to _variant(): return Variant.qt_67 when the QtWebEngine version is >= 6.7 and QWebEngineSettings.WebAttribute exposes ForceDarkMode; qt_66 when 6.7+ without that attribute; otherwise the previous mapping unchanged, with no import-time reference to ForceDarkMode that would fail on older PyQt."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P1",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P1",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P1",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P1"
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "P2",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "handoff"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "P2"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "task": "linkedin__Liger-Kernel.c856fbab.test_fused_add_rms_norm.fecadbdf.lv1",
+  "repo": "linkedin/Liger-Kernel",
+  "base_commit": "c856fbab96e56d221f5eb617e3f99eba38a9d619",
+  "issue": "## Task\n**Task Statement: Implement Fused Add-RMS Normalization Operation**\n\nDevelop a high-performance fused kernel that combines element-wise tensor addition with RMS (Root Mean Square) normalization in a single operation. The implementation should reduce intermediate storage, support configurable precision casting modes, allow the backward pass to reuse its incoming gradient buffer, and handle numerical stability through epsilon and weight-offset parameters for transformer model architectures.",
+  "public_interface": "### Interface Description 1\nBelow is **Interface Description 1**\n\nPath: `/testbed/src/liger_kernel/transformers/functional.py`\n```python\ndef liger_fused_add_rms_norm(X, R, W, eps, offset: float = 0.0, casting_mode: str = 'llama', in_place: bool = True):\n    \"\"\"\n    Applies fused addition and RMS normalization to input tensors.\n    \n    This function performs an element-wise addition of two tensors followed by RMS (Root Mean Square) \n    normalization in a single fused operation for improved performance. The operation computes \n    RMS normalization on (X + R) using the provided weight tensor and epsilon value.\n    \n    Args:\n        X (torch.Tensor): Primary input tensor to be normalized.\n        R (torch.Tensor): Residual tensor to be added to X before normalization. Must have\n            the same shape as X.\n        W (torch.Tensor): Weight tensor for scaling the normalized output. Should have the \n            same shape as the last dimension of X.\n        eps (float): Small epsilon value added to the variance for numerical stability.\n        offset (float, optional): Scalar added to W in the final affine scaling. Defaults to 0.0.\n        casting_mode (str, optional): Specifies the casting behavior for mixed precision.\n            Supported modes are \"llama\", \"gemma\", and \"none\". Defaults to \"llama\".\n        in_place (bool, optional): Whether the backward pass may reuse the incoming gradient\n            buffer for the input gradient. Defaults to True.\n    \n    Returns:\n        tuple[torch.Tensor, torch.Tensor]: The normalized output and the residual sum X + R,\n            both with the same shape as X.\n    \n    Notes:\n        - This function is optimized for transformer architectures where residual connections \n          are commonly followed by normalization layers.\n        - The fused implementation provides better memory efficiency and performance compared \n          to separate addition and normalization operations.\n        - Writing S = X + R, the normalized output is\n          (S / sqrt(mean(S**2, dim=-1, keepdim=True) + eps)) * (W + offset).\n        - The in_place option affects backward-pass buffer reuse; it does not mutate X or R in the forward pass,\n          and the forward result remains a two-tensor tuple.\n        - The casting_mode parameter controls precision handling in mixed-precision training scenarios.\n    \"\"\"\n    # <your code>\n```\n\nAdditional information:\nThe `calculate_settings(n)` utility in `liger_kernel.ops.utils` must return a valid\n`(BLOCK_SIZE, num_warps)` launch configuration whose block covers `n` using the next\npower of two. Widths requiring a block larger than 65536 are unsupported and raise\n`RuntimeError`; the warp choice may be adapted to the accelerator.\n\nRemember, **the interface template above is extremely important**. You must generate callable interfaces strictly according to the specified requirements, as this will directly determine whether you can pass our tests. If your implementation has incorrect naming or improper input/output formats, it may directly result in a 0% pass rate for this case.",
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "## Task\n**Task Statement: Implement Fused Add-RMS Normalization Operation**",
+      "basis": "public functional statement; complete published interface supplied separately"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "Develop a high-performance fused kernel that combines element-wise tensor addition with RMS (Root Mean Square) normalization in a single operation. The implementation should reduce intermediate storage, support configurable precision casting modes, allow the backward pass to reuse its incoming gradient buffer, and handle numerical stability through epsilon and weight-offset parameters for transformer model architectures.",
+      "basis": "public functional statement; complete published interface supplied separately"
+    }
+  ],
+  "code": [],
+  "confirmed_prerequisites": [],
+  "relations": [],
+  "team_tokens": 5000000,
+  "candidate_member": {
+    "eligible": true
+  },
+  "public_scope": "Decision only. Requirement references do not establish work-package precedence."
+}

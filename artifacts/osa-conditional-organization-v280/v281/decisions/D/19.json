@@ -1,0 +1,380 @@
+{
+  "task": "instance_NodeBB__NodeBB-0c81642997ea1d827dbd02c311db9d4976112cd4-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e",
+  "arm": "D",
+  "source_packet": "74d3881bdce5401b329702687ed27dd4f66810faac39fa7bb560eed3d6f58df0",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "d56dab6e66690b5583f992ed7a4c45d520fc5e83e0ea4a3e728b7151260296a4",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P3"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Implementation of posts.updateQueuedPostsTopic(newTid, tids) in src/posts/queue.js: lookup queued posts whose data.tid is in tids, set data.tid = newTid, persist each, resolve Promise<void>.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design tests that assert matching by data.tid against the tids array, non-matching posts untouched, and persisted data readable back from the store."
+              },
+              {
+                "member": "member_003",
+                "role": "entrypoint_reviewer",
+                "purpose": "Check the exported path/shape matches what the merge call site requires (newTid first, tids array second) so P2 can call it without adapter code."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Unit test with seeded queued posts across multiple tids: after the call, every queued post formerly on a source tid has data.tid === newTid, posts on unrelated tids are unchanged, and re-reading persisted records reflects the update."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Call posts.updateQueuedPostsTopic(targetTid, sourceTids) from the topic merge path so queued posts from the merged-away topics point at the target topic.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Deliver P1's exact function signature and semantics (argument order, what counts as a source tid, whether mainPid/target is excluded from tids)."
+              },
+              {
+                "member": "member_003",
+                "role": "regression_auditor",
+                "purpose": "Audit that merge still moves posts, redirects, and notifies as before, and that a merge of topics with no queued posts is a no-op."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_003",
+              "target": "integration_candidate",
+              "behavior": "Reproduce the issue steps: queue enabled, post queued in topic A, merge A into B, then approve — the post lands in B with no \\\"topic-deleted\\\" error; merge without queued posts still succeeds."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R2",
+              "F1"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_003",
+            "expected_product": "Exemption logic so users in meta.config.groupsExemptFromPostQueue bypass the queue and their post is created directly, while non-exempt users are still queued.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Confirm the requirement's scope against current behavior and flag whether it is already satisfied or needs a new predicate, and which call sites (topics/replies) it covers."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Test: member of an exempt group posts/replies with queue enabled — post is created immediately and no queued-post record exists; non-member is still queued."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R3"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "P3 (R3, exempt-group queue bypass) has no shared artifact with P1/P2, touches a different predicate and a different call site, and its verification path is independent; member_003 owns it while independently reviewing P2's merge behavior as a non-owner reviewer.",
+          "recipient": "member_002",
+          "exit_after": "P3's exemption behavior is demonstrated by the reviewer's test and P2's issue reproduction passes, or P3 is reported as already satisfied with evidence — then member_003 stops."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P1 publishes the finalized signature and return contract of posts.updateQueuedPostsTopic; P2 imports that exact version (not a re-declared copy) and the P2 owner re-reads the function in the shared tree before wiring the merge call."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P3",
+            "kind": "static_reference",
+            "evidence": "F1",
+            "unlock_or_coordinate_when": "Both edit src/posts/queue.js; not a wait — P3 only needs to avoid touching the queued-post topic-update code paths P1 adds, reconciled at integration."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) the merge path cannot import the queue helper without a circular require, forcing P1 and P2 into one package; (b) R3 turns out to be already implemented, making P3 a verification-only note; (c) P2's reproduction shows queued posts also keyed by pid/mainPid needing a second update; or (d) member_003's independent review finds no additional value beyond member_001's integration check.",
+        "reason": "Three obligations, but only one genuine upstream prerequisite: P2 has nothing to call until P1 defines posts.updateQueuedPostsTopic, so P1 must land first (must_wait). P1 and P3 both edit src/posts/queue.js but are independent code paths — a static reference, not a wait. R3 (exempt groups) shares no artifact with the queue-TID fix and may already be satisfied; treating it as a third owned package with the freed reviewer is cheaper than serializing it behind the merge fix. Keeping it simpler would mean two packages (P1+P2 merged) — rejected because merging them removes the independent verification of the call-site wiring against the actual issue reproduction, and the historical cards show this exact two-worker topology produced an undelivered result, so an independent reviewer on the merge behavior plus an isolated owner for the orthogonal requirement reduces the known failure mode without adding a fourth worker. Cards are E2 with unknown effect and are used only to justify added independent checking, not as proof the split works."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2628,
+        "completion_tokens": 1545,
+        "total_tokens": 4173,
+        "prompt_tokens_details": {
+          "cached_tokens": 2176
+        },
+        "prompt_cache_hit_tokens": 2176,
+        "prompt_cache_miss_tokens": 452
+      },
+      "provider_response": "dabd6344-f83d-437c-ae7d-534e4c027ce9"
+    },
+    {
+      "phase": "refine",
+      "wire": "fa574954534148edf38c60258359b5b38d2a43e3fdf501da6dbf5be1892c5a94",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P3"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Implementation of posts.updateQueuedPostsTopic(newTid, tids) in src/posts/queue.js: find queued posts whose data.tid is in tids, set data.tid = newTid, persist each, resolve Promise<void>. Published candidate with the exported signature visible in the shared tree.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design tests asserting matching by data.tid against the tids array, non-matching posts untouched, empty tids a no-op, and that re-reading persisted records reflects the update."
+              },
+              {
+                "member": "member_003",
+                "role": "entrypoint_reviewer",
+                "purpose": "Check the export shape (newTid first, tids array second, returns a promise) matches what the merge call site will consume, so P2 needs no adapter code."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Unit test over seeded queued posts across multiple tids: after the call, every queued post formerly on a source tid has data.tid === newTid, posts on unrelated tids are unchanged, and re-reading persisted records reflects the update."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Call posts.updateQueuedPostsTopic(targetTid, sourceTids) from the topic merge path so queued posts from the merged-away topics point at the target topic.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Deliver P1's exact published signature and semantics (argument order, what counts as a source tid, whether the target is excluded from tids) by pointing P2 at the finalized function in the shared tree."
+              },
+              {
+                "member": "member_003",
+                "role": "regression_auditor",
+                "purpose": "Audit that merge still moves posts, redirects, and notifies as before, and that a merge of topics with no queued posts is a no-op."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_003",
+              "target": "integration_candidate",
+              "behavior": "Reproduce the issue steps: queue enabled, post queued in topic A, merge A into B, then approve — the post is accepted into B with no \"topic-deleted\" error; merge without queued posts still succeeds."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R2",
+              "F1"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_003",
+            "expected_product": "Exemption behavior: users in meta.config.groupsExemptFromPostQueue bypass the queue on topic posts and replies and their post is created directly, while non-exempt users are still queued — or, if already implemented, a written finding with evidence and the specific gap if any.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Confirm the requirement's scope against current behavior: which call sites (topic post, reply) already consult groupsExemptFromPostQueue, and whether anything must change."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Test with queue enabled: member of an exempt group posts and replies — post is created immediately and no queued-post record exists; a non-member's post is still queued."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R3"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "R3 (exempt-group queue bypass) shares no artifact with P1/P2: different predicate, different call site, independent verification. It survives as a third package because it is the only obligation that is orthogonal to the merge fix and can be shown done (or already satisfied) without waiting on the queue-TID work. member_003 owns it after its first turn and also reviews P2 as a non-owner reviewer — same person, no duplicate package.",
+          "recipient": "member_002",
+          "exit_after": "member_003 exits once P3's exemption behavior is demonstrated by member_001's review and P2's issue reproduction passes, or P3 is recorded as already satisfied with concrete evidence (file/line and passing test)."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P1 publishes the finalized exported function (name, argument order, return contract) in the shared tree. P2's owner re-reads that exact function at that path before wiring the merge call; P2 does not re-declare a copy and member_003 checks the published version is the one imported."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P3",
+            "kind": "static_reference",
+            "evidence": "F1",
+            "unlock_or_coordinate_when": "Both edit src/posts/queue.js. Not a wait: P3 only avoids touching the queued-post TID-update paths P1 adds; conflicts are reconciled at integration by member_001."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) the merge path cannot import the queue helper without a circular require, forcing P1 and P2 into a single package; (b) R3 proves already implemented, making P3 a verification-only finding rather than a code change; (c) P2's reproduction shows queued posts are also keyed by pid/mainPid and need a second update; or (d) member_003's independent review of P2 adds no evidence beyond member_001's integration check, in which case the reviewer seat is dropped and the plan returns to two packages.",
+        "reason": "Revision of the draft after the native diagnostic and self-check. The diagnostic flagged P1's verification target: an independent reviewer cannot check an owner-local candidate, so P1's verification target is changed from owner_candidate to published_patch, and P1's expected product now requires the finalized exported function to be visible in the shared tree before P2 wires it. Otherwise the design is adequate and is preserved. Ownership is one obligation per package with no overlap: R1 in P1, R2 in P2, R3 in P3. Only one genuine upstream gate exists — P2 must consume P1's published function, so it must_wait; P1 and P3 share a file but not a code path, recorded as a static_reference rather than a fabricated wait. The issue's sentence order and the single source directory do not imply further sequencing. No member is idle or unfunded: member_001 owns P1 and integrates P2; member_002 owns P2 and independently designs P1's tests; member_003 owns P3 and independently reviews P2 and audits merge regressions. Keeping it simpler as two packages (P1+P2 merged) would remove the independent check on the exact call-site wiring where the reported bug lives. The historical cards are E2 with unknown effect and negative evidence of an undelivered run; they are used only to justify one independent reviewer on merge behavior, not as proof the split works. The join adds member_003 for the orthogonal R3 obligation, which the two initial workers cannot cover without serializing it behind the merge fix."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P3: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 4049,
+        "completion_tokens": 1800,
+        "total_tokens": 5849,
+        "prompt_tokens_details": {
+          "cached_tokens": 2048
+        },
+        "prompt_cache_hit_tokens": 2048,
+        "prompt_cache_miss_tokens": 2001
+      },
+      "provider_response": "f263befa-17fe-4270-a2e3-49adde5a755f"
+    }
+  ],
+  "status": "invalid",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ]
+      ],
+      "current_differences": [],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ]
+      ],
+      "current_differences": [],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 14.529049158096313
+}

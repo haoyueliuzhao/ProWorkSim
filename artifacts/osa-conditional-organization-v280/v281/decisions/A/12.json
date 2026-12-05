@@ -1,0 +1,120 @@
+{
+  "task": "instance_navidrome__navidrome-3f2d24695e9382125dfe5e6d6c8bbeb4a313a4f9",
+  "arm": "A",
+  "source_packet": "e24fbd3d8da9f2789d7ccc12a660be596da4cc6c32cbd91dfe8a5a9515067cae",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "4ded87f84198af5c7bc6e867dfbc543e3d82f9fb0ee6dfce2f68c1bcadf181f4",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P2",
+          "R5": "P1",
+          "R6": "P3"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "core/artwork.go: NewArtwork gains a final core.ExternalMetadata parameter stored as a.em (nil-tolerant, no panic at construction; album/media-file paths unchanged), plus all production call sites in routers and scanner updated to construct and inject a non-nil ExternalMetadata instance.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Challenge nil-tolerance claim: enumerate every production constructor site and confirm none passes nil; flag any site that cannot build an ExternalMetadata."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Build and existing artwork/router/scanner tests pass; a nil-em artwork constructs without panic and album/media-file artwork retrieval behaves as before; every NewArtwork call site compiles with a non-nil instance."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R5",
+              "D1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Artist external-image path: fromExternalSource modified in place to (ctx, ar, em) resolving URL via em.ArtistImage, downloading over HTTP with source ID = URL string, propagating ErrNotFound unchanged, non-2xx error containing 'error retrieveing cover from' + status; placeholder fallback with placeholder path as source ID; newArtistReader(ctx, artwork, artID, em) called with a.em from the kind switch; no parallel source function.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "independent_test_designer",
+                "purpose": "Design independent tests for ErrNotFound propagation, context.Canceled propagation post-locate, non-2xx error substring, and placeholder source ID."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Table tests with a fake ExternalMetadata and httptest server: success returns body with URL-string source ID; ErrNotFound → nil reader + same error, next source attempted; context.Canceled returned unchanged; 404 → error contains 'error retrieveing cover from' and the status code; no local/external image → placeholder reader with placeholder path source ID."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_002",
+            "expected_product": "Scanner refresher calls the injected cache warmer's PreCache with model.NewArtworkID(artist-artwork kind, artist) for each refreshed artist, using the warmer interface already on the refresher.",
+            "contributors": [],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Scanner test with a recording fake warmer asserts PreCache is invoked exactly once per refreshed artist with the artist-artwork ArtworkID; existing scanner tests unchanged otherwise."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R6"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "D1",
+            "unlock_or_coordinate_when": "P2 needs only the agreed NewArtwork parameter type/position and a.em field; member_002 obtains member_001's exact P1 diff (patch plus commit hash from the shared artifact) and confirms it adds the em field and switch use of a.em before merging P2, which touches the same artwork file."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if the scanner refresher lacks an injected cache warmer (P3 gains a real upstream prerequisite on wiring), if P1's em field/switch layout conflicts with P2's in-place fromExternalSource modification beyond a trivial merge, if the placeholder constant or agents.ErrNotFound identifier does not exist and needs new public surface, or if any production NewArtwork call site cannot supply a non-nil ExternalMetadata without additional construction work.",
+        "reason": "Six obligations collapse into three accountable packages. R1/R5 share one artifact (the NewArtwork signature and its callers) and R4 is the only real interface coupling: P2 reads a.em set by P1, so it is a coordinate link, not a blocking wait—P2's signature, error semantics, and tests are specified independently and can be written against the agreed parameter before P1 lands. R2 is nil-tolerance of the same constructor/struct (P1). R3 and R4 are the same file's artist path (P2) because the signature change and the behavior it carries cannot be verified apart. R6 is independent: the warmer interface and ArtworkID are pre-existing, and it does not need NewArtwork at all. Keeping the simpler organization (two workers, P1+P2 merged) was considered, but merging would put both initial workers on one file with no independent reviewer, while a third package would only duplicate P3's work or create an unfunded coordination turn—R6 is a small, executable change that the same worker can carry with a recording-fake test, so no join member is warranted. No historical cards matched, so this rests on the artifact analysis above, not precedent."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 3080,
+        "completion_tokens": 1329,
+        "total_tokens": 4409,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 2696
+      },
+      "provider_response": "ac5f3dab-8577-4203-b580-416397ba5e16"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 5.855846166610718
+}

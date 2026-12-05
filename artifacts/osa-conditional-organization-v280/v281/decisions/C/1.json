@@ -1,0 +1,249 @@
+{
+  "task": "pydantic__pydantic.e1dcaf9e.test_deprecated_fields.40a2ec54.lv1",
+  "arm": "C",
+  "source_packet": "9c29acf81cb4afa998b4fddf5276c77604342813287daab1b52823586b6579f4",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "d8f26c7c16ac435902575b8278c03eafb8b72f3ab0f2384d53a9507de21f8407",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P1",
+          "R4": "P2",
+          "R5": "P3",
+          "R6": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Implementation of ensure_property (method-descriptor/data-descriptor pass-through, otherwise wrap in property) plus _DeprecatedFieldDescriptor (__init__, __set_name__, __get__ emitting DeprecationWarning, __set__ raising AttributeError) and the metadata-merge path in _model_construction.py that unifies annotation/field sources and applies the deprecated descriptor for regular and computed fields; with deprecation warnings emitted exactly once per instance access and class-level access raising AttributeError for non-computed fields.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "diagnose",
+                "purpose": "Trace how _model_construction.py merges field metadata from annotations, namespace and FieldInfo so the descriptor is only installed on the correct path."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_003",
+              "target": "owner_candidate",
+              "behavior": "Independent test design: class-level access to a non-computed deprecated field raises AttributeError; instance access emits DeprecationWarning and returns the stored value; a deprecated computed field returns the wrapped property's value on both class and instance access while still warning on instance access; assignment through the descriptor raises."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R3",
+              "R6"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Implementation of _wrapped_property_is_private (name starts with single underscore, not double, across property and cached_property, False when the callable name is unavailable) and the computed_field decorator in fields.py: func convenience form and parametrised form, automatic property wrapping via ensure_property, decoration of already-property/cached_property objects, deprecation flag derivation from the deprecated decorator, and repr defaulting to False for private properties and True for public ones, returning a metadata proxy over the property.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Publish the exact ensure_property signature/semantics from P1 so computed_field wraps consistently rather than re-implementing descriptor handling."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_003",
+              "target": "owner_candidate",
+              "behavior": "Independent test design: computed_field on a bare function and on an explicit property/cached_property both serialize into model_dump; alias/repr kwargs take effect; private _name properties default repr=False and public ones repr=True; double-underscore names are not treated as private; _wrapped_property_is_private agrees with the observed repr default in every case."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R2",
+              "R4",
+              "R6"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_003",
+            "expected_product": "A runnable independent test/audit report exercising the published P1 and P2 candidates against the public interface: descriptor protocol conformance (__get__/__set__/__delete__ presence and behaviour), private-vs-public computed field detection, deprecation warning emission, and end-to-end integration with validation and serialization; with a documented verdict per obligation R1-R6 and a list of any mismatches fed back to the owning package.",
+            "contributors": [],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "published_patch",
+              "behavior": "Test report must be reproducible from the exact published commit/artifact hashes; any failing assertion must name the package that owns it."
+            },
+            "integrator": "member_003",
+            "evidence": [
+              "R5",
+              "R3",
+              "R4"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent test-designer role: builds the executable conformance suite for the descriptor, deprecation-warning, private-property-detection and validation/serialization integration behaviour (R5) against the exact published P1 and P2 artifacts, which neither owner performs on their own code.",
+          "recipient": "member_001",
+          "exit_after": "Delivers the verdict report per obligation and either confirms both candidates or returns named failing assertions to the owning package, then stops; it does not take on further turns."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "member_002 obtains P1's ensure_property by reading the published P1 commit diff at base_commit e1dcaf9 and importing it, then checks its behaviour (descriptor pass-through vs property wrap) against a two-line probe before computed_field delegates to it; if P1 is not published yet, P2 proceeds only with the private-name helper and defers delegation."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P3",
+            "kind": "must_wait",
+            "evidence": "R5",
+            "unlock_or_coordinate_when": "member_003 starts the descriptor/deprecation half of the audit only after member_001 publishes the exact P1 artifact hash; until then it writes test skeletons without assertions."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P3",
+            "kind": "must_wait",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "member_003 runs the computed_field and private-detection half of the audit only after member_002 publishes the exact P2 artifact hash; the integration half (validation/serialization) runs only once both hashes are pinned."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) member_001's ensure_property probe shows wrapping is unsafe for already-descriptor objects, which would make P2's delegation change requirement-level behaviour and warrant a third package; (b) the public test suite reveals an obligation not covered by R1-R6 (e.g. a separate module for alias generation) requiring new ownership; (c) member_003's report shows P1 and P2 disagree on the private-name convention, in which case P2 becomes upstream of P1 rather than a coordinate edge; or (d) either owner cannot publish verifiable artifact hashes within its first funded turn.",
+        "reason": "The six obligations collapse into two shared artifacts and one independent verification job. R1/R3/R6 all live in _model_construction.py plus _decorators.py and share the descriptor object and the metadata-merge path, so they cannot be split without one owner re-deriving the other's code — one package (P1). R2/R4 live in fields.py around computed_field and _wrapped_property_is_private and depend on the same descriptor decisions, so they form the second package (P2). The only genuine cross-package item is the ensure_property contract, which is a coordinate edge, not a blocking prerequisite: P2 can proceed on the private-name helper and can read P1's published diff to obtain the exact version, verified by a two-line probe. R5 (validation/serialization integration) is best served by a distinct independent test designer rather than a third implementer, since neither owner can objectively audit their own descriptor behaviour. Simpler alternative — keeping just member_001 and member_002 with no P3 — was compared: it is cheaper, but historical cards for this opening topology record an execution that ended with no correct delivery or recorded product, and neither owner has an independent channel to observe the failure; P3 is the executable, funded check that closes that gap, and it is bounded with an explicit exit after one verdict report. The dependencies are therefore: P1→P2 coordinate (not must_wait), P1→P3 and P2→P3 must_wait on published artifact hashes only, with member_003 verifying behaviour rather than code. No public source import or issue-sentence ordering is treated as proof of a blocking edge."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 5887,
+        "completion_tokens": 2153,
+        "total_tokens": 8040,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 5887
+      },
+      "provider_response": "f82a74fa-8370-4e5b-a591-e9396d6039e0"
+    }
+  ],
+  "status": "invalid",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "type_contract"
+        ],
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "type_contract"
+        ],
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 10.652194499969482
+}

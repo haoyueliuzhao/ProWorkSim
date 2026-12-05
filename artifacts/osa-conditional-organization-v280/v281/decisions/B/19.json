@@ -1,0 +1,221 @@
+{
+  "task": "instance_NodeBB__NodeBB-0c81642997ea1d827dbd02c311db9d4976112cd4-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e",
+  "arm": "B",
+  "source_packet": "74d3881bdce5401b329702687ed27dd4f66810faac39fa7bb560eed3d6f58df0",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "d9510d47f3a892ddc303b62802f978d3edcb424fc76a501cb9666708dcbc86b3",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P3"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Implemented src/posts/queue.js updateQueuedPostsTopic(newTid, tids): selects queued posts whose data.tid is in tids, rewrites data.tid to newTid, persists via the queue hash set, and returns Promise<void>.",
+            "contributors": [],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Calling updateQueuedPostsTopic(newTid, tids) on a fixture with queued posts bound to several tids re-keys all matching entries to newTid and leaves non-matching queued posts untouched; resolves to void and rejects/persists nothing on empty match."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Merge-path call site (src/topics/merge.js or equivalent) that emits the set of source topic ids and invokes the new function with the target tid, plus a manual/scripted reproduction run of the issue's steps showing an accepted queued post after merge.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "requirement_challenger",
+                "purpose": "Challenge whether all merge variants (multi-tid merge, mainPid retention, cross-cid merge, merges of topics with no queued posts) are covered and whether newTid vs source tids are passed in the correct argument positions."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Reproduce issue steps: queue a post in topic A, merge A into B, then approve the queued post; approval succeeds with no topic-deleted error and the post lands in B. Also verify merge with no queued posts and with multiple source tids is unaffected."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R2",
+              "F1"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_002",
+            "expected_product": "Assessment of R3: either an existing-behaviour confirmation with file/line evidence that groupsExemptFromPostQueue already bypasses the queue in the base commit, or a scoped patch plus reproduction if it does not. No work if already satisfied beyond the documented finding.",
+            "contributors": [],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "A user in a group listed in meta.config.groupsExemptFromPostQueue posts a reply and the post is created directly with no queued entry, while a non-exempt user's post is still queued."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R3"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P2 consumes the exact published owner_candidate of P1: member_002 receives member_001's commit/working-tree ref plus the exported function signature and its own fixture test result, and confirms by diffing the merged file that queue.js exposes updateQueuedPostsTopic(newTid, tids) with the tested semantics. If P2 needs a different signature or a queued-post id list return, reassess rather than fork the function."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P3",
+            "kind": "coordinate",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "Only if the R3 exemption check turns out to be implemented in the same queue-submission path that P1 touches in src/posts/queue.js, in which case member_002 verifies P3's behaviour against P1's final candidate to avoid conflicting edits in that file."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if: (a) the merge path already rewrites queued posts and R2 reduces to a no-op, collapsing P1 and P2; (b) R3 turns out to be unimplemented and requires edits in the same submission path as P1, making P1/P3 a single package with one owner; (c) P2's reproduction shows the topic-deleted error originates somewhere other than stale data.tid (e.g. locks or moved:post notification state), which would change the production target; or (d) member_002 is blocked long enough that reviewer separation on P1 cannot be maintained and a third worker becomes justified.",
+        "reason": "Three obligations, two distinct artifacts. R1 is a new library function in src/posts/queue.js and R2 is its only consumer in the merge path; R2's value is conditional on R1 existing, so it is a genuine must_wait upstream rather than a packaged pair, but packaging them together and letting the merge-path worker call an unimplemented function would remove the independent check of the function's exact semantics. Keeping them separate gives each a distinct owner and a cross-review (member_001 builds and tests P1, member_002 reviews; member_002 drives merge/reproduction, member_001 reviews), which is the minimal split that yields two genuinely independent executable turns. R3 (exempt groups bypassing the queue) shares only a file with R1 and no data prerequisite, so it is assigned to member_002 as a third package and is likely a verification-only finding rather than new code; it must not absorb or duplicate P1. No confirmed prerequisites exist and the issue text order proves no blocking relation beyond R1->R2. Simpler alternative: one owner doing R1+R2 sequentially and dropping R3 entirely; rejected because it loses independent review of the new public function and leaves an obligation unexamined, while cost is only one extra package and no extra worker. Third worker not brought in: no independent executable work beyond what two workers cover, and member_001 also serves as integrator and, if needed, P3 reviewer."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2191,
+        "completion_tokens": 1470,
+        "total_tokens": 3661,
+        "prompt_tokens_details": {
+          "cached_tokens": 2048
+        },
+        "prompt_cache_hit_tokens": 2048,
+        "prompt_cache_miss_tokens": 143
+      },
+      "provider_response": "081424fa-4edb-430e-a2ac-3f9449ce2e7d"
+    },
+    {
+      "phase": "refine",
+      "wire": "4576d8c896e5aefb8266378a5ab1893c16826293550226875a17b1bc21c64d4e",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P3"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Implemented src/posts/queue.js updateQueuedPostsTopic(newTid, tids): selects queued posts whose data.tid is in tids, rewrites data.tid to newTid, persists the changed queued-post data, returns Promise<void>; published as a commit/patch ref with the exported signature so the merge-path worker and reviewer can obtain the exact version.",
+            "contributors": [],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Against the published patch applied to src/posts/queue.js, calling updateQueuedPostsTopic(newTid, tids) with queued posts bound to several tids re-keys exactly the matching entries' data.tid to newTid, leaves non-matching queued posts untouched, resolves to undefined (void), and persists across a reload of the queued-post data."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Merge-path call site that collects the source topic ids and invokes posts.updateQueuedPostsTopic(targetTid, sourceTids) during merge, built on top of P1's published patch, plus a run of the issue's reproduction steps (queue post in A, merge A into B, approve) showing acceptance with the post landing in B and no topic-deleted error.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "requirement_challenger",
+                "purpose": "Check argument order (newTid first, tids array of merged sources), multi-source and no-queued-post merges, and that the call site actually runs before any approval path resolves the stale tid; report findings as notes on P2, without taking ownership or editing P1's code concurrently."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Reproduction: queue a post in topic A, merge A into B, then approve the queued post; approval succeeds without topic-deleted and the post is in B. Regression: merge of multiple source topics updates all their queued posts, and a merge involving topics with no queued posts succeeds unchanged."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R2",
+              "F1"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_002",
+            "expected_product": "Documented finding on R3: either file/line evidence in the base commit that meta.config.groupsExemptFromPostQueue already bypasses queueing in the post/reply submission path, or a scoped patch plus reproduction if it does not; no code change if already satisfied.",
+            "contributors": [],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "A member of a group listed in meta.config.groupsExemptFromPostQueue posts a reply and no queued entry is created, while a non-exempt user's reply is still queued; if a patch was needed, the same check runs on the integrated candidate."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R3"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "member_002 takes P1's published patch ref (commit/working-tree diff of src/posts/queue.js) plus the recorded signature and its own fixture result, applies it to a clean checkout of the base commit, and confirms by diffing that queue.js exposes updateQueuedPostsTopic(newTid, tids) with the tested semantics before editing the merge path. No live handoff of in-progress files; if review of the patch yields a different signature or return shape, P2 waits for the revised ref instead of forking the function."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P3",
+            "kind": "coordinate",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "Only if the R3 check finds the exemption gate lives in the same queue-submission code path in src/posts/queue.js that P1 edits; then member_002 sequences P3's edits after P1's patch is published and re-runs P1's fixture to avoid conflicting edits in that file."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if: (a) the base commit already rewrites queued posts on merge, making R2 a no-op and collapsing P1/P2; (b) R3 turns out unimplemented and needs edits in the same submission path P1 touches, making P1/P3 one package with one owner; (c) the reproduction shows the topic-deleted error comes from something other than stale data.tid (e.g. locks or moved:post notification state), changing the production target; (d) P1's published patch keeps failing member_002's semantics review twice, at which point a third worker for independent test design may be worth funding; or (e) member_002 is unavailable long enough that review separation on P1 cannot be maintained.",
+        "reason": "Three obligations, two real artifacts. R1 is a new library function in src/posts/queue.js; R2 is its only consumer in the merge path, so R2 genuinely waits on R1's exact signature rather than being a packaged pair — but publishing P1 as a patch ref (target published_patch, per the diagnostic) lets member_002 review and consume the precise version without either worker holding in-progress files. R3 shares only a file with R1, has no data prerequisite, and is likely verification-only against base commit; it gets its own package so it is not silently dropped and does not absorb P1. Cross-review is preserved: member_001 builds and tests P1, member_002 independently reviews it; member_002 drives merge/reproduction, member_001 reviews and integrates. Simpler alternative rejected: one owner doing R1+R2 sequentially with R3 dropped loses independent review of the new public function and leaves an obligation unexamined at the cost of only one extra package and no extra worker. No third worker: no independent executable work beyond what two workers cover, and member_001 serves as integrator and P3 reviewer; member_001's P2 role is limited to challenge notes, not concurrent edits. Revising only the verification targets and handoff mechanics from the draft; the ownership split is adequate."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "Blocking dependencies require confirmed public evidence"
+      },
+      "usage": {
+        "prompt_tokens": 3571,
+        "completion_tokens": 1585,
+        "total_tokens": 5156,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 3187
+      },
+      "provider_response": "95dd1d9f-90c5-4025-80a1-ca28803335b3"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 14.35735559463501
+}

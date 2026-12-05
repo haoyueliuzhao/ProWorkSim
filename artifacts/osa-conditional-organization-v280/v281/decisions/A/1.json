@@ -1,0 +1,135 @@
+{
+  "task": "pydantic__pydantic.e1dcaf9e.test_deprecated_fields.40a2ec54.lv1",
+  "arm": "A",
+  "source_packet": "9c29acf81cb4afa998b4fddf5276c77604342813287daab1b52823586b6579f4",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "0b3a9741e90c24cbca453edecf51ac9bc589a8df57a06aeb8d27b90183e33724",
+      "offered": {
+        "reason": "Six obligations map onto three published interfaces in three files (_decorators.ensure_property, _model_construction._DeprecatedFieldDescriptor, fields._wrapped_property_is_private + computed_field). There are no confirmed prerequisites and no shared artifact that must exist before work begins: the three interfaces touch disjoint code regions and each is independently implementable and testable. The genuine coupling is at integration: computed_field (private-detection + repr default + wrapping) and _DeprecatedFieldDescriptor must agree on the descriptor contract (__set_name__ field name, wrapped_property being a real property, __set__ raising AttributeError), and ensure_property must produce objects that computed_field's wrapping accepts. That is a coordinate relation, not a must_wait. So I keep the simplest viable organization: two workers, each owning a slice, with member_002 integrating the cross-file contract, rather than a three-way split with duplicate packages. member_003 is not joined because no distinct executable work predicts enough value to justify a funded turn: the work is ~3 small functions plus tests. Verification is independent per package: member_002 reviews P1's candidate against the published interface; member_001 reviews the integrated candidate; member_001 signs off. Historical cards: none supplied, so no matched conditions or counterexamples are available; the prior is only that small multi-file interface tasks of this kind usually fail at contract seams (repr default for private computed fields, class-level access raising AttributeError for non-computed deprecated fields), which is exactly where I placed coordination and tests. This is a hypothesis, not evidence of effectiveness.",
+        "reassess_when": "Reassess if (a) any implementer reports that computed_field's repr/private detection cannot be satisfied without changing _DeprecatedFieldDescriptor or ensure_property behavior (contract conflict), (b) more than ~15 tests fail in areas outside the three published interfaces (e.g. _generate_schema field merging, core serializer), indicating R6's metadata-merge work is a real fourth package needing member_003, or (c) an interface test shows class-level access to a non-computed deprecated field must return something other than AttributeError.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P2",
+          "R5": "P3",
+          "R6": "P3"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Implementation of ensure_property in pydantic/_internal/_decorators.py exactly matching the published signature/docstring: returns method descriptors and data descriptors unchanged, otherwise wraps in property(); plus focused unit tests covering callable, property, cached_property, staticmethod-like and data-descriptor inputs.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "entrypoint_reviewer",
+                "purpose": "Review the candidate against the published interface and confirm callers in _model_construction/fields can consume its return value as a descriptor."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Property-returning function, property and cached_property pass through or get wrapped such that __get__/__set__/__delete__ exist; non-wrapping of descriptors asserted; all new and existing decorator tests pass."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Implementation of _DeprecatedFieldDescriptor in pydantic/_internal/_model_construction.py (__init__ storing msg/wrapped_property, __set_name__ recording field_name, __get__ emitting DeprecationWarning and returning wrapped property value or instance dict value, AttributeError when obj is None and non-computed, __set__ raising AttributeError) plus tests for instance access, class access, computed vs regular deprecated fields, and assignment raising.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "requirement_challenger",
+                "purpose": "Challenge the AttributeError-on-class-access and warning-emission semantics against the published docstring before merge."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "published_patch",
+              "behavior": "DeprecationWarning emitted once per instance access; computed deprecated field returns property value; class access to regular deprecated field raises AttributeError; assignment raises AttributeError; existing deprecation tests pass."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R2",
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_001",
+            "expected_product": "Implementation of _wrapped_property_is_private and computed_field in pydantic/fields.py per the published interface: single-underscore-but-not-double detection across property and cached_property, repr defaulting to False for private properties and True otherwise, auto-wrapping bare functions, deprecation string/bool/typing_extensions.deprecated handling, and metadata capture for serialization; plus tests for repr defaults, model_dump inclusion, aliases and return_type behavior.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "handoff",
+                "purpose": "Hand off the exact descriptor contract settled in P2 (wrapped_property is a real property, field_name from __set_name__) so computed_field produces values that _DeprecatedFieldDescriptor can wrap."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "integration_candidate",
+              "behavior": "Private computed properties omitted from repr by default and public ones included; model_dump/model_dump_json include computed fields including aliased; deprecated computed field warns on access; descriptor tests pass."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R3",
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P3",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "computed_field needs the object returned by ensure_property for bare functions; coordinate on which wrapping happens where so a bare-function computed field is a real property before metadata proxy wrapping, without P3 blocking on P1's merge."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P3",
+            "kind": "coordinate",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "computed_field deprecation and _DeprecatedFieldDescriptor must share one contract (wrapped_property is a property; field_name set via __set_name__); agree on the contract before final integration and re-run deprecation tests on the combined candidate."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001"
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 5444,
+        "completion_tokens": 1612,
+        "total_tokens": 7056,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 5444
+      },
+      "provider_response": "0679179b-2695-4626-8bde-089c4c038aaf"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 8.546880722045898
+}

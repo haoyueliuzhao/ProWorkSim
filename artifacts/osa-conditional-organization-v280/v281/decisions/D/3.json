@@ -1,0 +1,541 @@
+{
+  "task": "pandas-dev__pandas.82fa2715.test_iceberg.85771c70.lv1",
+  "arm": "D",
+  "source_packet": "8504043cf704e185818d5434d8b83680a9314eb5c2168b81cad24d70cd9811e3",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "864d2c0672f92fdb4f92d71b8d498b5aee135bcdfe1e2509ff95127549813477",
+      "offered": {
+        "reason": "All six obligations live in one public source file (`pandas/io/iceberg.py`) and depend on the same published signature contracts; the read path (R1, R3, R4), the write path (R2, R6) and the optional-dependency/namespace wiring (R5) share the same module, imports and DataFrame conversion helpers. Treating them as separate ownership packages would create duplicate editing of one artifact and false blocking edges. Minimal plan: two owner packages over the same file with disjoint surfaces — member_001 owns read + dependency/namespace wiring (P1 = R1, R3, R4, R5), member_002 owns write + type/error/catalog behavior (P2 = R2, R6) — plus member_002 as independent reviewer of P1 and member_001 as final signer. No genuine upstream prerequisite exists: neither side can consume the other's output before the module exists, and the only real dependency is a coordination edge (shared import block, shared `to_iceberg`/`read_iceberg` exposure in `pandas/__init__.py` and `DataFrame.to_iceberg`, shared dependency-check helper). Historical cards show the same opening topology (two workers, shape_index, type_contract, funded second) ending without a recorded product under unknown cause; they match on structure but differ on obligations (2 vs 6), config_path and compatibility — so no card proves a split is needed or harmful, and they give no card-based reason to add a third worker. A third worker is declined because no independent executable work exists apart from reading the same unbuildable tree; expected value does not justify coordination cost. Reassessment trigger: either owner discovers that pyiceberg is unavailable or the published interface cannot be satisfied in one file, or the two owners' edits conflict on the same lines.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P1",
+          "R4": "P1",
+          "R5": "P1",
+          "R6": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Implementation of `read_iceberg` in `pandas/io/iceberg.py` matching Interface Description 1 exactly (name, parameter order/keyword-only markers, defaults, return type): catalog resolution with `catalog_name` + merged `catalog_properties`, row_filter string, selected_fields tuple/list/* handling, case_sensitive, snapshot_id, limit, scan_properties; graceful ImportError when pyiceberg is absent; public exposure of `pandas.read_iceberg` via `set_module` + `pandas/__init__.py`; Arrow/Iceberg→pandas dtype conversion on the read path.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Write independent checks for the read path from the public interface only: missing-pyiceberg ImportError, filter/selection/limit/snapshot argument forwarding, case_sensitive behavior, and propagation of native PyIceberg exceptions. Reviewer only — no ownership of P1."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Import `pandas.read_iceberg` from the pandas namespace on the current candidate, confirm the signature and defaults match the published interface byte-for-byte (inspect.signature), confirm ImportError is raised with pyiceberg uninstalled, and confirm filtering/column/limit/snapshot/case_sensitive arguments are forwarded unchanged to a stubbed PyIceberg catalog/table/scan. Any signature drift or normalization of PyIceberg errors into ValueError fails."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R3",
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Implementation of `to_iceberg` in the same `pandas/io/iceberg.py` and its `DataFrame.to_iceberg` binding, matching Interface Description 2 exactly: create-if-needed vs existing-table handling, `append=True` append vs overwrite, `location` honored only on create, `snapshot_properties` present in the resulting snapshot summary, graceful ImportError when pyiceberg is absent, and pandas→Iceberg schema/dtype compatibility.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "requirement_challenger",
+                "purpose": "Challenge the write-path contract against the public interface: confirm replace-vs-append semantics, that `location` is ignored for existing tables, that snapshot_properties land in the snapshot summary, and that errors from missing catalogs/tables surface as native PyIceberg exceptions rather than ValueError. Reviewer only — no ownership of P2."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "On the current candidate, confirm `DataFrame.to_iceberg` exists and inspection of its signature matches the published interface; with a stubbed catalog verify create path passes location, existing-table + append=True appends, existing-table + append=False overwrites, snapshot_properties reach the snapshot summary, and dtype mapping for representative pandas dtypes is round-trip consistent."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R2",
+              "R6"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R5",
+            "unlock_or_coordinate_when": "Both owners edit `pandas/io/iceberg.py` and the same import/dependency-check block. Before either publishes, they exchange the exact file version: P2 obtains the producer's exact revision of the shared import header and `_require_pyiceberg`-style helper by pulling the named branch/commit from member_001 and diffing that header against its own copy; any divergence is resolved before either declares a candidate. Coordination, not waiting — P2 may author its body in parallel against the agreed helper signature."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P1",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "Public registration is one shared surface: `pandas.read_iceberg` (P1) and `DataFrame.to_iceberg` (P2) must both be wired through `pandas/__init__.py`/the DataFrame accessor block and cross-referenced in each other's See Also. Members coordinate on exact version identity by passing the named commit hash of the registration hunk; each checks that its symbol resolves from the public namespace on the merged candidate before signing."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) either owner reports pyiceberg is not installable in the test environment or the interface cannot be met in a single module, (b) the two owners' edits collide on the same lines of `pandas/io/iceberg.py` or `pandas/__init__.py`, or (c) end-to-end verification shows a genuine producer-consumer prerequisite (e.g. the write path's type mapping must be fixed before read conversion can be validated), which would then justify a third worker or a must_wait edge."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 4309,
+        "completion_tokens": 1724,
+        "total_tokens": 6033,
+        "prompt_tokens_details": {
+          "cached_tokens": 3712
+        },
+        "prompt_cache_hit_tokens": 3712,
+        "prompt_cache_miss_tokens": 597
+      },
+      "provider_response": "8f7ee40e-4c04-4862-9a7e-dae25bc39e60"
+    },
+    {
+      "phase": "refine",
+      "wire": "76d665628f02c66f9c9a54a2d155a3b43922f98deb1509693a20c9e590965125",
+      "offered": {
+        "reason": "All six obligations live in one public source file (`pandas/io/iceberg.py`) and share one published signature contract, one optional-dependency gate, and one public-registration surface (`pandas.read_iceberg`, `DataFrame.to_iceberg`). Splitting into more than two ownership packages would duplicate edits to a single artifact and manufacture false blocking edges. Historical cards match the opening topology (two workers, shape_index, type_contract, funded second) but differ on obligation count (2 vs 6), config_path and compatibility, and one card ended without a recorded product under unknown cause — no card proves either a split or a merge is effective, so I preserve the minimal two-owner design. The diagnostic flags that an independent reviewer needs a published patch or accessible integration candidate rather than an owner-private candidate; I therefore raise the verification target for independently-reviewed packages to `published_patch` and route integration through the single final signer. No genuine upstream prerequisite exists between the read and write paths: neither can consume the other's output before the module exists, so both cross-edges are coordination (shared import/dependency-check header, shared registration hunk), not waiting gates. A third worker is declined: no independent executable work exists apart from reading the same unbuilt tree, and expected value does not justify the coordination cost.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P1",
+          "R4": "P1",
+          "R5": "P1",
+          "R6": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Implementation of `read_iceberg` in `pandas/io/iceberg.py` matching Interface Description 1 exactly (name, positional/keyword-only markers, defaults, return type): catalog resolution from `catalog_name` + merged `catalog_properties`, row_filter string, selected_fields tuple/list/(\"*\") handling, case_sensitive, snapshot_id, limit, scan_properties; graceful ImportError when pyiceberg is absent; public exposure of `pandas.read_iceberg` via `set_module` and `pandas/__init__.py`; Iceberg/Arrow→pandas dtype conversion on the read path.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Write independent checks for the read path from the public interface only: missing-pyiceberg ImportError, filter/selection/limit/snapshot argument forwarding, case_sensitive behavior, and propagation of native PyIceberg exceptions. Reviewer only — acquires no ownership of P1."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "On the published patch (not an owner-private candidate), import `pandas.read_iceberg` from the pandas namespace, confirm its signature and defaults match the published interface via inspect.signature, confirm ImportError is raised with pyiceberg uninstalled, and confirm row_filter/selected_fields/case_sensitive/limit/snapshot_id/scan_properties are forwarded unchanged to a stubbed PyIceberg catalog/table/scan. Any signature drift or normalization of PyIceberg errors into ValueError fails."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R3",
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Implementation of `to_iceberg` in the same `pandas/io/iceberg.py` and its `DataFrame.to_iceberg` binding, matching Interface Description 2 exactly: create-if-needed vs existing-table handling, `append=True` append vs overwrite, `location` honored only on create, `snapshot_properties` present in the resulting snapshot summary, graceful ImportError when pyiceberg is absent, and pandas→Iceberg schema/dtype compatibility.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "requirement_challenger",
+                "purpose": "Challenge the write-path contract against the public interface: confirm replace-vs-append semantics, that `location` is ignored for existing tables, that snapshot_properties land in the snapshot summary, and that errors for missing catalogs/tables surface as native PyIceberg exceptions rather than ValueError. Reviewer only — acquires no ownership of P2."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "published_patch",
+              "behavior": "On the published patch, confirm `DataFrame.to_iceberg` exists and its signature matches the published interface; with a stubbed catalog verify the create path passes location, existing-table + append=True appends, existing-table + append=False overwrites, snapshot_properties reach the snapshot summary, and dtype mapping for representative pandas dtypes is round-trip consistent with the read path."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R2",
+              "R6"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R5",
+            "unlock_or_coordinate_when": "Both owners edit `pandas/io/iceberg.py` and the same import/dependency-check header. Before either publishes, they exchange the exact file version: P2 obtains member_001's exact revision of the shared import header and `_require_pyiceberg`-style helper by pulling the named branch/commit, and diffs that header against its own copy; any divergence is resolved before either declares a published patch. Coordination, not waiting — P2 may author its body in parallel against the agreed helper signature."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P1",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "Public registration is one shared surface: `pandas.read_iceberg` (P1) and `DataFrame.to_iceberg` (P2) must both be wired through `pandas/__init__.py`/the DataFrame method block and cross-referenced in each other's See Also. Members coordinate on exact version identity by passing the named commit hash of the registration hunk; each checks that its symbol resolves from the public namespace on the merged candidate before signing."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) either owner reports pyiceberg is not installable in the test environment or the published interface cannot be met in a single module, (b) the two owners' edits collide on the same lines of `pandas/io/iceberg.py` or `pandas/__init__.py`, (c) end-to-end verification shows a genuine producer-consumer prerequisite (e.g. the write path's dtype mapping must be fixed before read conversion can be validated), which would then justify a third worker or a must_wait edge, or (d) an independent reviewer cannot obtain a published patch or accessible integration candidate and remains unable to verify."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 5949,
+        "completion_tokens": 1844,
+        "total_tokens": 7793,
+        "prompt_tokens_details": {
+          "cached_tokens": 1536
+        },
+        "prompt_cache_hit_tokens": 1536,
+        "prompt_cache_miss_tokens": 4413
+      },
+      "provider_response": "cac5a60d-25c2-473e-be47-8363324cd968"
+    }
+  ],
+  "status": "valid",
+  "cards": [
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "type_contract"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "issue_names_source_file"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "project",
+          "config_path"
+        ],
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "28d471e8261c6c18",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "type_contract"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "issue_names_source_file"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "project",
+          "config_path"
+        ],
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: INTEGRATE, LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 14.664184331893921,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1",
+          "R3",
+          "R4",
+          "R5"
+        ],
+        "owner": "member_001",
+        "product": "Implementation of `read_iceberg` in `pandas/io/iceberg.py` matching Interface Description 1 exactly (name, positional/keyword-only markers, defaults, return type): catalog resolution from `catalog_name` + merged `catalog_properties`, row_filter string, selected_fields tuple/list/(\"*\") handling, case_sensitive, snapshot_id, limit, scan_properties; graceful ImportError when pyiceberg is absent; public exposure of `pandas.read_iceberg` via `set_module` and `pandas/__init__.py`; Iceberg/Arrow→pandas dtype conversion on the read path.",
+        "verify_behavior": "On the published patch (not an owner-private candidate), import `pandas.read_iceberg` from the pandas namespace, confirm its signature and defaults match the published interface via inspect.signature, confirm ImportError is raised with pyiceberg uninstalled, and confirm row_filter/selected_fields/case_sensitive/limit/snapshot_id/scan_properties are forwarded unchanged to a stubbed PyIceberg catalog/table/scan. Any signature drift or normalization of PyIceberg errors into ValueError fails.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R3",
+          "R4",
+          "R5"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R2",
+          "R6"
+        ],
+        "owner": "member_002",
+        "product": "Implementation of `to_iceberg` in the same `pandas/io/iceberg.py` and its `DataFrame.to_iceberg` binding, matching Interface Description 2 exactly: create-if-needed vs existing-table handling, `append=True` append vs overwrite, `location` honored only on create, `snapshot_properties` present in the resulting snapshot summary, graceful ImportError when pyiceberg is absent, and pandas→Iceberg schema/dtype compatibility.",
+        "verify_behavior": "On the published patch, confirm `DataFrame.to_iceberg` exists and its signature matches the published interface; with a stubbed catalog verify the create path passes location, existing-table + append=True appends, existing-table + append=False overwrites, snapshot_properties reach the snapshot summary, and dtype mapping for representative pandas dtypes is round-trip consistent with the read path.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_001",
+        "evidence": [
+          "R2",
+          "R6"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R5"
+      },
+      {
+        "upstream": "P2",
+        "downstream": "P1",
+        "kind": "coordinate",
+        "evidence": "R2"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "All six obligations live in one public source file (`pandas/io/iceberg.py`) and share one published signature contract, one optional-dependency gate, and one public-registration surface (`pandas.read_iceberg`, `DataFrame.to_iceberg`). Splitting into more than two ownership packages would duplicate edits to a single artifact and manufacture false blocking edges. Historical cards match the opening topology (two workers, shape_index, type_contract, funded second) but differ on obligation count (2 vs 6), config_path and compatibility, and one card ended without a recorded product under unknown cause — no card proves either a split or a merge is effective, so I preserve the minimal two-owner design. The diagnostic flags that an independent reviewer needs a published patch or accessible integration candidate rather than an owner-private candidate; I therefore raise the verification target for independently-reviewed packages to `published_patch` and route integration through the single final signer. No genuine upstream prerequisite exists between the read and write paths: neither can consum",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1",
+            "R3",
+            "R4",
+            "R5"
+          ],
+          "description": "Implementation of `read_iceberg` in `pandas/io/iceberg.py` matching Interface Description 1 exactly (name, positional/keyword-only markers, defaults, return type): catalog resolution from `catalog_name` + merged `catalog_properties`, row_filter string, selected_fields tuple/list/(\"*\") handling, case_sensitive, snapshot_id, limit, scan_properties; graceful ImportError when pyiceberg is absent; public exposure of `pandas.read_iceberg` via `set_module` and `pandas/__init__.py`; Iceberg/Arrow→pandas dtype conversion on the read path."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R2",
+            "R6"
+          ],
+          "description": "Implementation of `to_iceberg` in the same `pandas/io/iceberg.py` and its `DataFrame.to_iceberg` binding, matching Interface Description 2 exactly: create-if-needed vs existing-table handling, `append=True` append vs overwrite, `location` honored only on create, `snapshot_properties` present in the resulting snapshot summary, graceful ImportError when pyiceberg is absent, and pandas→Iceberg schema/dtype compatibility."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P1",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P1",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P1",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P1"
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "P2",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "P2"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ]
+}

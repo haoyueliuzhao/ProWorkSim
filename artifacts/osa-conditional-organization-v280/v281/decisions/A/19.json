@@ -1,0 +1,108 @@
+{
+  "task": "instance_NodeBB__NodeBB-0c81642997ea1d827dbd02c311db9d4976112cd4-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e",
+  "arm": "A",
+  "source_packet": "74d3881bdce5401b329702687ed27dd4f66810faac39fa7bb560eed3d6f58df0",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "d9510d47f3a892ddc303b62802f978d3edcb424fc76a501cb9666708dcbc86b3",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Implement posts.updateQueuedPostsTopic(newTid, tids) in src/posts/queue.js: load all queued posts, filter those whose data.tid is in tids, set data.tid = newTid, persist via the existing queued-post save path; plus a focused unit/integration test asserting the TID rewrite and persistence.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design an independent check that exercises non-matching tids, string vs numeric tids, and empty result sets so the filter does not over- or under-match."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Given queued posts under tids ['1','2'] and an unrelated queued post under tid '3', after updateQueuedPostsTopic('9', ['1','2']) the first two carry data.tid '9' and persist on reload while the third is unchanged; calling with an empty tids array is a no-op."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Wire posts.updateQueuedPostsTopic into the topic-merge path (merge handler) so source-topic queued posts are re-pointed to the target tid, and confirm the exempt-groups path (meta.config.groupsExemptFromPostQueue) still bypasses queuing for R3 — R3 is an existing-behavior check, not a rewrite, unless a gap is found.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "diagnose",
+                "purpose": "Locate the exact merge routine and confirm the call site ordering relative to topic deletion, then report the precise file/call position for the wiring."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "End-to-end: queue a reply in topic A, merge A into B, then approve the queued post — no 'topic-deleted' error and the post lands in B; separately, a user in groupsExemptFromPostQueue sees no queued entry for their reply."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R2",
+              "R3",
+              "F1"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P2 receives member_001's exact version of updateQueuedPostsTopic (final signature + named export under posts) and re-reads the file at that commit before wiring the merge call; if the export path or signature differs, P2 re-reads rather than assuming."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "P2 must confirm whether the merge routine deletes the source topic after or before the rewrite, so the queued-post update is not itself orphaned; coordinate on that ordering before finalizing."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if P1's implementation shows the queue is keyed by something other than data.tid (or a per-topic index exists), which would change whether R1 needs a scan or a targeted index lookup; or if the merge path already invokes a generic queued-post relay so P2 reduces to a one-line call or nothing; or if R3 turns out to be a genuine regression (exempt groups do get queued), which would promote it from a check to its own fix package.",
+        "reason": "Two packages, not three. R1 is a self-contained library function and is the only real producer; R2 is its call site in the merge flow and is genuinely blocked on the exact exported function existing, so P1->P2 must_wait is warranted. R3 is not a new artifact: exempt-group bypass is existing behavior at the posting entrypoint, and the issue never claims it is broken — so it is assigned into P2 as a verification concern rather than split into a third owner or given a dependency edge. The two contributors are deliberate role overlaps, not ownership: member_002 designs independent tests for P1 without owning it, and member_001 diagnoses the merge call site for P2 without owning it. No third worker is joined: R1+R2 share one file (src/posts/queue.js) and one merge path, so a third funded turn would buy coordination cost with no independent executable work. Simpler alternative considered: one package owning R1+R2+R3 end-to-end. Rejected narrowly because the function's contract is public and independently testable before the merge wiring exists, so splitting gives a real interface checkpoint and an independent reviewer at low cost; if P1 proves trivial, collapsing into a single package loses nothing."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2191,
+        "completion_tokens": 1273,
+        "total_tokens": 3464,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 1935
+      },
+      "provider_response": "1fb8cfa4-02d6-40d2-9520-27328dce6a1c"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 6.1140971183776855
+}

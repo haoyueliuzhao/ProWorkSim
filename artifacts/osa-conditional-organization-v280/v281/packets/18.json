@@ -1,0 +1,53 @@
+{
+  "task": "instance_qutebrowser__qutebrowser-f631cd4422744160d9dcf7a0455da532ce973315-v35616345bb8052ea303186706cec663146f0f184",
+  "repo": "qutebrowser/qutebrowser",
+  "base_commit": "5ee28105ad972dd635fcdc0ea56e5f82de478fb1",
+  "issue": "# Title: Changelog appears after all upgrades regardless of type\n\n## Description\n  The application shows the changelog after every qutebrowser version upgrade, without distinguishing patch, minor, or major releases. Users cannot limit changelog prompts to more significant updates. Version transitions are not classified by significance, and unparseable stored version strings are not handled in a consistent, predictable way.\n  \n## Actual Behavior\n  - The changelog appears after every qutebrowser version upgrade, including patch-level changes.\n  - There is no setting to control which upgrade types should trigger the changelog.\n  - Version transitions are not classified as equal, patch, minor, major, downgrade, or unknown.\n  - When a previously stored version string cannot be parsed, the application does not log a clear warning or treat the change as unknown.\n \n## Expected Behavior\n  - Each qutebrowser version transition is classified as equal, patch, minor, major, downgrade, or unknown.\n  - When the stored previous version cannot be parsed, the application logs a warning and treats the change as unknown.\n  - Users can configure changelog visibility to show it after major upgrades only, after minor or major upgrades, after any upgrade including patches, or never.\n  - The changelog is shown only when the classified upgrade type matches the user's configured preference.",
+  "public_interface": "- Path: `qutebrowser/config/configfiles.py`\n- Name: `configfiles.VersionChange`\n- Type: class\n- Input: N/A (enum class with auto-generated values)\n- Output: N/A\n- Description: Enum representing the type of version change (unknown, equal, downgrade, patch, minor, major) when comparing two qutebrowser versions. Used to determine changelog display behavior.\n\n---\n\n- Path: `qutebrowser/config/configfiles.py`\n- Name: `configfiles.VersionChange.matches_filter`\n- Type: method\n- Input: filterstr: str\n- Output: bool\n- Description: Determines whether the version change matches a given filter string ('major', 'minor', 'patch', or 'never') for controlling changelog display after upgrades.",
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "- `VersionChange` in `qutebrowser.config.configfiles` must be an enum with members `unknown`, `equal`, `downgrade`, `patch`, `minor`, and `major`.",
+      "basis": "complete grouped public requirements"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "- `VersionChange` must provide a `matches_filter(filterstr: str) -> bool` method. When `filterstr` is `\"never\"`, it must return `False` for `major`, `minor`, and `patch` changes. When `filterstr` is `\"major\"`, it must return `True` only for `major` changes. When `filterstr` is `\"minor\"`, it must return `True` for `major` and `minor` changes, and `False` for `patch` changes. When `filterstr` is `\"patch\"`, it must return `True` for `major`, `minor`, and `patch` changes.",
+      "basis": "complete grouped public requirements"
+    },
+    {
+      "id": "R3",
+      "exact_public_quote": "- `StateConfig.qutebrowser_version_changed` must hold a `VersionChange` enum value, not a boolean.",
+      "basis": "complete grouped public requirements"
+    },
+    {
+      "id": "R4",
+      "exact_public_quote": "- When no previous qutebrowser version is stored (brand-new state file, missing `general` section, or absent `version` key), `qutebrowser_version_changed` must be `VersionChange.unknown`.",
+      "basis": "complete grouped public requirements"
+    },
+    {
+      "id": "R5",
+      "exact_public_quote": "- When comparing the stored old qutebrowser version against the current `qutebrowser.__version__`, `StateConfig` must set `qutebrowser_version_changed` to `equal` if the versions are the same, `downgrade` if the new version is lower, `patch` if major and minor segments are equal but patch differs, `minor` if major is equal but minor differs, or `major` otherwise.",
+      "basis": "complete grouped public requirements"
+    },
+    {
+      "id": "R6",
+      "exact_public_quote": "- When the stored old version string cannot be parsed, a WARNING-level log must be emitted with the exact message `'Unable to parse old version <version_string>'` (for example, `'Unable to parse old version blabla'` when the stored version is `blabla`), and `qutebrowser_version_changed` must be `VersionChange.unknown`.\n- `StateConfig.qt_version_changed` must be a boolean that is `False` when there is no stored Qt version or the stored Qt version equals the current Qt version, and `True` when the stored Qt version differs from the current Qt version.",
+      "basis": "complete grouped public requirements"
+    }
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "path": "qutebrowser/config/configfiles.py",
+      "basis": "path cited in public specification; source contents not independently inspected"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "relations": [],
+  "team_tokens": 5000000,
+  "candidate_member": {
+    "eligible": true
+  },
+  "public_scope": "Decision only. Requirement references do not establish work-package precedence."
+}

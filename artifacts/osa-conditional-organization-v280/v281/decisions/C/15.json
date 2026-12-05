@@ -1,0 +1,207 @@
+{
+  "task": "instance_navidrome__navidrome-812dc2090f20ac4f8ac271b6ed95be5889d1a3ca",
+  "arm": "C",
+  "source_packet": "c47861181006675edd3a37593a8660ba2cee70736e7dc564da7dc5ead7ad66ea",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "de6a6d11884a4071fe8fa01fc7fcc77b085d25f2444ca3e5fdf120f040fc13b4",
+      "offered": {
+        "reason": "Two production files (F1 core/ffmpeg/ffmpeg.go, F2 core/media_streamer.go) are edited together and the repo must compile as one unit, so a single accountable package (P1) with one writer is simpler than a two-writer split. The only genuinely separable, executable work with distinct expected value is an independent verification package (P2): it needs no shared artifact until P1 publishes a candidate patch, and it independently tests the three createFFmpegCommand argument cases (the %t example, the non-zero offset insertion order, and offset 0 adding no -ss) plus offset propagation from NewStream/DoStream into Transcode. member_002 is the signer and reviews the integration candidate; member_001 holds write ownership so an independent reviewer does not also author. Keeping the simpler organization (one worker, one package) is compared: acceptable for the edits alone, but loses an independent check on the exact-argument-order requirement that the historical cards show can end without a recorded product. Cards matched opening/two-worker/multi-directory conditions but are E2, effect unknown, and are not proof the split works.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P1",
+          "R5": "P1",
+          "R6": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Production patch touching only core/ffmpeg/ffmpeg.go and core/media_streamer.go: createFFmpegCommand(cmd, path, maxBitRate, offset) with %t substitution and -ss-after-input-path insertion when offset != 0 with no %t, no -ss at offset 0; Transcode/NewStream/DoStream with trailing int offset and unchanged propagation; all production call sites updated with 0 where no offset is needed; repository compiles; no mocks or helpers modified. Exact version = the published patch/commit hash.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Review the candidate patch spec against R1-R6 for signature mismatches and any mocked/helper file touched."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Confirm only production files changed, signatures match exactly, and offset flows NewStream/DoStream -> Transcode -> createFFmpegCommand."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "F1",
+              "F2"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Independent verification record against P1's published commit hash: results for createFFmpegCommand(\"ffmpeg -i %s -b:a %bk -ss %t mp3 -\", \"/music library/file.mp3\", 123, 456) == [ffmpeg -i ... -b:a 123k -ss 456 mp3 -]; (\"ffmpeg -i %s -b:a %bk mp3 -\", path, 123, 456) inserting -ss 456 immediately after the path; (..., 123, 0) with no -ss; a transcode-forcing bitrate with non-zero offset reaching Transcode with the same value; plus a clean build of production packages.",
+            "contributors": [],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Run the three argument-order cases and the propagation case against the published artifact; record pass/fail per case."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "member_001 publishes a commit hash and P2 obtains that exact revision; P2 does not test an unpinned working tree."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "P2 checks the same offset integer at the NewStream/DoStream call boundary and at the Transcode call; disagreement sends the case back to P1, not to a new package."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) P2 finds any argument-order or propagation mismatch in the published patch, (b) production files require changes beyond F1/F2 (e.g. additional Transcode/NewStream/DoStream call sites in other packages), (c) the harness's mock signatures differ from the quoted public signatures, or (d) any mock/helper file can only compile by being edited, which would contradict R4/R6 and need re-planning against the harness."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "Every referenced package must exist once and own work; attach supporting or review work to its existing package"
+      },
+      "usage": {
+        "prompt_tokens": 4063,
+        "completion_tokens": 1246,
+        "total_tokens": 5309,
+        "prompt_tokens_details": {
+          "cached_tokens": 3584
+        },
+        "prompt_cache_hit_tokens": 3584,
+        "prompt_cache_miss_tokens": 479
+      },
+      "provider_response": "2b367a09-87f4-4422-a796-864f29f96555"
+    }
+  ],
+  "status": "invalid",
+  "cards": [
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "multiple_source_directories"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "6277897f16ef7bcd",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "multiple_source_directories"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 5.780786037445068
+}

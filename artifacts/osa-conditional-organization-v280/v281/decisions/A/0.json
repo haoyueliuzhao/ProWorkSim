@@ -1,0 +1,126 @@
+{
+  "task": "instance_internetarchive__openlibrary-9bdfd29fac883e77dcbc4208cab28c06fd963ab2-v76304ecdb3a5954fcf13feb710e8c40fcf24b73c",
+  "arm": "A",
+  "source_packet": "5706f31795788dea81b7b15a480c5679fbdbba798ee5019a34373f1e6582997b",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "0108135938ed3714b734cafbd6289c1467941538f402eee423136ded3f98ac5a",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P3",
+          "R5": "P3",
+          "R6": "P3"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Patch to process_user_query() covering tokenization/alias mapping (case-insensitive author/authors/by->author_name, title->alternative_title), free-text passthrough for no-field queries, free text retained before field clauses, term grouping under a field until the next field, parenthesization of multi-word values without double-wrapping, preserved user quotation marks, single-space separators outside parens, escaped non-field colons, and OR-joined repeated field clauses. Includes the alias/tokenizer helpers the lcc branch consumes.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Probe R1/R2 edge cases (leading free text, nested parens, colon-in-text, OR chains, case variants) against the owner's candidate and report concrete counterexamples before publication"
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Run the R1/R2 example queries and edge probes (no-field query unchanged; food rules By:pollan -> food rules author_name:pollan; title:food rules by:pollan -> alternative_title:(food rules) author_name:pollan; title:\"food rules\" author:pollan; query here title:food rules author:pollan; flatland:a romance of many dimensions -> flatland\\:a romance of many dimensions; authors:Kim Harrison OR authors:Lynsay Sands; already-parenthesized values) and confirm exact expected strings."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_002",
+            "expected_product": "Acceptance test suite derived only from the quoted public examples in R4/R5/R6 (plus R1/R2/R3 lattice examples for lcc), each asserting an exact output string from process_user_query(), with explicit pass/fail records against the owner candidate so regressions are visible independently of the implementation.",
+            "contributors": [],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Confirm each test's expected string is the exact literal from the public obligation text and that the suite fails on base commit and passes on the combined candidate; report any disputed expectation."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R4",
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_001",
+            "expected_product": "lcc: handling inside process_user_query(): normalize a human LCC value (class number, cutter, year; may contain spaces) to the existing sortable form (padded class + hyphen separators), quote when normalized form contains a space, append '*' for unquoted space-free values, leave user-quoted values quoted without '*', preserve existing '*' while normalizing the classifiable prefix, normalize both endpoints of brackets/TO ranges keeping brackets and TO, and leave unparseable values grouped and unwritten.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Author independent lcc fixture cases (space-containing values, quoted values, star-bearing values, ranges, unparseable text) and hand them to member_001 to be run against the candidate; does not take ownership"
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Check lcc:NC760 .B2813 2004 -> lcc:\"NC-0760.00000000.B2813 2004\"; lcc:QA76 .C2 -> lcc:QA-0076.00000000.C2*; user-quoted value keeps quotes without '*'; lcc:[QA1 TO QA100] -> lcc:[QA-0001.00000000 TO QA-0100.00000000]; existing '*' preserved with normalized prefix; unparseable value left grouped."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R3"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "The lcc branch must consume the same tokenizer/alias-mapping and grouping helpers P1 produces; P1 publishes its candidate with a helper signature note, and P2 branches from that exact commit hash rather than re-implementing parsing. Only this shared-artifact coupling blocks P2's final integration; P2 can draft normalization fixtures in parallel."
+          },
+          {
+            "upstream": "P3",
+            "downstream": "P1",
+            "kind": "static_reference",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "P3's expected output strings come from fixed public issue text, not from the implementation, so no wait is needed; P1 consumes the suite read-only and reports failures back."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) P1's candidate reveals that lcc: normalization cannot reuse P1's tokenizer without restructuring, making P2's parallel ownership produce conflicting edits to the same function (then merge into P1 or serialize); (b) P3's suite shows disputed expectations vs the issue text, requiring a scope clarification; (c) any obligation is found to need a shared artifact not identified here; (d) P2's lcc fixtures show existing sortable-form helper does not exist in repo, expanding effort enough to warrant a third worker. No historical cards exist for this task, so no card-based evidence is claimed.",
+        "reason": "Three packages, two owners. P1 (tokenizer/alias/grouping/escaping, R1/R2) and P2 (lcc normalization, R3) touch the same function process_user_query(), so P2 genuinely needs P1's parsing helpers: this is the one real upstream coupling, resolved by coordinate with P2 branching from P1's published commit hash. Both are owned by member_001 because they are one function and one diff; splitting ownership across workers would create conflicting edits to the same code path without expected value. R1/R2 are one obligation family (single tokenizer) and stay in P1; R4/R5/R6 are consumer-facing acceptance criteria, so they are a read-only test suite (P3) owned by member_002, authored from literal public examples, usable before implementation exists (static_reference, not must_wait). member_002 also acts as independent reviewer/challenger on both implementation packages, which is support, not ownership—no duplicate package needed. Simpler alternative considered: single worker doing everything. Rejected because independent executable acceptance plus edge-case probing is worth one funded second turn and gives verification that is not self-authored, while cost stays at three packages and no join/third worker."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 3218,
+        "completion_tokens": 1681,
+        "total_tokens": 4899,
+        "prompt_tokens_details": {
+          "cached_tokens": 3072
+        },
+        "prompt_cache_hit_tokens": 3072,
+        "prompt_cache_miss_tokens": 146
+      },
+      "provider_response": "c49ec65a-88a4-4f38-95be-8918e2e48da7"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 8.99388575553894
+}

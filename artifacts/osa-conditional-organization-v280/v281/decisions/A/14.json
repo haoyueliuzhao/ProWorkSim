@@ -1,0 +1,79 @@
+{
+  "task": "Lightning-AI__pytorch-lightning.126fa6f1.test_fsdp.744aa3f5.lv1",
+  "arm": "A",
+  "source_packet": "cd744fb5100dc7b0dd1869ba8a19909a3f33a2bc19752fa196512f30b95c7f8d",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "f016796264436f516ad92617e2c14c6b3d7b64373fcddd6aae4f262546b634d9",
+      "offered": {
+        "reason": "R1 and R2 describe two small helper functions in the same file (lightning/fabric/strategies/fsdp.py) sharing the same FSDP imports and the same verification surface. There is no shared artifact between them, no producer/consumer relationship, and no genuine upstream prerequisite — the sentence order in the issue is not a dependency. Splitting would duplicate identical module/import context and force coordination for no benefit, so the minimal plan is a single package owning both helpers under R1/R2. Independent verification is still meaningful because the two easy-to-get-wrong claims (world_size retained-but-unused; sharded check as a directory+metadata-filename heuristic only, not content validation) are exactly what the published interface specifies, so a non-owning reviewer checks those against the stated contract plus runtime behavior. No third member is justified: every obligation is in one package with two workers already available.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Concrete implementations of _get_full_state_dict_context(module, world_size, rank0_only=True) returning a context manager that enters PyTorch FSDP's FULL_STATE_DICT state-dict-type context with FullStateDictConfig(offload_to_cpu=True, rank0_only=rank0_only) and FullOptimStateDictConfig(offload_to_cpu=True, rank0_only=rank0_only), ignoring world_size, and _is_sharded_checkpoint(path) returning path.is_dir() and (path / _METADATA_FILENAME).exists(), in lightning/fabric/strategies/fsdp.py, using the file's existing imports.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "diagnose",
+                "purpose": "Read fsdp.py and its imports to confirm the exact FSDP context API and _METADATA_FILENAME symbol available at this base commit before writing the two helpers."
+              },
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Non-owning check against the published interface: world_size accepted but not consulted; rank0_only passed through to both model and optimizer configs; sharded check true exactly for directory containing metadata filename, with no shard/content validation."
+              },
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design behavior checks on the owner's candidate: importability of both names, context sets/restores state dict config with CPU offload on both configs, rank0_only True/False plumbing, and _is_sharded_checkpoint true/false over directory-with-metadata, directory-without, and file paths."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Both helpers import from lightning.fabric.strategies.fsdp with the exact published signatures; entering the context sets FULL_STATE_DICT with offload_to_cpu=True on model and optimizer configs and rank0_only equal to the argument, restoring the prior config on exit and producing identical behavior for different world_size values; _is_sharded_checkpoint returns True only for a directory containing _METADATA_FILENAME and False for a file path or directory lacking it."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if the base commit lacks FullStateDictConfig/FullOptimStateDictConfig or _METADATA_FILENAME in fsdp.py (forcing a richer change than a restore), if the published interface or tests demand content/shard validation in _is_sharded_checkpoint or any use of world_size, if a reviewer finds the owner's candidate diverges from the stated contract, or if new evidence shows the two helpers must be committed/verified separately."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2614,
+        "completion_tokens": 1225,
+        "total_tokens": 3839,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280
+        },
+        "prompt_cache_hit_tokens": 1280,
+        "prompt_cache_miss_tokens": 1334
+      },
+      "provider_response": "9d9cb942-f934-4daa-a272-1b4a2681c53a"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 6.284334421157837
+}

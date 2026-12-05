@@ -1,0 +1,521 @@
+{
+  "task": "instance_NodeBB__NodeBB-3c85b944e30a0ba8b3ec9e1f441c74f383625a15-v4fbcfae8b15e4ce5d132c408bca69ebb9cf146ed",
+  "arm": "D",
+  "source_packet": "a17e255c9a4eabb9a50e7e103bfe3c1bdb262316cadab5dab2d98994792582c3",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "87e053c174499557aaab54ccf9cb9b34ff521e6d996fca81acead8ee257ea9e6",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P2",
+          "R4": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Designated owner publishes the config surface: `groupsExemptFromMaintenanceMode` array added to meta/defaults config plus `advanced` controller in src/controllers/admin/settings.js rendering `groupsExemptFromMaintenanceMode` (non-privilege groups) into admin/settings/advanced, with a written key contract (exact name, Array<group name>, empty default).",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Challenge default value, empty-vs-undefined semantics and whether stored config must survive upgrade, before the enforcer binds to the contract."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Key exists exactly as `groupsExemptFromMaintenanceMode` in meta config as an array; admin advanced route renders it without throwing for admin; empty/absent default is treated as 'no exemptions' rather than crash."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Enforcement guard: during maintenance, resolve current user's groups (guests group name for unauthenticated) and allow the request through when any group is listed in groupsExemptFromMaintenanceMode; otherwise keep the existing redirect to the maintenance holding page. Plus an independent check that with maintenance disabled nothing changes for any user.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Deliver the exact key contract and default semantics from P1 (name, array shape, empty default) so the guard reads the same artifact version."
+              },
+              {
+                "member": "member_001",
+                "role": "entrypoint_reviewer",
+                "purpose": "Confirm the guard is attached at the actual maintenance entrypoint in the base commit and that unauthenticated requests reach the guest-group branch."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Maintenance on + user in exempt group -> request proceeds (normal 200); maintenance on + user not exempt -> redirect to maintenance page; unauthenticated + 'guests' exempt -> 200; maintenance off -> byte-for-byte unchanged behavior for member and guest."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R2",
+              "R3",
+              "R4"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P2 may start immediately, but must pin the key contract (exact name `groupsExemptFromMaintenanceMode`, Array of group names, empty/absent = no exemptions) as published in P1's artifact before finalizing the guard; if P1's published contract changes the name, shape or default, P2 re-reads P1's exact version and re-runs its exempt/non-exempt/guest checks."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P1",
+            "kind": "static_reference",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "P1's reviewer reads P2's guard only to confirm the admin-rendered list is the same artifact the guard consumes and does not alter behavior when maintenance is off; no wait required."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess (and consider a third independent test designer) only if: (a) the maintenance check turns out to be duplicated across multiple entrypoints so one guard patch cannot cover R2/R3/R4, or (b) the config surface and enforcement live in artifacts that cannot share a contract (e.g. stored DB settings vs. a separate runtime config), or (c) P1's contract and P2's guard diverge in review and neither worker can reconcile the key name/shape/default without a fresh funded turn. Also reassess if P2's exempt/guest checks fail on the integration candidate with no reproducible cause.",
+        "reason": "Minimal plan, two initial workers, both funded. R1 is the config + admin render surface; R2/R3/R4 are one shared enforcement point (maintenance guard) plus a regression invariant on that same guard, so they belong to a single accountable package rather than being split. No confirmed prerequisites and F1 is a path reference, not an import edge; issue sentence order creates no must_wait edge. The only genuine coupling is the exact key contract (`groupsExemptFromMaintenanceMode`, array, empty default) shared between config and enforcement — that is `coordinate`, not blocking, so P2 starts immediately and pins P1's published version at verification. The reverse edge is a static reference for P1's reviewer checking the guard consumes the same artifact. Contributors and reviewers support the same packages without acquiring ownership, so no duplicate packages and no third worker: a third turn would duplicate review on a single guard, and historical cards with this topology show no established independent value (and one negative outcome), so I keep the simpler organization. Historical matched conditions (opening two workers, one source directory, funded second) hold here; the difference is four obligations instead of three, but they still collapse onto one shared artifact, so the simpler topology is compared and preferred. Evidence level E2; cards are not proof of effectiveness."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2679,
+        "completion_tokens": 1600,
+        "total_tokens": 4279,
+        "prompt_tokens_details": {
+          "cached_tokens": 2176
+        },
+        "prompt_cache_hit_tokens": 2176,
+        "prompt_cache_miss_tokens": 503
+      },
+      "provider_response": "781e7de7-9e2a-4cd5-ad46-e0a2023ad202"
+    },
+    {
+      "phase": "refine",
+      "wire": "ffbe0946b4c53954db6b4a5ec66cee958938574c63a7c93c4a853eee29525aea",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P2",
+          "R4": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Published config surface as a patch: `groupsExemptFromMaintenanceMode` array in meta/defaults config plus the `advanced` controller in src/controllers/admin/settings.js rendering it into admin/settings/advanced, with a written key contract (exact name, Array of group names, empty/absent = no exemptions).",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Challenge default value, empty-vs-undefined semantics and upgrade survival before P2 binds to the contract."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "In the published patch: key exists exactly as `groupsExemptFromMaintenanceMode` in meta config as an Array; the admin `advanced` route renders it (non-privilege groups) without throwing for an admin; empty/absent default is treated as 'no exemptions' rather than crash."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Published enforcement patch + regression evidence: during maintenance, resolve the current user's groups (guests group for unauthenticated) and allow the request when any group is in groupsExemptFromMaintenanceMode, otherwise keep the existing redirect; plus recorded checks that maintenance-off behavior is unchanged for member and guest.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Deliver P1's published key contract and default semantics so the guard consumes the same artifact version."
+              },
+              {
+                "member": "member_001",
+                "role": "entrypoint_reviewer",
+                "purpose": "Confirm the guard is attached at the actual maintenance entrypoint in the base commit and that unauthenticated requests reach the guest-group branch."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Maintenance on + exempt member -> normal 200; maintenance on + non-exempt member -> redirect to maintenance page; unauthenticated + 'guests' exempt -> 200; maintenance off -> unchanged behavior for member and guest."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R2",
+              "R3",
+              "R4"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P2 starts immediately but pins the key contract published in P1 (exact name `groupsExemptFromMaintenanceMode`, Array of group names, empty/absent = no exemptions) before finalizing; if P1's published contract changes name, shape or default, P2 re-reads P1's exact published patch and re-runs the exempt / non-exempt / guest / maintenance-off checks."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P1",
+            "kind": "static_reference",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "P1's reviewer reads P2's published guard only to confirm the admin-rendered list is the same artifact the guard consumes and does not alter behavior when maintenance is off; no waiting required."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess (and consider a third independent test designer) only if: (a) the maintenance check is duplicated across multiple entrypoints so one guard patch cannot cover R2/R3/R4, or (b) the config surface and enforcement cannot share one contract (e.g. stored DB settings vs separate runtime config), or (c) P1's contract and P2's guard diverge in review and neither can reconcile key name/shape/default within its funded turn, or (d) P2's exempt/guest checks fail on the integration candidate with no reproducible cause.",
+        "reason": "Minimal two-worker plan, both funded. R1 is the config + admin render surface; R2/R3/R4 collapse onto a single shared enforcement point (the maintenance guard) plus the maintenance-off invariance on that same guard, so they belong to one accountable package rather than being split. No confirmed prerequisites; F1 is a cited path, not an import edge, and issue sentence order creates no must_wait edge. The only real coupling is the exact key contract (`groupsExemptFromMaintenanceMode`, Array, empty default) shared between config and enforcement — `coordinate`, not blocking — so P2 starts immediately and pins P1's published version; the reverse edge is a static reference for P1's reviewer. Contributors/reviewers support the same packages without acquiring ownership, so no duplicate packages and no third worker: a third turn would duplicate review on a single guard, and historical cards with this topology show no established independent value (and one negative outcome), so I keep the simpler organization. Historical matched conditions (opening two workers, one source directory, funded second) hold; the current difference is four obligations instead of three, but they still collapse onto one shared artifact. Evidence level E2; cards are not proof of effectiveness. Revision from draft: per the native diagnostic, P1's independent verification target is now `published_patch` (not `owner_candidate`), and both packages state their expected product as a published, reviewable artifact so the cross-reviewer has real access."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 3951,
+        "completion_tokens": 1353,
+        "total_tokens": 5304,
+        "prompt_tokens_details": {
+          "cached_tokens": 2048
+        },
+        "prompt_cache_hit_tokens": 2048,
+        "prompt_cache_miss_tokens": 1903
+      },
+      "provider_response": "1b33f18e-1ec3-4ed0-bdfc-ac08369f2817"
+    }
+  ],
+  "status": "valid",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 13.274951696395874,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1"
+        ],
+        "owner": "member_001",
+        "product": "Published config surface as a patch: `groupsExemptFromMaintenanceMode` array in meta/defaults config plus the `advanced` controller in src/controllers/admin/settings.js rendering it into admin/settings/advanced, with a written key contract (exact name, Array of group names, empty/absent = no exemptions).",
+        "verify_behavior": "In the published patch: key exists exactly as `groupsExemptFromMaintenanceMode` in meta config as an Array; the admin `advanced` route renders it (non-privilege groups) without throwing for an admin; empty/absent default is treated as 'no exemptions' rather than crash.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "F1"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "owner": "member_002",
+        "product": "Published enforcement patch + regression evidence: during maintenance, resolve the current user's groups (guests group for unauthenticated) and allow the request when any group is in groupsExemptFromMaintenanceMode, otherwise keep the existing redirect; plus recorded checks that maintenance-off behavior is unchanged for member and guest.",
+        "verify_behavior": "Maintenance on + exempt member -> normal 200; maintenance on + non-exempt member -> redirect to maintenance page; unauthenticated + 'guests' exempt -> 200; maintenance off -> unchanged behavior for member and guest.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "handoff"
+          },
+          {
+            "member": "member_001",
+            "role": "entrypoint_reviewer"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_002",
+        "evidence": [
+          "R2",
+          "R3",
+          "R4"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R1"
+      },
+      {
+        "upstream": "P2",
+        "downstream": "P1",
+        "kind": "static_reference",
+        "evidence": "R4"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Minimal two-worker plan, both funded. R1 is the config + admin render surface; R2/R3/R4 collapse onto a single shared enforcement point (the maintenance guard) plus the maintenance-off invariance on that same guard, so they belong to one accountable package rather than being split. No confirmed prerequisites; F1 is a cited path, not an import edge, and issue sentence order creates no must_wait edge. The only real coupling is the exact key contract (`groupsExemptFromMaintenanceMode`, Array, empty default) shared between config and enforcement — `coordinate`, not blocking — so P2 starts immediately and pins P1's published version; the reverse edge is a static reference for P1's reviewer. Contributors/reviewers support the same packages without acquiring ownership, so no duplicate packages and no third worker: a third turn would duplicate review on a single guard, and historical cards with this topology show no established independent value (and one negative outcome), so I keep the simpler organization. Historical matched conditions (opening two workers, one source directory, funded sec",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1"
+          ],
+          "description": "Published config surface as a patch: `groupsExemptFromMaintenanceMode` array in meta/defaults config plus the `advanced` controller in src/controllers/admin/settings.js rendering it into admin/settings/advanced, with a written key contract (exact name, Array of group names, empty/absent = no exemptions)."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R2",
+            "R3",
+            "R4"
+          ],
+          "description": "Published enforcement patch + regression evidence: during maintenance, resolve the current user's groups (guests group for unauthenticated) and allow the request when any group is in groupsExemptFromMaintenanceMode, otherwise keep the existing redirect; plus recorded checks that maintenance-off behavior is unchanged for member and guest."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P1",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P1",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P1",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P1"
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "P2",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "handoff"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "entrypoint_reviewer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_002",
+      "task": "P2",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "P2"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ]
+}

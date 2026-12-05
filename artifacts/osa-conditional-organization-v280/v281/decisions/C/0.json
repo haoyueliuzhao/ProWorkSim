@@ -1,0 +1,152 @@
+{
+  "task": "instance_internetarchive__openlibrary-9bdfd29fac883e77dcbc4208cab28c06fd963ab2-v76304ecdb3a5954fcf13feb710e8c40fcf24b73c",
+  "arm": "C",
+  "source_packet": "5706f31795788dea81b7b15a480c5679fbdbba798ee5019a34373f1e6582997b",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "0108135938ed3714b734cafbd6289c1467941538f402eee423136ded3f98ac5a",
+      "offered": {
+        "reason": "All six obligations describe one behavior surface: a pure function `process_user_query()` in `openlibrary.plugins.worksearch.code`. Every requirement R1-R6 is a set of clauses over the same normalization pipeline (alias table, grouping/free-text retention, parenthesization, quoting, colon escaping, lcc normalization). Writing the pipeline twice produces two conflicting implementations; so the correct minimal organization is one accountable owner for a single implementation artifact (P1), with the remaining obligations assigned as verification/review packages over that same artifact rather than duplicate owners.\n\nSplit logic: R1 (grouping skeleton: unchanged pass-through, alias mapping table, case-insensitivity, free-text retention, field-scoping) and R2 (rendering: parenthesization, quoting preservation, colon escaping, OR-repeated clauses) and R3 (lcc normalization: sortable form, quote-if-space, prefix-`*`, no double-star, ranged endpoints) are the three code-shaping clusters. R4, R5, R6 are example-level acceptance criteria that overlap R1-R3 almost entirely; giving them separate owners would create 3 packages needing the same file. Instead R4/R5/R6 are folded as acceptance coverage onto the implementation package and exercised by an independent reviewer package (P2) that never edits the implementation.\n\nDependency analysis: Issue sentence order (R4 before R5) is not a prerequisite. There is one genuine upstream link: R3's lcc branch cannot be validated end-to-end until the alias/grouping layer from R1 exists, because the tokenizer decides what counts as an `lcc:` field clause and where its value ends. So P3 (lcc) coordinates with P1 on the tokenizer contract but does not wait for R2's final rendering. P2 (independent verification) must wait on published patches of P1 and P3 to run its acceptance table — that is a must_wait for testing, not for authoring tests (test design can begin immediately).\n\nTeam size: member_002 and member_003 both start. member_001 is the final signer and integrator-adjacent. member_003 is justified by distinct work: independently written acceptance tests from the public examples, which is a real funded turn because self-authored tests by the implementer cannot confirm the examples in the issue (author and test must be separable). It exits once the table is handed to the reviewer.\n\nSimpler alternative considered: one worker implements the whole function, second worker reviews, done. That is genuinely competitive — the function is self-contained and small. I am recommending the version with an lcc sub-package plus independent test designer only because R3's normalization rules (padding, hyphen separators, star retention, range endpoints) are rule-dense and the issue gives six concrete examples that a separate author will catch drifting from the implementation. Coordination cost is one handoff and one join; if member_001 finds the lcc normalization already exists in the repo (an existing sortable-form helper to call), P3 collapses into P1 and the plan degrades gracefully to the two-worker version.\n\nVersion handoff: exactness is obtained by commit SHA, not prose. P1 and P3 owner publishes a branch at `internetarchive/openlibrary` and reports the full 40-char commit SHA plus the diff hunk touching `worksearch/code.py` to member_002. member_002 checks out that SHA and imports the function directly; it verifies it is the producer's version by confirming `git rev-parse HEAD` equals the reported SHA and that the file content hash matches, then runs the acceptance table. Evidence that would prompt reassessment: any example case where the public examples can be satisfied by a different architecture (e.g. if the existing code already delegates to a Solr query builder, the paren/quote rules become pass-through and P1/P3 merge); or if independent tests and the implementer disagree on a reading of R2/R3, then reassessment is a spec disambiguation, not new workers.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P3",
+          "R4": "P1",
+          "R5": "P1",
+          "R6": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_002",
+            "expected_product": "A patch to `openlibrary.plugins.worksearch.code.process_user_query()` implementing alias mapping (author/authors/by -> author_name, title -> alternative_title, case-insensitive), free-text retention and field scoping, single-space clause separation, single-pair parenthesization of multi-word values without double-wrapping, preservation of user quotes, backslash-escaping of non-field colons, and correct OR-repeated multi-word clauses. Includes a branch + test run showing the R4/R5/R6 example pairs verbatim.",
+            "contributors": [
+              {
+                "member": "member_003",
+                "role": "independent_test_designer",
+                "purpose": "Write an acceptance table independent of the implementation covering every literal example in R4, R5, R6 (query here, test, food rules author:pollan, By:pollan, title:food rules by:pollan, quoted title, free text + two fields, flatland:a...). Hand the table to member_001 as the shared artifact."
+              },
+              {
+                "member": "member_001",
+                "role": "requirement_challenger",
+                "purpose": "Challenge the reading that R2's 'single space outside parentheses' and R1's 'later words stay with that field' do not contradict on quoted values; flag any case where the two sentences demand different output."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "published_patch",
+              "behavior": "Applies no edits; runs the R4/R5/R6 acceptance table against the published commit SHA and confirms each literal output string matches character-for-character, including the backslash in `flatland\\:a ...`."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_002",
+            "expected_product": "The `lcc:` branch: normalize to existing sortable LC form (padded class number, hyphen separators), quote normalized values containing a space, append `*` only when user did not quote and normalized form has no space, keep quotes and no `*` when user quoted, retain stars while still normalizing any classifiable prefix, normalize both endpoints of a `[A TO B]` range while keeping brackets and `TO`, and leave unparseable lcc text grouped and unrewritten. Same owner as P1 so both branches land in one file and one SHA.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "regression_auditor",
+                "purpose": "Locate and confirm whether an existing sortable LC helper exists in the repo; report its exact module path and signature so P3 calls it rather than reimplementing the padding rule. If no helper exists, report that so the normalization is written once, in one place."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_003",
+              "target": "published_patch",
+              "behavior": "Checks the six lcc examples: NC760 .B2813 2004 -> quoted spaced form; QA76 .C2 -> trailing `*`; quoted value keeps quotes and gains no `*`; lcc:[QA1 TO QA100] -> both endpoints normalized with brackets and TO preserved; pre-existing `*` retained; unparseable text left as one grouped unrewritten clause."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R3",
+              "R6"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_003",
+            "expected_product": "An independently authored test module for `process_user_query()` built from the public examples alone (no peeking at the implementation while writing), delivered to member_001 with a pass/fail table against whichever commit SHA member_002 publishes. This package also holds the exit obligation for member_003's seat.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "entrypoint_reviewer",
+                "purpose": "Confirm the tests import `process_user_query` from `openlibrary.plugins.worksearch.code` and that the assertions use the literal expected strings from the issue, not paraphrases."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Reviewer does not rewrite the tests; records which cases pass, which fail, and whether any failure is a spec ambiguity rather than an implementation defect. Reassessment trigger is any such ambiguity."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R4",
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "|member_003 authors the acceptance/test module from the public examples only, keeping test authorship separate from implementation authorship so the R4/R5/R6 example strings are not tuned to the code that produces them.",
+          "recipient": "member_001",
+          "exit_after": "Delivering P2's test module with the literal-example pass/fail table and confirming the commit SHA and file content hash it was run against, or handing the table off with no implementation remaining unverified."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P3",
+            "kind": "coordinate",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "Coordinate at authoring time, not by waiting: P1 and P3 share one owner (member_002) writing one file, so the tokenizer's notion of where an `lcc:` field clause starts and where its value ends is fixed by P1's grouping layer before P3's normalization runs. P3 does not wait for P1's final SHA because both land in the same commit; the contract point is the function's tokenize-then-render split. If the repo already has a sortable-LC helper and existing query-tokenizing code, this collapses into a single package."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "Must wait only for test EXECUTION, not for test design: member_003 writes the module immediately from the public examples, then member_002 publishes the branch with its full 40-char commit SHA and the diff hunk for `worksearch/code.py`. member_003 checks `git rev-parse HEAD` against the reported SHA and the file content hash, then runs the table. Note this card cites R4 but the wait covers P1's artifact as a whole, since P2's table spans R4, R5 and R6."
+          },
+          {
+            "upstream": "P3",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "Must wait for test execution on the same published SHA as P1, since the lcc examples in R6 are part of the same acceptance table. Because P1 and P3 share owner member_002 and one commit, this is one publication event, not two sequential handoffs."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_003"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if any of the following appears: (1) member_001's regression audit finds `process_user_query()` already delegates to an existing Solr query builder or an existing sortable-LC helper, in which case P3 merges into P1 and the plan reduces to two packages; (2) P2's independent table and the published patch disagree on a literal expected string, which is a spec disambiguation on the issue, not a reason to add a worker; (3) R2's 'single space outside parentheses' and R5's quoted-value example are shown to demand conflicting output for the same input; (4) member_003 finishes P2 and the remaining work no longer needs a third seat, at which point its exit is taken and no replacement is hired."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "Every referenced package must exist once and own work; attach supporting or review work to its existing package"
+      },
+      "usage": {
+        "prompt_tokens": 3218,
+        "completion_tokens": 2742,
+        "total_tokens": 5960,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 3218
+      },
+      "provider_response": "953793b8-0454-4c12-97b1-352076c7a86b"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 14.86400818824768
+}

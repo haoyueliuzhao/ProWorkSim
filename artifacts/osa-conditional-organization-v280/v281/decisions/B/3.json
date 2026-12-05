@@ -1,0 +1,375 @@
+{
+  "task": "pandas-dev__pandas.82fa2715.test_iceberg.85771c70.lv1",
+  "arm": "B",
+  "source_packet": "8504043cf704e185818d5434d8b83680a9314eb5c2168b81cad24d70cd9811e3",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "8e29a444d05f915e33f8f357b8afe497417c59840dbdb7e65d3b86b354f1698c",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P2",
+          "R4": "P2",
+          "R5": "P3",
+          "R6": "P3"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Module skeleton pandas/io/iceberg.py with both signatures exactly as published: read_iceberg(...) decorated with set_module('pandas') and to_iceberg(...), plus catalog resolution helper (catalog_name + merged catalog_properties, default catalog fallback) and the single shared internal helper that turns a PyIceberg table scan into a pandas DataFrame (to_pandas arrow path). Public exports wired into pandas/__init__.py (read_iceberg) and DataFrame.to_iceberg in pandas/core/frame.py.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Challenge signature fidelity (set_module('pandas'), docstring content, keyword-only params, default values) and confirm exact export points before they are frozen."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Build the module on a scratch checkout, import pandas, assert inspect.signature(read_iceberg)/inspect.signature(DataFrame.to_iceberg) match the published interface text (names, order, keyword-only marker, defaults), and that both are reachable as pd.read_iceberg and DataFrame.to_iceberg without pyiceberg installed (import must not fail)."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R5"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Read-path behavior in pandas/io/iceberg.py: catalog load via load_catalog, table lookup, row_filter expression, selected_fields with case_sensitive handling, snapshot_id time travel, limit, scan_properties, and DataFrame conversion; PyIceberg native exceptions propagate unmapped.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "entrypoint_reviewer",
+                "purpose": "Confirm the read path uses only the P1 helper and that catalog-properties merge order matches P1's helper rather than re-implementing catalog resolution."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Stubbed pyiceberg test double: read_iceberg passes row_filter, selected_fields + case_sensitive, snapshot_id, limit, scan_properties through to the corresponding PyIceberg scan/to_arrow calls with the right values; each is exercised in isolation to show no parameter is silently dropped; verify a real import of the function raises ImportError only when the code path requires pyiceberg and that native exception types are not wrapped as ValueError."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_002",
+            "expected_product": "Write path and dependency/error semantics: DataFrame.to_iceberg implementation (create-or-load table, replace vs append, location on create, snapshot_properties in snapshot summary), optional-dependency guard for pyiceberg imported lazily, dtype/round-trip compatibility checks, and clear behavior for missing catalog/table errors.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "independent_test_designer",
+                "purpose": "Design the replacement-vs-append and dtype round-trip checks independently from the implementer so write semantics are validated against the spec rather than the implementation's assumptions."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Against a stub or sqlite-backed catalog: df.to_iceberg(id) on an absent table creates it and returns None; appending to an existing table preserves prior rows; append=False on an existing table overwrites (prior rows gone); snapshot_properties appear in the new snapshot summary; location is only applied on create; write-then-read round trip preserves ints/floats/strings/nullable/datetime dtypes; ImportError without pyiceberg; missing catalog/table errors are PyIceberg-native."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R2",
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P2 starts after P1 publishes the module file with the published signatures, the catalog-resolution helper and the scan-to-DataFrame helper. member_002 obtains the exact version by reading the file at the recorded file hash/sha256 that member_001 reports in its handoff, re-checks the two inspect.signature dumps against the interface text, and only then edits inside the P2 functions. Reassessment trigger: if P1's helper cannot express a required filter/limit/scan_properties pass-through, P2 reports the gap back to P1 instead of forking a second helper."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P3",
+            "kind": "must_wait",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "P3 starts after P1 publishes the module plus the DataFrame.to_iceberg method hook, because P3 edits the same file and must not create a parallel writer. Same handoff artifact: module file at the reported sha256, verified by grep for the published signatures and by a clean import. Reassessment trigger: if the write path needs a shared table-load/creation helper that P2 also needs, fold it into P1 rather than duplicating it in P3."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P3",
+            "kind": "coordinate",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "Only to keep dtype round-trip and error-semantics claims consistent: P2 fixes the read-side conversion dtype mapping, P3 must assert the write side produces what that mapping expects. Coordinate once when P2's conversion helper and P3's schema derivation are both present; no wait needed for unrelated parameters."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) the published interface text changes, (b) pyiceberg proves unimportable in the test environment so both read and write verification must fall back to stubs and P2/P3 can no longer be validated independently, (c) the read path and write path converge on a single shared scan/write table helper that makes splitting P2 and P3 produce merge conflicts in one file, in which case collapse to one owner plus one reviewer, or (d) a member reports a real cross-package blocking defect (e.g. P1's helper cannot pass scan_properties) that requires adding a third worker for executable work.",
+        "reason": "Three obligations are genuinely separable by artifact and risk, and one is a genuine upstream prerequisite. P1 (R1) is the shared artifact: the module file, the exact published signatures, the export wiring and one scan-to-DataFrame helper. P2 (R2/R3/R4) is the read path: catalog load, filtering, column selection with case_sensitive, snapshot time travel, limit, scan properties. P3 (R5/R6) is the write path plus dependency/dtype/error semantics. P2 and P3 both edit pandas/io/iceberg.py and both must sit on top of P1's frozen signatures and helper, so P1 -> P2 and P1 -> P3 are must_wait on a concrete handoff (file at a reported sha256, signature dumps re-checked against the interface text). P2 -> P3 is coordinate-only, limited to dtype mapping consistency; it is not a blocking dependency. Note the issue's sentence order (read first, write second, dependencies last) is not evidence of blocking: R5/R6 could in principle be done first, and they are grouped with P3 only because the writer is where dtype and error semantics are actually observable. Each package has exactly one accountable owner; the other member contributes as reviewer/challenger within the same package, which needs no duplicate package. No third worker is added: the work is two functions in one new file plus export wiring, and initial workers can execute review and implementation turns back to back. Simpler alternative considered and rejected: one owner does everything. It is defensible given the small file count, and would be preferred if pyiceberg cannot be installed so that all verification collapses to the same stubs; but here read and write have distinct failure modes (filter/snapshot/column semantics vs replace/append/dtype), so independent ownership buys real verification value at the cost of one coordination handoff, which is the sha256-verified P1 handoff already specified. Counterexample check from history: none recorded (no organization experience cards matched this task), so no historical claim is treated as proof of effectiveness."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 3833,
+        "completion_tokens": 2100,
+        "total_tokens": 5933,
+        "prompt_tokens_details": {
+          "cached_tokens": 3584
+        },
+        "prompt_cache_hit_tokens": 3584,
+        "prompt_cache_miss_tokens": 249
+      },
+      "provider_response": "f9bfb6c1-c37c-4e24-bd08-2a906d883060"
+    },
+    {
+      "phase": "refine",
+      "wire": "7f20d83f538bdead72012499f11f891b4ec5cf3dd2936ec237de842bd88bbedf",
+      "offered": {
+        "reason": "Draft preserved with one genuine correction. R1 is a preamble heading with no separate artifact, so it is folded into P1 alongside the interface signatures it names (R1+P2's published-interface surface), rather than counting as an independent package. P6 is the final integrated-verification package: its integrator is member_001, who also owns P1, so the reviewer must be someone other than the integrator per the native diagnostic; member_002 acts as entrypoint_reviewer on the integration candidate (it already has depth on the read path it owns in P3), and member_001 cannot self-review its own P6 product. The read/write split (P2 read behavior, P3 write behavior + dtype/error semantics) and P4 dependency/error-guard semantics are all independent and executable against stubs; P4 is joined by P2/P3 as static_reference/coordinate only, since pyiceberg lazy-import and raising-of-native-exceptions are observable on both paths and a shared guard helper would need to be agreed, not wait. P1 -> P2 and P1 -> P3 are must_wait on the sha256-verified signature handoff because both edit the same new file. P5-independent-reviewer role is not added; there is no funded distinct work for a third member beyond what P2/P3/P6 reviewers already cover, and the join field stays null. Simplification considered: one owner doing everything is defensible for a two-function module, but with no dependencies installed the read and write failure modes are genuinely separable and the two-owner split with cross-review is the minimal organization that still yields independent verification. Reassessment trigger stays as drafted.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P2",
+          "R4": "P2",
+          "R5": "P4",
+          "R6": "P3"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "pandas/io/iceberg.py skeleton: read_iceberg(table_identifier, catalog_name=None, *, catalog_properties=None, row_filter=None, selected_fields=None, case_sensitive=True, snapshot_id=None, limit=None, scan_properties=None) decorated with @set_module('pandas') and to_iceberg(df, table_identifier, catalog_name=None, *, catalog_properties=None, location=None, append=False, snapshot_properties=None), with docstrings per the published interface, plus export wiring: read_iceberg in pandas/__init__.py and DataFrame.to_iceberg in pandas/core/frame.py. Only stub bodies initially.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Challenge exact signature fidelity (keyword-only marker, defaults, set_module('pandas')) and confirm export points before freeze."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "On the owner's checkout: import pandas with pyiceberg absent; assert inspect.signature(read_iceberg) and inspect.signature(DataFrame.to_iceberg) exactly match the published interface; assert pd.read_iceberg is the same object as pandas.io.iceberg.read_iceberg; assert read_iceberg.__module__ == 'pandas'."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R5"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Read-path body of read_iceberg: load_catalog with catalog_name + merged catalog_properties (P1 helper), table lookup, row_filter pass-through as Iceberg expression, selected_fields with case_sensitive handling, snapshot_id time travel, limit, scan_properties, and conversion to DataFrame via P1's scan-to-DataFrame helper. PyIceberg exceptions propagate unmapped.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "entrypoint_reviewer",
+                "purpose": "Confirm the read body consumes P1's catalog helper and scan helper instead of re-implementing them."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Against a stubbed pyiceberg module: read_iceberg forwards row_filter, selected_fields, case_sensitive, snapshot_id, limit and scan_properties to the expected PyIceberg scan/to_arrow calls with correct values, each parameter tested in isolation to prove none is dropped; data reaches the returned DataFrame; a raised PyIceberg exception type surfaces verbatim (not wrapped as ValueError)."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R2",
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_002",
+            "expected_product": "Write-path body of to_iceberg: create table when absent (honoring location), overwrite when exists with append=False, append when append=True, snapshot_properties included in snapshot summary, return None. dtype mapping between pandas and Iceberg schema (round-trip compatibility).",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "independent_test_designer",
+                "purpose": "Design replace/append and dtype round-trip checks from the spec, independent of the implementation's assumptions."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Against a stub or sqlite catalog: create-then-append preserves prior rows, append=False overwrites, snapshot_properties appear in summary, location applied only on create, return value is None; write-then-read (via P2's reader) preserves ints/floats/strs/nullable/datetime."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R2",
+              "R6"
+            ]
+          },
+          {
+            "id": "P4",
+            "owner": "member_002",
+            "expected_product": "Shared lazy-dependency semantics for pandas/io/iceberg.py: pyiceberg imported inside function bodies (or via pandas.compat-style guard) so module import succeeds without it, ImportError raised with a clear message only when the code path requires pyiceberg, and a documented policy that missing-catalog / missing-table errors surface as PyIceberg-native exception types rather than ValueError.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "regression_auditor",
+                "purpose": "Audit that no top-level 'import pyiceberg' slips in and that both read and write use the same guard."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "With pyiceberg absent: import pandas succeeds, inspect.signature works, calling read_iceberg or to_iceberg raises ImportError with the pandas-style optional-dependency message; with pyiceberg stubbed to raise NoSuchTableError/NoSuchCatalogError, both functions let those types through unchanged."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "id": "P5",
+            "owner": "member_001",
+            "expected_product": "Merged candidate branch: P2 read path + P3 write path + P4 guard combined on one branch with no duplicated catalog/scan/guard helpers; pandas/io/iceberg.py passes import plus the full review suite; README/changelog note for the experimental API.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "handoff",
+                "purpose": "Deliver the branch containing P2 and P3 at a recorded sha256 of pandas/io/iceberg.py so member_001 can integrate exactly that version, and re-check the sha after merge."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "On the merged branch: import pandas with pyiceberg absent; run the P2 and P3 test modules; confirm a single catalog-resolution helper and single pyiceberg-import guard exist (grep counts == 1); confirm no unrelated diff outside pandas/io/iceberg.py, pandas/__init__.py, pandas/core/frame.py, docs."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "id": "P6",
+            "owner": "member_001",
+            "expected_product": "End-to-end integration verification: read+write round trip, missing-catalog / missing-table error behavior, filter + column selection + time travel + limit exercised together in one scan, and final sign-off evidence attached to the merged branch.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "entrypoint_reviewer",
+                "purpose": "Independently review the integration candidate through pd.read_iceberg and DataFrame.to_iceberg entry points (not internal helpers), confirming the public surface matches the published interface."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "integration_candidate",
+              "behavior": "End-to-end on the integration candidate: df.to_iceberg -> pd.read_iceberg round trip with row_filter + selected_fields + case_sensitive + snapshot_id + limit combined; append vs replace observable via row counts; missing table / missing catalog raise PyIceberg-native types; pyiceberg-absent ImportError still correct. Any failing assertion blocks sign-off."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P2 edits inside the frozen read_iceberg body only after member_001 reports the sha256 of pandas/io/iceberg.py; member_002 re-reads that exact file, re-runs inspect.signature against the published interface text, and if the sha differs from the handoff, requests the current version before editing. Reassess if P1's catalog helper cannot express a required merge of catalog_properties."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P3",
+            "kind": "must_wait",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "P3 edits inside the frozen to_iceberg body and DataFrame method hook only after the same sha256-verified P1 handoff; member_002 rejects any duplicated catalog helper or DataFrame method. Reassess if the write path needs a shared load-or-create-table helper that P2's reader also needs, in which case hoist it into P1."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P4",
+            "kind": "coordinate",
+            "evidence": "R5",
+            "unlock_or_coordinate_when": "Only to agree that the pyiceberg import guard lives at module level in one helper both read and write call; no wait — P4 can write the guard helper as soon as the file exists and P2/P3 inherit it."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P3",
+            "kind": "coordinate",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "Once P2's scan-to-DataFrame conversion is settled, P3 asserts its schema derivation produces types P2's reader returns; coordinate once, no blocking on unrelated parameters."
+          },
+          {
+            "upstream": "P3",
+            "downstream": "P5",
+            "kind": "must_wait",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "P5 merges only the branch sha256 that member_002 records after P2 and P3 are both green; member_001 re-checks the sha before merging."
+          },
+          {
+            "upstream": "P4",
+            "downstream": "P5",
+            "kind": "must_wait",
+            "evidence": "R5",
+            "unlock_or_coordinate_when": "P5 requires P4's guard in place, verified by grep for a single 'import pyiceberg' inside a function and a passing pyiceberg-absent smoke test."
+          },
+          {
+            "upstream": "P5",
+            "downstream": "P6",
+            "kind": "must_wait",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "P6 runs only on the merged integration candidate sha; member_002 records the sha and re-verifies with `git rev-parse HEAD` before signing."
+          }
+        ],
+        "join": null,
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) the published interface text changes, (b) pyiceberg proves installable in the test environment so real-catalog verification can replace stubs and shrink P2/P3/P4 into one package, (c) the read and write functions converge on a single shared scan/write helper that makes P2 and P3 conflict on one file, in which case collapse to one owner plus one reviewer, or (d) a genuine cross-package blocking defect appears (e.g. P1's helper cannot pass scan_properties) that justifies a third worker with executable funded work."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "Every referenced package must exist once and own work; attach supporting or review work to its existing package"
+      },
+      "usage": {
+        "prompt_tokens": 5815,
+        "completion_tokens": 3002,
+        "total_tokens": 8817,
+        "prompt_tokens_details": {
+          "cached_tokens": 3712
+        },
+        "prompt_cache_hit_tokens": 3712,
+        "prompt_cache_miss_tokens": 2103
+      },
+      "provider_response": "c0909901-ac68-40e8-97f7-c23f45536c45"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 23.398273468017578
+}

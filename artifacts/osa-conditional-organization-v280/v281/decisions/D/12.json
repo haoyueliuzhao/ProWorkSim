@@ -1,0 +1,339 @@
+{
+  "task": "instance_navidrome__navidrome-3f2d24695e9382125dfe5e6d6c8bbeb4a313a4f9",
+  "arm": "D",
+  "source_packet": "e24fbd3d8da9f2789d7ccc12a660be596da4cc6c32cbd91dfe8a5a9515067cae",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "4ded87f84198af5c7bc6e867dfbc543e3d82f9fb0ee6dfce2f68c1bcadf181f4",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P1",
+          "R5": "P3",
+          "R6": "P4"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "artwork package: NewArtwork takes em core.ExternalMetadata after ds/fc/ffmpeg and stores it on the artwork struct; artwork.em field; fromExternalSource(ctx, ar, em) modified in place (no parallel function); newArtistReader(ctx, artwork, artID, em) with the kind-switch caller passing a.em. nil em constructs and leaves album/media-file paths byte-identical in behavior. Compiles standalone against declared signatures.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design and run tests for the R2 nil-em contract (construction must not panic; album and media-file artwork retrieval results unchanged) plus a signature-parity check that fromExternalSource/newArtistReader take em as a final parameter and are modified in place, not duplicated."
+              },
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Challenge whether storing em on the struct while threading it explicitly leaves any path that still reads em off the struct inside the helpers (R4 violation), and whether the kind-switch caller passes a.em rather than a fresh instance."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "NewArtwork called with nil em does not panic; album and media-file artwork paths return identical results as the pre-change baseline; grep-level parity shows exactly one fromExternalSource with em as final arg and one newArtistReader with em as final arg, with the kind switch passing a.em."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R4"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "External artist image source: obtains the external artist image URL via the passed em, downloads it over HTTP and returns the response body, with source identifier = external image URL string. Not-found / URL-resolution failure returns no reader and the SAME error unchanged (agents.ErrNotFound propagated by identity). Non-2xx returns no reader and an error message containing `error retrieveing cover from` plus the status including its numeric code. When neither local nor external image exists, the predefined artist placeholder is returned with source identifier equal to the placeholder image path.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Supplies P1's exact fromExternalSource signature and the em threading contract so P2 codes against the real, not a guessed, interface; confirms at integration that P1's in-place edit was not shadowed by a second function."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Against an httptest server: success returns a body reading the image bytes with source identifier equal to the URL string; agents.ErrNotFound is returned unchanged by identity (errors.Is and equality) and no reader is returned; a 500 yields no reader and an error string containing `error retrieveing cover from` and `500`; with local and external both unavailable the placeholder path is returned as the source identifier."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_001",
+            "expected_product": "All production construction sites updated: routers and scanner build a non-nil core.ExternalMetadata and pass it as the final argument to NewArtwork; no call site passes nil; whole tree builds. Recipient obtains P1's exact interface version from P1's owner_candidate product, verified by compiling against it, not by reading the issue text.",
+            "contributors": [],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "integration_candidate",
+              "behavior": "Full build/vet succeeds; each NewArtwork call site in routers and scanner passes a non-nil em; exercising router startup and a scanner run does not panic on artist artwork lookup; behavior of non-artist artwork endpoints matches baseline."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R5",
+              "R1"
+            ]
+          },
+          {
+            "id": "P4",
+            "owner": "member_003",
+            "expected_product": "Scanner refresher, during artist refresh, calls the injected cache warmer's PreCache with model.NewArtworkID for the artist-artwork kind of that artist, for each refreshed artist. Cache warmer injected into the refresher's dependencies.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Publishes P1/P3's exact NewArtwork em plumbing and the scanner constructor shape so P4's warmer injection lands in one shared, merge-safe place rather than a competing constructor edit."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "A test refresher with a recording cache warmer run over N artists records exactly N PreCache calls whose IDs equal model.NewArtworkID(artist-artwork-kind, artist.ID); no PreCache call for non-artist refreshes; a warmer returning an error does not abort the refresh."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R6"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "P4 requires a real funded turn outside the initial pair: the scanner refresher's proactive PreCache of artist cover art (R6) is the issue's actual goal, is executable and testable without the artwork-package signatures, and is mechanically distinct from the constructor threading work. Two workers would force R6 to trail the constructor refactor and leave the core pre-caching behavior untested by an independent author.",
+          "recipient": "member_001",
+          "exit_after": "member_003 delivers P4 with a recording-warmer test showing one PreCache per refreshed artist using the artist-artwork artwork ID, plus the warmer injection, and member_001 has merged it into the integration candidate without conflicting with P3's scanner edits; then member_003's turn ends."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "P2 codes from the publicly declared fromExternalSource(ctx, ar, em) signature and may start immediately; coordination fires before P2's integration so P1's in-place modified function is the one P2's body lands in, and not a parallel duplicate. Reassess if P1 changes the declared signature."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P3",
+            "kind": "must_wait",
+            "evidence": "D1",
+            "unlock_or_coordinate_when": "P3 may enumerate all NewArtwork call sites in routers and scanner in parallel, but must not finalize or compile against the call sites until P1 publishes its exact NewArtwork signature to member_001; member_001 then checks the non-nil em argument by building the tree, not by reading the issue text."
+          },
+          {
+            "upstream": "P4",
+            "downstream": "P3",
+            "kind": "coordinate",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "P4 (scanner refresher) and P3 (scanner construction sites) both edit scanner wiring; coordinate before either lands so warmer injection and em injection sit in one agreed constructor shape rather than two competing edits."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P4",
+            "kind": "static_reference",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "P4 needs only the model.NewArtworkID contract and the existing ArtworkID shape for artist artwork; it does not wait on P1. Coordinate only if P4's test harness needs a constructed artwork service for an end-to-end assertion."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002",
+          "member_003"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) P1's realized NewArtwork/fromExternalSource signatures diverge from the public quotes so D1's handoff changes, (b) P2 discovers the external image source needs a helper that P1 also must change, collapsing them into one file with two owners, (c) P3 and P4 cannot agree on one scanner constructor shape and a merge conflict appears, or (d) P4's test shows PreCache needs a warmer that P3's construction sites must also supply, making R6 depend on R5. Also reassess if the nil-em regression in P1 turns out to require changes on non-artist paths, which would make R2 a separate artifact rather than a verification constraint.",
+        "reason": "Four packages, one owner each, no shared owner on one artifact. R1+R4 are the same public surface — the artwork package's constructor and its explicit em threading — so splitting them would give one file two owners; R2 is a nil-em behavioral constraint on that same artifact and lives there with an independent test designer (member_002), not a duplicate package. R3 is a mechanically separate HTTP/error/placeholder block that can code against the publicly declared signature immediately: the R4 shape is a declared interface, not a produced artifact, so R4→R3 is coordinate, not must_wait. R5 waits on R1 (confirmed D1): callers must compile against P1's exact signature, delivered from member_001 as the integrator and checked by building the tree. R6 is static-reference only to P1 and coordinates with R5 because both touch scanner wiring. Simpler alternative — two workers with R6 folded into R5 — is cheaper and conflict-free, but demotes the issue's central behavior (proactive pre-caching) to a tail item behind the constructor refactor; a third funded turn earns its place because R6 is independently testable via a recording warmer. No historical cards were supplied, so no matched-condition precedent is claimed and the effectiveness of pre-caching on load times remains an unverified hypothesis."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 3080,
+        "completion_tokens": 2994,
+        "total_tokens": 6074,
+        "prompt_tokens_details": {
+          "cached_tokens": 2944
+        },
+        "prompt_cache_hit_tokens": 2944,
+        "prompt_cache_miss_tokens": 136
+      },
+      "provider_response": "59148436-c975-4d65-9d2d-d26e454ef1aa"
+    },
+    {
+      "phase": "refine",
+      "wire": "574eea6cdc7fa226c92cd83bfe87b5216c24d9cc3e8c1be4dc8c6ef9e7a93190",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P1",
+          "R5": "P3",
+          "R6": "P4"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "artwork package: NewArtwork(ctx, ds, fc, ffmpeg, em core.ExternalMetadata) stores em on the artwork struct; fromExternalSource modified in place to take em as final arg; newArtistReader(ctx, artwork, artID, em) with the kind switch passing a.em; nil em constructs without panic and leaves album/media-file paths behaviorally identical. Delivered as a published owner_candidate patch/branch (commit hash + diff) so reviewers can inspect it, not a verbal description.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design and run the R2 nil-em contract tests (construction must not panic; album and media-file artwork retrieval results unchanged vs baseline) against P1's published patch."
+              },
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Challenge whether any helper still reads em off the struct instead of the threaded parameter (R4 violation), and whether the kind switch passes a.em rather than a fresh instance."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Against P1's published commit: NewArtwork with nil em does not panic; album and media-file artwork paths return identical results to the pre-change baseline; exactly one fromExternalSource exists with em as final arg and exactly one newArtistReader with em as final arg, and the kind switch passes a.em."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R4"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "External artist image source: resolves the URL via the threaded em, downloads over HTTP, returns the body with source identifier equal to the external image URL string; URL-resolution failure returns no reader and the same error by identity; non-2xx returns no reader and an error containing `error retrieveing cover from` plus the numeric status; when neither local nor external image exists the predefined artist placeholder is returned with the placeholder path as source identifier.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Supplies P1's published commit and exact fromExternalSource signature so P2 codes against the real interface; confirms at integration that P2's body landed in P1's in-place function rather than a parallel duplicate."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Against an httptest server on the merged branch: success returns a body with source identifier equal to the URL string; agents.ErrNotFound propagated unchanged by identity (errors.Is and equality) with no reader; a 500 yields no reader and an error containing `error retrieveing cover from` and `500`; with local and external both unavailable the placeholder path is the source identifier."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_001",
+            "expected_product": "All production construction sites updated: routers and scanner build a non-nil core.ExternalMetadata and pass it as the final argument to NewArtwork; no call site passes nil; whole tree builds and vets. Recipient obtains P1's exact interface from P1's published commit and verifies by compiling, not by reading the issue text.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "regression_auditor",
+                "purpose": "Independent check on the merged branch that no NewArtwork call site passes nil, router startup and a scanner run exercise artist artwork without panic, and non-artist artwork endpoints match baseline."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "integration_candidate",
+              "behavior": "On the merged branch: build and vet succeed; every NewArtwork call site in routers and scanner passes a non-nil em; router startup and a scanner run do not panic on artist artwork lookup; non-artist artwork endpoint behavior matches baseline."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R5",
+              "R1"
+            ]
+          },
+          {
+            "id": "P4",
+            "owner": "member_003",
+            "expected_product": "Scanner refresher, during artist refresh, calls the injected cache warmer's PreCache with model.NewArtworkID(artist-artwork kind, artist.ID) for each refreshed artist; warmer injected into the refresher's dependencies.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Publishes the agreed scanner constructor shape (from P3's em injection) so warmer injection lands in one shared, merge-safe place rather than a competing constructor edit."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "A refresher with a recording warmer run over N artists records exactly N PreCache calls whose IDs equal model.NewArtworkID for the artist-artwork kind and each artist's ID; no PreCache call for non-artist refreshes; a warmer error does not abort the refresh."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R6"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "P4 is the issue's actual outcome — proactive pre-caching of artist cover art during refresh (R6). It is executable and independently testable via a recording cache warmer without depending on the artwork package's constructor signatures, and it touches the scanner refresher, which neither initial worker owns. Without it R6 would be a tail item behind the constructor refactor, authored by the same worker who owns that refactor, and the central behavior would go untested by an independent author.",
+          "recipient": "member_001",
+          "exit_after": "member_003 delivers P4 (warmer injection plus a recording-warmer test showing one PreCache per refreshed artist with the artist-artwork artwork ID) and member_001 merges it into the integration candidate without conflicting with P3's scanner edits; then member_003's turn ends."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "P2 codes from the publicly declared fromExternalSource(ctx, ar, em) signature and starts immediately; coordination fires before P2's integration so P2's body lands inside P1's in-place modified function and not a parallel duplicate. Reassess if P1's published signature diverges from the quote."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P3",
+            "kind": "must_wait",
+            "evidence": "D1",
+            "unlock_or_coordinate_when": "P3 may enumerate NewArtwork call sites in routers and scanner in parallel, but must not finalize call sites until P1 publishes its exact signature commit to member_001; member_001 verifies the non-nil em argument by building the tree against that commit."
+          },
+          {
+            "upstream": "P4",
+            "downstream": "P3",
+            "kind": "coordinate",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "P4 (scanner refresher) and P3 (scanner construction sites) both edit scanner wiring; coordinate before either lands so warmer injection and em injection share one agreed constructor shape instead of two competing edits."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P4",
+            "kind": "static_reference",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "P4 needs only the model.NewArtworkID contract and the existing ArtworkID shape; it does not wait on P1. Coordinate only if P4's test harness needs a constructed artwork service for an end-to-end assertion."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002",
+          "member_003"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) P1's realized NewArtwork/fromExternalSource signatures diverge from the public quotes so D1's handoff changes; (b) P2 discovers the external image source needs a helper P1 must also change, collapsing them into one file with two owners; (c) P3 and P4 cannot agree on one scanner constructor shape and a merge conflict appears; (d) P4's test shows PreCache needs a warmer that P3's construction sites must also supply, making R6 depend on R5; or (e) the nil-em regression requires changes on non-artist paths, making R2 a separate artifact rather than a verification constraint.",
+        "reason": "Four packages, one owner each; no shared owner on a single artifact. R1+R4 are the same public surface — the artwork constructor and its explicit em threading — so splitting them would give one file two owners; R2 is a nil-em behavioral constraint on that same artifact and stays there with an independent test designer (member_002) rather than a duplicate package. R3 is a mechanically separate HTTP/error/placeholder block that codes against the publicly declared signature immediately: R4's shape is a declared interface, not a produced artifact, so P1→P2 is coordinate, not must_wait. R5 waits on R1 (confirmed D1) because callers must compile against P1's exact signature, checked by building the tree. R6 is static-reference only to P1 and coordinates with R5 on shared scanner wiring. The simpler two-worker alternative (R6 folded into R5) is cheaper and conflict-free but demotes the issue's central behavior to a tail item behind the constructor refactor; a third funded turn earns its place because R6 is independently testable via a recording warmer. Changes made on review, per the native diagnostic and the obligations: (1) P1's verification target changed from owner_candidate to published_patch so its independent reviewer has an inspectable artifact — the diagnostic's flagged defect; (2) P1's expected product now explicitly requires a published commit/diff rather than a verbal description, for the same reason; (3) P3 gained an independent regression auditor (member_002) rather than relying solely on the owner-integrator, since P3's whole-tree build is the integration gate for D1. Historical cards: none supplied, so no matched-condition precedent, counterexample, or effectiveness claim is drawn — that pre-caching improves artist image load times remains an unverified hypothesis."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P4: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 5270,
+        "completion_tokens": 2454,
+        "total_tokens": 7724,
+        "prompt_tokens_details": {
+          "cached_tokens": 2944
+        },
+        "prompt_cache_hit_tokens": 2944,
+        "prompt_cache_miss_tokens": 2326
+      },
+      "provider_response": "a35529c1-62b7-41f6-ac4a-1ab5feb0d947"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 24.255346298217773
+}

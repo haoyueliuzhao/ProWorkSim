@@ -1,0 +1,236 @@
+{
+  "task": "instance_NodeBB__NodeBB-3c85b944e30a0ba8b3ec9e1f441c74f383625a15-v4fbcfae8b15e4ce5d132c408bca69ebb9cf146ed",
+  "arm": "C",
+  "source_packet": "a17e255c9a4eabb9a50e7e103bfe3c1bdb262316cadab5dab2d98994792582c3",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "87e053c174499557aaab54ccf9cb9b34ff521e6d996fca81acead8ee257ea9e6",
+      "offered": {
+        "reason": "Minimal organization: keep the two initial workers. R1 (meta-configurable array `groupsExemptFromMaintenanceMode`, surfaced through the admin advanced settings page and passed to the template) is the only obligation with a shared artifact that other obligations read; it owns one package. R2 (group-member bypass in the maintenance middleware) and R3 (guests-group handling for unauthenticated requests) are two branches of the same decision point — the maintenance gate — so they belong to a single package whose owner writes both branches together, avoiding two workers editing the same middleware branch logic concurrently. R4 (no behavior change when maintenance mode is disabled) is a regression guarantee over the whole gate rather than a new artifact; it is assigned to the same gate owner as a requirement that the gate short-circuits identically in the disabled case, with member_002 acting as regression auditor so no duplicate package is created. member_002 also contributes an independent test designer and requirement challenger to P1, and independently reviews the gate package (entrypoint reviewer). The dependency P1→P2 is genuine but narrow: P2 needs the exact key name and default (empty array) semantics, not P1's template rendering. Reciprocal static reference P2→P1 (the gate reads the config the admin page writes) is recorded as coordinate/static, not must_wait. No third worker: no obligation has independent, executable value that a funded turn would justify — every obligation either writes the gate, writes the config surface, or verifies existing behavior. Historical cards matched only opening topology, one source directory and a funded second worker; they lacked exception/public-output/user-example conditions and ended without a recorded product, so I treat them as warnings (evidence_level E2, effect unknown) and add explicit verification and reassessment rather than trusting the composition.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P2",
+          "R4": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "A published patch that (a) adds `groupsExemptFromMaintenanceMode` as an array in NodeBB meta config with an empty-array default, (b) has `src/controllers/admin/settings.js#advanced` retrieve non-privilege groups and render `admin/settings/advanced` with them under the key `groupsExemptFromMaintenanceMode`, (c) adds the corresponding group picker field to the advanced settings template/save path so group names can be added and removed, and (d) states in the handoff note the exact config key, its type, and its default value for the gate owner.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Check that the config surface covers add AND remove of group names, that the key name and array default match R1 literally, and that the admin page reuses the existing group-picker pattern rather than inventing a parallel one."
+              },
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design an independent test that the meta default is an empty array when unset and that the rendered admin/settings/advanced context key `groupsExemptFromMaintenanceMode` is populated with non-privilege groups."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Load the advanced settings page on the base commit and with the patch: the patch renders `groupsExemptFromMaintenanceMode` and a persisted selection round-trips through save and reload; with the key unset, the meta value reads back as an empty array, not undefined."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_001",
+            "expected_product": "A published patch to the maintenance-mode gate (middleware/socket guard) implementing: member-of-listed-group requests proceed normally (R2); unauthenticated visitors treated as `guests` and allowed with a normal 200 when `guests` is listed (R3); and an explicit short-circuit so that when maintenance mode is disabled the gate behaves exactly as before regardless of the exemption list (R4). Delivered with a regression note covering the disabled-mode path.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "regression_auditor",
+                "purpose": "Audit the disabled-mode and non-exempt-user paths against base-commit behavior (redirect/holding page unchanged) and confirm R4 is satisfied without relying on the exempt list being empty."
+              },
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design tests for: exempt authenticated user gets 200, nonexempt authenticated user still redirected, unauthenticated request with `guests` listed gets 200, unauthenticated request with `guests` absent still redirected, and maintenance disabled is unchanged in all of those cases."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "On the published patch: with maintenance enabled and `guests` listed, an unauthenticated GET returns 200; with maintenance enabled and `guests` NOT listed, it returns the maintenance holding response; an authenticated member of a listed group gets 200 while a non-member is still held; with maintenance disabled, responses are byte-identical in shape to the base commit for exempt and non-exempt users alike."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R2",
+              "R3",
+              "R4"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P2's owner may write its gate logic immediately against the key name `groupsExemptFromMaintenanceMode` with an empty-array default, but must not finalize or publish the gate until member_001 hands member_002/P2 the exact P1 patch version and P2 confirms the key name, array type, and default in P1's diff. If P1's published key differs, P2 re-derives its read site from P1's diff."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P1",
+            "kind": "static_reference",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "The admin page and the gate read the same config key. P1 does not wait on P2: it only needs to keep the key name and type stable and notify P2's owner (via the shared handoff note naming the exact version) if it must change them."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if any of: (1) inspection of the base commit shows the maintenance gate is reachable from more than one entrypoint (e.g. separate HTTP middleware and socket middleware, or a static/asset path) such that R2/R3 cannot be enforced in one file — then split the second entrypoint into a third package; (2) P1 discovers the admin settings template cannot express add/remove of group names without a new save handler, enlarging P1 beyond its stated product; (3) member_002's regression audit finds the disabled-mode path already diverges from R4 on the base commit, which would change what \"unchanged\" means and may warrant a separate fix package; (4) P2's gate requires a config default (non-empty or sentinel) that P1 cannot supply as an array, invalidating the must_wait handoff; (5) either package is published without a recorded product as in the historical counterexample, in which case drop to a single-owner sequential plan rather than adding a third worker."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "Blocking dependencies require confirmed public evidence"
+      },
+      "usage": {
+        "prompt_tokens": 2679,
+        "completion_tokens": 1851,
+        "total_tokens": 4530,
+        "prompt_tokens_details": {
+          "cached_tokens": 2176
+        },
+        "prompt_cache_hit_tokens": 2176,
+        "prompt_cache_miss_tokens": 503
+      },
+      "provider_response": "ec4af567-02c5-4f38-a7ae-fe92896274f1"
+    }
+  ],
+  "status": "invalid",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 9.498249053955078
+}

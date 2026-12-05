@@ -1,0 +1,369 @@
+{
+  "task": "instance_internetarchive__openlibrary-7bf3238533070f2d24bafbb26eedf675d51941f6-v08d8e8889ec945ab821fb156c04c7d2e2810debb",
+  "arm": "B",
+  "source_packet": "a490708ccc455f7c0a022fb72c9ce5827bdb5cd40c64f350081608a9dc30846a",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "04d43aa9f7d25d50c483e83ee6881142b08241e08305c9977a56f1d587984f8b",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Patch to openlibrary/solr/data_provider.py adding TypedDict WorkReadingLogSolrSummary (readinglog_count, want_to_read_count, currently_reading_count, already_read_count as ints), exporting it at module scope so it is importable, plus DataProvider.get_work_reading_log(self, work_key: str) -> WorkReadingLogSolrSummary | None returning the summary mapping or None when no data is available.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Challenge R1-R3 wording: confirm TypedDict name/field names/types match, that the symbol is importable from the exact module path, and that None semantics are explicit in the signature/docstring; flag any deviation before review."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Import check: `from openlibrary.solr.data_provider import DataProvider, WorkReadingLogSolrSummary` succeeds; TypedDict has exactly the four int keys; method signature is (self, work_key: str) -> WorkReadingLogSolrSummary | None and returns a dict with those keys or None on a sample/absent work key."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Patch to openlibrary/solr/update_work.py in the work-document build path calling self/data_provider.get_work_reading_log(w[\"key\"]) and, only when the result is a mapping, merging it via doc.update(summary); when None, no doc.update for reading-log fields so they remain absent from the SolrDocument. Includes the four optional count fields on the SolrDocument type if the document class lives here (checked against real source).",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Supply P1's final committed data_provider.py version (commit hash / exact method signature and TypedDict keys) to member_002 and answer any interface questions; no ownership transfer."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Run/inspect the work-document builder against a stub data provider returning a summary: doc contains the four counts; with a stub returning None: doc lacks all four keys and is otherwise unchanged. Confirm the call site passes w[\"key\"] and the SolrDocument type declares the fields as optional."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R4",
+              "F2",
+              "F1"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "F1",
+            "unlock_or_coordinate_when": "P2 may be written against the published contract in R3 (get_work_reading_log returning a mapping or None) immediately, but must confirm the exact TypedDict field names and method signature from P1's committed version (commit hash or patch sha provided by member_001 via handoff) before P2's final verification. No file-level block: data_provider.py and update_work.py are separate files and P2's runtime behavior only needs a mapping or None."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if source inspection shows the reading-log query/store needed by get_work_reading_log does not exist (making P1 a real research task needing an extra worker), if the SolrDocument type or work-document build path lives in a different file than update_work.py, if P1's method must return a shape other than a mapping (e.g. dataclass) requiring P2 changes, or if P2 finds doc.update semantics with None/absent values conflict with leaving fields absent. Also reassess if the two packages collide in the same file or verification finds a mismatch not resolvable by handoff.",
+        "reason": "Four obligations, two files, one shared artifact surface. R1-R3 are a single cohesive artifact (the TypedDict and the provider method that returns it in the same module, F1): splitting them would create duplication with no independent value. R4 is executable work in a different file (F2) and can be written against the published contract in the issue (method returns a mapping or None), so it is not statically blocked by P1 — only the exact field names/signature must be reconciled, which is coordination, not a must-wait. member_002 reviews P1's interface fidelity and owns P2; member_001 owns P1, hands off the exact committed version, and reviews P2's None-leaves-document-unchanged behavior. That keeps every obligation owned once, uses only the two initial workers (no third worker: no independent executable work justifies an extra funded turn and coordination), and is barely more complex than a single-package split; the simpler alternative (one package, both files) was rejected because P1/P2 sit in separate modules with distinct verification targets and a clean review/ownership separation, while still needing only the same two members. No history cards exist, so there is no matched-condition or counterexample evidence; uncertainty is source-level (record shapes, SolrDocument location), which verification and the reassess trigger cover."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2374,
+        "completion_tokens": 1359,
+        "total_tokens": 3733,
+        "prompt_tokens_details": {
+          "cached_tokens": 2176
+        },
+        "prompt_cache_hit_tokens": 2176,
+        "prompt_cache_miss_tokens": 198
+      },
+      "provider_response": "bae8eb2c-4208-4842-bcd1-d88c74fa666b"
+    },
+    {
+      "phase": "refine",
+      "wire": "96046c7eb58215e707ebeacaebedd666dcab1677ce20bfd27afd0852585c2c87",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Patch to openlibrary/solr/data_provider.py adding TypedDict WorkReadingLogSolrSummary with int fields readinglog_count, want_to_read_count, currently_reading_count, already_read_count, importable at module scope, plus DataProvider.get_work_reading_log(self, work_key: str) -> WorkReadingLogSolrSummary | None returning a summary mapping or None when no data is available. Published as a patch sha/commit so it can be reviewed.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Challenge R1-R3 fidelity: exact TypedDict name and field names/types, importability from openlibrary.solr.data_provider, method signature and explicit None semantics; flag deviations before review."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Apply/read P1's published patch: `from openlibrary.solr.data_provider import DataProvider, WorkReadingLogSolrSummary` succeeds; TypedDict keys are exactly the four int fields; method signature is (self, work_key: str) -> WorkReadingLogSolrSummary | None and returns a mapping or None."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Patch to openlibrary/solr/update_work.py in the work-document build path calling data_provider.get_work_reading_log(w[\"key\"]) and merging via doc.update(...) only when the result is a mapping; when None, no reading-log fields are added. Includes the four optional count fields on SolrDocument where that type actually lives (verified against real source). Published as a patch sha/commit so it can be reviewed independently.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Provide P1's published patch sha/commit and exact TypedDict keys and method signature to member_002; answer interface questions. No ownership transfer."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "published_patch",
+              "behavior": "Apply P2's published patch and exercise the work-document builder with a stub provider returning a summary: doc has the four counts; with a stub returning None: the four keys are absent and doc is otherwise unchanged. Confirm w[\"key\"] is passed and SolrDocument declares the fields optional."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R4",
+              "F2",
+              "F1"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "F1",
+            "unlock_or_coordinate_when": "P2 may be drafted against R3's published contract (mapping or None) at once, since the files are separate; before P2's final verification it must reconcile exact TypedDict keys and method signature against P1's published patch sha supplied by member_001. No file-level wait."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if source inspection shows the reading-log count source used by get_work_reading_log requires new query/research work (making P1 larger than a contract stub), if SolrDocument or the work-document builder lives outside update_work.py (changing P2's file and verification), if P1's method must return a non-mapping shape that changes P2, if doc.update with absent/None values conflicts with leaving fields absent, or if reviewers find a contract mismatch not resolvable by the P1->P2 handoff.",
+        "reason": "Four obligations across two files. R1-R3 form one cohesive artifact in data_provider.py (TypedDict plus the method returning it); splitting would duplicate work with no independent value. R4 is executable in a different file against the issue-published contract, so it is coordination not a blocking must_wait — only exact keys/signature need reconciliation, supplied by explicit patch handoff. Each obligation owned once: member_001 owns P1 and hands off the published patch; member_002 owns P2. The draft's diagnostic problem was that reviewers targeted an 'owner_candidate' rather than a reviewable artifact; this version requires both packages to publish a patch sha/commit and verifiers review the published_patch. Same two workers, no third member (no independent executable work justifies a funded extra turn). Simpler one-package alternative rejected only because of separate modules and distinct verification targets; no history cards exist, so uncertainty is source-level and covered by the reassess trigger."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 3661,
+        "completion_tokens": 1214,
+        "total_tokens": 4875,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 3277
+      },
+      "provider_response": "51332fc1-c998-4d12-8016-a9fdf2ba8015"
+    }
+  ],
+  "status": "valid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 11.729900360107422,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "owner": "member_001",
+        "product": "Patch to openlibrary/solr/data_provider.py adding TypedDict WorkReadingLogSolrSummary with int fields readinglog_count, want_to_read_count, currently_reading_count, already_read_count, importable at module scope, plus DataProvider.get_work_reading_log(self, work_key: str) -> WorkReadingLogSolrSummary | None returning a summary mapping or None when no data is available. Published as a patch sha/commit so it can be reviewed.",
+        "verify_behavior": "Apply/read P1's published patch: `from openlibrary.solr.data_provider import DataProvider, WorkReadingLogSolrSummary` succeeds; TypedDict keys are exactly the four int fields; method signature is (self, work_key: str) -> WorkReadingLogSolrSummary | None and returns a mapping or None.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "F1"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R4"
+        ],
+        "owner": "member_002",
+        "product": "Patch to openlibrary/solr/update_work.py in the work-document build path calling data_provider.get_work_reading_log(w[\"key\"]) and merging via doc.update(...) only when the result is a mapping; when None, no reading-log fields are added. Includes the four optional count fields on SolrDocument where that type actually lives (verified against real source). Published as a patch sha/commit so it can be reviewed independently.",
+        "verify_behavior": "Apply P2's published patch and exercise the work-document builder with a stub provider returning a summary: doc has the four counts; with a stub returning None: the four keys are absent and doc is otherwise unchanged. Confirm w[\"key\"] is passed and SolrDocument declares the fields optional.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "handoff"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_002",
+        "evidence": [
+          "R4",
+          "F2",
+          "F1"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "F1"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Four obligations across two files. R1-R3 form one cohesive artifact in data_provider.py (TypedDict plus the method returning it); splitting would duplicate work with no independent value. R4 is executable in a different file against the issue-published contract, so it is coordination not a blocking must_wait — only exact keys/signature need reconciliation, supplied by explicit patch handoff. Each obligation owned once: member_001 owns P1 and hands off the published patch; member_002 owns P2. The draft's diagnostic problem was that reviewers targeted an 'owner_candidate' rather than a reviewable artifact; this version requires both packages to publish a patch sha/commit and verifiers review the published_patch. Same two workers, no third member (no independent executable work justifies a funded extra turn). Simpler one-package alternative rejected only because of separate modules and distinct verification targets; no history cards exist, so uncertainty is source-level and covered by the reassess trigger.",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "description": "Patch to openlibrary/solr/data_provider.py adding TypedDict WorkReadingLogSolrSummary with int fields readinglog_count, want_to_read_count, currently_reading_count, already_read_count, importable at module scope, plus DataProvider.get_work_reading_log(self, work_key: str) -> WorkReadingLogSolrSummary | None returning a summary mapping or None when no data is available. Published as a patch sha/commit so it can be reviewed."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R4"
+          ],
+          "description": "Patch to openlibrary/solr/update_work.py in the work-document build path calling data_provider.get_work_reading_log(w[\"key\"]) and merging via doc.update(...) only when the result is a mapping; when None, no reading-log fields are added. Includes the four optional count fields on SolrDocument where that type actually lives (verified against real source). Published as a patch sha/commit so it can be reviewed independently."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P1",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P1",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P1",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P1"
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "P2",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "handoff"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_002",
+      "task": "P2",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "P2"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ]
+}

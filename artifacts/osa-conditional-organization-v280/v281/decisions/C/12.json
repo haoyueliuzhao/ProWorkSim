@@ -1,0 +1,307 @@
+{
+  "task": "instance_navidrome__navidrome-3f2d24695e9382125dfe5e6d6c8bbeb4a313a4f9",
+  "arm": "C",
+  "source_packet": "e24fbd3d8da9f2789d7ccc12a660be596da4cc6c32cbd91dfe8a5a9515067cae",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "4ded87f84198af5c7bc6e867dfbc543e3d82f9fb0ee6dfce2f68c1bcadf181f4",
+      "offered": {
+        "reason": "All six obligations live in one coupled subsystem (artwork package + its constructors). R1/R2 (constructor arg, nil tolerance), R3 (external source behavior), and R4 (signature threading) must agree on the same call shapes, so they belong in one accountable package with member_001 as owner. R5 is the caller integration: routers and scanner must call the *new* NewArtwork signature, which is D1 (preparation can start in parallel, merge order is gated on R1's signature existing). R6 is scanner-side pre-caching and only needs a working cache warmer + the new signature; it is genuinely independent executable work but small, and it lands in the same scanner files R5 touches in the router/scanner init — so both are assigned to member_002 under a single integration package (P2) to avoid file-level merge churn, rather than spending a third funded worker. Historical cards: none supplied (organization_experience empty), so no matched conditions, counterexamples, or effectiveness evidence exist; the plan is based only on the issue text and D1. Uncertainty: the placeholder path constant and existing external-source helper name are not shown in the public excerpt, so P1 must locate them by code search before editing; the 'error retrieveing cover from' spelling is quoted verbatim from the requirement and must be reproduced exactly. Simpler alternative considered: one single package owned by member_001 with member_002 as contributor — rejected because P1 and P2 have real executable boundaries (artwork package internals vs. router/scanner wiring) and benefit from independent review.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P1",
+          "R5": "P2",
+          "R6": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "artwork package change: artwork struct gains em core.ExternalMetadata field; NewArtwork(ds, fileCache, ffmpeg, em core.ExternalMetadata) stores it; nil em tolerated with album/media-file paths unchanged; fromExternalSource modified in place to (ctx, ar, em core.ExternalMetadata) sourceFunc that resolves the URL via em.ArtistImage, downloads over HTTP, returns body+URL string on success, propagates the metadata error unchanged when URL resolution fails, and returns an error containing 'error retrieveing cover from' plus status code on non-2xx; newArtistReader(ctx, artwork, artID, em) with the artwork-kind switch passing a.em; predefined artist placeholder returned with the placeholder path as source id when no image is found.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Review the required symbols (fromExternalSource/newArtistReader/NewArtwork) against existing code before edits, confirming which function is 'modified in place' and where the placeholder constant already lives."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Nil-em construction does not panic; album and media-file artwork tests unchanged; artist path with nil/failing external metadata returns placeholder with placeholder source id and propagates the metadata error unchanged; non-2xx download yields error containing 'error retrieveing cover from' and the numeric status; successful download returns URL string as source id."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Router and scanner wiring: every production NewArtwork call builds and injects a non-nil ExternalMetadata instance via the D1 signature; scanner refresher calls the injected cache warmer's PreCache with model.NewArtworkID(artist-artwork kind, artist id) for each refreshed artist, with the warmer injected rather than reached through globals.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Provide the exact merged NewArtwork signature and field name (a.em) so P2 compiles against the published version, not a guess."
+              },
+              {
+                "member": "member_001",
+                "role": "entrypoint_reviewer",
+                "purpose": "Confirm the injected ExternalMetadata is constructed from the same metadata agents used elsewhere in the router/scanner, not a duplicate."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Repository builds with no nil ExternalMetadata passed from routers or scanner; an artist refresh test observes exactly one PreCache call with the artist-artwork artwork ID per refreshed artist; no PreCache call for non-artist refreshes."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R1",
+              "R5",
+              "R6",
+              "D1"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "D1",
+            "unlock_or_coordinate_when": "P1 has published the merged NewArtwork signature, the a.em field name, and the artist-artwork model.NewArtworkID kind constant that P2 must reference; P2 then rebases onto that commit and compiles against it."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) member_001 finds that the metadata agents' ArtistImage helper or the artist placeholder constant does not exist, making R3 a larger new-component effort that warrants a third independent worker; (b) P2's scanner pre-cache needs cache-warmer injection points that do not exist and require cross-cutting constructor changes beyond the routers/scanner files, making P1/P2 truly entangled; or (c) review shows the issue's requirements conflict with observed code behavior, in which case R1's interface may need a revision before R5 proceeds."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 3080,
+        "completion_tokens": 1416,
+        "total_tokens": 4496,
+        "prompt_tokens_details": {
+          "cached_tokens": 2944
+        },
+        "prompt_cache_hit_tokens": 2944,
+        "prompt_cache_miss_tokens": 136
+      },
+      "provider_response": "79bb3f5d-e72b-4a73-a1ee-2cf1c73f6ad5"
+    }
+  ],
+  "status": "valid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 7.078813552856445,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "owner": "member_001",
+        "product": "artwork package change: artwork struct gains em core.ExternalMetadata field; NewArtwork(ds, fileCache, ffmpeg, em core.ExternalMetadata) stores it; nil em tolerated with album/media-file paths unchanged; fromExternalSource modified in place to (ctx, ar, em core.ExternalMetadata) sourceFunc that resolves the URL via em.ArtistImage, downloads over HTTP, returns body+URL string on success, propagates the metadata error unchanged when URL resolution fails, and returns an error containing 'error retrieveing cover from' plus status code on non-2xx; newArtistReader(ctx, artwork, artID, em) with the artwork-kind switch passing a.em; predefined artist placeholder returned with the placeholder path as source id when no image is found.",
+        "verify_behavior": "Nil-em construction does not panic; album and media-file artwork tests unchanged; artist path with nil/failing external metadata returns placeholder with placeholder source id and propagates the metadata error unchanged; non-2xx download yields error containing 'error retrieveing cover from' and the numeric status; successful download returns URL string as source id.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R5",
+          "R6"
+        ],
+        "owner": "member_002",
+        "product": "Router and scanner wiring: every production NewArtwork call builds and injects a non-nil ExternalMetadata instance via the D1 signature; scanner refresher calls the injected cache warmer's PreCache with model.NewArtworkID(artist-artwork kind, artist id) for each refreshed artist, with the warmer injected rather than reached through globals.",
+        "verify_behavior": "Repository builds with no nil ExternalMetadata passed from routers or scanner; an artist refresh test observes exactly one PreCache call with the artist-artwork artwork ID per refreshed artist; no PreCache call for non-artist refreshes.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "handoff"
+          },
+          {
+            "member": "member_001",
+            "role": "entrypoint_reviewer"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_002",
+        "evidence": [
+          "R1",
+          "R5",
+          "R6",
+          "D1"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "must_wait",
+        "evidence": "D1"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "All six obligations live in one coupled subsystem (artwork package + its constructors). R1/R2 (constructor arg, nil tolerance), R3 (external source behavior), and R4 (signature threading) must agree on the same call shapes, so they belong in one accountable package with member_001 as owner. R5 is the caller integration: routers and scanner must call the *new* NewArtwork signature, which is D1 (preparation can start in parallel, merge order is gated on R1's signature existing). R6 is scanner-side pre-caching and only needs a working cache warmer + the new signature; it is genuinely independent executable work but small, and it lands in the same scanner files R5 touches in the router/scanner init — so both are assigned to member_002 under a single integration package (P2) to avoid file-level merge churn, rather than spending a third funded worker. Historical cards: none supplied (organization_experience empty), so no matched conditions, counterexamples, or effectiveness evidence exist; the plan is based only on the issue text and D1. Uncertainty: the placeholder path constant and exist",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1",
+            "R2",
+            "R3",
+            "R4"
+          ],
+          "description": "artwork package change: artwork struct gains em core.ExternalMetadata field; NewArtwork(ds, fileCache, ffmpeg, em core.ExternalMetadata) stores it; nil em tolerated with album/media-file paths unchanged; fromExternalSource modified in place to (ctx, ar, em core.ExternalMetadata) sourceFunc that resolves the URL via em.ArtistImage, downloads over HTTP, returns body+URL string on success, propagates the metadata error unchanged when URL resolution fails, and returns an error containing 'error retrieveing cover from' plus status code on non-2xx; newArtistReader(ctx, artwork, artID, em) with the artwork-kind switch passing a.em; predefined artist placeholder returned with the placeholder path as source id when no image is found."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R5",
+            "R6"
+          ],
+          "description": "Router and scanner wiring: every production NewArtwork call builds and injects a non-nil ExternalMetadata instance via the D1 signature; scanner refresher calls the injected cache warmer's PreCache with model.NewArtworkID(artist-artwork kind, artist id) for each refreshed artist, with the warmer injected rather than reached through globals."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P1",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P1",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P1",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P1"
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "P2",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "handoff"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "entrypoint_reviewer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_002",
+      "task": "P2",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "P2"
+    },
+    {
+      "dimension": "D4",
+      "operation": "DEPEND",
+      "member": "member_002",
+      "task": "P2",
+      "upstream": "P1"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ]
+}

@@ -1,0 +1,240 @@
+{
+  "task": "instance_qutebrowser__qutebrowser-f631cd4422744160d9dcf7a0455da532ce973315-v35616345bb8052ea303186706cec663146f0f184",
+  "arm": "B",
+  "source_packet": "6206541c7eb7e615bbde617bb87c53fe20e83a87e15a1afbd26887d31b70e3bd",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "25071dc2c3c1eabfbbcf0b454caf1b1d523d9fc0a64d316f004fc1b43eca6cd2",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P2",
+          "R5": "P2",
+          "R6": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "VersionChange enum (unknown, equal, downgrade, patch, minor, major) plus matches_filter implementing never/major/minor/patch semantics in qutebrowser/config/configfiles.py, and a parse helper that emits WARNING 'Unable to parse old version <version_string>' and yields unknown on unparseable input.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Write tests for matches_filter truth table and the exact warning message for an unparseable stored version, against owner_candidate."
+              },
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Challenge enum member set/order and filter semantics independently of the implementer."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "matches_filter truth table (never→False for major/minor/patch; major→major only; minor→major+minor; patch→all three) and an unparseable version produces exactly one WARNING with the exact text and unknown classification."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R6",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "StateConfig version comparison: qutebrowser_version_changed holds a VersionChange (unknown on missing state/section/key or unparseable old version via P1's helper; equal/downgrade/patch/minor/major by major/minor/patch segments), and qt_version_changed remains a boolean (False on missing or equal, True on differing stored Qt version).",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Hand off the exact P1 VersionChange and parse-helper API/commit as consumed; confirm the version string passed to the helper and the stored key/section names."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Fresh/missing state, equal, patch, minor, major, downgrade and unparseable stored-version cases each yield the required VersionChange value; qt_version_changed boolean cases verified on the base-commit config files."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "F1"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent verification of the enum/filter/warning contract and the StateConfig transition matrix without editing P1 or P2 output.",
+          "recipient": "member_001",
+          "exit_after": "Both P1 and P2 report verified behavior or a concrete failing case; reviewer signs off and leaves before integration."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "P1 owner publishes the exact VersionChange definition and parse helper at a named commit; P2 imports that symbol and confirms the warning text is produced by P1's helper, not a duplicate."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "static_reference",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P2 reads enum member names unknown/equal/downgrade/patch/minor/major once published; no separate artifact."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Add a separate warning-emitting package if P1's helper cannot be shared without circular coupling, or if evidence shows qutebrowser_version_changed is read elsewhere as a boolean (needs consumer updates); drop the join if verification adds no failing cases.",
+        "reason": "R1/R2/R6 form one shared artifact (the enum, its filter method, and the parse-with-warning helper) so they sit in a single owned package rather than duplicated across packages. R3/R4/R5 depend on that enum as a genuine upstream prerequisite: StateConfig cannot classify transitions without VersionChange and the unparseable-version path is consumed from P1. R6's qt_version_changed clause is an independent boolean local to StateConfig and is folded into P2, which already owns state-file defaults. Since only two initial workers, the minimal organization is two owning packages plus an optional independent reviewer (member_003) on the same packages — reviewer support adds confidence without duplicating ownership. Verification is by behavior on the owner candidate then the integration candidate, not by card similarity."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2928,
+        "completion_tokens": 1196,
+        "total_tokens": 4124,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 2544
+      },
+      "provider_response": "6439242b-d55c-4a95-9ddf-9e5d9c4607f2"
+    },
+    {
+      "phase": "refine",
+      "wire": "bf08250bbd85490aec545cde33b13c4515e92335c9f7bc8eb5ef3862cd306fda",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P2",
+          "R5": "P2",
+          "R6": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "VersionChange enum (unknown, equal, downgrade, patch, minor, major) plus matches_filter implementing never/major/minor/patch semantics in qutebrowser/config/configfiles.py, and a parse helper that emits WARNING 'Unable to parse old version <version_string>' and yields unknown on unparseable input.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design the matches_filter truth table and the exact-warning test case for an unparseable stored version against the integration candidate."
+              },
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Challenge enum member set/naming and filter semantics independently of the implementer."
+              },
+              {
+                "member": "member_003",
+                "role": "independent_test_designer",
+                "purpose": "Second independent verification of the filter truth table and warning, only against the published integration candidate."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_003",
+              "target": "integration_candidate",
+              "behavior": "matches_filter truth table (never→False for major/minor/patch; major→major only; minor→major+minor; patch→all three) and an unparseable version produces exactly one WARNING with the exact text and unknown classification."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R6",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "StateConfig version comparison: qutebrowser_version_changed holds a VersionChange (unknown on missing state/section/key or unparseable old version via P1's helper; equal/downgrade/patch/minor/major by major/minor/patch segments), and qt_version_changed remains a boolean (False on missing or equal, True on differing stored Qt version).",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Hand off the exact P1 VersionChange, matches_filter and parse-helper symbols and their commit for consumption; confirm the version string passed to the helper and the stored key/section names."
+              },
+              {
+                "member": "member_003",
+                "role": "regression_auditor",
+                "purpose": "Audit the transition matrix on the integration candidate and check no consumer reads qutebrowser_version_changed as a boolean."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Fresh/missing state, equal, patch, minor, major, downgrade and unparseable stored-version cases each yield the required VersionChange value; qt_version_changed boolean cases verified on the base-commit config files."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "F1"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent verification of the enum/filter/warning contract and the StateConfig transition matrix without editing P1 or P2 output.",
+          "recipient": "member_001",
+          "exit_after": "Both P1 and P2 are integrated with member_003's filtered truth-table and transition-matrix sign-off, or a concrete failing case is returned; then the reviewer leaves before final integration."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "P1 publishes the exact VersionChange definition, matches_filter and parse helper at a named commit; P2 imports those symbols and confirms the warning text is produced by P1's helper rather than duplicated."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Add a separate warning-emitting package if P1's helper cannot be shared without circular coupling; add a third owning package only if evidence shows qutebrowser_version_changed is read elsewhere as a boolean and consumer updates are non-trivial; drop the join if member_003's verification adds no failing cases.",
+        "reason": "R1/R2/R6 share one artifact (the enum, its filter method, and the parse-with-warning helper), so they sit in a single owned package. R3/R4/R5 genuinely require that enum as an upstream prerequisite, so P2 must wait on P1's published symbols. R6's qt_version_changed clause is independent and folds into P2, which owns state-file defaults. Diagnostic fix: P1's independent reviewer cannot inspect an owner-only candidate, so verification for P1 and P2 now targets the accessible integration candidate; member_003 joins as an independent test designer/regression auditor on the same packages without acquiring ownership, and exits after sign-off. The simpler two-package base is preserved; the third worker is justified by independent executable verification with an explicit exit."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "Blocking dependencies require confirmed public evidence"
+      },
+      "usage": {
+        "prompt_tokens": 4026,
+        "completion_tokens": 1783,
+        "total_tokens": 5809,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 3642
+      },
+      "provider_response": "1e97f3ec-96bb-466b-9be2-7da830d558f9"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 12.49521255493164
+}

@@ -1,0 +1,140 @@
+{
+  "task": "instance_qutebrowser__qutebrowser-f631cd4422744160d9dcf7a0455da532ce973315-v35616345bb8052ea303186706cec663146f0f184",
+  "arm": "A",
+  "source_packet": "6206541c7eb7e615bbde617bb87c53fe20e83a87e15a1afbd26887d31b70e3bd",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "25071dc2c3c1eabfbbcf0b454caf1b1d523d9fc0a64d316f004fc1b43eca6cd2",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P2",
+          "R5": "P2",
+          "R6": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "In qutebrowser/config/configfiles.py: add the VersionChange enum (unknown, equal, downgrade, patch, minor, major) with a matches_filter(filterstr) method implementing never/major/minor/patch semantics over major/minor/patch changes. A published patch plus the owner's brief note stating the exact member names, ordering, and matches_filter truth table so P2 can rely on it.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design an independent test table for matches_filter covering all (filterstr x VersionChange member) pairs, especially unknown/equal/downgrade under each filter, and edge filter strings; run it against P1's candidate so the truth table is checked by someone other than the author."
+              },
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Challenge ambiguity in the exact quote (e.g. what unknown/equal/downgrade should return for each filter, whether substring matching is intended) and record the chosen interpretation as evidence."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Exhaustive table: 'never' is False for major/minor/patch; 'major' True only for major; 'minor' True for major+minor, False for patch; 'patch' True for major/minor/patch. Unknown/equal/downgrade behavior documented and consistent across filters."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "In qutebrowser/config/configfiles.py: StateConfig.qutebrowser_version_changed becomes a VersionChange value computed by comparing stored version (from state file) with qutebrowser.__version__: unknown when no stored version / missing general section / missing version key; equal / downgrade / patch / minor / major per R5; unparseable stored version emits WARNING 'Unable to parse old version <version_string>' and yields unknown. qt_version_changed remains a boolean with False when absent or equal, True when different. Published patch plus a short behavioral matrix (input state -> expected VersionChange).",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Deliver P1's exact VersionChange member names and matches_filter semantics (from the published P1 patch and its note) to member_002 before P2's final classification/comparison logic is frozen, so P2 imports and uses the same enum rather than an invented one."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "publisher_patch_placeholder",
+              "behavior": "Placeholder: reviewer runs P2's matrix against real StateConfig using temp state files: absent file, missing general section, missing version key, equal version, lower patch/minor/major, downgrade, unparseable 'blabla' (assert exact WARNING text and unknown). qt_version_changed boolean cases included."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "F1"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent verification of P1's VersionChange enum/matches_filter truth table and P2's StateConfig behavioral matrix, using tests and reading of the published patches that member_001 writes.",
+          "recipient": "member_002",
+          "exit_after": "Submit the exhaustive matches_filter truth-table test result and the StateConfig behavioral-matrix test result (including the exact WARNING string) for the two published patches, then exit; no edits to configfiles.py."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "static_reference",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "member_002 receives P1's published patch or its note with the literal enum member names and matches_filter semantics, and can import/use those names in StateConfig; until then P2 may draft but must not freeze comparison code against assumed names."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "P1's matches_filter is final (truth table agreed) before P2 wires qutebrowser_version_changed to it or a config value, so behavior of 'unknown' and 'downgrade' under filters is consistent in both places."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P1",
+            "kind": "hypothesis",
+            "evidence": "F1",
+            "unlock_or_coordinate_when": "P2's read of configfiles.py reveals the existing stored-version/state-file logic and any existing enum conventions; if P1's proposed placement conflicts, P1 revises. Reassess if P1 cannot be published before P2 needs the names."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) P2's inspection of configfiles.py shows VersionChange must live elsewhere or StateConfig comparison logic already exists, (b) matches_filter truth table for unknown/equal/downgrade can't be agreed from the quote, (c) P1's patch cannot be published before P2's freeze point, making the static reference an actual blocker needing a real third worker or reordering, or (d) real test runs show any R1–R6 behavior diverges from the expected matrix.",
+        "reason": "R1+R2 are one shared-artifact obligation: the enum and its matches_filter truth table are a single cohesive code unit in the same file, best authored by one owner (member_001) and verified by an independent test designer rather than duplicated into a second package. R3–R6 all mutate the same StateConfig class and its comparison/logging behavior; splitting them would create conflicting edits in one class with no shared artifact to synchronize, so they form a second package owned by member_002. Only genuine cross-package coupling is the literal enum member names/semantics: member_002 can draft StateConfig comparison logic independently but must receive P1's exact names (patch or handoff note, checked by grep of the published diff) before freezing; this is static_reference/coordinate, not must_wait, because sentence order and a source import do not prove blocking. Keeping the simpler two-worker organization (member_001 + member_002, each owning one package, member_002 additionally contributing as independent tester/challenger on P1) is preferred: it yields independent verification of both packages without a third funded turn, whose expected value (extra auditing of a small, well-specified diff) does not justify coordination cost. Historical cards: none supplied (organization_experience empty), so matched conditions are only the stated obligations, differences are that no prior pattern evidence exists, and the uncertainty is configfiles.py internals (F1, uninspected) — hence the hypothesis edge P2->P1 and the reassess triggers."
+      },
+      "diagnostic": {
+        "field": [
+          "packages",
+          1,
+          "verification",
+          "target"
+        ],
+        "constraint": "enum",
+        "expected": [
+          "owner_candidate",
+          "published_patch",
+          "integration_candidate"
+        ],
+        "message": "'publisher_patch_placeholder' is not one of ['owner_candidate', 'published_patch', 'integration_candidate']"
+      },
+      "usage": {
+        "prompt_tokens": 2928,
+        "completion_tokens": 1734,
+        "total_tokens": 4662,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 2544
+      },
+      "provider_response": "8e676590-cd34-4768-a400-077e97547c41"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 8.620614051818848
+}

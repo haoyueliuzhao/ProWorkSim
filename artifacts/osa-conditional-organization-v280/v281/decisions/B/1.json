@@ -1,0 +1,373 @@
+{
+  "task": "pydantic__pydantic.e1dcaf9e.test_deprecated_fields.40a2ec54.lv1",
+  "arm": "B",
+  "source_packet": "9c29acf81cb4afa998b4fddf5276c77604342813287daab1b52823586b6579f4",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "0b3a9741e90c24cbca453edecf51ac9bc589a8df57a06aeb8d27b90183e33724",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P2",
+          "R4": "P3",
+          "R5": "P4",
+          "R6": "P5"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Impl of ensure_property in pydantic/_internal/_decorators.py: already-descriptor passthrough, else wrap in property; matches published signature/docstring.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Author tests for method descriptors, data descriptors, plain functions, and callables without __get__; confirm identity passthrough and property wrapping."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "ensure_property(property(...)) is f; ensure_property(classmethod.__get__)/data descriptor identity preserved; plain function becomes property with __get__/__set__ descriptor methods; computed field still accessible on instance."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Impl of computed_field in pydantic/fields.py incl. alias/alias_priority/title/field_title_generator/description/deprecated/examples/json_schema_extra/repr/return_type handling; collection, merge and proxy wrapping of ComputedFieldInfo across definition sites; serialization integration in pydantic/_internal/_decorators.py facade.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "requirement_challenger",
+                "purpose": "Challenge metadata merge order (annotation vs alias vs FieldInfo vs decorator kwargs) and deprecated coercion (str -> Deprecated) against public interface text."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Rectangle(width=3,length=2).model_dump() == {'width':3,'length':2,'area':6}; plain function auto-wrapped to property; @computed_field(alias='the magic number', repr=False) excluded from repr and emitted under by_alias=True; setter path (square.area = 4) works; JSON schema includes computed field title/description/examples; deprecated string sets schema deprecation metadata."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R2",
+              "R3",
+              "R5"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_001",
+            "expected_product": "Impl of _DeprecatedFieldDescriptor in pydantic/_internal/_model_construction.py: stores msg/wrapped_property, __set_name__ records field_name, __get__ emits DeprecationWarning from instance, returns wrapped property value for computed fields, returns obj.__dict__[field_name] for regular fields, AttributeError on class access of non-computed field, __set__ raises AttributeError.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "regression_auditor",
+                "purpose": "Audit assignment/descriptor semantics and class-vs-instance access paths, warning stacklevel, and double-warning risk when combined with P2's deprecated metadata."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Instance access of deprecated regular field emits exactly one DeprecationWarning and returns stored value; Model.field raises AttributeError; computed deprecated field returns property value with warning; assignment raises AttributeError; class access to computed deprecated field returns value (no AttributeError)."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R2",
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "id": "P4",
+            "owner": "member_002",
+            "expected_product": "Impl of _wrapped_property_is_private in pydantic/fields.py: derives wrapped callable name for property and cached_property, True for single-underscore prefix, False for dunder or undeterminable name; documented as internal.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "independent_test_designer",
+                "purpose": "Independent test matrix over property/cached_property x _x/__x/x/_x_ names, including defunct cached_property without __wrapped__."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "_private_property and _private_cached_property detected private (repr=False default via P2); dunder and public False; undeterminable name returns False not exception."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "id": "P5",
+            "owner": "member_001",
+            "expected_product": "Compatibility and merge audit note: behavior matrix feeding checks for computed_field repr default on private properties, override-type error for parent field, and no regression in existing model repr/dump paths; lists exact spots in P2/P4 code to adjust.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "handoff",
+                "purpose": "Deliver merge-order and compatibility observations as findings to P2/P4 owners rather than code duplication."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Private computed fields absent from repr (Model(foo=1)); child computed_field overriding parent field raises TypeError with documented message text; existing field metadata from annotations, aliases and FieldInfo still merge with no duplicated keys."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P4",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "P2's computed_field repr default needs P4's private-detection to decide repr=False; P2 can proceed with repr param passthrough and must re-check once P4 returns its predicate. P2 receives P4's exact function via the shared working tree/commit; checked by running P2's private-property repr test."
+          },
+          {
+            "upstream": "P3",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "P2's deprecated computed fields install P3's _DeprecatedFieldDescriptor; align on constructor kwargs (msg, wrapped_property) and who wraps. P3 publishes its signature/commit; P2 verifies by a deprecated computed field test emitting one warning."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P2's auto-wrap of non-property functions and proxy wrapping call ensure_property; align on identity semantics. P1's signature is already published in the interface, so P2 can code against it and recheck against P1's diff."
+          },
+          {
+            "upstream": "P5",
+            "downstream": "P2",
+            "kind": "hypothesis",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "Only if P5 finds a concrete merge-order regression: P2 applies the named fix; otherwise P5 exits as audit-only with no P2 change."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if tests reveal semantics not implied by the published interfaces (e.g., descriptor/class-access behavior differs, or computed_field must share a single artifact with deprecated descriptor and cannot be verified independently), or if P1/P3 publish signatures that conflict with the interface text.",
+        "reason": "Five obligations map to three small artifacts in one repo: _decorators.ensure_property (P1), fields.computed_field + merge/serialization (P2), _model_construction._DeprecatedFieldDescriptor (P3). All three interfaces are fully published, so no obligation has a genuine upstream must_wait: each can be implemented and tested independently against its docstring. R4/R5 (private detection) and R6 (compatibility/merge) are advisory cross-checks rather than separate artifacts, so they are packaged as audit packages P4/P5 that feed findings into P2 without duplicating its implementation. Dependencies are coordinate-only because P2 consumes P1/P3 symbols and P4's predicate; coordination happens through the shared repo plus a named test per edge, and P2 verifies against the producer's exact committed file rather than a paraphrase. Simpler alternative: two workers, each owning P1+partial P2 and P3+rest; that saves no real turn because computed_field is the largest unit and each independent test suite (descriptor semantics, private detection) is cheap to author by the worker who is not implementing. Third worker not added: no independently executable work with value beyond contributors to the existing packages."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 5444,
+        "completion_tokens": 2089,
+        "total_tokens": 7533,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 5444
+      },
+      "provider_response": "b0581d54-5d22-4b72-a110-5fc762a5e3cf"
+    },
+    {
+      "phase": "refine",
+      "wire": "e310af74a12f955b345377312f47eb89c2b555aa65c6df185a2ee87a0f16bfe8",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P2",
+          "R4": "P3",
+          "R5": "P4",
+          "R6": "P5"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Impl of ensure_property in pydantic/_internal/_decorators.py: method/data descriptor passthrough (unchanged identity), else wrap in property; matches published signature/docstring.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Author tests for method descriptors, data descriptors, plain functions and callables lacking __get__; confirm identity passthrough and property wrapping."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "integration_candidate",
+              "behavior": "On the integrated candidate: ensure_property(property(...)) is the same object; data/method descriptor identity preserved; plain function becomes a property with __get__/__set__; computed field remains accessible on instance."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Impl of computed_field in pydantic/fields.py including alias/alias_priority/title/field_title_generator/description/deprecated/examples/json_schema_extra/repr/return_type handling, ComputedFieldInfo collection and merge across definition sites, proxy wrapping wired through ensure_property, and serialization/repr integration.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "requirement_challenger",
+                "purpose": "Challenge metadata merge order (annotation vs alias vs FieldInfo vs decorator kwargs) and deprecated coercion (str/bool -> Deprecated) against the published interface text."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Rectangle(width=3, length=2).model_dump() == {'width':3,'length':2,'area':6}; bare function auto-wrapped to property; computed_field(alias='the magic number', repr=False) excluded from repr and emitted under by_alias=True; setter path square.area = 4 works; schema includes title/description/examples; deprecated string sets schema deprecation metadata."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R2",
+              "R3",
+              "R5"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_001",
+            "expected_product": "Impl of _DeprecatedFieldDescriptor in pydantic/_internal/_model_construction.py: stores msg/wrapped_property, __set_name__ records field_name, __get__ emits DeprecationWarning from instance and returns wrapped property value for computed fields or obj.__dict__[field_name] for regular fields, AttributeError for class access of non-computed field, __set__ raises AttributeError.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "regression_auditor",
+                "purpose": "Audit descriptor assignment/class-vs-instance access, warning stacklevel and double-warning risk when combined with P2's deprecated metadata."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "integration_candidate",
+              "behavior": "On the integrated candidate: instance access of a deprecated regular field emits exactly one DeprecationWarning and returns stored value; Model.field raises AttributeError; deprecated computed field returns property value with warning; assignment raises AttributeError."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R2",
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "id": "P4",
+            "owner": "member_002",
+            "expected_product": "Impl of _wrapped_property_is_private in pydantic/fields.py: derives wrapped callable name for property and cached_property; True for single-underscore non-dunder names, False for dunder or undeterminable names.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "independent_test_designer",
+                "purpose": "Independent test matrix over property/cached_property x _x/__x/x/_x_ names, including defunct cached_property without __wrapped__."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "On the integrated candidate: _private_property and _private_cached_property detected private (repr=False default via P2); dunder and public False; undeterminable name returns False without exception."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "id": "P5",
+            "owner": "member_001",
+            "expected_product": "Compatibility and merge audit note: behavior matrix covering computed_field repr default for private properties, TypeError on child computed_field overriding a parent field, and absence of regressions in existing repr/dump/merge paths; names exact spots in P2/P4 to adjust.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "handoff",
+                "purpose": "Deliver merge-order and compatibility observations as findings to P2/P4 owners rather than duplicating code."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Private computed fields absent from repr (Model(foo=1)); child computed_field overriding a parent field raises TypeError with the documented message; annotation/alias/FieldInfo metadata still merge without duplicated keys."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P4",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "P2's repr default needs P4's predicate; P2 codes repr passthrough meanwhile. P2 reads P4's exact committed fields.py function in the shared working tree and re-runs its private-property repr test."
+          },
+          {
+            "upstream": "P3",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "P2 installs P3's descriptor for deprecated computed fields; P3's signature is published, so align on constructor kwargs (msg, wrapped_property); P2 verifies via a deprecated computed field emitting exactly one warning against P3's committed file."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P2 calls ensure_property for auto-wrap and proxy edges; the signature is published, and P2 rechecks against P1's committed diff in the shared tree."
+          },
+          {
+            "upstream": "P5",
+            "downstream": "P2",
+            "kind": "hypothesis",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "Only if P5 identifies a concrete merge-order or compatibility regression; P2 applies the named fix, otherwise P5 exits audit-only with no P2 change."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if tests reveal semantics not implied by the published interfaces (e.g., class-access or descriptor behavior differs, or computed_field cannot be verified without sharing an artifact with the deprecated descriptor), or if P1/P3 publish code conflicting with the interface text.",
+        "reason": "Five obligations map to three small artifacts in one repo: ensure_property (P1), computed_field plus merge/serialization (P2), _DeprecatedFieldDescriptor (P3). All three interfaces are fully published, so no obligation has a genuine must_wait gate; each can be implemented and tested independently. R4/R5 (private detection) and R6 (compatibility/merge) are real interface units rather than mere cross-checks: _wrapped_property_is_private is a published function, so P4 owns it as code, and P5 is a bounded audit that feeds findings into P2/P4 without duplicating their implementation. Revision from the draft: P1 and P3 verification retargeted from owner_candidate to integration_candidate (the diagnostic flagged P1 as having no published patch or accessible candidate for its independent reviewer), and both packages now name member_001 as integrator so the reviewer sees an assembled, accessible candidate generated from the shared tree at a named commit; P4 gains member_002 as integrator for the same reason. Dependencies remain coordinate-only; each downstream reads the producer's exact committed file and verifies via one named behavior test. Simpler alternative: two workers each owning one descriptor file and splitting computed_field internals; that saves no funded turn because computed_field stays the largest unit and each independent test suite is cheap for the non-implementing worker. A third worker is not added: no independently executable work with value beyond contributing to these packages."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P5: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 7364,
+        "completion_tokens": 2108,
+        "total_tokens": 9472,
+        "prompt_tokens_details": {
+          "cached_tokens": 1536
+        },
+        "prompt_cache_hit_tokens": 1536,
+        "prompt_cache_miss_tokens": 5828
+      },
+      "provider_response": "9717181c-7c79-47cb-b2c3-a2094d389975"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 17.81777858734131
+}

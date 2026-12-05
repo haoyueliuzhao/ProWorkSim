@@ -1,0 +1,106 @@
+{
+  "task": "instance_qutebrowser__qutebrowser-99029144b5109bb1b2a53964a7c129e009980cd9-va0fd88aac89cde702ec1ba84877234da33adce8a",
+  "arm": "A",
+  "source_packet": "2773ac3ca382aab99993083b3bd61bbfffb738a4b300f971c3a29e62b76b7024",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "36b16ebe2bb4d52a1607e05337890f6e100a6be7476ed1c7c10cd15973ce5bd5",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P1",
+          "R4": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Single patch to browser/webengine/darkmode.py (or equivalent): Variant.qt_67 enum member added, and _DEFINITIONS[R1→P1] entry for Variant.qt_67 derived from Variant.qt_66 via copy_remove_setting('enabled'), so prefixed_settings for qt_67 emits only dark-mode-settings. Includes a note of the exact API surface it consumes from _Definition.",
+            "contributors": [],
+            "verification": {
+              "reviewer": "member_003",
+              "target": "owner_candidate",
+              "behavior": "Inspect patch statically and exercise the built definitions: Variant.qt_67 exists; its prefixed_settings() yields a dark-mode-settings group and no blink-settings group; enabled is absent while other qt_66 settings are preserved."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R3"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Single patch implementing _Definition.copy_remove_setting(name) with ValueError('Setting <name> not found in ...') phrasing and _variant() returning Variant.qt_67 for QtWebEngine >= 6.7 when QWebEngineSettings.WebAttribute exposes ForceDarkMode, else Variant.qt_66, all other versions unchanged.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "requirement_challenger",
+                "purpose": "Challenge the version-gate and attribute-detection logic (PyQt build variance, AttributeError probing) against the issue text before the patch is signed."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_003",
+              "target": "owner_candidate",
+              "behavior": "Tests with monkeypatched version/WebAttribute: (6.7, ForceDarkMode present) -> qt_67; (6.7, absent) -> qt_66; (6.6, 6.5, absent-version) -> previously appropriate variant; copy_remove_setting returns a new instance, leaves the original unchanged, prefixifies remaining settings, and raises ValueError starting with 'Setting <name> not found in '."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R2",
+              "R4"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent reviewer for both candidate patches: verify the copy_remove_setting contract and the qt_67 switch output, and run the qt_67/qt_66 fallback test matrix on the combined candidate.",
+          "recipient": "member_002",
+          "exit_after": "Publish a short verification report (pass/fail per obligation with exact commands/results) to member_001, then exit."
+        },
+        "dependencies": [
+          {
+            "upstream": "P2",
+            "downstream": "P1",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "P1's definition derivation calls copy_remove_setting; P1 may start immediately against the agreed signature name/return semantics and must state the minimal contract it assumes before P2's patch is final. If P2 changes the signature or ValueError text, P1 re-runs its construction check."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "hypothesis",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "Only if member_001's challenge shows _variant() must consult the qt_67 definition's existence (rather than a plain enum reference) to avoid import-cycle or missing-member failure when QtWebEngine < 6.7; reassess on that evidence, not on issue ordering."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) both obligations land in the same small file and the two patches cannot be applied/verified independently without conflicts for a third time, (b) member_003's report shows the qt_67/qt_66 fallback matrix fails for reasons spanning both packages, or (c) evidence appears that ForceDarkMode detection requires more than a localized attribute probe (e.g. changes elsewhere in the settings/backend layer). Any of these collapses to a single package with one owner and member_003 as reviewer only.",
+        "reason": "Two obligations clusters: (P1) the data/switch shape — qt_67 enum member plus its derived _DEFINITIONS entry, which only becomes observable through the copy_remove_setting API; (P2) the helper and selector — copy_remove_setting plus the version+ForceDarkMode gate in _variant(). They touch the same module but are separable: the enum/definition edit and the helper/selector logic can each be written, reviewed and tested on their own, and full correctness needs both. I put R2+R4 on one owner because they share the mechanism (probe capacity, then derive) and R1+R3 on the other because R3 is literally an application of R2's method to R1's enum member. The only cross-edge is a coordinate edge (P1 assumes the helper's name/return semantics) plus a speculative hypothesis edge that _variant() might need the qt_67 definition to exist; neither is a proven must_wait, since issue sentence order and public quoting are not dependencies. Simpler alternative: one package, member_001 owning all four obligations with member_002 as independent test designer and member_003 as reviewer. I did not choose it because the fallback logic (R4) is the failure-prone part and is worth an independently verified test matrix by someone who did not write it; but if the two patches keep colliding or cross-cutting failures appear, collapsing to a single package with one accountable owner plus reviewer is the fallback (see reassess_when). member_003 joins only for independent verification of both published candidates and exits with a report; no third implementation owner is warranted as there is no disjoint executable work of comparable value."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2443,
+        "completion_tokens": 1440,
+        "total_tokens": 3883,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 2187
+      },
+      "provider_response": "7f9ba51b-edeb-4851-9424-efc1b7745a54"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 7.482112884521484
+}

@@ -1,0 +1,542 @@
+{
+  "task": "instance_qutebrowser__qutebrowser-f631cd4422744160d9dcf7a0455da532ce973315-v35616345bb8052ea303186706cec663146f0f184",
+  "arm": "D",
+  "source_packet": "6206541c7eb7e615bbde617bb87c53fe20e83a87e15a1afbd26887d31b70e3bd",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "eff4d0683e033c4961dde6562d54697b4c62df63bb0e115624c7e8836b540561",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P2",
+          "R5": "P2",
+          "R6": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "VersionChange enum (unknown, equal, downgrade, patch, minor, major) plus matches_filter(filterstr) with 'never'/'major'/'minor'/'patch' semantics in qutebrowser/config/configfiles.py, with a self-contained unit test exercising every filter/change combination.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Independently design the filter/change truth table (including 'never' and 'patch' filters) as a review checklist before P2 relies on the enum."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Public surface qutebrowser.config.configfiles.VersionChange exposes exactly the six named members and matches_filter returns the specified booleans for all listed filter/change pairs."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "StateConfig computes qutebrowser_version_changed as a VersionChange value: unknown when no stored version, equal/downgrade/patch/minor/major per segment comparison against qutebrowser.__version__, unknown plus WARNING 'Unable to parse old version <version_string>' on unparseable strings; qt_version_changed stays boolean with the specified semantics.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "After P1's enum lands, hand member_002 the exact published version of qutebrowser/config/configfiles.py (same branch/commit plus changed file) and confirm the enum member/filter contract P2 codes against."
+              },
+              {
+                "member": "member_001",
+                "role": "entrypoint_reviewer",
+                "purpose": "Review that qutebrowser_version_changed is consumed as an enum rather than a boolean at call sites."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "StateConfig with no stored version / blabla / older / newer / same versions yields the specified VersionChange; caplog shows 'Unable to parse old version blabla' at WARNING; qt_version_changed is False with no stored Qt version, False on equal, True on different."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "F1"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent review of P1's filter truth table and, on exit, a regression audit of P2's version-change classification against the published patch.",
+          "exit_after": "The P1/P2 review record and the audit verdict are handed to member_001, together with any counterexample where stored-version parsing or segment comparison deviates from R4-R6.",
+          "recipient": "member_002"
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "member_001 publishes the VersionChange enum with final member names in qutebrowser/config/configfiles.py and hands member_002 that exact file version (same base commit 5ee28105 plus the visible diff) before P2 assigns VersionChange values; P2 may draft StateConfig logic meanwhile but must not invent enum members."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P1",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "member_002's independent truth-table checklist for matches_filter is shared before member_001 declares P1's verification behavior final, so the enum's filter semantics are checked against a source that did not write them."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if the enum/filter work in P1 and the StateConfig changes in P2 turn out to be inseparable in configfiles.py (e.g. one patch must change both to keep tests green), if member_002's truth table or audit finds a spec deviation P1 cannot fix without touching StateConfig code, or if any requirement turns out to need another module (e.g. a config option or UI call site) not covered by R1-R6.",
+        "reason": "All six obligations live in one file, qutebrowser/config/configfiles.py, and are split by public surface rather than by sentence order: P1 owns the new enum and its filter method (R1, R2); P2 owns StateConfig behavior that produces and consumes that value plus the Qt-version boolean (R3-R6). There is no genuine blocking prerequisite: P2 does not need P1's code to be complete to plan segment comparison, only the final member names, so the link is 'coordinate' with a named handoff (member_001 hands member_002 the exact published file version at base commit 5ee28105 plus diff, member_002 checks the six member names and filter outcomes against R1/R2 and their own truth table). Because both packages edit the same file, the simpler alternative of one owner doing everything would avoid merge coordination but leave the filter truth table and parsing edge cases (unparseable string, missing version, downgrade) unverified by anyone but the author; with only two workers this second independent check is cheap. Launching a third worker was rejected as low value: there is no distinct executable module, so a third member would only duplicate review. Historical cards with matched conditions show both the two-worker success and failure outcomes, so they are treated as unknown effect and not as proof; the plan's value rests on verifiable behavior checks (caplog message, enum value assertions) rather than precedent."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 3383,
+        "completion_tokens": 1451,
+        "total_tokens": 4834,
+        "prompt_tokens_details": {
+          "cached_tokens": 3200
+        },
+        "prompt_cache_hit_tokens": 3200,
+        "prompt_cache_miss_tokens": 183
+      },
+      "provider_response": "84d7785a-7e8d-4feb-889e-868deb69bdc2"
+    },
+    {
+      "phase": "refine",
+      "wire": "57a8b4458ece0215e97682bc7648d8386df53bd35626bf066aa46d6daa7c159f",
+      "offered": {
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "member_001 publishes the VersionChange enum with final member names in qutebrowser/config/configfiles.py and hands member_002 that exact file version (same base commit 5ee28105 plus the visible diff); member_002 confirms the six member names before P2 finalizes any assignment of VersionChange values. P2 may draft segment-comparison logic meanwhile but must not invent enum members."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P1",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "member_002's independent matches_filter truth-table checklist is shared before member_001 declares P1's verification final, so filter semantics are checked by a source that did not write them."
+          }
+        ],
+        "final_signer": "member_001",
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "join": null,
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P2",
+          "R5": "P2",
+          "R6": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "VersionChange enum (unknown, equal, downgrade, patch, minor, major) plus matches_filter(filterstr) implementing 'never'/'major'/'minor'/'patch' semantics in qutebrowser/config/configfiles.py, with a self-contained unit test covering every filter/change pair.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Independently design the filter/change truth table (including 'never' and 'patch') as a checklist before P1's verification is declared final."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Reviewed against member_001's published patch at base commit 5ee28105: qutebrowser.config.configfiles.VersionChange exposes exactly the six named members and matches_filter returns the specified booleans for every filter/change pair, including that 'never' is False for major/minor/patch and 'patch' is True for major/minor/patch. If the patch cannot be published or inspected by member_002, the review escalates to member_001 rather than passing unreviewed."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "StateConfig computes qutebrowser_version_changed as a VersionChange value: unknown when no stored version (new state file, missing general section, absent version key), equal/downgrade/patch/minor/major per segment comparison against qutebrowser.__version__, and unknown plus WARNING 'Unable to parse old version <version_string>' on unparseable strings; qt_version_changed remains a boolean with the specified semantics.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Hand member_002 the exact published version of qutebrowser/config/configfiles.py (base commit 5ee28105 plus P1's diff) and confirm the enum member/filter contract P2 codes against."
+              },
+              {
+                "member": "member_001",
+                "role": "entrypoint_reviewer",
+                "purpose": "Review that qutebrowser_version_changed is consumed as an enum, not a boolean, at call sites."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "On P2's candidate: StateConfig with no stored version / 'blabla' / older / newer / same versions yields the specified VersionChange; caplog shows 'Unable to parse old version blabla' at WARNING; qt_version_changed is False with no stored Qt version, False on equal, True on different."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "F1"
+            ]
+          }
+        ],
+        "reassess_when": "Reassess if P1 and P2 turn out inseparable in configfiles.py (one patch must change both to keep tests green), if member_002's truth table or review finds a spec deviation P1 cannot fix without touching StateConfig code, if member_002 is blocked from inspecting the published P1 patch, or if any requirement needs another module (config option or UI call site) beyond R1-R6.",
+        "reason": "Two workers, two packages, split by public surface not sentence order. P1 (member_001) owns the new enum and matches_filter (R1, R2); P2 (member_002) owns StateConfig's production of that value plus the Qt-version boolean (R3-R6). Both edit the same file, so there is no genuine blocking prerequisite — only a coordination link with a named handoff: member_001 publishes the exact file version (base commit 5ee28105 plus diff) and member_002 confirms the six member names before P2 finalizes value assignment. The simpler one-owner alternative would avoid merge coordination but leave the filter truth table and parsing edge cases (unparseable string, missing version, downgrade) checked only by their author; with two funded workers the independent check is cheap and justified. A third worker remains rejected: no distinct executable module exists, so it would only duplicate review. The prior draft's one native-diagnostic defect — reviewer on 'owner_candidate' with no publishable artifact — is fixed by requiring P1's review target to be the published patch, with escalation instead of an unreviewed pass. Removed the draft's join entry: the join was a placeholder-ish second review of the same two packages by member_002, who already owns P2 and reviews P1, and its 'regression audit' duplicated the verification already recorded; neither worker becomes idle, so the join added coordination without distinct executable work. Historical cards show both success and failure under this topology with unknown attribution; they are treated as unknown effect, not proof, and the plan rests on verifiable behavior checks (enum assertions, caplog message, patch inspection) rather than precedent."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 4738,
+        "completion_tokens": 1513,
+        "total_tokens": 6251,
+        "prompt_tokens_details": {
+          "cached_tokens": 2816
+        },
+        "prompt_cache_hit_tokens": 2816,
+        "prompt_cache_miss_tokens": 1922
+      },
+      "provider_response": "faa765f7-2d89-43e7-b42e-daa124350d6b"
+    }
+  ],
+  "status": "valid",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "config_path"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "config_path"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 12.029280185699463,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1",
+          "R2"
+        ],
+        "owner": "member_001",
+        "product": "VersionChange enum (unknown, equal, downgrade, patch, minor, major) plus matches_filter(filterstr) implementing 'never'/'major'/'minor'/'patch' semantics in qutebrowser/config/configfiles.py, with a self-contained unit test covering every filter/change pair.",
+        "verify_behavior": "Reviewed against member_001's published patch at base commit 5ee28105: qutebrowser.config.configfiles.VersionChange exposes exactly the six named members and matches_filter returns the specified booleans for every filter/change pair, including that 'never' is False for major/minor/patch and 'patch' is True for major/minor/patch. If the patch cannot be published or inspected by member_002, the review escalates to member_001 rather than passing unreviewed.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "F1"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ],
+        "owner": "member_002",
+        "product": "StateConfig computes qutebrowser_version_changed as a VersionChange value: unknown when no stored version (new state file, missing general section, absent version key), equal/downgrade/patch/minor/major per segment comparison against qutebrowser.__version__, and unknown plus WARNING 'Unable to parse old version <version_string>' on unparseable strings; qt_version_changed remains a boolean with the specified semantics.",
+        "verify_behavior": "On P2's candidate: StateConfig with no stored version / 'blabla' / older / newer / same versions yields the specified VersionChange; caplog shows 'Unable to parse old version blabla' at WARNING; qt_version_changed is False with no stored Qt version, False on equal, True on different.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "handoff"
+          },
+          {
+            "member": "member_001",
+            "role": "entrypoint_reviewer"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_002",
+        "evidence": [
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "F1"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R1"
+      },
+      {
+        "upstream": "P2",
+        "downstream": "P1",
+        "kind": "coordinate",
+        "evidence": "R2"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Two workers, two packages, split by public surface not sentence order. P1 (member_001) owns the new enum and matches_filter (R1, R2); P2 (member_002) owns StateConfig's production of that value plus the Qt-version boolean (R3-R6). Both edit the same file, so there is no genuine blocking prerequisite — only a coordination link with a named handoff: member_001 publishes the exact file version (base commit 5ee28105 plus diff) and member_002 confirms the six member names before P2 finalizes value assignment. The simpler one-owner alternative would avoid merge coordination but leave the filter truth table and parsing edge cases (unparseable string, missing version, downgrade) checked only by their author; with two funded workers the independent check is cheap and justified. A third worker remains rejected: no distinct executable module exists, so it would only duplicate review. The prior draft's one native-diagnostic defect — reviewer on 'owner_candidate' with no publishable artifact — is fixed by requiring P1's review target to be the published patch, with escalation instead of an unrevi",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1",
+            "R2"
+          ],
+          "description": "VersionChange enum (unknown, equal, downgrade, patch, minor, major) plus matches_filter(filterstr) implementing 'never'/'major'/'minor'/'patch' semantics in qutebrowser/config/configfiles.py, with a self-contained unit test covering every filter/change pair."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R3",
+            "R4",
+            "R5",
+            "R6"
+          ],
+          "description": "StateConfig computes qutebrowser_version_changed as a VersionChange value: unknown when no stored version (new state file, missing general section, absent version key), equal/downgrade/patch/minor/major per segment comparison against qutebrowser.__version__, and unknown plus WARNING 'Unable to parse old version <version_string>' on unparseable strings; qt_version_changed remains a boolean with the specified semantics."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P1",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P1",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P1",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P1"
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "P2",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "handoff"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "entrypoint_reviewer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_002",
+      "task": "P2",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "P2"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ]
+}

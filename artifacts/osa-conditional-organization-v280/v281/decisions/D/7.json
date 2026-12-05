@@ -1,0 +1,322 @@
+{
+  "task": "Lightning-AI__pytorch-lightning.126fa6f1.test_model_parallel.7dec8f24.lv1",
+  "arm": "D",
+  "source_packet": "f3a876b4ded8d0174c7134ebb115d2f7a3426721019ccf2a4e269ee385f3c884",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "6cd5030f1451dd89a533812184157de32587276c917fa01a0eb3baecc9890b1c",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Restored `_is_sharded_checkpoint(path: Path) -> bool` in src/lightning/fabric/strategies/fsdp.py: returns True exactly when path.is_dir() and (path / _METADATA_FILENAME).is_file(), False otherwise; no checkpoint parsing or format validation; docstring/signature per Interface Description 1; caller sites in the same module use it consistently.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design and run an independent check matrix: dir with metadata file -> True; dir without metadata -> False; file path (incl. a path whose name equals _METADATA_FILENAME) -> False; nonexistent path -> False; dir with metadata file plus malformed/incomplete sibling shards -> True; metadata entry that is a directory -> False. Confirm no parsing, shard enumeration or exception-as-validation leaks in."
+              },
+              {
+                "member": "member_002",
+                "role": "entrypoint_reviewer",
+                "purpose": "Confirm the function is importable via the documented path and that in-module callers/handlers rely on the boolean heuristic rather than on parsing, so the public interface matches Interface Description 1."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "The exact candidate revision from member_001 is checked against the case matrix above; all cases must match the specified truth table, including the malformed-but-metadata-present case returning True and the metadata-name-but-not-a-file case returning False. Reviewer reports mismatches to the owner with the exact input and observed result."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) member_002's case matrix finds a divergence in the exact candidate (fetch the candidate's exact revision/patch, not a summary) — then add a fix turn under the same P1 owner; (b) inspection shows in-module callers or the loader duplicate the heuristic in a way R1/R2 require touching a second file or a second shared artifact; (c) `_METADATA_FILENAME` is undefined or points to a different constant than FSDP checkpoint code expects; or (d) the tests actually require parsing/shard enumeration, contradicting R2 — that would signal a misread requirement and a third worker would be justified only then.",
+        "reason": "R1 and R2 both constrain the same single function in the same file, so a shared artifact exists and one accountable owner (member_001) should implement both; splitting them across owners would force two turns editing one function. No upstream prerequisite exists: the function is a self-contained filesystem heuristic on Path.is_dir()/is_file() with a module constant, requiring no producer handoff or ordering between packages. The second worker is used for genuinely independent, executable work with expected value — an adversarial case matrix (malformed checkpoint with metadata present must still be True; missing/dir metadata must be False) and entrypoint/caller review — which is where naive implementations (parsing metadata, checking shard files, raising on bad input, treating a Path-to-file named like metadata as True) are most likely to fail. Reviewer access to the producer's exact version: member_001 posts the candidate patch plus full file path and the commit/blob id or diff of fsdp.py; member_002 applies/reads that exact revision (never a paraphrase) and reports per-case results. Historical cards match only the opening topology and two obligations, not the current project conditions (no multiple source dirs, no static import reference), and their negative evidence shows an execution with this topology ending without a recorded product — so the card gives no predictive support for this plan and is not treated as proof. Comparison with the simpler organization (two workers, one package owned by member_001, member_002 as reviewer only) : this plan is essentially that simpler organization — a single package with a single owner plus a funded independent verification turn — so no extra coordination cost or third worker is justified. The main uncertainty is whether R1 (interface conformance) hides an additional file/caller obligation; if so, reassessment per the trigger above."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2541,
+        "completion_tokens": 1176,
+        "total_tokens": 3717,
+        "prompt_tokens_details": {
+          "cached_tokens": 2304
+        },
+        "prompt_cache_hit_tokens": 2304,
+        "prompt_cache_miss_tokens": 237
+      },
+      "provider_response": "72da7e54-91e7-4c53-b368-1981621eca42"
+    },
+    {
+      "phase": "refine",
+      "wire": "3ec91987d0c45e5c713a72c7e95d9ce7e9b956cb055ca9984664623ceb591c52",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Restored `_is_sharded_checkpoint(path: Path) -> bool` in src/lightning/fabric/strategies/fsdp.py returning True exactly when path.is_dir() and (path / _METADATA_FILENAME).is_file(), False otherwise; no parsing or format validation; signature/docstring per Interface Description 1; in-module callers use the boolean heuristic consistently. Published as an accessible candidate (patch/diff plus full path and blob id).",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design and run an independent case matrix against the published candidate: dir with metadata file -> True; dir without metadata -> False; plain file path (including one named _METADATA_FILENAME) -> False; nonexistent path -> False; dir with metadata file plus malformed/incomplete sibling shards -> True; metadata entry that is a directory -> False."
+              },
+              {
+                "member": "member_002",
+                "role": "entrypoint_reviewer",
+                "purpose": "Confirm the function is importable at the documented path and that in-module callers consume the boolean heuristic rather than parsing, so the public interface matches Interface Description 1."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "member_002 obtains member_001's exact published candidate (patch/diff plus full file path and blob id, never a paraphrase), applies or reads that revision, and checks every case in the matrix. All must match the truth table: metadata-present malformed checkpoint -> True; metadata-name entry that is not a file -> False; file path -> False; nonexistent -> False; no shard enumeration or parsing behavior. Mismatches are reported to the owner with exact input and observed result."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) member_002's matrix diverges on the exact published candidate — add a fix turn under the same P1 owner and re-verify the same published artifact; (b) inspection shows in-module callers or the loader duplicate the heuristic such that R1/R2 require a second file or shared artifact; (c) `_METADATA_FILENAME` is undefined or resolves to a different constant than FSDP checkpoint code expects; (d) tests actually require parsing or shard enumeration, contradicting R2 — only then consider a third worker.",
+        "reason": "R1 and R2 constrain the same single function in the same file, so there is one shared artifact and one accountable owner (member_001); splitting them would force two turns editing one function. There is no upstream prerequisite: the function is a self-contained filesystem heuristic over Path.is_dir()/is_file() and a module constant, with no producer handoff or ordering. The second worker does genuinely independent, executable work with expected value — an adversarial case matrix (malformed checkpoint with metadata present must still be True; metadata path that is a directory or not a file must be False; no parsing or shard enumeration) plus interface/caller review — precisely where naive implementations fail. This is the minimal organization: one package, one owner, one funded independent verification turn; no third worker is justified. To close the native diagnostic gap (verification target required a published patch), verification now targets the published candidate: member_001 publishes the patch/diff with full path and blob id, member_002 reads/applies that exact revision and reports per-case results. Historical cards match only the opening topology and obligation count, not current conditions (no multiple source dirs, no static import reference); a same-topology execution with no recorded product is a counterexample signal, not proof of causation, so the card provides no predictive support and is not treated as evidence this plan works."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 3591,
+        "completion_tokens": 1008,
+        "total_tokens": 4599,
+        "prompt_tokens_details": {
+          "cached_tokens": 2048
+        },
+        "prompt_cache_hit_tokens": 2048,
+        "prompt_cache_miss_tokens": 1543
+      },
+      "provider_response": "1aad089a-6576-4f51-b59c-f9293f2e92dc"
+    }
+  ],
+  "status": "valid",
+  "cards": [
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "multiple_source_directories"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "config_path"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "6277897f16ef7bcd",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "multiple_source_directories"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "config_path"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 11.141064882278442,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2"
+        ],
+        "owner": "member_001",
+        "product": "Restored `_is_sharded_checkpoint(path: Path) -> bool` in src/lightning/fabric/strategies/fsdp.py returning True exactly when path.is_dir() and (path / _METADATA_FILENAME).is_file(), False otherwise; no parsing or format validation; signature/docstring per Interface Description 1; in-module callers use the boolean heuristic consistently. Published as an accessible candidate (patch/diff plus full path and blob id).",
+        "verify_behavior": "member_002 obtains member_001's exact published candidate (patch/diff plus full file path and blob id, never a paraphrase), applies or reads that revision, and checks every case in the matrix. All must match the truth table: metadata-present malformed checkpoint -> True; metadata-name entry that is not a file -> False; file path -> False; nonexistent -> False; no shard enumeration or parsing behavior. Mismatches are reported to the owner with exact input and observed result.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          },
+          {
+            "member": "member_002",
+            "role": "entrypoint_reviewer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "R1 and R2 constrain the same single function in the same file, so there is one shared artifact and one accountable owner (member_001); splitting them would force two turns editing one function. There is no upstream prerequisite: the function is a self-contained filesystem heuristic over Path.is_dir()/is_file() and a module constant, with no producer handoff or ordering. The second worker does genuinely independent, executable work with expected value — an adversarial case matrix (malformed checkpoint with metadata present must still be True; metadata path that is a directory or not a file must be False; no parsing or shard enumeration) plus interface/caller review — precisely where naive implementations fail. This is the minimal organization: one package, one owner, one funded independent verification turn; no third worker is justified. To close the native diagnostic gap (verification target required a published patch), verification now targets the published candidate: member_001 publishes the patch/diff with full path and blob id, member_002 reads/applies that exact revision and rep",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "entrypoint_reviewer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ]
+}

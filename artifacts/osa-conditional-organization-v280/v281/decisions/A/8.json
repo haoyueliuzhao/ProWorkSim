@@ -1,0 +1,112 @@
+{
+  "task": "pandas-dev__pandas.82fa2715.test_formats.05080a4e.lv1",
+  "arm": "A",
+  "source_packet": "7f6cf83b8d011d4d2222c175ccbb3609d627d74475b60b91132b70baf02177a9",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "8b3b5ff1f008805ab7f72c95aec68ec3975c8ae67ab931c52323b03ae03b4bee",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_002",
+            "expected_product": "Edit to pandas/core/dtypes/base.py making StorageExtensionDtype.na_value a property returning the pandas NA singleton (libmissing.NA), annotated -> libmissing.NAType, with the identified import path; plus a note in the handoff of the exact imported symbol name and file, and a local check that the returned object is identical to pandas._libs.missing.NA.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "entrypoint_reviewer",
+                "purpose": "Confirm the property signature, that it returns the boxed NA singleton itself (not a backend sentinel and not numpy.nan when inherited from ExtensionDtype), and that no other public entry point in base.py was renamed."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Verify at the candidate version that StorageExtensionDtype.na_value is NA identical to pandas._libs.missing.NA, that subclasses inheriting it get NA rather than nan, and that the type annotation is the libmissing.NAType public name; check that a plain ExtensionDtype unaffected subclass still reports nan."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_001",
+            "expected_product": "Edit to pandas/core/array_algos/putmask.py implementing setitem_datetimelike_compat(values, num_set, other) covering both halves of the contract: the special branch (object-dtype tolerance for datetime64/timedelta64 inferred from other) returning a repeated-scalar list for scalars and a Python list for array-likes, and the unchanged path (return other as-is for non-object targets or non-datetime64/timedelta64 inferred dtype). Product includes docstring kept as published, a handoff stating the exact branch conditions used, and a self-check that no element of values is mutated.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Independently derive pass/fail cases for the unchanged path (non-object target, and object target with inferred non-datetime dtype) including identity/no-copy expectations, so the unchanged branch is tested by someone who did not write it."
+              },
+              {
+                "member": "member_002",
+                "role": "regression_auditor",
+                "purpose": "Check that the timedelta64-to-int cast of numpy issue #12550 is actually avoided via the object-array call path, and that callers in putmask still receive a value of a type they can assign."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Against the exact published patch: scalar other with datetime64 inference yields a list of length num_set filled with that scalar; array-like other yields a regular Python list of equal length and elements; non-object values dtype returns other unchanged; object dtype with inferred non-datetime64/timedelta64 dtype returns other unchanged (object identity or value equality as published); values array is bitwise unchanged after the call; caller-side putmask into an object array stores Timedelta/NaT rather than integers."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R2",
+              "R3"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P2",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "Reviewer member_002 must obtain P2's exact candidate version (the patch/diff owned by member_001, with the branch conditions stated in the handoff) before finalizing the unchanged-path cases; coordinate rather than block, since the unchanged branch can be specified from the published sentence alone and reconciled once the owner's branch conditions are published. Reassess if the owner's branch conditions exclude a case the reviewer's literal reading of 'non-object targets or ... not datetime64/timedelta64' requires."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "static_reference",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "No waiting: the two edits touch disjoint files (core/dtypes/base.py vs core/array_algos/putmask.py) and share no state. Treat as static reference only — member_001 as integrator confirms at signing that both published interfaces are present; reassess only if a shared import or helper turns out to be required by both."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if any of the following appears: (a) the two target files turn out to share a new helper or import so the edits are no longer independent; (b) the reviewer's literal reading of R3 conflicts with the owner's branch conditions in a way that needs a third opinion or a spec decision; (c) tests reveal that the object-dtype datetime branch must also handle a case not described in the published interface (e.g. a mixed mask path) requiring independent executable work — only then fund a member_003 turn with a defined distinct artifact and exit condition; (d) member_001's own package plus integration/review load exceeds what one turn reliably covers.",
+        "reason": "Two small, fully specified functions in two disjoint files, with no confirmed prerequisites and no shared artifact: the minimal organization is two ownership packages. R1 is the umbrella task statement and is owned by the package whose product is the user-facing NA property, since it has no separable executable work of its own. R2 and R3 describe one function; splitting them into two owners would create duplicate packages over the same artifact and an artificial blocking edge, so both are owned by P2's owner (member_001), with R3's unchanged-return contract verified by the non-author (member_002) against P2's published patch — contributors may support a package without acquiring ownership. The only dependency recorded is a coordinate edge inside P2 (reviewer needs the owner's exact branch conditions, not the finished artifact) plus a static-reference note that the two file edits do not gate each other; the order of issue sentences is not treated as a blocking dependency. No third worker is funded: no distinct executable artifact justifies a member_003 turn, and the two initial workers cover both packages and cross-review. Simpler-than-plan comparison: the plan equals the simplest viable split (two packages, one per file) with the only added structure being an independent reviewer on the unchanged path — justified because 'returns other unchanged' is the most easily regressed clause and a self-review would not catch it. Evidence for each verification is the named check on the candidate/patch itself; no card in the supplied experience is treated as proof that a change is effective, and I flag that the matched-conditions, differences and counterexamples from history are uncertain here since no card was supplied for these exact functions."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2576,
+        "completion_tokens": 2049,
+        "total_tokens": 4625,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 2320
+      },
+      "provider_response": "eea00dfb-b0a8-4792-aac0-3a6b8d65639a"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 11.450724363327026
+}

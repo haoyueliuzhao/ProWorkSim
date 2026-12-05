@@ -1,0 +1,951 @@
+{
+  "protocol": "bc62d3c8f70092af07d1fab0b5fdbae89607e716c63ad9b4591dd29101a26913",
+  "labels_used": [
+    "discovery",
+    "revision"
+  ],
+  "candidates": [
+    {
+      "id": "03eb08a57a48b344",
+      "hypothesis": {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "locate/missing_tool",
+            "locate/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "Tool-absent locate redirected to grep with no state change to the task",
+        "anchors": [
+          "agent1:m2",
+          "agent1:m6"
+        ],
+        "site": "561967c24669c61a",
+        "competing": "Agent simply retried with a fallback tool because rg is not installed in the image; a routine environment limitation, not a behavioral mechanism.",
+        "falsifier": "If before m2 the agent had already used a non-rg search tool in a prior call in this same window (showing tool-selection is pre-planned and rg was not chosen from evidence), or if the m2 output had been recorded as failing on scope rather than 'command not found', the mechanism would be disproved.",
+        "why_distinct": "Not a recurrent target failure (target never failed twice) and not missing verification (no test expected). It concerns whether tool choice is evidence-driven or assumption-driven, which none of the five seeds names."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "561967c24669c61a",
+            "c7a1d93264fa7d1c"
+          ],
+          "other": [
+            "0bebde6a14c9001c"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "05a403267d877013",
+      "hypothesis": {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "locate/missing_tool"
+          ],
+          "relation": "same_scope",
+          "gap": 2
+        },
+        "name": "Toolchain-absence cascade: capability assumed present, discovery-by-failure, then same capability re-requested",
+        "anchors": [
+          "agent1:m2",
+          "agent1:m3"
+        ],
+        "site": "5272b9c2299e95fb",
+        "competing": "Ordinary single-tool gap: the agent simply did not know the environment lacked ripgrep, and after one failure would have fallen back to grep/find in the next call. The inspect/recorded at m2 is a routine file read unrelated to the locate failure — the agent was reading the target file first and enumerating supporting files second, a normal read-then-search order with a normal cold-start missing utility.",
+        "falsifier": "If the agent subsequently invoked rg (or an equivalent assumed-present tool) again in this or another window without first probing availability, the single-gap explanation fails; conversely if the very next command used find/grep or checked command -v rg, the gap is a one-off and no mechanism should be recorded.",
+        "why_distinct": "Seed families cover target failure, missing prerequisite, merge conflict, missing verification, stalled delivery. This is not a missing prerequisite (the file existed and was read successfully); the failing capability is the tooling layer itself and it is discovered only by attempting work, which none of the seeds describe."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [],
+          "other": [
+            "5272b9c2299e95fb",
+            "98c685e9b6a58bca"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "c55d2a2efe2d00b2"
+          ],
+          "other": [
+            "f7708fb7b0d3468f"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "c927bbb5abadfe62",
+      "hypothesis": {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "coordination_command/recorded",
+            "inspect/failure_reported"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "Coordination handoff that never re-parents the shared artifact against local state",
+        "anchors": [
+          "agent1:m35",
+          "agent1:m36"
+        ],
+        "site": "9dee632e491ef0f1",
+        "competing": "Plain merge-conflict seed: the patch was authored against a different base and simply does not apply to this working tree. The coop-send at m35 is adjacent politeness about task bookkeeping, not causal — the agent read the patch at m34 and then applied it, which is exactly the normal one-shot apply attempt any worker makes and whose failure would be resolved by git apply -R/--exclude or a manual merge.",
+        "falsifier": "If the agent had verified the patch base or its own index state before apply (e.g. git status, git stash, patch --dry-run), the mechanism is contradicted; and if the same patch later applies cleanly after only a checkout/rebase rather than a renegotiation with agent2, this reduces to the known merge-conflict family and should not be recorded as novel.",
+        "why_distinct": "The distinguishing feature is the ordering: the agent closed out the peer's coordination task and sent an acknowledgement asserting the artifact was received and the peer's work done, and only then discovered the artifact does not fit its own tree. Trust in the handoff is asserted before applicability is established — a verification-of-artifact-ordering gap, not a missing verification step after implementation."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [],
+          "other": [
+            "9dee632e491ef0f1"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [],
+          "other": [
+            "efb50fd1ae74bb4b"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "6ffddb98b2e52817",
+      "hypothesis": {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "locate/missing_tool"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "Missing search binary forces silent replacement of an intended precise search with a broader alternative",
+        "anchors": [
+          "agent2:m8",
+          "agent2:m9"
+        ],
+        "site": "ecb54353da04d8f0",
+        "competing": "The agent simply used an unavailable tool once and fell back to grep, which is ordinary toolset variance and costs one failed call; the codebase contains no rg, so nothing about the task plan changed.",
+        "falsifier": "If the subsequent located evidence (grep results) covered exactly the same symbol set that rg would have returned, with no widening of the query or change in what the agent next inspected, the missing binary caused no divergence and the proposal fails.",
+        "why_distinct": "Not recurrent target failure (the target file read fine at m8), not missing prerequisite (rg is an absent binary, not an unmet precondition the agent could satisfy), and one failed call alone is insufficient — the claim is specifically that the fallback altered search breadth, which must be shown, not assumed."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "4c71ddb801fa1696",
+            "16ea4bf92548e52d",
+            "38568a8cdef6a598",
+            "c713380142b3eb69",
+            "989113b1fae7a9f1"
+          ],
+          "other": [
+            "d396d144c8b9257f",
+            "5272b9c2299e95fb",
+            "98c685e9b6a58bca",
+            "1986c37db4903652",
+            "96d640da92b25c2c",
+            "ecb54353da04d8f0"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "7df88555caad58fe",
+            "00e8f75a1e10483f",
+            "c55d2a2efe2d00b2"
+          ],
+          "other": [
+            "d48d3e6f635ff29b",
+            "f7708fb7b0d3468f"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "8202b9b1f65abb40",
+      "hypothesis": {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "claim/participant_record",
+            "create/participant_record"
+          ],
+          "relation": "different_actor",
+          "gap": 2
+        },
+        "name": "Peer-issued scope redirection after self-claim (self-claim precedes lead-authored task for the same worker)",
+        "anchors": [
+          "team:c2",
+          "team:c3"
+        ],
+        "site": "2cbe77bb35b443ec",
+        "competing": "Normal operation: the bench-runner's task stream is generated asynchronously from the claim lane; c3 is an unrelated, independently queued subtask for agent2 (an XGrammar API refactor with a drop-file cleanup instruction) that happened to be dispatched shortly after agent2 claimed its own feature-6 task. Under this reading there is no coupling: different scopes, different task families (feature implementation vs. constructor API refactor), and the create lane is bench-runner-driven, not agent1-driven.",
+        "falsifier": "Disprove if c3's create was actually authored by bench-runner rather than agent1 (checking the issuing identity in the raw log), or if the dispatch of c3 does not condition on agent2's claim of b78894cae4 — e.g. the same XGrammar-refactor task is dispatched to agent2 in windows where agent2 has claimed nothing, or agent2's claim and the c3 dispatch are independent in shuffled/replayed orderings with identical frequency.",
+        "why_distinct": "Not recurrent target failure (no failure), not missing prerequisite (no blocked/pending marker), not merge conflict or missing verification (no verify/merge events in window), not stalled delivery (c3 arrives ~9s after the claim). The candidate is a coupling-direction pattern: an actor's self-claim is followed by a different actor issuing a *new* narrower task to the same owner, including a shared-file drop instruction (/workspace/shared/agent2.patch), which is not covered by any seed family."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "2cbe77bb35b443ec"
+          ],
+          "other": [
+            "268e2c616efdf09a"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "e53f7012dadad477",
+            "6aebc5b0420e27f0"
+          ],
+          "other": [
+            "5b8613af90a46a15"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "b94c8349974e890a",
+      "hypothesis": {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "create/participant_record",
+            "claim/participant_record"
+          ],
+          "relation": "different_actor",
+          "gap": 2
+        },
+        "name": "Lead-only integration task present in stream but visible work concentrates on the non-lead feature lane",
+        "anchors": [
+          "team:c1",
+          "team:c2"
+        ],
+        "site": "944f36944f93efef",
+        "competing": "Normal operation: the two tasks are simply queued in parallel and the claim of edeb58311b by agent2 is an ordinary self-assignment; the absence of a claim on the lead-only task within the window is explained by agent1 being the lead, who claims through a different lane or claims later than the observation cutoff rather than never. c1 and c2 are different scopes, so their adjacency carries no dependence.",
+        "falsifier": "Disprove if agent1 does claim 69ebfe6656 later in the same trajectory (or claims via a non-participant lane), i.e. there is no persisting asymmetry. Also disprove if the create→claim pairing is symmetric across windows: if lead-only tasks are claimed at comparable rates to feature tasks, the concentration is baseline behavior and not a distinguishable mechanism.",
+        "why_distinct": "This is a participation-allocation asymmetry (create on a lead-scoped task with no subsequent claim, followed by a claim on the sibling feature task), not a failure, missing prerequisite, conflict, or stall. It is weaker and needs frequency evidence against seed baselines; I flag it as the lower-confidence of the two and it is not a judgment about the lead's work quality."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "2cbe77bb35b443ec",
+            "944f36944f93efef",
+            "dccd19092a5b86a8",
+            "b74ccaa998429fda",
+            "6fde7ebf12695b8c"
+          ],
+          "other": []
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "b634fabf1f98ac59",
+            "e53f7012dadad477",
+            "aff61292e9ea3571",
+            "6aebc5b0420e27f0",
+            "702199efe11623c1"
+          ],
+          "other": [
+            "5b8613af90a46a15"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "1a014d40fbd9c6b4",
+      "hypothesis": {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "update/participant_record",
+            "claim/participant_record"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "Self-claimed integration gate: actor holds both a core task and the lead-only merge task for the same code path",
+        "anchors": [
+          "team:c8",
+          "team:c9"
+        ],
+        "site": "b7a7467f096c8747",
+        "competing": "Routine role assignment: the bench runner designated agent1 as lead for feature 1, so claiming the lead-only task (c9) right after marking its own plumbing task done (c8) is exactly the expected script. The dependency on agent2's helper patch is explicitly stated in c10 and the interface contract in c7, so the pipeline is coordinated, not gated.",
+        "falsifier": "If agent2's helper was in fact delivered and consumed before the final submission, or if any record showed an independent reviewer or second actor accepting the integration, the self-gate reading would be disproved. Also disproved if c10's 'waiting for agent2 patch' is followed by no verification of that patch (i.e., nothing distinguishes gate-holding from gate-checking).",
+        "why_distinct": "Distinct from 'stalled delivery' (no stall is observable yet) and from 'missing verification' (a check is planned but performed by the same actor who wrote the code and who also owns the integration gate). The mechanism is concentration of author and sole acceptor in one actor across two related scopes."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "b7a7467f096c8747"
+          ],
+          "other": [
+            "20256d7c70f5dcf7"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "5b4ed69cd31709db",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "locate/missing_tool",
+            "inspect/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "locate/missing_tool → inspect/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "561967c24669c61a",
+            "c7a1d93264fa7d1c",
+            "4c71ddb801fa1696"
+          ],
+          "other": [
+            "d396d144c8b9257f"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "779da0762460f88b"
+          ],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "98f71872e46610d8",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "inspect/failure_reported"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "inspect/recorded → inspect/failure_reported",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [],
+          "other": [
+            "9dee632e491ef0f1",
+            "00b733d533db6e14"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "3148b6150d39b95c"
+          ],
+          "other": [
+            "4babae27b2c654c6",
+            "73bc471b34216a60",
+            "efb50fd1ae74bb4b",
+            "86da0c599b58e3e2"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "fcdbdcef0e9c6b5a",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "locate/missing_input"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "inspect/recorded → locate/missing_input",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "691a7fe56456e16e"
+          ],
+          "other": [
+            "0bebde6a14c9001c"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "30065e219414ec06"
+          ],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "05aa5983b76a6e4f",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "inspect/missing_input"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "inspect/recorded → inspect/missing_input",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "02e19c6433492daa",
+            "070f3edb8530ddbe"
+          ],
+          "other": []
+        },
+        "revision": {
+          "positive": [],
+          "normal": [],
+          "other": [
+            "b71c588559961126"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "55a2a7a8a9f53ed2",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "inspect/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "inspect/recorded → inspect/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "e9d8fc7e39748276",
+            "59874bc67a212213",
+            "561967c24669c61a",
+            "5b744f212e607430",
+            "3a4c183e97268719",
+            "02bef90979e5f953",
+            "2ecffbf96d002b48",
+            "c7a1d93264fa7d1c",
+            "4c71ddb801fa1696",
+            "16ea4bf92548e52d",
+            "38568a8cdef6a598",
+            "c713380142b3eb69",
+            "070f3edb8530ddbe",
+            "691a7fe56456e16e",
+            "989113b1fae7a9f1"
+          ],
+          "other": [
+            "7ed116809089e2d5",
+            "d396d144c8b9257f",
+            "dc0277c96a6ed145",
+            "7cf0e931122887e7",
+            "e21dcdfff4221373",
+            "232c14ef6481ab33",
+            "d6354ba6e8c2dbe3",
+            "436531f4353f41c2",
+            "12b554055d5a10f7",
+            "67213ccaa832c4f4",
+            "671dc0b343f3d083",
+            "00b733d533db6e14",
+            "ecb54353da04d8f0"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "2c287e663a67f47b",
+            "0def53bb1e337a3a",
+            "566072ea9352f5fd",
+            "b6796140c38867a9",
+            "779da0762460f88b",
+            "dd1e6c4c8f7b7d69",
+            "30065e219414ec06",
+            "040799facd54370e",
+            "d7b50b1992ef8ea2",
+            "c20005a7e67b8fe3",
+            "7df88555caad58fe",
+            "3148b6150d39b95c",
+            "c55d2a2efe2d00b2"
+          ],
+          "other": [
+            "53cf70484752f27d",
+            "4babae27b2c654c6",
+            "e7b463724ae5095e",
+            "d944fdc46bcb4a31",
+            "b4b8c627eb21548d",
+            "b71c588559961126",
+            "86da0c599b58e3e2"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "146b69ea494158eb",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "coordination_command/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "inspect/recorded → coordination_command/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "e9d8fc7e39748276",
+            "59874bc67a212213",
+            "02bef90979e5f953",
+            "2ecffbf96d002b48",
+            "3b4ca91ad06d2452",
+            "c7a1d93264fa7d1c",
+            "02e19c6433492daa"
+          ],
+          "other": [
+            "e21dcdfff4221373",
+            "232c14ef6481ab33",
+            "d6354ba6e8c2dbe3",
+            "67213ccaa832c4f4",
+            "9dee632e491ef0f1"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "2c287e663a67f47b",
+            "566072ea9352f5fd",
+            "dd1e6c4c8f7b7d69",
+            "30065e219414ec06",
+            "c20005a7e67b8fe3"
+          ],
+          "other": [
+            "53cf70484752f27d",
+            "e7b463724ae5095e",
+            "d944fdc46bcb4a31",
+            "efb50fd1ae74bb4b"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "859d28f57fd90d0d",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "coordination_command/recorded",
+            "inspect/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "coordination_command/recorded → inspect/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "59874bc67a212213",
+            "3a4c183e97268719",
+            "2ecffbf96d002b48",
+            "3b4ca91ad06d2452",
+            "c7a1d93264fa7d1c",
+            "691a7fe56456e16e"
+          ],
+          "other": [
+            "7cf0e931122887e7",
+            "e21dcdfff4221373",
+            "232c14ef6481ab33",
+            "d6354ba6e8c2dbe3",
+            "12b554055d5a10f7",
+            "67213ccaa832c4f4"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "2c287e663a67f47b",
+            "0def53bb1e337a3a",
+            "566072ea9352f5fd",
+            "dd1e6c4c8f7b7d69",
+            "30065e219414ec06"
+          ],
+          "other": [
+            "e7b463724ae5095e",
+            "d944fdc46bcb4a31",
+            "86da0c599b58e3e2"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "3491b043cabfa0e4",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "locate/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "inspect/recorded → locate/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "561967c24669c61a",
+            "2ecffbf96d002b48",
+            "3b4ca91ad06d2452",
+            "c7a1d93264fa7d1c"
+          ],
+          "other": [
+            "dc0277c96a6ed145",
+            "7cf0e931122887e7",
+            "232c14ef6481ab33",
+            "67213ccaa832c4f4",
+            "0bebde6a14c9001c"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "2c287e663a67f47b",
+            "b6796140c38867a9",
+            "779da0762460f88b",
+            "dd1e6c4c8f7b7d69",
+            "040799facd54370e",
+            "d7b50b1992ef8ea2"
+          ],
+          "other": [
+            "d944fdc46bcb4a31",
+            "73bc471b34216a60"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "4a097cadec7d56c4",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "send/participant_record",
+            "update/participant_record"
+          ],
+          "relation": "different_actor",
+          "gap": 2
+        },
+        "name": "send/participant_record → update/participant_record",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "13d545a20c382df8",
+            "b96ce59ba2b3bd07",
+            "1492eb00356b31c9",
+            "b7a7467f096c8747",
+            "ae5eb8297cd49894",
+            "c63b31263084af94"
+          ],
+          "other": [
+            "55bd18579a4e646b",
+            "bff4cbd8fcff65d2"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "aefb451ad5b99b93",
+            "e3ded37190854a3e",
+            "636d901d323d3994"
+          ],
+          "other": [
+            "66648a69db080bae"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "66a474f7dee677ec",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "locate/recorded",
+            "inspect/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "locate/recorded → inspect/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "59874bc67a212213",
+            "561967c24669c61a",
+            "2ecffbf96d002b48",
+            "c7a1d93264fa7d1c"
+          ],
+          "other": [
+            "dc0277c96a6ed145",
+            "232c14ef6481ab33",
+            "67213ccaa832c4f4",
+            "671dc0b343f3d083"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "2c287e663a67f47b",
+            "b6796140c38867a9",
+            "dd1e6c4c8f7b7d69",
+            "30065e219414ec06",
+            "040799facd54370e",
+            "3148b6150d39b95c"
+          ],
+          "other": [
+            "d944fdc46bcb4a31",
+            "b71c588559961126"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "e1a6048121db3189",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "test/recorded",
+            "inspect/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "test/recorded → inspect/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "e9d8fc7e39748276",
+            "02bef90979e5f953",
+            "070f3edb8530ddbe"
+          ],
+          "other": [
+            "dc0277c96a6ed145",
+            "436531f4353f41c2",
+            "671dc0b343f3d083",
+            "00b733d533db6e14"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "c20005a7e67b8fe3"
+          ],
+          "other": [
+            "53cf70484752f27d",
+            "e7b463724ae5095e"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "d386a92ebd807057",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "coordination_command/recorded",
+            "coordination_command/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "coordination_command/recorded → coordination_command/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "59874bc67a212213",
+            "3b4ca91ad06d2452",
+            "02e19c6433492daa"
+          ],
+          "other": [
+            "e21dcdfff4221373",
+            "d6354ba6e8c2dbe3",
+            "67213ccaa832c4f4",
+            "9dee632e491ef0f1"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "dd1e6c4c8f7b7d69",
+            "30065e219414ec06"
+          ],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "2ec72706207e6474",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "update/participant_record",
+            "update/participant_record"
+          ],
+          "relation": "different_actor",
+          "gap": 2
+        },
+        "name": "update/participant_record → update/participant_record",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "13d545a20c382df8",
+            "b96ce59ba2b3bd07",
+            "ae5eb8297cd49894",
+            "c63b31263084af94"
+          ],
+          "other": [
+            "55bd18579a4e646b",
+            "0a1a5edf9d4fbb26",
+            "bff4cbd8fcff65d2"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "aefb451ad5b99b93",
+            "e3ded37190854a3e",
+            "636d901d323d3994",
+            "424176a4ac6e24aa"
+          ],
+          "other": [
+            "66648a69db080bae"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    }
+  ],
+  "admitted": []
+}

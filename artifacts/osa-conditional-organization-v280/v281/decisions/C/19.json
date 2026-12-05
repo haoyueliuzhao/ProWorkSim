@@ -1,0 +1,212 @@
+{
+  "task": "instance_NodeBB__NodeBB-0c81642997ea1d827dbd02c311db9d4976112cd4-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e",
+  "arm": "C",
+  "source_packet": "74d3881bdce5401b329702687ed27dd4f66810faac39fa7bb560eed3d6f58df0",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "d56dab6e66690b5583f992ed7a4c45d520fc5e83e0ea4a3e728b7151260296a4",
+      "offered": {
+        "reason": "Three obligations in one source directory (src/posts/queue.js, F1) plus the merge call site. R1 is the shared artifact: the posts.updateQueuedPostsTopic helper plus its export. R2 is the genuine upstream consumer: the merge path must call that exact exported helper with the resolved target tid and the source tid list, so R2 cannot be finalized before R1's signature/export exists in a named revision. R3 is independent of both (exempt-group bypass at post creation) and shares no artifact with the queue-tid rewrite; the issue's sentence order is not a dependency. Minimal plan: two funded workers. member_001 owns P1 (unified queue/merge change) as the simple organization, with member_002 independently auditing exempt-group bypass and the merge call site's exact argument correctness — one source directory and one seam keep coordination cost low, and the historical cards show two-worker openings on this exception/topology both succeeded and failed without isolating a cause, so no third worker's value is established. P3 is defined for R3 as a separable contribution package so R3 is ownerless-of-P1 but still singly accountable; it stays unfunded unless reassessment triggers. Historical counterexample noted: equivalent topology ended without a recorded product, so the join point (exact revision + test evidence for the merged-topic accept flow and the exempt-group path) is made explicit rather than assumed.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Patch to src/posts/queue.js implementing and exporting posts.updateQueuedPostsTopic(newTid, tids) (filter queued posts whose data.tid is in tids, set data.tid to newTid, persist via the same set/queue write path), plus the exact call site in the topic-merge flow passing the target tid and all source tids at the revision given to reviewers. Handoff note: function name, module path, argument order/types, export name, and commit sha.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Write independent reproduction tests before seeing the patch: queued post on topic A survives merge A->B, then approval succeeds and the post lands in B; no 'topic-deleted'; plus negative case that a queued post on an unrelated topic C is untouched. Run them against the handoff revision."
+              },
+              {
+                "member": "member_002",
+                "role": "regression_auditor",
+                "purpose": "Audit the merge call site: source tids derivation (including multi-source merges), target tid resolution, and that no other queue consumers still assume the stale tid."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "On the stated commit sha, member_002 fetches src/posts/queue.js and the merge call site, confirms updateQueuedPostsTopic is exported and called with (newTid, array-of-source-tids), then runs the independently designed tests: approve-after-merge succeeds and post appears in topic B; queued posts on unrelated topics keep their tid; existing queue approval for non-merged topics still passes."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Independent verdict on the exempt-group bypass (meta.config.groupsExemptFromPostQueue) at post/reply creation: whether the current tree honours it, plus a short result record and, if it is broken, a minimal fix proposal as a separate deliverable. member_002 obtains the tree at the sha named by member_001's handoff note and does not modify P1's files.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "entrypoint_reviewer",
+                "purpose": "Confirm which entrypoints member_002 should check (topic reply vs new topic path) so the verdict covers the same surface the issue's reproduce steps touch."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "member_001 reads the result record: it cites file/line for the bypass check, states pass/fail per entrypoint, and the exempt-group test either passes or has a scoped proposed fix that does not alter updateQueuedPostsTopic."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R3"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "F1",
+            "unlock_or_coordinate_when": "member_002 takes the sha named in P1's handoff note and runs its exempt-group check on that same tree, so the two verdicts describe one revision; if P1's sha changes after P2's run, member_002 re-runs only the exempt-group test."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess (and consider funding a third worker or splitting P1) if any of: (a) member_001's handoff sha is not available to member_002 or the exact exported signature cannot be confirmed, breaking the named-artifact handoff; (b) member_002's independent tests fail on the first two handoff revisions (P1 is not converging, suggesting a diagnosis split); (c) the merge flow turns out to be multi-source or queue writes go through several paths, making the call-site change larger than one seam; (d) P2's exempt-group verdict reveals a second distinct entrypoint defect with independent executable value. If none occur, keep the two-worker organization."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P2: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2628,
+        "completion_tokens": 1389,
+        "total_tokens": 4017,
+        "prompt_tokens_details": {
+          "cached_tokens": 2176
+        },
+        "prompt_cache_hit_tokens": 2176,
+        "prompt_cache_miss_tokens": 452
+      },
+      "provider_response": "b428f00c-c481-41c1-8379-84b01717addd"
+    }
+  ],
+  "status": "invalid",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ]
+      ],
+      "current_differences": [],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ]
+      ],
+      "current_differences": [],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 7.377954721450806
+}

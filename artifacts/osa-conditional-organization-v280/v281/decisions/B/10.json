@@ -1,0 +1,400 @@
+{
+  "task": "linkedin__Liger-Kernel.c856fbab.test_fused_add_rms_norm.fecadbdf.lv1",
+  "arm": "B",
+  "source_packet": "099bb578c8d77b8626923dd9966eafd28804f3ab9e88014b65a7f85008aff949",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "d9e25892abde180c24ca427a7dae7d3fd57552257818d08b74f528d78b6bf67a",
+      "offered": {
+        "reason": "R1 and R2 are not separable work: both describe one shared artifact — a fused add+RMSNorm forward/backward kernel plus the `liger_fused_add_rms_norm` functional entrypoint and the `calculate_settings` launch-config utility that the same kernel depends on. Splitting, say, \"the kernel\" from \"the wrapper\" or \"forward\" from \"backward\" would create a must_wait prerequisite on a shared, non-decomposable artifact (kernel signature, BLOCK_SIZE/num_warps contract, casting_mode/offset semantics, and in_place backward buffer reuse all cross those seams), costing coordination without buying parallelism. The genuine independent axis is testing: an independent test designer can, from the published interface text alone, derive the executable assertions (tuple return of exactly two tensors, S = X + R with output (S/sqrt(mean(S^2)+eps))*(W+offset), no mutation of X/R in forward even with in_place=True, all three casting modes, RuntimeError for block > 65536) without seeing the implementation, so it is available after P1 publishes a candidate. P2 is deliberately the same width as re-verification rather than a bigger team, and it carries the independent reviewer for P1: a contributor role on the same package, not a second ownership. Historical card check: no cards were provided, so no matched conditions, counterexamples, or proven-effective change can be cited; the plan is therefore judged on artifact topology and the public obligations alone, and uncertainty about kernel/launch-config specifics (e.g. exact warp choice, casting formulas for 'gemma' vs 'llama' vs 'none') is explicitly carried into reassessment rather than resolved by assumption. Simpler alternative considered and rejected as insufficient in one narrow respect: keeping only member_001 would produce no independent executable check of the published return contract, offset semantics and in_place non-mutation, which are exactly the failure modes interface-template tasks lose points on; keeping the two-package plan but dropping P2 after its first authoring turn is the fallback if coordination evidence shows P2 adds nothing P1's own reviewer catches.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "A published patch containing: the Triton add+RMSNorm forward kernel and backward kernel; `liger_fused_add_rms_norm` in `src/liger_kernel/transformers/functional.py` exactly matching the published signature and returning `(normalized, S)`; the `calculate_settings(n)` contract in `liger_kernel.ops.utils` (next-power-of-two block covering n, RuntimeError above 65536, valid `(BLOCK_SIZE, num_warps)`); support for offset, casting_mode in {llama, gemma, none}, and in_place controlling backward gradient-buffer reuse without mutating X or R in forward. Accompanied by a short written statement of the exact casting_mode formulas and the chosen warp rule, so the reviewer can check intent against behavior.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Read the published interface text before code is finalized and flag any place where the planned signature, return tuple, offset placement, in_place semantics or launch-config behavior could diverge from the quoted contract; return findings to member_001. No ownership."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Independent check of the published patch: import the functional entrypoint and call it with the documented positional/keyword arguments; assert the return is a 2-tuple of tensors shaped like X; compare output numerically against a pure-PyTorch reference of (S/sqrt(mean(S**2,-1,keepdim=True)+eps))*(W+offset) for offset=0 and nonzero offset and for each casting_mode in {llama, gemma, none}; assert X and R are unmodified after the forward call with in_place=True and with in_place=False; exercise backward and confirm gradient-buffer reuse occurs only when in_place=True and that gradients match the reference autograd; assert `calculate_settings(n)` returns a block >= n that is the next power of two and raises RuntimeError for widths needing a block above 65536."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "An independent executable test design derived only from the public interface description (no peeking at P1's implementation): cases covering the two-tensor return, numerical equivalence to the documented S, mean-of-squares and (W+offset) formula, all three casting modes, in_place True/False non-mutation of X and R in forward, backward correctness and buffer reuse, and the calculate_settings power-of-two/RuntimeError boundary, plus a pass/fail report against P1's published patch.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Supply member_002 the producer's exact version — the published patch commit plus the written casting_mode/warp-rule statement — and answer only factual questions about what was changed, never about what the tests should assert."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Confirm the P2 tests are derived from the published interface rather than mirroring P1's implementation, and triage every failure: either the kernel/wrapper is corrected by member_001 under P1 or the test is shown to contradict the quoted interface text, with the disposition recorded per case."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Author an independent, executable test suite from the public interface text alone (numerical reference for S,(W+offset), mean-of-squares; casting_mode coverage; forward non-mutation under in_place; backward gradient and buffer reuse; calculate_settings boundary) and run it against P1's published patch, reporting pass/fail per case.",
+          "recipient": "member_002",
+          "exit_after": "The test suite is authored, run against the published patch, and each failure is either resolved by a P1 fix or recorded as a reproducible contradiction with the quoted interface text."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P2 authors its tests from the public interface description immediately, but can only execute them once member_001 hands over the exact published patch commit (with the written casting_mode and warp-rule statement). P2 obtains that version by the named handoff from member_001, not by reading P1's working tree; it checks it by running its own suite against that commit hash and reporting per-commit pass/fail. No blocking dependency: the test design is not downstream of implementation choices."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "hypothesis",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "Unverified hypothesis: the unspecified casting_mode formulas (llama vs gemma vs none) and warp choice may be expressible in more than one way that the public text permits, so P2's strict numerical expectations could conflict with a legitimate implementation. This is falsified if P2's reference matches P1 output across all three modes; if it conflicts, the interface text, not preference, decides and the per-case disposition is recorded. Reassess if this hypothesis drives more than one round of back-and-forth."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) the independent suite conflicts with P1 on casting_mode semantics or launch-config behavior for more than one coordination round, meaning the contract is under-specified and P1 should publish its written formula for member_002 to accept rather than re-litigate; (b) P2's suite passes unchanged on the first run, showing the packages collapsed into serial work and a third member could add a genuinely independent axis (e.g. an accelerator-specific launch-config probe) or the team can shrink; (c) the repo's existing ops/utils or transformer functional patterns contradict the assumed calculate_settings or kernel registration approach; or (d) any new evidence — historical cards, a confirmed prerequisite, or a failing test — shows the shared kernel artifact is in fact separable and could be split without a must_wait seam."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "A new member needs executable work, a receiver, a funded turn and an exit condition"
+      },
+      "usage": {
+        "prompt_tokens": 2476,
+        "completion_tokens": 2033,
+        "total_tokens": 4509,
+        "prompt_tokens_details": {
+          "cached_tokens": 2304
+        },
+        "prompt_cache_hit_tokens": 2304,
+        "prompt_cache_miss_tokens": 172
+      },
+      "provider_response": "63a33fc2-cf77-44b1-9115-01a218357873"
+    },
+    {
+      "phase": "refine",
+      "wire": "4e8adfa7f94eac867c4b2e15f22c8b2483ccfc110a6b960d5368fb9b8e7462ad",
+      "offered": {
+        "reason": "Both obligations refer to one shared, non-decomposable artifact: a fused Triton add+RMSNorm forward/backward kernel, the `liger_fused_add_rms_norm` functional entrypoint, and the `calculate_settings(n)` launch-config contract the kernel consumes. Splitting kernel from wrapper or forward from backward would create a must_wait seam across a shared signature, return tuple, casting_mode/offset semantics and in_place buffer-reuse contract without buying real parallelism. The genuinely independent axis present in the public task is executable, independently derived testing of the published interface (return tuple, S = X + R , (S/sqrt(mean(S^2,-1)+eps))*(W+offset), all three casting modes, forward non-mutation under in_place, backward gradient/buffer reuse, calculate_settings next-power-of-two and RuntimeError above 65536). That axis is real, executable and has distinct expected output, so it is funded as a third member's authoring turn rather than folded into an idle retest. No historical cards were supplied, so no matched conditions, counterexamples or proven-effective changes can be cited; uncertainty about exact casting formulas and warp choice is carried explicitly into reassessment. Simpler 1-owner alternative rejected because it provides no independent executable check of exactly the interface-contract points these tasks lose points on; the two-worker-plus-one-test-author design is the minimal funded shape.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "A published patch (commit hash) containing: the Triton fused add+RMSNorm forward and backward kernels; `liger_fused_add_rms_norm` in `src/liger_kernel/transformers/functional.py` exactly matching the published signature and returning `(normalized, S)`; the `calculate_settings(n)` contract in `liger_kernel.ops.utils` (next-power-of-two block covering n, valid `(BLOCK_SIZE, num_warps)`, RuntimeError above 65536); support for `offset`, `casting_mode` in {llama, gemma, none}, and `in_place` controlling backward gradient-buffer reuse without mutating X or R in forward. Accompanied by a short written statement of the exact casting_mode formulas and chosen warp rule, so the reviewer can check intent against behavior.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Read the published interface text before code is frozen and flag any place where the planned signature, return tuple, offset placement, in_place semantics or launch-config behavior could diverge from the quoted contract; findings return to member_001. No ownership."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Independent check of the published patch: import the entrypoint and call it with documented positional/keyword arguments; assert the return is a 2-tuple of tensors shaped like X; compare output numerically to a pure-PyTorch reference (S/sqrt(mean(S**2,-1,keepdim=True)+eps))*(W+offset) for offset=0 and nonzero offset across each casting_mode in {llama, gemma, none}; assert X and R are unmodified after the forward call with in_place=True and False; exercise backward and confirm gradient-buffer reuse occurs only when in_place=True and gradients match reference autograd; assert `calculate_settings(n)` returns a next-power-of-two block >= n and raises RuntimeError for widths needing a block above 65536."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_003",
+            "expected_product": "An independent executable test suite derived only from the public interface description (no inspection of P1's implementation), covering: two-tensor return, numerical equivalence to the documented S and (S/sqrt(mean(S^2)+eps))*(W+offset) formula including nonzero offset, all three casting modes, in_place True/False non-mutation of X and R in forward, backward correctness and buffer reuse only when in_place=True, and the calculate_settings next-power-of-two and RuntimeError boundary; plus a per-case pass/fail report keyed to the handed-over commit hash.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Supply member_003 the producer's exact version — published patch commit hash plus the written casting_mode/warp-rule statement — and answer only factual questions about what changed, never about what the tests should assert."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "integration_candidate",
+              "behavior": "Confirm the P2 tests are derived from the published interface rather than mirroring P1's implementation, and triage every failure: either the kernel/wrapper is corrected by member_001 under P1 or the test is shown to contradict the quoted interface text, with the disposition recorded per case."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Author an independent executable test suite from the public interface text alone (numerical reference for S, mean-of-squares and (W+offset); casting_mode coverage; forward non-mutation under in_place; backward gradient and buffer reuse; calculate_settings boundary) and run it against P1's published patch commit, reporting pass/fail per case.",
+          "recipient": "member_002",
+          "exit_after": "The suite is authored, run against the handed-over published commit, and each failure is either resolved by a P1 fix or recorded as a reproducible contradiction with the quoted interface text."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "member_003 authors tests from the public interface description immediately; it can execute them only after member_001 hands over the exact published commit hash (plus the written casting_mode and warp-rule statement). member_003 obtains that version by the named handoff, not by reading P1's working tree, and checks it by running its own suite against that commit and reporting per-commit pass/fail. No blocking dependency: the test design is not downstream of implementation choices."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "hypothesis",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "Unverified hypothesis: the unspecified casting_mode formulas (llama vs gemma vs none) and warp choice may admit more than one reading the public text permits, so strict numerical expectations could conflict with a legitimate implementation. Falsified if P2's reference matches P1 output across all three modes; if it conflicts, the interface text — not preference — decides and the disposition is recorded. Reassess if this drives more than one round of back-and-forth."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002",
+          "member_003"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) the independent suite conflicts with P1 on casting_mode semantics or launch-config behavior for more than one coordination round, meaning the contract is under-specified and P1's written formula should be published for acceptance rather than re-litigated; (b) P2's suite passes unchanged on its first run against the handed-over commit, showing the independent axis added no incremental signal and member_003 can exit early; (c) the repo's existing `ops/utils` or transformer functional patterns contradict the assumed `calculate_settings` or kernel-registration approach; or (d) new evidence — historical cards, a confirmed prerequisite, or a failing test — shows the shared kernel artifact is separable without a must_wait seam."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 4399,
+        "completion_tokens": 1827,
+        "total_tokens": 6226,
+        "prompt_tokens_details": {
+          "cached_tokens": 2304
+        },
+        "prompt_cache_hit_tokens": 2304,
+        "prompt_cache_miss_tokens": 2095
+      },
+      "provider_response": "f720ebc6-6df4-45e5-9eb7-3bad00e8c0e0"
+    }
+  ],
+  "status": "valid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 17.805914163589478,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002",
+      "member_003"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1"
+        ],
+        "owner": "member_001",
+        "product": "A published patch (commit hash) containing: the Triton fused add+RMSNorm forward and backward kernels; `liger_fused_add_rms_norm` in `src/liger_kernel/transformers/functional.py` exactly matching the published signature and returning `(normalized, S)`; the `calculate_settings(n)` contract in `liger_kernel.ops.utils` (next-power-of-two block covering n, valid `(BLOCK_SIZE, num_warps)`, RuntimeError above 65536); support for `offset`, `casting_mode` in {llama, gemma, none}, and `in_place` controlling backward gradient-buffer reuse without mutating X or R in forward. Accompanied by a short written statement of the exact casting_mode formulas and chosen warp rule, so the reviewer can check intent against behavior.",
+        "verify_behavior": "Independent check of the published patch: import the entrypoint and call it with documented positional/keyword arguments; assert the return is a 2-tuple of tensors shaped like X; compare output numerically to a pure-PyTorch reference (S/sqrt(mean(S**2,-1,keepdim=True)+eps))*(W+offset) for offset=0 and nonzero offset across each casting_mode in {llama, gemma, none}; assert X and R are unmodified after the forward call with in_place=True and False; exercise backward and confirm gradient-buffer reuse occurs only when in_place=True and gradients match reference autograd; assert `calculate_settings(n)` returns a next-power-of-two block >= n and raises RuntimeError for widths needing a block above 65536.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R2"
+        ],
+        "owner": "member_003",
+        "product": "An independent executable test suite derived only from the public interface description (no inspection of P1's implementation), covering: two-tensor return, numerical equivalence to the documented S and (S/sqrt(mean(S^2)+eps))*(W+offset) formula including nonzero offset, all three casting modes, in_place True/False non-mutation of X and R in forward, backward correctness and buffer reuse only when in_place=True, and the calculate_settings next-power-of-two and RuntimeError boundary; plus a per-case pass/fail report keyed to the handed-over commit hash.",
+        "verify_behavior": "Confirm the P2 tests are derived from the published interface rather than mirroring P1's implementation, and triage every failure: either the kernel/wrapper is corrected by member_001 under P1 or the test is shown to contradict the quoted interface text, with the disposition recorded per case.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "handoff"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R1"
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "hypothesis",
+        "evidence": "R2"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002",
+      "member_003"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "Author an independent executable test suite from the public interface text alone (numerical reference for S, mean-of-squares and (W+offset); casting_mode coverage; forward non-mutation under in_place; backward gradient and buffer reuse; calculate_settings boundary) and run it against P1's published patch commit, reporting pass/fail per case.",
+      "recipient": "member_002",
+      "exit_condition": "The suite is authored, run against the handed-over published commit, and each failure is either resolved by a P1 fix or recorded as a reproducible contradiction with the quoted interface text.",
+      "reserved_tokens": 131072
+    },
+    "reason": "Both obligations refer to one shared, non-decomposable artifact: a fused Triton add+RMSNorm forward/backward kernel, the `liger_fused_add_rms_norm` functional entrypoint, and the `calculate_settings(n)` launch-config contract the kernel consumes. Splitting kernel from wrapper or forward from backward would create a must_wait seam across a shared signature, return tuple, casting_mode/offset semantics and in_place buffer-reuse contract without buying real parallelism. The genuinely independent axis present in the public task is executable, independently derived testing of the published interface (return tuple, S = X + R , (S/sqrt(mean(S^2,-1)+eps))*(W+offset), all three casting modes, forward non-mutation under in_place, backward gradient/buffer reuse, calculate_settings next-power-of-two and RuntimeError above 65536). That axis is real, executable and has distinct expected output, so it is funded as a third member's authoring turn rather than folded into an idle retest. No historical cards were supplied, so no matched conditions, counterexamples or proven-effective changes can be cite",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D0",
+      "operation": "JOIN",
+      "member": "member_003"
+    },
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1"
+          ],
+          "description": "A published patch (commit hash) containing: the Triton fused add+RMSNorm forward and backward kernels; `liger_fused_add_rms_norm` in `src/liger_kernel/transformers/functional.py` exactly matching the published signature and returning `(normalized, S)`; the `calculate_settings(n)` contract in `liger_kernel.ops.utils` (next-power-of-two block covering n, valid `(BLOCK_SIZE, num_warps)`, RuntimeError above 65536); support for `offset`, `casting_mode` in {llama, gemma, none}, and `in_place` controlling backward gradient-buffer reuse without mutating X or R in forward. Accompanied by a short written statement of the exact casting_mode formulas and chosen warp rule, so the reviewer can check intent against behavior."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R2"
+          ],
+          "description": "An independent executable test suite derived only from the public interface description (no inspection of P1's implementation), covering: two-tensor return, numerical equivalence to the documented S and (S/sqrt(mean(S^2)+eps))*(W+offset) formula including nonzero offset, all three casting modes, in_place True/False non-mutation of X and R in forward, backward correctness and buffer reuse only when in_place=True, and the calculate_settings next-power-of-two and RuntimeError boundary; plus a per-case pass/fail report keyed to the handed-over commit hash."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P1",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P1",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P1",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P1"
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_003",
+      "task": "P2",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "handoff"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_003",
+      "peer": "member_001",
+      "task": "P2"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_003",
+      "peer": "member_002",
+      "task": "P2"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_003"
+    }
+  ]
+}

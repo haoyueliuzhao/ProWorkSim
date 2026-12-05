@@ -1,0 +1,235 @@
+{
+  "task": "instance_qutebrowser__qutebrowser-f631cd4422744160d9dcf7a0455da532ce973315-v35616345bb8052ea303186706cec663146f0f184",
+  "arm": "C",
+  "source_packet": "6206541c7eb7e615bbde617bb87c53fe20e83a87e15a1afbd26887d31b70e3bd",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "eff4d0683e033c4961dde6562d54697b4c62df63bb0e115624c7e8836b540561",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P2",
+          "R5": "P2",
+          "R6": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "A published patch to qutebrowser/config/configfiles.py adding the VersionChange enum (unknown, equal, downgrade, patch, minor, major) and its matches_filter(filterstr) method with the exact truth table from R2, plus focused unit tests covering all four filter strings against relevant change types.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Write an independent test table for matches_filter from the R2 quote alone (never/major/minor/patch against major/minor/patch and equal/unknown/downgrade), applied to the owner's published patch, so the truth table is checked by someone who did not author it."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "matches_filter returns False for 'never' on major/minor/patch; True only for major under 'major'; True for major and minor and False for patch under 'minor'; True for major, minor, patch under 'patch'. Enum member names are exactly as named in R1."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_001",
+            "expected_product": "A published patch to StateConfig in qutebrowser/config/configfiles.py: qutebrowser_version_changed stores a VersionChange value; stored-version absence yields unknown (R4); parsing and comparison yields equal/downgrade/patch/minor/major per R5; unparseable stored version emits exactly 'Unable to parse old version <version_string>' at WARNING and yields unknown (R6 first half); qt_version_changed remains a boolean with the stated True/False semantics.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Check the parsing paths against R4-R6 edge cases: brand-new state file, missing general section, absent version key, unparseable string, downgrade, and the qt_version_changed boolean boundary, using member_001's exact published state."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "For each R4/R5/R6 case a constructed StateConfig produces the specified VersionChange value; the unparseable case emits one WARNING whose message equals 'Unable to parse old version <version_string>' verbatim and sets unknown; qt_version_changed is False with no stored Qt version and False on equality, True on difference."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "F1"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent verification of both P1's pure filter truth table and P2's parsing/branching semantics, using tests derived from the public quotes rather than from member_001's implementation, so the same-package review is not self-review.",
+          "recipient": "member_001",
+          "exit_after": "P1 and P2 verification findings are delivered; member_002 exits and does not author further code, keeping the team at two workers."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "static_reference",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "P2 does not wait: it needs only the member names of VersionChange (fixed verbatim by R1) to type the attribute, not P1's committed code. Conflict risk is a single shared file, so P2 rebases onto P1's published patch and the integrator (member_001) reconciles at merge; reassess only if P1 renames a member or alters matches_filter semantics."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P1",
+            "kind": "hypothesis",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "Removed: no self dependency; matches_filter is specified entirely by R2's quote and is executable without P2."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) the exact on-the-wire message wording in R6 cannot be matched without touching an existing log-call site in a second file, (b) P1 and P2 turns out to be uneconomic to keep as separate files-in-one edits because both land wholly in StateConfig's __init__, (c) member_002's independent table contradicts the R2 truth table or discovers a required filter string outside {'major','minor','patch','never'}, or (d) a third source file beyond configfiles.py becomes necessary — which would be the only justification for bringing member_003 in for a genuinely independent executable fragment.",
+        "reason": "Only two obligations groups need artifacts: (1) the pure VersionChange enum + matches_filter table (R1,R2) and (2) StateConfig's stored-version reading, comparison and logging (R3-R6). Everything lands in one file, and the only cross-obligation reference is P2 naming enum members that R1 fixes verbatim in the public text, so it is a static reference, not a blocking prerequisite. Historical cards (102ebd, 27571) matched the two-worker opening shape but recorded NO confirmed delivery and no established independent value, with the counterexample unexplained; the current task differs by being a single-directory config change with four stated obligations, so I keep the simpler two-worker organization and add only a role-scoped independent verifier on the SAME two packages rather than a third worker. Keeping it simpler (member_001 alone doing both) is the fallback and loses only the non-self-review of the filter truth table and R4-R6 branches; the negative historical evidence argues against adding coordination cost without distinct executable value. Claims above are evidence-limited: F1 is a path reference only and the source was not inspected, so the integrator must confirm the file layout before merging."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "A new member needs executable work, a receiver, a funded turn and an exit condition"
+      },
+      "usage": {
+        "prompt_tokens": 3383,
+        "completion_tokens": 1505,
+        "total_tokens": 4888,
+        "prompt_tokens_details": {
+          "cached_tokens": 2816
+        },
+        "prompt_cache_hit_tokens": 2816,
+        "prompt_cache_miss_tokens": 567
+      },
+      "provider_response": "d3f9c6d1-d035-4d3e-a76d-5bae3a63bc53"
+    }
+  ],
+  "status": "invalid",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "config_path"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "config_path"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 6.609176874160767
+}

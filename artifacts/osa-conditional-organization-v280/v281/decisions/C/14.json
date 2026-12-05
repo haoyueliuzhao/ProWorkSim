@@ -1,0 +1,189 @@
+{
+  "task": "Lightning-AI__pytorch-lightning.126fa6f1.test_fsdp.744aa3f5.lv1",
+  "arm": "C",
+  "source_packet": "cd744fb5100dc7b0dd1869ba8a19909a3f33a2bc19752fa196512f30b95c7f8d",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "1616cb0b551472a1d04b28cbcac9dbfcc25389a357ae7eb02c5b8d5b23ecb96c",
+      "offered": {
+        "reason": "Both obligations target the same file (src/lightning/fabric/strategies/fsdp.py) and are two small helpers; they must land together in one published patch to be coherent, so one accountable package with one owner is minimal. R2's spec is strict (world_size retained but unused; directory + metadata filename heuristic only), which makes an independent requirement-challenger + entrypoint reviewer on the SAME package worth one funded turn: it can test the exact interface shapes (signature, generator context type, boolean boundary cases like file-vs-directory, missing metadata, metadata as a file in a non-directory path) against the owner's candidate before sign-off. No genuine upstream prerequisite exists: no shared artifact needs producing by one worker before the other can start, and the interface text is already fully specified. Contributor review happens on the owner's exact candidate via published patch, so no duplicate package. Keep the simpler organization otherwise: the historical opening_two_workers cards show a failed/unknown delivery with the same obligations count, and matched conditions (public_output, static_import_reference, user_example) are missing here, so they are not proof either way; the difference (config_path) is irrelevant to this single-file task. Reassessment triggers: if the reviewer finds the spec is underdetermined (e.g., exact name for the metadata constant or CPU-offload defaults differ from PyTorch's), or if the owner cannot access the base file at the pinned commit, add work or escalate.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Published patch to src/lightning/fabric/strategies/fsdp.py restoring _get_full_state_dict_context and _is_sharded_checkpoint as spec-compliant callable interfaces, plus a short note mapping each helper's behavior (world_size accepted/unused; CPU offload for both model and optim state; rank0_only passthrough; directory + configured metadata filename heuristic) to the published interface text.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Independently design boundary tests from the issue text alone: rank0_only True/False, state_dict_type set and restored, model+optim CPU offload config, world_size ignored, path as file (False), directory without metadata (False), directory with metadata (True), non-existent path (False). Flag any spec underdetermination (metadata constant name, defaults) before the owner signs off."
+              },
+              {
+                "member": "member_002",
+                "role": "entrypoint_reviewer",
+                "purpose": "Inspect the owner's exact candidate for the two named symbols and their signatures/returns; verify callers or imports referencing them are consistent, and that no stale shim/duplicate definition exists in the same file."
+              }
+            ],
+            "evidence": [
+              "R1",
+              "R2"
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "The candidate defines _get_full_state_dict_context(module, world_size, rank0_only=True) returning a context manager that yields and restores prior state-dict type, with FULL_STATE_DICT and model/optim Full*Config cpu_offload=True and rank0_only passthrough, world_size unreferenced in the body; and _is_sharded_checkpoint(path) returns True iff path.is_dir() and (path / _METADATA_FILENAME).exists(), with no shard/content validation. Reviewer runs the boundary cases above and reports pass/fail per case."
+            },
+            "integrator": "member_001",
+            "expected_product_note": "single coherent patch; reviewers inspect the published patch, not a handoff copy"
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P1",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "Owner publishes the candidate patch; reviewer then validates behavior against the published patch as the single source of truth. Reviewer feedback is folded in by the owner before final sign-off; no separate package is needed because the reviewer never produces an artifact of its own."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reviewer finds the spec underdetermined (metadata constant name, config defaults, or expected generator semantics), owner cannot reach the base file at commit 126fa6f1bf0dceb03643c59ff4130c701b61aca4, the patch touches files beyond fsdp.py, or the boundary-case suite shows a helper mismatch that cannot be resolved by the owner alone."
+      },
+      "diagnostic": {
+        "field": [
+          "packages",
+          0
+        ],
+        "constraint": "additionalProperties",
+        "expected": null,
+        "message": "Additional properties are not allowed ('expected_product_note' was unexpected)"
+      },
+      "usage": {
+        "prompt_tokens": 3037,
+        "completion_tokens": 1138,
+        "total_tokens": 4175,
+        "prompt_tokens_details": {
+          "cached_tokens": 2560
+        },
+        "prompt_cache_hit_tokens": 2560,
+        "prompt_cache_miss_tokens": 477
+      },
+      "provider_response": "e98ab4b2-7c3b-494f-b6ca-ee3aa0be3b4d"
+    }
+  ],
+  "status": "invalid",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "config_path"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "config_path"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 5.498573541641235
+}

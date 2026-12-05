@@ -1,0 +1,143 @@
+{
+  "task": "Lightning-AI__pytorch-lightning.126fa6f1.test_model_parallel.7dec8f24.lv1",
+  "arm": "A",
+  "source_packet": "f3a876b4ded8d0174c7134ebb115d2f7a3426721019ccf2a4e269ee385f3c884",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "340d657d6e1983085330b52dd2f0b6377d23b78d56586db5f778c54ff3e05e98",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "The published file src/lightning/fabric/strategies/fsdp.py at the correct commit, with module-level `_METADATA_FILENAME` wired in and `_is_sharded_checkpoint(path: Path) -> bool` restored as a two-clause predicate (path.is_dir() and (path / _METADATA_FILENAME).is_file()), docstring preserved verbatim from the interface template, no try/except swallowing, no checkpoint parsing or metadata content reads, and no unrelated edits.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design an executable truth-table probe against the published module: (a) path is a directory containing a regular metadata file -> True; (b) same directory with the metadata child removed -> False; (c) path is a regular file (no directory) -> False; (d) nonexistent path -> False; (e) directory with a *dangling-symlink-like*/directory named _METADATA_FILENAME -> False; (f) directory with metadata file plus malformed/truncated sibling shards or no .distcp files at all -> True (proves 'metadata file is sufficient, no format validation'). Run only after member_001 publishes; report results and any interpretation of 'is a file' ambiguity."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Reject if the implementation returns True for a file path, a missing path, or a directory lacking the metadata child; reject if it returns False when the metadata child is a file next to malformed/incomplete shards; reject if it reads or json-loads the metadata content, catches OSError broadly and silently returns False, or hardcodes a literal string instead of `_METADATA_FILENAME`."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) member_001 reports that `_METADATA_FILENAME` is absent or differently named in fsdp.py at 126fa6f1 and a definition would have to be imported from another module or newly authored (a shared artifact/upstream prerequisite would then exist); (b) member_002's probe finds the expected True/False edge (e.g. broken symlink, permission-denied directory) turning on semantics not fixed by the statement; (c) the published interface turns out to be called internally by the checkpoint load path so a behavior change would ripple to callers; or (d) any new obligation touches a second file, which would justify promoting member_002 to an owner of P2 rather than keeping the single-package plan.",
+        "reason": "R1 and R2 describe one function in one file and share a single artifact: the restored `_is_sharded_checkpoint` body in src/lightning/fabric/strategies/fsdp.py. R1 is the task framing (the interface name/signature/docstring) and R2 is the behavioral spec; splitting them across packages would create two owners writing the same function and force a serialized handoff with no parallel value, so both are owned by P1. There is no confirmed upstream prerequisite: no card evidence, no dependency edges, and the issue gives the full contract inline, so `dependencies` is empty and a public-source import or issue-sentence order is not treated as blocking. The minimal plan is one package (two initial workers): member_001 is the sole owner and implementer; member_002 is an independent reviewer/contributor on the SAME package via a black-box truth-table probe of the published module, which does not acquire ownership and needs no duplicate package. No third worker is justified: the distinct work (edge-case probing) is already executable by member_002 inside the same package, so a funded third turn would only add coordination cost. Simpler-organization comparison: a one-worker, no-review plan is the lowest-cost alternative and would plausibly pass, since the function is a literal two-clause predicate; the plan above differs only by adding one cheap independent verification whose expected value is highest exactly for the stated trap — over-validating the metadata contents or over-catching errors and returning False on malformed checkpoints (R2's 'not even malformed counts as a reason to say no'). If member_002's probe shows no divergence, the cost of the extra review is one turn and the organization should be considered the simplest adequate form. Historical cards: none supplied (organization_experience empty), so there are no matched conditions, differences, or counterexamples to weigh; the absence of cards is therefore not evidence that any organization is effective, and the plan rests only on the public obligations and the low coordination cost above."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 2126,
+        "completion_tokens": 1202,
+        "total_tokens": 3328,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280
+        },
+        "prompt_cache_hit_tokens": 1280,
+        "prompt_cache_miss_tokens": 846
+      },
+      "provider_response": "4d1dd2c8-38b4-4cc4-9eaf-dd0a86a7b948"
+    }
+  ],
+  "status": "valid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 6.067354440689087,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2"
+        ],
+        "owner": "member_001",
+        "product": "The published file src/lightning/fabric/strategies/fsdp.py at the correct commit, with module-level `_METADATA_FILENAME` wired in and `_is_sharded_checkpoint(path: Path) -> bool` restored as a two-clause predicate (path.is_dir() and (path / _METADATA_FILENAME).is_file()), docstring preserved verbatim from the interface template, no try/except swallowing, no checkpoint parsing or metadata content reads, and no unrelated edits.",
+        "verify_behavior": "Reject if the implementation returns True for a file path, a missing path, or a directory lacking the metadata child; reject if it returns False when the metadata child is a file next to malformed/incomplete shards; reject if it reads or json-loads the metadata content, catches OSError broadly and silently returns False, or hardcodes a literal string instead of `_METADATA_FILENAME`.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "R1 and R2 describe one function in one file and share a single artifact: the restored `_is_sharded_checkpoint` body in src/lightning/fabric/strategies/fsdp.py. R1 is the task framing (the interface name/signature/docstring) and R2 is the behavioral spec; splitting them across packages would create two owners writing the same function and force a serialized handoff with no parallel value, so both are owned by P1. There is no confirmed upstream prerequisite: no card evidence, no dependency edges, and the issue gives the full contract inline, so `dependencies` is empty and a public-source import or issue-sentence order is not treated as blocking. The minimal plan is one package (two initial workers): member_001 is the sole owner and implementer; member_002 is an independent reviewer/contributor on the SAME package via a black-box truth-table probe of the published module, which does not acquire ownership and needs no duplicate package. No third worker is justified: the distinct work (edge-case probing) is already executable by member_002 inside the same package, so a funded third turn w",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ]
+}

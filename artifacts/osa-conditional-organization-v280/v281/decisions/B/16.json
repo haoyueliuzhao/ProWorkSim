@@ -1,0 +1,257 @@
+{
+  "task": "linkedin__Liger-Kernel.c856fbab.test_layer_norm.ed322799.lv1",
+  "arm": "B",
+  "source_packet": "34ebbe341548d84b5befb753a738ecfe8d78fa5bae1eef5c49d3caf9542bdd5c",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "71f12018d31497f2f5632988063a1975252a61f668ff69fa54ece7862a9e7402",
+      "offered": {
+        "reason": "All six obligations describe one small deliverable: a single public function liger_layer_norm in src/liger_kernel/transformers/functional.py, wired to Liger's existing Triton layer-norm kernel and functional-export surface. Nothing in the issue text establishes a blocking upstream prerequisite between requirements, and the repo is at a fixed base commit with no confirmed prerequisites or relations, so there is no shared artifact that must be produced before the others start. The natural split is: one accountable package builds the implementation (R1, R3, R4, R5 — the code plus kernel/framework integration, math semantics, shape handling, epsilon stability and performance), a second package owns the interface-and-ecosystem compatibility obligation (R2, R6) as an independent conformance check of the public signature, argument order, module export, and transformer-model usage against the published template, reviewed against the published patch rather than the owner's draft. Reviewers other than the owner are verification only and do not acquire ownership, so they do not get duplicate packages. No third worker is funded: there is no independent executable work whose expected value justifies a real turn beyond implementation plus independent review at this scale. Keeping the simpler organization (one implementer, one independent verifier) is the plan; the two-package split only records who is accountable for conformance evidence vs. kernel semantics. Historical cards: none available, so no matched-condition evidence, counterexamples, or implementation-effectiveness claims are used.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P1",
+          "R4": "P1",
+          "R5": "P1",
+          "R6": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Implemented liger_layer_norm in src/liger_kernel/transformers/functional.py delegating to Liger's Triton layer-norm kernel, with mean/variance normalization plus affine W,B and eps passed into the kernel for numerical stability; works for arbitrary trailing-dim-normalized shapes; no extra copies beyond the kernel design.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Write shape/epsilon/numerical-equivalence checks (2D, 3D, 4D inputs; eps 1e-5, 1e-6, larger) comparing against torch.nn.functional.layer_norm with tolerances, without editing the implementation."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Compare kernel-backed output to torch reference across shapes and epsilon values within fp32/fp16 tolerances; confirm normalization is over the last dimension and W, B are applied as scale and shift, and that eps actually reaches the kernel."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R3",
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Conformance report against the published Interface Description 1: exact name liger_layer_norm, signature (X, W, B, eps), argument order, return shape equal to X, and resolvability via the liger functional export surface used by transformers (e.g. from liger_kernel.transformers.functional import liger_layer_norm).",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Provide the exact committed file revision and diff hash of functional.py so the checker verifies the public entry point as shipped, not a draft."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "published_patch",
+              "behavior": "Import the shipped module at the pinned commit, inspect signature and call with positional and keyword args, and confirm the function is reachable from the functional ecosystem surface with no naming or argument-order divergence from the template."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R2",
+              "R6"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "member_001 publishes the committed revision of functional.py; member_002 inspects the signature and export surface of that exact revision (by commit SHA or diff hash sent in the handoff) so the conformance report describes shipped code, while P2's signature/export checklist is fixed from the issue template up front and is not blocked."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) the public tests turn out to require additional entry points or a different module path than Interface Description 1, (b) the repo lacks a usable Liger layer-norm kernel and a new Triton kernel becomes required work, (c) numerical comparison fails for some shape/epsilon class and needs a dedicated diagnosis turn, or (d) any confirmed prerequisite or dependency relation appears in the task record; a third worker would then be justified by that concrete executable work."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 2700,
+        "completion_tokens": 1241,
+        "total_tokens": 3941,
+        "prompt_tokens_details": {
+          "cached_tokens": 2560
+        },
+        "prompt_cache_hit_tokens": 2560,
+        "prompt_cache_miss_tokens": 140
+      },
+      "provider_response": "9b042246-a65a-4106-a832-b1ced39868ba"
+    },
+    {
+      "phase": "refine",
+      "wire": "f1a680afc1c4302de94df6ba8930538735e4c58a3d5bffdb962ba2df4b64e9dd",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P1",
+          "R5": "P1",
+          "R6": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "liger_layer_norm implemented in src/liger_kernel/transformers/functional.py with signature (X, W, B, eps), delegating to Liger's existing Triton layer-norm kernel, normalizing over the last dimension with mean-centering, variance scaling by eps, and affine W,B; shape-agnostic; reachable from the Liger functional export surface and usable by transformer modules.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Author an independent conformance+numerics test suite (2D/3D/4D shapes; eps 1e-5, 1e-6, larger) comparing against torch.nn.functional.layer_norm, and check exact name, positional/keyword signature, return shape, and importability from the functional surface; does not edit the implementation."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Against the shipped revision: confirm liger_layer_norm exists with signature (X, W, B, eps) and is importable from the functional module; numeric outputs match torch.nn.functional.layer_norm within fp32/fp16 tolerance across 2D-4D shapes and several eps values, confirming last-dim normalization, affine application, and that eps actually reaches the kernel."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) public tests require additional entry points or a different module path than Interface Description 1, (b) the repo lacks a usable Liger layer-norm kernel so a new Triton kernel becomes required work, (c) numeric comparison fails for some shape/epsilon class needing a dedicated diagnosis turn, or (d) any confirmed prerequisite/relation appears in the task record — that concrete executable work would justify a third worker or a genuine dependency edge.",
+        "reason": "Revision of the draft: the single deliverable is one function in one file, so splitting R2/R6 (interface conformance) into a second owned package did not add independent executable work — the same reviewer supplies the signature/export checks as verification of P1, avoiding an unfunded/duplicate owner and a needless coordination edge. All six obligations are owned by P1; member_002 enters as an independent test designer/verifier (verification only, no ownership). No package needs another's shared artifact before starting: R1-R6 are facets of one implementation whose only prerequisite is the kernel that already exists at the pinned commit. No confirmed prerequisites or relations exist, and no historical cards are available, so no matched-condition evidence or effectiveness claim is used. Two workers, one package, one independent verification, no join: minimal and funded."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 3846,
+        "completion_tokens": 833,
+        "total_tokens": 4679,
+        "prompt_tokens_details": {
+          "cached_tokens": 2560
+        },
+        "prompt_cache_hit_tokens": 2560,
+        "prompt_cache_miss_tokens": 1286
+      },
+      "provider_response": "b32a59dd-e2ad-49f9-9a39-cedc04115540"
+    }
+  ],
+  "status": "valid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 10.30715274810791,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ],
+        "owner": "member_001",
+        "product": "liger_layer_norm implemented in src/liger_kernel/transformers/functional.py with signature (X, W, B, eps), delegating to Liger's existing Triton layer-norm kernel, normalizing over the last dimension with mean-centering, variance scaling by eps, and affine W,B; shape-agnostic; reachable from the Liger functional export surface and usable by transformer modules.",
+        "verify_behavior": "Against the shipped revision: confirm liger_layer_norm exists with signature (X, W, B, eps) and is importable from the functional module; numeric outputs match torch.nn.functional.layer_norm within fp32/fp16 tolerance across 2D-4D shapes and several eps values, confirming last-dim normalization, affine application, and that eps actually reaches the kernel.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Revision of the draft: the single deliverable is one function in one file, so splitting R2/R6 (interface conformance) into a second owned package did not add independent executable work — the same reviewer supplies the signature/export checks as verification of P1, avoiding an unfunded/duplicate owner and a needless coordination edge. All six obligations are owned by P1; member_002 enters as an independent test designer/verifier (verification only, no ownership). No package needs another's shared artifact before starting: R1-R6 are facets of one implementation whose only prerequisite is the kernel that already exists at the pinned commit. No confirmed prerequisites or relations exist, and no historical cards are available, so no matched-condition evidence or effectiveness claim is used. Two workers, one package, one independent verification, no join: minimal and funded.",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ]
+}

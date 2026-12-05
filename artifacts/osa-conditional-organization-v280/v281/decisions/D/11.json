@@ -1,0 +1,585 @@
+{
+  "task": "instance_internetarchive__openlibrary-7bf3238533070f2d24bafbb26eedf675d51941f6-v08d8e8889ec945ab821fb156c04c7d2e2810debb",
+  "arm": "D",
+  "source_packet": "a490708ccc455f7c0a022fb72c9ce5827bdb5cd40c64f350081608a9dc30846a",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "4a32f6ce8c779086ec127c5ed12b2e706cd9ec84aabb287fadf3ff61508ccc12",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Published patch to openlibrary/solr/data_provider.py defining the importable TypedDict WorkReadingLogSolrSummary (four int fields) and a DataProvider.get_work_reading_log(work_key: str) -> WorkReadingLogSolrSummary | None method on the interface. Production of an actual count lookup may be left as a minimal None-returning/overridable stub only if no reading-log source exists at the base commit; the contract shape is the deliverable.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Independently check that the TypedDict name, field set, optionality expectations and method signature match R1-R3 exactly and that the type is importable alongside DataProvider from the same module path."
+              },
+              {
+                "member": "member_003",
+                "role": "diagnose",
+                "purpose": "Read F1 to confirm whether an existing reading-log count source (e.g. readinglog/editions stats) already exists that get_work_reading_log should wrap, so the stub-vs-real-query choice is evidence-based rather than assumed."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "From a fresh interpreter, `from openlibrary.solr.data_provider import DataProvider, WorkReadingLogSolrSummary` succeeds; the get_work_reading_log signature matches R3; TypedDict has exactly the four integer keys."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Published patch to openlibrary/solr/update_work.py: in the work-document build path call data_provider.get_work_reading_log(w[\"key\"]), and only when the result is truthy/non-None do doc.update(summary); otherwise no keys added. SolrDocument type gains the four optional count fields if that type lives in this change's scope (else flag as follow-up).",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Supply the exact merged P1 module revision (commit/branch ref plus diff of data_provider.py) to member_002 once P1 is published, so P2 codes against the real signature, not a paraphrase."
+              },
+              {
+                "member": "member_003",
+                "role": "regression_auditor",
+                "purpose": "Inspect the existing work-document construction in F2 to confirm the insertion point leaves documents unchanged when the provider returns None and does not overwrite existing fields unexpectedly."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_003",
+              "target": "integration_candidate",
+              "behavior": "Unit-level check: with a fake provider returning a summary dict, the built Solr doc contains all four counts; with one returning None, none of the four keys appear and no other keys change."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R4",
+              "F2"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Third worker confirms in F1 whether a real reading-log count query exists at base_commit (avoiding an invented data source or an unnecessary stub) and independently tests the None-vs-mapping doc-merge semantics against the integration candidate, which neither P1 nor P2 owner can do without self-review.",
+          "recipient": "member_002",
+          "exit_after": "P1 is published and P2's integration candidate passes the fake-provider mapping/None unit check and the import test; member_003 posts findings and stops."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "static_reference",
+            "evidence": "F1",
+            "unlock_or_coordinate_when": "P2 may be authored in parallel against the R3 signature as written in the issue; before P2 is finalized, member_002 must receive the published data_provider.py revision (commit SHA + diff) from member_001 and re-check the import name and signature against it. Only a signature change (renamed type/fields/method) blocks; the mere file order in the issue does not."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P1",
+            "kind": "hypothesis",
+            "evidence": "F1",
+            "unlock_or_coordinate_when": "Reassess if member_003's F1 read shows an existing reading-log stat query that get_work_reading_log must wrap: then P1's product is a real query, and P2's merge must be tested against non-empty real output rather than only fake mappings."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P2",
+            "kind": "hypothesis",
+            "evidence": "F2",
+            "unlock_or_coordinate_when": "Reassess if F2 shows the work-document builder already mutates doc with optional provider summaries through a shared helper: then P2's change may be a one-line addition inside an existing pattern (simpler); if no such pattern exists, keep the explicit conditional merge."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002",
+          "member_003"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) member_003 finds an existing reading-log count source in F1 that makes get_work_reading_log a real query requiring its own tests, (b) F2 reveals the SolrDocument type or merge pattern lives in another module, expanding R4's scope beyond update_work.py, (c) P1's published signature diverges from R3 so P2 must be reworked, or (d) the mapping/None unit check fails twice, in which case drop member_003's join and keep only the two-owner split.",
+        "reason": "Four obligations, but only two genuine artifacts: the provider contract in data_provider.py (R1+R2+R3 share one module and one reviewer-visible surface, so they are one package, not three) and the merge in update_work.py (R4). The only real upstream link is that R4's call must match the published R3 signature — that is a static reference to be checked at handoff, not a must-wait, since the signature is already fixed in the public issue. Simpler alternative: one worker doing both files with member_002 as reviewer. That is viable but leaves self-reviewed \"None leaves doc unchanged\" semantics untested and no independent read of F1/F2; member_003's join is justified only as an executable, short-lived contribution (source diagnosis + the fake-provider mapping/None test) with a clear exit. Historical cards show opening-two-worker topologies with a funded second worker and a single source directory, plus a negative record of an execution that ended without a recorded product; the matched conditions do not establish that this composition succeeds, and the cards are not proof of effectiveness. The design compensates by fixing a concrete, checkable handoff artifact (commit SHA + diff) and an explicit falsifier for the third worker."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 2827,
+        "completion_tokens": 1710,
+        "total_tokens": 4537,
+        "prompt_tokens_details": {
+          "cached_tokens": 2304
+        },
+        "prompt_cache_hit_tokens": 2304,
+        "prompt_cache_miss_tokens": 523
+      },
+      "provider_response": "5b18ef66-fe04-44d7-9915-bf427b13bc2f"
+    },
+    {
+      "phase": "refine",
+      "wire": "3441f68f565f5286caabda01c28ec8e0c46d43586a85312835405acb6e14f106",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Published patch to openlibrary/solr/data_provider.py: a TypedDict WorkReadingLogSolrSummary with exactly the four integer fields (readinglog_count, want_to_read_count, currently_reading_count, already_read_count), importable from that module alongside DataProvider, plus DataProvider.get_work_reading_log(self, work_key: str) -> WorkReadingLogSolrSummary | None declared on the interface. Where a real reading-log count source exists at base_commit, the method wraps it; otherwise a None-returning base implementation is acceptable provided the concrete subclasses/minimal source path is documented in the handoff note.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Check R1-R3 literal compliance: TypedDict name, exact field set and int types, import ability, and method signature match R3 as quoted."
+              },
+              {
+                "member": "member_003",
+                "role": "diagnose",
+                "purpose": "Read F1 to determine whether an existing reading-log count source (readinglog/editions stats) exists at base_commit so the method is anchored in real data rather than invented; report findings to member_001."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Fresh interpreter: `from openlibrary.solr.data_provider import DataProvider, WorkReadingLogSolrSummary` succeeds; TypedDict annotations expose exactly the four int keys; inspect.signature of DataProvider.get_work_reading_log shows (self, work_key: str) -> WorkReadingLogSolrSummary | None."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Published patch to openlibrary/solr/update_work.py: in the per-work document build path, call data_provider.get_work_reading_log(w[\"key\"]) and, only when the result is a mapping (non-None), doc.update(summary); when None, the document is left untouched so the four count keys stay absent. SolrDocument type is extended with the four optional count fields if it is defined in this path's scope; otherwise flagged as a separate follow-up in the published note.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Supply the exact published P1 revision (commit SHA + data_provider.py diff) to member_002 before P2 is finalized, so P2 binds to the real signature; flag immediately if the published signature diverges from R3."
+              },
+              {
+                "member": "member_003",
+                "role": "regression_auditor",
+                "purpose": "Inspect the existing work-document construction in F2 to confirm the insertion point and that None leaves existing keys unchanged and does not overwrite unrelated provider-derived fields."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_003",
+              "target": "integration_candidate",
+              "behavior": "With a fake provider returning a full summary dict, the built Solr doc contains all four counts matching the mapping; with a provider returning None, none of the four keys appear and the doc's other keys are byte-identical to the pre-change output."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R4",
+              "F2"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent F1 diagnosis of whether a real reading-log count source exists at base_commit (so P1 is not built on an invented source), plus the fake-provider mapping-vs-None doc-merge test against the integration candidate that neither owner can self-review.",
+          "recipient": "member_002",
+          "exit_after": "P1 published with the import/signature check passing and P2's integration candidate passing the mapping/None unit check; member_003 posts F1 findings plus the test result and stops."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "static_reference",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "P2 may be drafted in parallel against the R3 signature already fixed in the public issue; before P2 is finalized, member_002 must receive the published data_provider.py revision (commit SHA + diff) from member_001 and re-verify the import name and method signature. Only an actual signature/type-name divergence blocks P2; issue ordering of the sentences does not."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "hypothesis",
+            "evidence": "F1",
+            "unlock_or_coordinate_when": "Reassess if member_003's F1 read shows an existing reading-log stat query that get_work_reading_log must wrap: then P1 carries a real query (with own tests) and P2's merge must also be checked against non-empty real output, not only fake mappings."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002",
+          "member_003"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) F1 shows a real reading-log count source making get_work_reading_log a query with its own tests and non-trivial return values; (b) the SolrDocument type or an existing optional-provider merge helper lives outside update_work.py, changing R4's scope; (c) P1's published signature or type name diverges from R3, forcing P2 rework; (d) the mapping/None check fails twice, in which case drop member_003's join and keep the simpler two-owner split (P1 on data_provider.py, P2 on update_work.py) with member_001 reviewing P2.",
+        "reason": "Four obligations collapse to two genuine artifacts sharing one module boundary each: the provider contract (R1+R2+R3 all live in data_provider.py and are one reviewer-visible surface, so one package) and the merge into the Solr work document (R4). The only real link between them is that R4's call must match the published R3 signature — the issue already fixes that signature, so it is a static reference checked at handoff, not a must-wait; the sentence order is not evidence of blocking. Simpler alternative: one owner doing both files with the other as reviewer. That is viable and I preserve it as the fallback in reassess_when. member_003's join is kept narrow and funded only for two things neither owner can self-provide: an independent F1 read to confirm whether a real reading-log source exists at base_commit (so P1 isn't built on an invented source), and the fake-provider mapping-vs-None merge test on the integration candidate. The two historical cards match opening_two_workers/one_source_directory/shape_index/funded_second but differ on obligation count (4 vs 3) and include a negative record of a run ending without a recorded product; they are not proof that this composition works, and the design hedges by fixing a concrete checkable handoff (commit SHA + diff) and an explicit falsifier for the third worker. The draft's self-referential P1→P1 and P2→P2 'hypothesis' edges were dropped as non-dependencies; their substance is preserved as reassess conditions."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 4409,
+        "completion_tokens": 1768,
+        "total_tokens": 6177,
+        "prompt_tokens_details": {
+          "cached_tokens": 2304
+        },
+        "prompt_cache_hit_tokens": 2304,
+        "prompt_cache_miss_tokens": 2105
+      },
+      "provider_response": "1de5dfaf-41bb-4276-a3bb-e049fb6e3b44"
+    }
+  ],
+  "status": "valid",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 15.479745864868164,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002",
+      "member_003"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "owner": "member_001",
+        "product": "Published patch to openlibrary/solr/data_provider.py: a TypedDict WorkReadingLogSolrSummary with exactly the four integer fields (readinglog_count, want_to_read_count, currently_reading_count, already_read_count), importable from that module alongside DataProvider, plus DataProvider.get_work_reading_log(self, work_key: str) -> WorkReadingLogSolrSummary | None declared on the interface. Where a real reading-log count source exists at base_commit, the method wraps it; otherwise a None-returning base implementation is acceptable provided the concrete subclasses/minimal source path is documented in the handoff note.",
+        "verify_behavior": "Fresh interpreter: `from openlibrary.solr.data_provider import DataProvider, WorkReadingLogSolrSummary` succeeds; TypedDict annotations expose exactly the four int keys; inspect.signature of DataProvider.get_work_reading_log shows (self, work_key: str) -> WorkReadingLogSolrSummary | None.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          },
+          {
+            "member": "member_003",
+            "role": "diagnose"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "F1"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R4"
+        ],
+        "owner": "member_002",
+        "product": "Published patch to openlibrary/solr/update_work.py: in the per-work document build path, call data_provider.get_work_reading_log(w[\"key\"]) and, only when the result is a mapping (non-None), doc.update(summary); when None, the document is left untouched so the four count keys stay absent. SolrDocument type is extended with the four optional count fields if it is defined in this path's scope; otherwise flagged as a separate follow-up in the published note.",
+        "verify_behavior": "With a fake provider returning a full summary dict, the built Solr doc contains all four counts matching the mapping; with a provider returning None, none of the four keys appear and the doc's other keys are byte-identical to the pre-change output.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "handoff"
+          },
+          {
+            "member": "member_003",
+            "role": "regression_auditor"
+          }
+        ],
+        "reviewer": "member_003",
+        "integrator": "member_002",
+        "evidence": [
+          "R4",
+          "F2"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "static_reference",
+        "evidence": "R3"
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "hypothesis",
+        "evidence": "F1"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002",
+      "member_003"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "Independent F1 diagnosis of whether a real reading-log count source exists at base_commit (so P1 is not built on an invented source), plus the fake-provider mapping-vs-None doc-merge test against the integration candidate that neither owner can self-review.",
+      "recipient": "member_002",
+      "exit_condition": "P1 published with the import/signature check passing and P2's integration candidate passing the mapping/None unit check; member_003 posts F1 findings plus the test result and stops.",
+      "reserved_tokens": 131072
+    },
+    "reason": "Four obligations collapse to two genuine artifacts sharing one module boundary each: the provider contract (R1+R2+R3 all live in data_provider.py and are one reviewer-visible surface, so one package) and the merge into the Solr work document (R4). The only real link between them is that R4's call must match the published R3 signature — the issue already fixes that signature, so it is a static reference checked at handoff, not a must-wait; the sentence order is not evidence of blocking. Simpler alternative: one owner doing both files with the other as reviewer. That is viable and I preserve it as the fallback in reassess_when. member_003's join is kept narrow and funded only for two things neither owner can self-provide: an independent F1 read to confirm whether a real reading-log source exists at base_commit (so P1 isn't built on an invented source), and the fake-provider mapping-vs-None merge test on the integration candidate. The two historical cards match opening_two_workers/one_source_directory/shape_index/funded_second but differ on obligation count (4 vs 3) and include a negati",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D0",
+      "operation": "JOIN",
+      "member": "member_003"
+    },
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "description": "Published patch to openlibrary/solr/data_provider.py: a TypedDict WorkReadingLogSolrSummary with exactly the four integer fields (readinglog_count, want_to_read_count, currently_reading_count, already_read_count), importable from that module alongside DataProvider, plus DataProvider.get_work_reading_log(self, work_key: str) -> WorkReadingLogSolrSummary | None declared on the interface. Where a real reading-log count source exists at base_commit, the method wraps it; otherwise a None-returning base implementation is acceptable provided the concrete subclasses/minimal source path is documented in the handoff note."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R4"
+          ],
+          "description": "Published patch to openlibrary/solr/update_work.py: in the per-work document build path, call data_provider.get_work_reading_log(w[\"key\"]) and, only when the result is a mapping (non-None), doc.update(summary); when None, the document is left untouched so the four count keys stay absent. SolrDocument type is extended with the four optional count fields if it is defined in this path's scope; otherwise flagged as a separate follow-up in the published note."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P1",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_003",
+      "task": "P1",
+      "role": "diagnose"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P1",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P1",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P1"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_003",
+      "task": "P1"
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "P2",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "handoff"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_003",
+      "task": "P2",
+      "role": "regression_auditor"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_003",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_002",
+      "task": "P2",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "P2"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_003",
+      "task": "P2"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_003"
+    }
+  ]
+}

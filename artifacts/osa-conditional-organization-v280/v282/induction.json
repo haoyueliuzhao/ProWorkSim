@@ -1,0 +1,274 @@
+[
+  {
+    "sites": [
+      "e9d8fc7e39748276",
+      "5b744f212e607430",
+      "561967c24669c61a",
+      "3b4ca91ad06d2452"
+    ],
+    "status": "recorded",
+    "entries": [
+      {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "locate/missing_tool",
+            "locate/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "Tool-absent locate redirected to grep with no state change to the task",
+        "anchors": [
+          "agent1:m2",
+          "agent1:m6"
+        ],
+        "site": "561967c24669c61a",
+        "competing": "Agent simply retried with a fallback tool because rg is not installed in the image; a routine environment limitation, not a behavioral mechanism.",
+        "falsifier": "If before m2 the agent had already used a non-rg search tool in a prior call in this same window (showing tool-selection is pre-planned and rg was not chosen from evidence), or if the m2 output had been recorded as failing on scope rather than 'command not found', the mechanism would be disproved.",
+        "why_distinct": "Not a recurrent target failure (target never failed twice) and not missing verification (no test expected). It concerns whether tool choice is evidence-driven or assumption-driven, which none of the five seeds names."
+      },
+      {
+        "admissible": false,
+        "proposal": {
+          "name": "Plan published before any source inspection constrains coordination before understanding",
+          "site": "3b4ca91ad06d2452",
+          "anchors": [
+            "agent1:m10",
+            "agent1:m9"
+          ],
+          "sequence": [
+            "locate/recorded",
+            "coordination_command/recorded"
+          ],
+          "relation": "same_actor",
+          "alternative": "The agent was the designated lead and had already read the module in earlier windows (m7, m8), so creating and assigning a task before searching tests is normal lead behavior, not premature delegation.",
+          "falsifier": "If the test-file locate at m9 (or an equivalent test discovery) had occurred before m10, and no task wording change followed, premature-planning would be unsupported; conversely if the m10 task text were later silently rewritten after seeing test layout, the mechanism would be strengthened.",
+          "why_distinct": "Not stalled delivery (tasks were moved to in_progress), not merge conflict, not missing prerequisite. It is an ordering mechanism: artifact issuance precedes evidence gathering within one actor."
+        },
+        "reason": "Predicate does not recover the cited chronological pair"
+      }
+    ]
+  },
+  {
+    "sites": [
+      "d396d144c8b9257f",
+      "7cf0e931122887e7",
+      "12b554055d5a10f7",
+      "67213ccaa832c4f4"
+    ],
+    "status": "unknown",
+    "entries": []
+  },
+  {
+    "sites": [
+      "5272b9c2299e95fb",
+      "bce91ad2a03f2c25",
+      "00b733d533db6e14",
+      "9dee632e491ef0f1"
+    ],
+    "status": "recorded",
+    "entries": [
+      {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "locate/missing_tool"
+          ],
+          "relation": "same_scope",
+          "gap": 2
+        },
+        "name": "Toolchain-absence cascade: capability assumed present, discovery-by-failure, then same capability re-requested",
+        "anchors": [
+          "agent1:m2",
+          "agent1:m3"
+        ],
+        "site": "5272b9c2299e95fb",
+        "competing": "Ordinary single-tool gap: the agent simply did not know the environment lacked ripgrep, and after one failure would have fallen back to grep/find in the next call. The inspect/recorded at m2 is a routine file read unrelated to the locate failure — the agent was reading the target file first and enumerating supporting files second, a normal read-then-search order with a normal cold-start missing utility.",
+        "falsifier": "If the agent subsequently invoked rg (or an equivalent assumed-present tool) again in this or another window without first probing availability, the single-gap explanation fails; conversely if the very next command used find/grep or checked command -v rg, the gap is a one-off and no mechanism should be recorded.",
+        "why_distinct": "Seed families cover target failure, missing prerequisite, merge conflict, missing verification, stalled delivery. This is not a missing prerequisite (the file existed and was read successfully); the failing capability is the tooling layer itself and it is discovered only by attempting work, which none of the seeds describe."
+      },
+      {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "coordination_command/recorded",
+            "inspect/failure_reported"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "Coordination handoff that never re-parents the shared artifact against local state",
+        "anchors": [
+          "agent1:m35",
+          "agent1:m36"
+        ],
+        "site": "9dee632e491ef0f1",
+        "competing": "Plain merge-conflict seed: the patch was authored against a different base and simply does not apply to this working tree. The coop-send at m35 is adjacent politeness about task bookkeeping, not causal — the agent read the patch at m34 and then applied it, which is exactly the normal one-shot apply attempt any worker makes and whose failure would be resolved by git apply -R/--exclude or a manual merge.",
+        "falsifier": "If the agent had verified the patch base or its own index state before apply (e.g. git status, git stash, patch --dry-run), the mechanism is contradicted; and if the same patch later applies cleanly after only a checkout/rebase rather than a renegotiation with agent2, this reduces to the known merge-conflict family and should not be recorded as novel.",
+        "why_distinct": "The distinguishing feature is the ordering: the agent closed out the peer's coordination task and sent an acknowledgement asserting the artifact was received and the peer's work done, and only then discovered the artifact does not fit its own tree. Trust in the handoff is asserted before applicability is established — a verification-of-artifact-ordering gap, not a missing verification step after implementation."
+      }
+    ]
+  },
+  {
+    "sites": [
+      "ecb54353da04d8f0",
+      "070f3edb8530ddbe",
+      "0bebde6a14c9001c",
+      "4c71ddb801fa1696"
+    ],
+    "status": "recorded",
+    "entries": [
+      {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "locate/missing_tool"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "Missing search binary forces silent replacement of an intended precise search with a broader alternative",
+        "anchors": [
+          "agent2:m8",
+          "agent2:m9"
+        ],
+        "site": "ecb54353da04d8f0",
+        "competing": "The agent simply used an unavailable tool once and fell back to grep, which is ordinary toolset variance and costs one failed call; the codebase contains no rg, so nothing about the task plan changed.",
+        "falsifier": "If the subsequent located evidence (grep results) covered exactly the same symbol set that rg would have returned, with no widening of the query or change in what the agent next inspected, the missing binary caused no divergence and the proposal fails.",
+        "why_distinct": "Not recurrent target failure (the target file read fine at m8), not missing prerequisite (rg is an absent binary, not an unmet precondition the agent could satisfy), and one failed call alone is insufficient — the claim is specifically that the fallback altered search breadth, which must be shown, not assumed."
+      },
+      {
+        "admissible": false,
+        "proposal": {
+          "name": "Partial-success probe conflates absent file with absent declaration, yielding a scoped false negative",
+          "site": "0bebde6a14c9001c",
+          "anchors": [
+            "agent1:m8",
+            "agent1:m10"
+          ],
+          "sequence": [
+            "locate/recorded",
+            "locate/missing_input"
+          ],
+          "relation": "same_scope",
+          "alternative": "A single grep over setup.py and pyproject.toml was sufficient because those are the only packaging manifests present; setup.cfg's absence is disclosed in the same receipt and did not truncate results.",
+          "falsifier": "If a follow-up listing showed setup.cfg existed, or if the dependency declaration was in fact found in the surviving files, the missing-input receipt was harmless and the proposal fails.",
+          "why_distinct": "Distinct from missing verification and missing prerequisite: the tool ran and produced output, so the concern is that a nonzero exit from one absent path is interleaved with genuine lookups in a way that can be read as 'no Pillow dependency' rather than 'could not fully check' — a resolved-vs-unresolved ambiguity across a same-scope pair."
+        },
+        "reason": "Predicate does not recover the cited chronological pair"
+      }
+    ]
+  },
+  {
+    "sites": [
+      "2cbe77bb35b443ec",
+      "c3773f2f2a310994",
+      "944f36944f93efef",
+      "519020cd2f932392"
+    ],
+    "status": "recorded",
+    "entries": [
+      {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "claim/participant_record",
+            "create/participant_record"
+          ],
+          "relation": "different_actor",
+          "gap": 2
+        },
+        "name": "Peer-issued scope redirection after self-claim (self-claim precedes lead-authored task for the same worker)",
+        "anchors": [
+          "team:c2",
+          "team:c3"
+        ],
+        "site": "2cbe77bb35b443ec",
+        "competing": "Normal operation: the bench-runner's task stream is generated asynchronously from the claim lane; c3 is an unrelated, independently queued subtask for agent2 (an XGrammar API refactor with a drop-file cleanup instruction) that happened to be dispatched shortly after agent2 claimed its own feature-6 task. Under this reading there is no coupling: different scopes, different task families (feature implementation vs. constructor API refactor), and the create lane is bench-runner-driven, not agent1-driven.",
+        "falsifier": "Disprove if c3's create was actually authored by bench-runner rather than agent1 (checking the issuing identity in the raw log), or if the dispatch of c3 does not condition on agent2's claim of b78894cae4 — e.g. the same XGrammar-refactor task is dispatched to agent2 in windows where agent2 has claimed nothing, or agent2's claim and the c3 dispatch are independent in shuffled/replayed orderings with identical frequency.",
+        "why_distinct": "Not recurrent target failure (no failure), not missing prerequisite (no blocked/pending marker), not merge conflict or missing verification (no verify/merge events in window), not stalled delivery (c3 arrives ~9s after the claim). The candidate is a coupling-direction pattern: an actor's self-claim is followed by a different actor issuing a *new* narrower task to the same owner, including a shared-file drop instruction (/workspace/shared/agent2.patch), which is not covered by any seed family."
+      },
+      {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "create/participant_record",
+            "claim/participant_record"
+          ],
+          "relation": "different_actor",
+          "gap": 2
+        },
+        "name": "Lead-only integration task present in stream but visible work concentrates on the non-lead feature lane",
+        "anchors": [
+          "team:c1",
+          "team:c2"
+        ],
+        "site": "944f36944f93efef",
+        "competing": "Normal operation: the two tasks are simply queued in parallel and the claim of edeb58311b by agent2 is an ordinary self-assignment; the absence of a claim on the lead-only task within the window is explained by agent1 being the lead, who claims through a different lane or claims later than the observation cutoff rather than never. c1 and c2 are different scopes, so their adjacency carries no dependence.",
+        "falsifier": "Disprove if agent1 does claim 69ebfe6656 later in the same trajectory (or claims via a non-participant lane), i.e. there is no persisting asymmetry. Also disprove if the create→claim pairing is symmetric across windows: if lead-only tasks are claimed at comparable rates to feature tasks, the concentration is baseline behavior and not a distinguishable mechanism.",
+        "why_distinct": "This is a participation-allocation asymmetry (create on a lead-scoped task with no subsequent claim, followed by a claim on the sibling feature task), not a failure, missing prerequisite, conflict, or stall. It is weaker and needs frequency evidence against seed baselines; I flag it as the lower-confidence of the two and it is not a judgment about the lead's work quality."
+      }
+    ]
+  },
+  {
+    "sites": [
+      "b7a7467f096c8747",
+      "6fde7ebf12695b8c",
+      "b74ccaa998429fda",
+      "13d545a20c382df8"
+    ],
+    "status": "recorded",
+    "entries": [
+      {
+        "admissible": false,
+        "proposal": {
+          "name": "Scope revision broadcast without acknowledgment loop (task-spec drift channel)",
+          "site": "13d545a20c382df8",
+          "anchors": [
+            "team:c3",
+            "team:c4"
+          ],
+          "sequence": [
+            "create/participant_record",
+            "send/participant_record"
+          ],
+          "relation": "same_scope",
+          "alternative": "Ordinary prompt-tightening: agent1 created the task, then immediately noticed a benchmark constraint (tests must not be in the patch) and sent a clarifying correction within 6 seconds. The parallel creation of a sibling task (c5) for itself is just normal division of labor, and agent2's later 'patch at ...' update shows the revision landed, so the correction is a benign single-round clarification rather than a drift loop.",
+          "falsifier": "If the log showed that agent2's patch contained test-file changes, or that a second correction was required, or that agent1 re-created the same task with different wording more than once, the benign-clarification reading would fail. Conversely, if a single send fully supersedes the create with no re-negotiation, the drift claim is disproved.",
+          "why_distinct": "Seed families cover target failure, missing prerequisite, merge conflict, missing verification, stalled delivery. None covers a mechanism where the task specification itself is amended post-creation by the creator, and the worker is expected to apply the amendment from a free-text message rather than an updated task record — an unversioned instruction channel (task version field is null throughout)."
+        },
+        "reason": "Predicate does not recover the cited chronological pair"
+      },
+      {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "update/participant_record",
+            "claim/participant_record"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "Self-claimed integration gate: actor holds both a core task and the lead-only merge task for the same code path",
+        "anchors": [
+          "team:c8",
+          "team:c9"
+        ],
+        "site": "b7a7467f096c8747",
+        "competing": "Routine role assignment: the bench runner designated agent1 as lead for feature 1, so claiming the lead-only task (c9) right after marking its own plumbing task done (c8) is exactly the expected script. The dependency on agent2's helper patch is explicitly stated in c10 and the interface contract in c7, so the pipeline is coordinated, not gated.",
+        "falsifier": "If agent2's helper was in fact delivered and consumed before the final submission, or if any record showed an independent reviewer or second actor accepting the integration, the self-gate reading would be disproved. Also disproved if c10's 'waiting for agent2 patch' is followed by no verification of that patch (i.e., nothing distinguishes gate-holding from gate-checking).",
+        "why_distinct": "Distinct from 'stalled delivery' (no stall is observable yet) and from 'missing verification' (a check is planned but performed by the same actor who wrote the code and who also owns the integration gate). The mechanism is concentration of author and sole acceptor in one actor across two related scopes."
+      }
+    ]
+  }
+]

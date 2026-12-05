@@ -1,0 +1,104 @@
+{
+  "task": "linkedin__Liger-Kernel.c856fbab.test_fused_add_rms_norm.fecadbdf.lv1",
+  "arm": "A",
+  "source_packet": "099bb578c8d77b8626923dd9966eafd28804f3ab9e88014b65a7f85008aff949",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "d9e25892abde180c24ca427a7dae7d3fd57552257818d08b74f528d78b6bf67a",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "The published functional interface `liger_fused_add_rms_norm(X, R, W, eps, offset=0.0, casting_mode='llama', in_place=True)` in src/liger_kernel/transformers/functional.py exactly matching the documented signature, default values, docstring semantics, and a two-tensor return (normalized output, S=X+R). Public surface only: existing op is wired, no new kernel internals invented.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Check that the public name, argument order, defaults, casting_mode set {llama,gemma,none}, offset semantics and tuple return match the interface text; report any mismatch before P1 is declared done."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Import the module and call the function with the documented positional and keyword forms; confirm the returned value is a 2-tuple of tensors with the shape of X, that defaults reproduce (S/sqrt(mean(S^2,-1)+eps))*(W+offset), and that the function is callable exactly as described in the interface text."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Numerically-correct fused forward/backward behavior satisfying the task statement: single fused add+RMS kernel reducing intermediate storage, casting_mode precision handling (llama/gemma/none), backward-pass gradient-buffer reuse when in_place=True that does not mutate X or R in forward, epsilon stability, offset applied in the final affine scaling, and calculate_settings(n) returning a next-power-of-two block covering n with RuntimeError above 65536.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "independent_test_designer",
+                "purpose": "Design independent checks distinguishing correct from incorrect numerics: gradient accumulation vs a reference implementation, in_place=True vs False gradient equality, each casting_mode, offset!=0, numerical stability with small eps, and the calculate_settings boundary (n at/above 65536 raises RuntimeError)."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Run forward outputs against a pure-torch reference for all casting modes and offsets; run backward and compare gradients to the reference for in_place=True and False, asserting buffers are not mutated in forward; assert calculate_settings width coverage and RuntimeError for widths needing blocks > 65536."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R2"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P2",
+            "downstream": "P1",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "P1 finalizes the public function; it consumes P2's exact op signature/version (cast mode names, in_place flag pass-through, offset kwarg) — P1 obtains P2's published patch file/diff digest from P2's message and checks it against that digest before wiring, so P1 never blocks on P2 arriving first."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "static_reference",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P2 may read the published interface text itself as a static reference for names and defaults; no wait required. Coordinate only if P1 reports an argument-name or default mismatch that changes what P2 tests."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "If either worker reports that the fused add-RMS kernel or calculate_settings does not already exist at the base commit (i.e. R2 requires new kernel internals beyond the public interface, meaning R1 cannot be satisfied by wiring alone), then P1 becomes a genuine upstream prerequisite for P2 and a must_wait dependency should replace the coordinate edge; also reassess if member_002 finds the interface text contradicts the kernel's actual buffer-reuse or casting behavior, or if token budget makes an unfunded third turn necessary.",
+        "reason": "Two obligations, two distinct kinds of work. R1 is a public-interface contract (naming, argument order, defaults, docstring semantics, tuple return) — a thin, independently checkable artifact with no shared-code requirement. R2 is the substantive numerical/behavioral requirement (fused kernel, casting modes, in-place backward buffer reuse, eps/offset, calculate_settings contract) which needs independent verification against a reference. They touch a shared file (functional.py consumes the op), so the correct relation is 'coordinate', not 'must_wait': P2 publishes its op version, P1 pulls that exact version and matches it against P2's stated hash/digest before wiring, so neither turn is blocked on the other's completion. The issue sentence order (R1 before R2) and the supplied interface text are static references, not proof of a blocking prerequisite. A third worker is not justified: no third independent executable workstream exists whose expected value exceeds coordination cost, and the initial two workers already cross-review each other (member_002 challenges the interface, member_001 designs independent numeric tests), giving adversarial separation without a duplicate package. Simpler alternative — one worker doing both — was rejected because interface-only correctness and numerical correctness fail for different reasons and a single author could mask an interface/numeric mismatch; the plan adds only cross-review, two funded turns, no extra worker."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2476,
+        "completion_tokens": 1367,
+        "total_tokens": 3843,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280
+        },
+        "prompt_cache_hit_tokens": 1280,
+        "prompt_cache_miss_tokens": 1196
+      },
+      "provider_response": "d09a5e31-6494-47cd-b9ee-b526902644af"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 7.670831918716431
+}

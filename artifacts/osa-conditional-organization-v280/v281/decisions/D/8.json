@@ -1,0 +1,436 @@
+{
+  "task": "pandas-dev__pandas.82fa2715.test_formats.05080a4e.lv1",
+  "arm": "D",
+  "source_packet": "7f6cf83b8d011d4d2222c175ccbb3609d627d74475b60b91132b70baf02177a9",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "fc71d983b712502ea57c9c3f31ced3865b9adf1e60d9aa61c5ac51e741f31436",
+      "offered": {
+        "reason": "R2 and R3 describe one coherent hook in a single file (pandas/core/array_algos/putmask.py): the preprocessing behavior plus its pass-through contract. Splitting them across owners would force one package to consume an exact in-flight version of the other absent any stated prerequisite, so they are kept as ONE accountable package owned by the implementer (P2). R1 is a distinct file (pandas/core/dtypes/base.py) with a trivially statable contract (return libmissing.NA itself) and no shared artifact with P2 — it is independent and owned by the second worker (P1). No relation in the issue or card establishes a blocking dependency; sentence order and a shared issue do not. Historical cards (102ebd…, 2757…) match \"opening_two_workers\" + \"compatibility\" + \"funded_second\" but miss public_output, static_import_reference, user_example and obligations:2, and differ on type_contract and obligations:3; one card carries negative evidence (no recorded product). Effect is Unknown — so I keep the minimal two-worker organization rather than adding a third worker, since the interface descriptions are complete and fully determine both products; a third worker has no executable value worth coordination here. Contributors/reviewers attach to the SAME package without acquiring ownership: P1 gets P2's owner as an independent reviewer of its one-line contract, and P2's owner gets independent test-design support from member_001 on the branch/pass-through behavior. Final signer is member_001, which checks both published patches against the interface signatures before delivery.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_002",
+            "expected_product": "Published patch to pandas/core/dtypes/base.py adding StorageExtensionDtype.na_value returning libmissing.NA itself (the boxed singleton), with an import of libmissing resolving under the installed pandas package.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "independent_test_designer",
+                "purpose": "Author an independent runtime check: import pandas, take a StorageExtensionDtype subclass instance, assert dtype.na_value is pandas.NA (identity, not equality/NaN), and assert no monkeypatched or copied sentinel is returned."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "published_patch",
+              "behavior": "Test previously failing on base_commit 82fa271: isinstance(Sub.na_value, libmissing.NAType) is True and Sub.na_value is libmissing.NA; also confirm no regression to ExtensionDtype.na_value (which must remain numpy.nan)."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_001",
+            "expected_product": "Published patch to pandas/core/array_algos/putmask.py implementing setitem_datetimelike_compat(values, num_set, other): inspect values.dtype; return other unchanged for non-object targets or when inferred dtype is not datetime64/timedelta64; otherwise scalar -> [other] * num_set and array-like -> list(other); must not mutate values.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "regression_auditor",
+                "purpose": "Verify existing callers of setitem_datetimelike_compat in putmask and _masked_where keep working: timedelta64-into-object case (numpy #12550) and non-object/no-datetime pass-through cases; confirm signature and import remain usable from pandas.core.array_algos.putmask."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Tests: object array + np.array(['NaT'],dtype='datetime64[ns]')-like input -> returns Python list; scalar datetime-like with num_set=3 -> returns 3-element list; float64 target with datetime-like value -> returns other by identity; int64/timedelta64 target or mismatched inferred dtype -> unchanged; values array byte-identical before and after; end-to-end putmask on object array assigns Timedelta not int."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R2",
+              "R3"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) interface descriptions or the published interface signatures change such that both hooks must live in one file or share imports/helpers, (b) either patch fails its independent reviewer check and the fix must cross package boundaries (then consider a single owner or a third contributor), (c) a confirmed prerequisite appears tying putmask.py to base.py, or (d) a third independent obligation with executable value is added beyond R1–R3."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 3019,
+        "completion_tokens": 1201,
+        "total_tokens": 4220,
+        "prompt_tokens_details": {
+          "cached_tokens": 2816
+        },
+        "prompt_cache_hit_tokens": 2816,
+        "prompt_cache_miss_tokens": 203
+      },
+      "provider_response": "430d2446-74ff-4558-b436-62190e260718"
+    },
+    {
+      "phase": "refine",
+      "wire": "7c1cca325851b5486d1902b3fc730fe2e38d209e11b8977a5013e6a2b30cd879",
+      "offered": {
+        "reason": "R2 and R3 are one coherent contract for a single function in one file (putmask.py): preprocessing behavior plus its pass-through clause. Splitting the do-branch from the pass-through branch would create two owners of the same function body, so they stay as one accountable package (P2) owned by the implementer. R1 is a distinct file (core/dtypes/base.py) with a self-contained, one-statement contract (return libmissing.NA itself) and shares no artifact with P2; it is independent (P1, member_002). No issue relation or card establishes a blocking prerequisite between the two files; sentence order and a shared issue do not, so there are no must_wait gates. Contributors/reviewers attach to the SAME package without owning it: member_001 authors an independent identity check for na_value on P1, and member_002 audits existing setitem_datetimelike_compat callers and the numpy #12550 case on P2. Each owner independently reviews the other's package, so verification access is real (reviewer ≠ owner) and integration is a single diff-only step by the final signer. Historical cards 102ebd…/2757… share \"opening_two_workers\"+\"compatibility\"+\"funded_second\" but miss public_output, static_import_reference, user_example and obligations:2, and differ on type_contract/obligations:3; one carries negative evidence (no recorded product) with unknown cause. That does not support enlarging the team. Compared with a simpler one-owner-for-both organization: that would idle the second funded worker and lose independent review of two files that need none of each other's state, so the two-package plan is the minimal improvement. A third worker has no distinct executable obligation (interfaces are fully specified) and would add coordination cost with no expected incremental output — so join is null.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_002",
+            "expected_product": "Published patch to pandas/core/dtypes/base.py adding StorageExtensionDtype.na_value returning libmissing.NA itself (the boxed singleton), with an import that resolves under the installed pandas package.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "independent_test_designer",
+                "purpose": "Author an independent runtime check on the patch: instantiate a StorageExtensionDtype subclass, assert dtype.na_value is pandas.NA (identity), isinstance(..., libmissing.NAType), and no copied/NaN sentinel."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "published_patch",
+              "behavior": "On base_commit 82fa271 the test fails; after patch: Sub.na_value is libmissing.NA and isinstance(Sub.na_value, libmissing.NAType) are True; ExtensionDtype.na_value still returns numpy.nan (no regression). Reviewer obtains the owner's exact patch version from the published patch in the shared workspace/import path and re-runs the check itself."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_001",
+            "expected_product": "Published patch to pandas/core/array_algos/putmask.py implementing setitem_datetimelike_compat(values, num_set, other): non-object values.dtype or non-datetime64/timedelta64 inferred dtype -> return other unchanged; otherwise scalar -> [other]*num_set, array-like -> list(other); never mutates values.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "regression_auditor",
+                "purpose": "Audit existing callers in putmask/_masked_where: timedelta64-into-object case (numpy #12550) assigns Timedelta not int; non-object and non-datetime inputs pass through by identity; signature importable from pandas.core.array_algos.putmask."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Reviewer imports the patched function from the owner's published version and checks: object target + datetime64/timedelta64 value -> Python list; scalar with num_set=3 -> 3-element list; float64 target -> same object by identity; non-datetime inferred dtype -> unchanged; values array byte-identical before/after; end-to-end putmask on object array yields Timedelta objects, not ints."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R2",
+              "R3"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) either patch needs a shared helper/import spanning base.py and putmask.py, making the two packages non-independent (then merge or add a must_wait gate), (b) an independent reviewer finds a defect requiring a cross-package fix, (c) a confirmed prerequisite tying putmask.py to base.py appears, or (d) a new executable obligation beyond R1–R3 is added that justifies a third worker."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 4133,
+        "completion_tokens": 1256,
+        "total_tokens": 5389,
+        "prompt_tokens_details": {
+          "cached_tokens": 2432
+        },
+        "prompt_cache_hit_tokens": 2432,
+        "prompt_cache_miss_tokens": 1701
+      },
+      "provider_response": "19aa4731-7004-461c-9d37-2d2eaa9cebee"
+    }
+  ],
+  "status": "valid",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "type_contract"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "type_contract"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 11.448123931884766,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1"
+        ],
+        "owner": "member_002",
+        "product": "Published patch to pandas/core/dtypes/base.py adding StorageExtensionDtype.na_value returning libmissing.NA itself (the boxed singleton), with an import that resolves under the installed pandas package.",
+        "verify_behavior": "On base_commit 82fa271 the test fails; after patch: Sub.na_value is libmissing.NA and isinstance(Sub.na_value, libmissing.NAType) are True; ExtensionDtype.na_value still returns numpy.nan (no regression). Reviewer obtains the owner's exact patch version from the published patch in the shared workspace/import path and re-runs the check itself.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_001",
+        "evidence": [
+          "R1"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R2",
+          "R3"
+        ],
+        "owner": "member_001",
+        "product": "Published patch to pandas/core/array_algos/putmask.py implementing setitem_datetimelike_compat(values, num_set, other): non-object values.dtype or non-datetime64/timedelta64 inferred dtype -> return other unchanged; otherwise scalar -> [other]*num_set, array-like -> list(other); never mutates values.",
+        "verify_behavior": "Reviewer imports the patched function from the owner's published version and checks: object target + datetime64/timedelta64 value -> Python list; scalar with num_set=3 -> 3-element list; float64 target -> same object by identity; non-datetime inferred dtype -> unchanged; values array byte-identical before/after; end-to-end putmask on object array yields Timedelta objects, not ints.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "regression_auditor"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R2",
+          "R3"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "R2 and R3 are one coherent contract for a single function in one file (putmask.py): preprocessing behavior plus its pass-through clause. Splitting the do-branch from the pass-through branch would create two owners of the same function body, so they stay as one accountable package (P2) owned by the implementer. R1 is a distinct file (core/dtypes/base.py) with a self-contained, one-statement contract (return libmissing.NA itself) and shares no artifact with P2; it is independent (P1, member_002). No issue relation or card establishes a blocking prerequisite between the two files; sentence order and a shared issue do not, so there are no must_wait gates. Contributors/reviewers attach to the SAME package without owning it: member_001 authors an independent identity check for na_value on P1, and member_002 audits existing setitem_datetimelike_compat callers and the numpy #12550 case on P2. Each owner independently reviews the other's package, so verification access is real (reviewer ≠ owner) and integration is a single diff-only step by the final signer. Historical cards 102ebd…/2757… sha",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1"
+          ],
+          "description": "Published patch to pandas/core/dtypes/base.py adding StorageExtensionDtype.na_value returning libmissing.NA itself (the boxed singleton), with an import that resolves under the installed pandas package."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R2",
+            "R3"
+          ],
+          "description": "Published patch to pandas/core/array_algos/putmask.py implementing setitem_datetimelike_compat(values, num_set, other): non-object values.dtype or non-datetime64/timedelta64 inferred dtype -> return other unchanged; otherwise scalar -> [other]*num_set, array-like -> list(other); never mutates values."
+        }
+      ]
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "P1",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P1",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "P1",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P1",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "P1"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P2",
+      "role": "regression_auditor"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P2"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ]
+}

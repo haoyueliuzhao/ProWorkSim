@@ -1,0 +1,108 @@
+{
+  "task": "linkedin__Liger-Kernel.c856fbab.test_layer_norm.ed322799.lv1",
+  "arm": "A",
+  "source_packet": "34ebbe341548d84b5befb753a738ecfe8d78fa5bae1eef5c49d3caf9542bdd5c",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "71f12018d31497f2f5632988063a1975252a61f668ff69fa54ece7862a9e7402",
+      "offered": {
+        "reason": "The six obligations are facets of one deliverable: a single `liger_layer_norm` function in `src/liger_kernel/transformers/functional.py` (plus its underlying Liger kernel plumbing). R1 defines the deliverable, R2/R3 define the normalization semantics and framework integration, R4/R5 define shape/numerics/perf constraints, and R6 defines interface-ecosystem and transformer compatibility. None of them can be produced independently as a separate artifact; they are all consumed by the same function body and its kernel. Therefore they collapse into one accountable package (P1) owned by member_001. A second, genuinely independent package (P2) is worth funding: an adversarial requirement/test-design pass that derives expected outputs independently (float64 reference comparison, eps sweep, multi-dim shapes, large-shape sanity, transformer-shaped tensors) and audits the kernel's numerics and interface wiring. Having member_002 own that package makes the reviewer genuinely independent rather than self-reviewing the same author. No third worker: no obligation requires partitioned shared artifacts or an upstream-producer handoff, so a third worker would be coordination cost without separable value. Dependencies are coordination-only (P2's tests must exercise the same published signature and epsilon semantics as P1's implementation; P2 should read P1's exact candidate before finalizing its assertions). No must_wait prerequisite exists: the public interface is fully specified, so P2 can begin designing its reference oracle immediately from the interface description alone. Simplest alternative: single worker (member_001) authoring and self-checking. That is cheaper but loses independent verification of numerical stability and eps semantics, which are exactly where the historical risk concentrates; we adopt P1+P2 with join=null because the two packages need no sequential handoff, only coordination.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P1",
+          "R5": "P1",
+          "R6": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "A working `liger_layer_norm(X, W, B, eps)` in `src/liger_kernel/transformers/functional.py` that dispatches to the Liger layer-norm kernel, computes (X - mean) / sqrt(var + eps) * W + B over the last dimension with Bessel-corrected variance, accepts arbitrary leading dims with W/B sized to the last dim, keeps the published name/args/return unchanged, and returns a tensor of X's shape and dtype-consistent type.",
+            "contributors": [],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Independent tests compare output against a float64 torch reference layer_norm for shapes 2D and 3D transformer-like (batch, seq, hidden) inputs, sweep eps in {1e-5, 1e-6, 1e-2}, confirm shape/dtype preservation, confirm W/B of last-dim size are applied exactly, and confirm no NaN/Inf on constant rows and large-magnitude rows."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "An independent verification report plus reusable test cases: a float64 reference oracle derived only from the published interface, an eps-sensitivity and numerical-stability matrix, coverage of multi-dimensional and transformer-shaped inputs, and an interface audit confirming `liger_layer_norm` is exported/reachable through the Liger functional ecosystem with the exact documented name and argument order.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Provide the exact candidate patch/hash and the realized directory layout so the auditor tests the real artifact rather than an assumption."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Owner confirms each reported mismatch reproduces against the exact candidate revision, and that every asserted behavior traces to a public obligation rather than an untested preference."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R2",
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R5",
+            "unlock_or_coordinate_when": "P1 publishes its candidate patch hash; P2 pins tests to that revision but may write the reference oracle before it exists."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "P1 reports the module export/wiring it chose; P2 audits that wiring against the published interface name and args."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if independent testing reveals a needed change outside `functional.py` (e.g., a missing or broken upstream kernel that requires its own package), if the published signature must differ from the supplied interface, or if the environment lacks a CUDA/Triton path so kernel-based verification cannot run and a pure-PyTorch fallback decision must be made. Also reassess if the simpler single-worker plan is chosen or P2's findings are all clean on first pass, since independent verification would then no longer carry enough value to be worth a second turn."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "Every referenced package must exist once and own work; attach supporting or review work to its existing package"
+      },
+      "usage": {
+        "prompt_tokens": 2700,
+        "completion_tokens": 1337,
+        "total_tokens": 4037,
+        "prompt_tokens_details": {
+          "cached_tokens": 1536
+        },
+        "prompt_cache_hit_tokens": 1536,
+        "prompt_cache_miss_tokens": 1164
+      },
+      "provider_response": "c3804ccf-581f-4b55-b303-3cf9d74160e4"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 6.792483329772949
+}

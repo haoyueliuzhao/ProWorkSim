@@ -1,0 +1,246 @@
+{
+  "task": "instance_internetarchive__openlibrary-9bdfd29fac883e77dcbc4208cab28c06fd963ab2-v76304ecdb3a5954fcf13feb710e8c40fcf24b73c",
+  "arm": "B",
+  "source_packet": "5706f31795788dea81b7b15a480c5679fbdbba798ee5019a34373f1e6582997b",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "0108135938ed3714b734cafbd6289c1467941538f402eee423136ded3f98ac5a",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P1",
+          "R5": "P1",
+          "R6": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "A single patch to process_user_query() in openlibrary.plugins.worksearch.code implementing: unchanged passthrough for field-free queries, case-insensitive alias mapping (author/authors/by -> author_name, title -> alternative_title), free-text preservation, field-term association, single-space clause separation, one-pair parenthesizing of multi-word values (no double-wrap), quote retention, colon escaping, and repeated OR clauses; plus a test table covering every literal example in R1/R2/R4/R5/R6 that is not lcc-specific.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Derive an independent expected-output table from the public quotes (including examples like `flatland:a romance of many dimensions` and `title:(Holidays are Hell) ...`) and run it against member_001's published patch; report mismatches as failing strings."
+              },
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Check borderline interpretations (e.g. whether an unrecognized word after a field belongs to the field, quote-with-parentheses interplay, trailing whitespace) and flag any requirement the patch silently narrows."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Re-running the independent expected-output table on the exact patch commit reproduces every listed input->output pair; no listed pair fails and no field-free input was altered."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "R2",
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "The lcc: branch inside process_user_query(): normalization to the existing sortable LCC form, quoted-if-space, trailing `*` for unquoted space-free values, quoted-values-stay-quoted-no-star, both-endpoint normalization inside `[.. TO ..]` ranges, human values with spaces treated as one classification, `*` retained with normalized prefix, and non-parsable text left grouped. Includes R6's lcc examples and the OR-repeated multi-word cases.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "entrypoint_reviewer",
+                "purpose": "Confirm the lcc: work slots into the same parsing entrypoint/function member_001 owns, reuses the existing sortable LCC converter rather than a new one, and shares the exact pre-refactor function text and required hook point."
+              },
+              {
+                "member": "member_003",
+                "role": "independent_test_designer",
+                "purpose": "Independently compute expected normalized LCC outputs (e.g. NC-0760.00000000.B2813, QA-0076.00000000.C2*, QA-0001.00000000 TO QA-0100.00000000) from the existing sortable form and test the lcc: branch plus prefix/quote/range/star edge cases."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_003",
+              "target": "published_patch",
+              "behavior": "Each R6 lcc example and each edge case (spaces, pre-quoted, existing `*`, unparsable text, range both endpoints) produces the documented normalized string, and generic alias/parenthesizing examples in R6 hold on the same patch."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R3",
+              "R6"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent verification of the lcc: normalization branch: derive expected sortable-form outputs from the existing converter and test prefix/quote/range/star/unparsable cases on member_002's published patch, which no initial worker owns as an independent check.",
+          "recipient": "member_002",
+          "exit_after": "member_003 reports a pass/fail list for every lcc: case in R3/R6 against the published patch commit; no further turns."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "Both packages edit the same function body. member_001 shares the exact function version (commit hash + raw file) via a handoff note; member_002 rebases its lcc: branch onto that exact hash and states which hash it used. member_002 obtains member_001's version by pulling the branch/commit referenced in the handoff; member_001 checks member_002's patch by diffing against the referenced hash. Reassess if both edits cannot be kept additive within one turn budget."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P1",
+            "kind": "coordinate",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "R6 mixes OR-repeated alias/parenthesizing examples with lcc examples; final strings for R6 generic examples must be produced by P1's parser once P2's lcc branch is merged. Reassess if the merged output diverges on R6 generic examples."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P1",
+            "kind": "hypothesis",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "Hypothesis that the same parenthesizing code path can serve both alias values and lcc grouped values; reassess if lcc values need separate grouping logic."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if: (a) the existing sortable LCC converter is not present and P2 must build one (scope grows); (b) member_002 cannot keep the lcc: branch additive on member_001's exact function version within its turn budget, making a single-owner merge of both packages preferable; (c) the independent test tables disagree with the public examples' expected strings, indicating an ambiguous requirement; (d) member_003's verification finds no fault or faults not attributable to the patch (join not justified).",
+        "reason": "R1/R2/R4/R5 all describe one parser in one function (alias mapping, free text, parenthesizing, quotes, colon escaping, OR repetition) and share one artifact, so they form one package (P1, one owner, no split). R3 and R6's lcc examples require a distinct normalization using the existing sortable LCC converter and genuinely touch a different sub-problem, but they live in the same function; treating that as a hard upstream wait would be wrong (sentence order and boxed requirement groups prove nothing), so it is modeled as coordination with an explicit version handoff rather than must_wait. R6's generic alias/OR examples are cross-cutting and stay with P1, with a coordinate edge both ways. No new interface exists, so there is no static interface prerequisite. Keeping the simpler organization (one package, one worker, member_002 reviewing) is viable and cheaper; the chosen plan adds P2 because the lcc sortable-form rules are error-prone enough (spaces, pre-quoted, existing star, ranges, human values) that independent ownership plus independent verification has real expected value. The join (member_003) is justified only for independent LCC output computation on P2's published patch with a fixed exit after one pass/fail report; member_002 reviewing member_001's P1 patch is review in the same package, not a duplicate ownership. Historical cards: none matched this task's conditions, so no card is used as evidence of effectiveness."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "A new member needs executable work, a receiver, a funded turn and an exit condition"
+      },
+      "usage": {
+        "prompt_tokens": 3218,
+        "completion_tokens": 1823,
+        "total_tokens": 5041,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 3218
+      },
+      "provider_response": "d7f14121-d501-4b73-bb98-1ee8c2986a40"
+    },
+    {
+      "phase": "refine",
+      "wire": "2326944923b265bf0cdb845966f3571cd3f62818786f76046a7d0ab5aa25dd72",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P1",
+          "R5": "P1",
+          "R6": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "A single patch to process_user_query() in openlibrary.plugins.worksearch.code implementing: unchanged passthrough for field-free queries, case-insensitive alias mapping (author/authors/by -> author_name, title -> alternative_title), free-text preservation, field-term association, single-space clause separation, one-pair parenthesizing of multi-word values (no double-wrap), quote retention, colon escaping, and repeated OR clauses; plus a test table covering every non-lcc literal example in R1/R2/R4/R5 and R6's generic alias/OR examples.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Check borderline interpretations (whether an unrecognized word after a field belongs to the field, quote-with-parentheses interplay, trailing whitespace) and flag any requirement the patch silently narrows. Report-only; no ownership."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_003",
+              "target": "published_patch",
+              "behavior": "An independently derived expected-output table (built from the public quotes, not the patch's own tests) reproduces every listed input->output pair on the exact patch commit: `query here`->unchanged, `food rules author:pollan`->`food rules author_name:pollan`, `food rules By:pollan`->`food rules author_name:pollan`, `title:food rules by:pollan`->`alternative_title:(food rules) author_name:pollan`, quoted title, `query here title:food rules author:pollan`, `flatland\\:a romance of many dimensions`, `authors:Kim Harrison OR authors:Lynsay Sands`, `title:(Holidays are Hell) ...`; no pair fails and no field-free input is altered."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "The lcc: branch inside process_user_query(): normalization to the existing sortable LCC form, quoted-if-space, trailing `*` for unquoted space-free values, quoted-values-stay-quoted-no-star, both-endpoint normalization inside `[.. TO ..]` ranges keeping brackets and TO, human space-containing values treated as one classification, existing `*` retained with normalized prefix, non-parsable text left grouped. Built additively on member_001's exact published P1 patch version.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "entrypoint_reviewer",
+                "purpose": "Confirm the lcc: work slots into the same parsing entrypoint member_001 owns and reuses the existing sortable LCC converter rather than a new one; supplies the exact pre-change function text and hook point. No separate package."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_003",
+              "target": "published_patch",
+              "behavior": "Independent expected outputs computed from the existing sortable converter: `lcc:NC760 .B2813 2004`->`lcc:\"NC-0760.00000000.B2813 2004\"`, `lcc:QA76 .C2`->`lcc:QA-0076.00000000.C2*`, quoted lcc stays quoted without `*`, `lcc:[QA1 TO QA100]`->`lcc:[QA-0001.00000000 TO QA-0100.00000000]`, pre-existing `*` keeps stars with normalized prefix, unparsable text left grouped. Every case passes on the exact P2 commit."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R3",
+              "R6"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent verification of BOTH published patches: derive expected outputs from the public quotes and the existing sortable LCC converter (not from the workers' own tests) and run the R1/R2/R4/R5/R6 generic table against P1's patch commit and the R3/R6 lcc table against P2's patch commit, reporting mismatch strings. Genuinely distinct from the owners' self-tests and from member_002's report-only requirement challenge.",
+          "recipient": "member_002",
+          "exit_after": "member_003 posts one pass/fail list per package, each keyed to the exact commit hash tested, with any mismatching input->expected->actual triples; then exits and takes no further turns."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "Both edits touch the same function body. member_001 publishes the P1 commit hash and raw function text; member_002 fetches that exact commit, branches from it, and states the base hash it used in its P2 report; member_001 checks P2 by diffing against that referenced hash. Reassess if the two edits cannot stay additive within one turn budget each."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P3",
+            "kind": "coordinate",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "R6 mixes OR-repeated alias/parenthesizing examples (P1) with lcc examples (P2); member_003's R6 generic-example check runs against P1's published commit and must agree with the parser output after P2 merges. Reassess if merged output diverges on R6 generic examples, indicating a P1/P2 interaction bug."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P3",
+            "kind": "coordinate",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "member_003 obtains P2's exact commit hash and raw patch from member_002's handoff note, independently recomputes expected sortable-form strings, and treats a mismatch between the converter's output and the public example strings as a reassessment trigger (possibly a scope/interpretation problem, not just a patch bug)."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002",
+          "member_003"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if: (a) the existing sortable LCC converter is absent, so P2 must build one (scope grows, split or re-plan); (b) member_002 cannot keep the lcc: branch additive on member_001's exact published commit within one turn budget, in which case collapse P1 and P2 into a single owner and use the simpler one-package organization; (c) independent expected outputs disagree with the public example strings, indicating an ambiguous requirement needing escalation; (d) member_003's verification finds no fault attributable to the patches (join not cost-justified on later rounds); (e) P1's patch alters field-free inputs or the merged P1+P2 output diverges on generic R6 examples.",
+        "reason": "Public obligations: R1/R2/R4/R5 and R6's generic alias/OR examples all describe one parser in one function (alias mapping, free text, field association, parenthesizing, quotes, colon escaping, repeated OR) sharing one artifact, so they form one package owned by member_001. R3 plus R6's lcc examples need a distinct normalization via the existing sortable LCC converter; they live in the same function but sentence order and boxed requirement groups prove no blocking dependency, so the P1->P2 edge is modeled as 'coordinate' with an explicit version handoff (member_001 publishes a commit hash; member_002 branches from it and reports the base hash; member_001 diffs P2 against it) rather than must_wait. Keeping the simpler organization (one P1 write package, member_002 as report-only requirement challenger without ownership) was considered and is viable; P2 is added only because the lcc rules (spaces, pre-quoted, existing star, ranges, human values, non-parsable text) are error-prone enough that an independently owned sub-patch has real expected value over a second review on the same patch. Review is separated from ownership: member_002's P1 contribution is a requirement challenge (no duplicate package for that work), and member_001's P2 contribution is an entrypoint hook handoff. In the draft the 'join' described reviewer work without a real third member turn and without a package, and verification was crossed (member_002 reviewed a patch owned by member_001) while a third member was named only in prose; corrected here by giving the independent tester its own funded package P3 (member_003, join) whose distinct work is an independently derived expected-output table run against both published commit hashes with a fixed one-round exit and a named recipient. Every member has a funded first turn; there are no idle members; no separate integrator beyond member_001 as final signer. No new interfaces, so no static-interface prerequisite. No historical cards matched this task, so none is used as evidence of effectiveness."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "Unknown dependency endpoint"
+      },
+      "usage": {
+        "prompt_tokens": 4933,
+        "completion_tokens": 2141,
+        "total_tokens": 7074,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 4549
+      },
+      "provider_response": "16377742-ea59-41c8-afda-4bdc5a7a8eef"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 19.33437180519104
+}

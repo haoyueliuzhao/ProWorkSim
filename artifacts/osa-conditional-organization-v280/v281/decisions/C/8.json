@@ -1,0 +1,209 @@
+{
+  "task": "pandas-dev__pandas.82fa2715.test_formats.05080a4e.lv1",
+  "arm": "C",
+  "source_packet": "7f6cf83b8d011d4d2222c175ccbb3609d627d74475b60b91132b70baf02177a9",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "fc71d983b712502ea57c9c3f31ced3865b9adf1e60d9aa61c5ac51e741f31436",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Return `libmissing.NA` from `StorageExtensionDtype.na_value` in pandas/core/dtypes/base.py (a single-line property body), preserving the declared return annotation libmissing.NAType and the docstring contract; no backend sentinel substituted.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "entrypoint_reviewer",
+                "purpose": "Independently confirm the property returns the boxed singleton itself (identity check `dtype.na_value is libmissing.NA`) and that ExtensionArray.take-style callers receive that object, not a storage sentinel."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Instantiate a concrete StorageExtensionDtype subclass; assert `dtype.na_value is libmissing.NA` (identity, not just equality), assert the value is truthy under pandas' missing-value semantics, and confirm no exception on class definition with _metadata tuple intact."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "`setitem_datetimelike_compat(values, num_set, other)` in pandas/core/array_algos/putmask.py that inspects `values.dtype` for object, infers dtype of `other` via pandas inference, and only when inference yields datetime64/timedelta64 returns a list (scalar broadcast to `num_set` copies) or a plain Python list of array-likes; otherwise returns `other` unchanged; never mutates `values`.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "independent_test_designer",
+                "purpose": "Write the pass/fail probes for all three return paths: object target with inferred datetime/timedelta (scalar and array-like), non-object target, and non-datetimelike inferred dtype; plus a no-mutation check that `values` is byte-identical before and after the call."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Call the helper directly: (a) object array + np.timedelta64 scalar with num_set=3 returns a list of length 3 whose elements survive object-array assignment as timedelta, not ints (numpy #12550 regression); (b) object array + timedelta/datetime array returns a plain list, not np.ndarray; (c) float/int/object target returns the identical object (is-check); (d) object array + int or str values returns `other` unchanged; (e) `values` is unmodified in every case."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R2",
+              "R3"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "static_reference",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "Never blocks: the two hooks sit in different modules (core/dtypes/base.py vs core/array_algos/putmask.py) with no shared artifact. Coordinate only if a reviewer discovers an actual import path from putmask.py to StorageExtensionDtype; then re-derive the ordering rather than assuming a public-source-order dependency."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (1) either probe reveals the published interface template differs from the real upstream signature or the concrete StorageExtensionDtype subclasses in-tree, (2) a real import dependency between the two modules surfaces, (3) the datetime/timedelta branch needs `num_set` semantics beyond mask.sum() scalar broadcast (e.g. reshaping), or (4) either owner's candidate is not delivered within its funded turn — then a third worker with a distinct executable slice (e.g. independent regression auditor of the numpy #12550 path) may be funded; that third worker is not justified today because both slices are independently executable and small.",
+        "reason": "Three obligations collapse into two accountable packages because R1 is one shared artifact (base.py property) and R2/R3 are the two halves of one function contract — the main branch plus the unchanged-return fallback for the same signature in the same file. No obligation is left unowned: R1→P1, R2 and R3→P2. There is no genuine upstream prerequisite: the interface halves live in separate modules, and sentence order in the issue is not evidence of blocking. The simpler organization (two owners, one cross-review each) is preferred over a third worker: measurement of expected value is not needed because each slice is single-file and independently testable, and the historical cards (E2, effect unknown) show a two-worker topology that once ended without a recorded product — so the plan adds what that topology lacked: named verification probes (identity check for the singleton, no-mutation and three return-path checks for the helper), a real reviewer distinct from each owner, and an explicit funded-turn exit. Each recipient obtains the producer's exact version as the owner's candidate file from the named module path, checks it against the probes above before anything is integrated, and the final signer (member_001) re-runs both probe sets against the combined candidate. Historical cards are treated as evidence only, not proof this organization will succeed."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 3019,
+        "completion_tokens": 1377,
+        "total_tokens": 4396,
+        "prompt_tokens_details": {
+          "cached_tokens": 2560
+        },
+        "prompt_cache_hit_tokens": 2560,
+        "prompt_cache_miss_tokens": 459
+      },
+      "provider_response": "2347096b-cdf5-4f94-a922-0ee443df94e6"
+    }
+  ],
+  "status": "invalid",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "type_contract"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "type_contract"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 7.368887186050415
+}

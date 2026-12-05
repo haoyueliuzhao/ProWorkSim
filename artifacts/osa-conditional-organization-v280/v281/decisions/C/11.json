@@ -1,0 +1,221 @@
+{
+  "task": "instance_internetarchive__openlibrary-7bf3238533070f2d24bafbb26eedf675d51941f6-v08d8e8889ec945ab821fb156c04c7d2e2810debb",
+  "arm": "C",
+  "source_packet": "a490708ccc455f7c0a022fb72c9ce5827bdb5cd40c64f350081608a9dc30846a",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "4a32f6ce8c779086ec127c5ed12b2e706cd9ec84aabb287fadf3ff61508ccc12",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "TypedDict WorkReadingLogSolrSummary (four int fields) defined and importable in openlibrary/solr/data_provider.py, plus DataProvider.get_work_reading_log(self, work_key: str) -> WorkReadingLogSolrSummary | None returning the summary mapping or None.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Check the method's signature, importability and None semantics against the public interface before P2 consumes the exact version."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Importing WorkReadingLogSolrSummary and DataProvider from openlibrary.solr.data_provider succeeds; type check shows the four int fields; get_work_reading_log returns a mapping with the exact field names or None (stub/inspection acceptable given no DB fixture)."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "openlibrary/solr/update_work.py builds each work doc, calls data_provider.get_work_reading_log(w[\"key\"]) and applies doc.update(...) only when the result is a mapping, leaving fields absent on None; SolrDocument includes the four optional count fields.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "entrypoint_reviewer",
+                "purpose": "Confirm the merged keys match the P1 field names and that the call sits on the real per-work document construction path."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "A work with a provided summary gains exactly the four count fields in its Solr doc; a work with None keeps the document unchanged for those fields; no KeyError/exception on missing provider data."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R4",
+              "F2",
+              "R3"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "P1 publishes the exact field names and method signature; P2's doc.update keys must match them. P2 can draft its edit in parallel against the public interface text, but final merge keys are checked against P1's delivered version before signing."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) P1's method must query a reading-log store not discoverable in openlibrary/solr/data_provider.py, making the None/mapping contract ambiguous and warranting a third worker or a diagnose contributor; (b) update_work.py turns out to build work documents through a wrapper where a single merge point cannot be identified; (c) review shows field-name or key mismatches between P1 and P2 that survive one fix round; or (d) any evidence that these counts already exist elsewhere in the doc, changing the obligation split.",
+        "reason": "Four obligations, two files, one interface. R1–R3 all live in openlibrary/solr/data_provider.py and describe one inseparable artifact: the TypedDict, its importability, and the method whose return type is that TypedDict. Splitting them would have two workers editing the same type in the same file and creating an artificial handoff. They form P1. R4 is an independent edit in update_work.py (plus the SolrDocument optional-field typing) that consumes the interface; it is a genuine consumer, but the public interface text already fixes the field names and the None behaviour, so P2 is a coordinate dependency, not must_wait: P2 can draft in parallel and only the merge keys need to be reconciled with P1's exact version. Recipient obtains P1's exact version by importing the name from the delivered file/branch and diffing field names against its doc.update keys; a mismatch fails the coordinate check. This is a minimal 2-package, 2-worker plan using the two initial workers with cross-review as the verification mechanism; no third worker's executable work would repay coordination cost here. Historical cards for a two-worker opening on a single source directory match this shape but carry a negative execution record and reached E2 with an unknown effect; they are not proof the topology works or fails, and the present differences (4 vs 3 obligations, two files rather than a single directory, and a public interface that pins the contract) are the reason to try the simpler organization rather than add structure."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2827,
+        "completion_tokens": 1194,
+        "total_tokens": 4021,
+        "prompt_tokens_details": {
+          "cached_tokens": 2304
+        },
+        "prompt_cache_hit_tokens": 2304,
+        "prompt_cache_miss_tokens": 523
+      },
+      "provider_response": "977e8f63-3a00-4942-a35d-8d0473864698"
+    }
+  ],
+  "status": "invalid",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "one_source_directory"
+        ],
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "exception"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:3"
+        ]
+      ],
+      "current_differences": [
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 6.15863561630249
+}

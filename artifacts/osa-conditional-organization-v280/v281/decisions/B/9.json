@@ -1,0 +1,220 @@
+{
+  "task": "instance_NodeBB__NodeBB-3c85b944e30a0ba8b3ec9e1f441c74f383625a15-v4fbcfae8b15e4ce5d132c408bca69ebb9cf146ed",
+  "arm": "B",
+  "source_packet": "a17e255c9a4eabb9a50e7e103bfe3c1bdb262316cadab5dab2d98994792582c3",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "b04e6d0e71b804f58269661c88db817b50cb1f3ef69a7c1a1591e93547393020",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Patch implementing the meta setting groupsExemptFromMaintenanceMode, the maintenance-mode bypass middleware/guard honoring group membership (guests for unauthenticated users), and the admin advanced settings render passing the non-privilege groups under groupsExemptFromMaintenanceMode, plus a short note on where each obligation is satisfied.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Independently review the patch against R1-R4, especially that disabled maintenance mode is byte-for-byte unchanged for all users and that the guest-mapping path yields 200 rather than the holding page."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "On the published patch: (a) meta config exposes groupsExemptFromMaintenanceMode as an array editable in ACP; (b) with maintenance on, a member of a listed group (including guests for anonymous requests) receives 200 and normal content, while an unlisted logged-in user is redirected to the holding page; (c) with maintenance off, no request path consults the new list and behavior is identical to base commit."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "F1"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if: (a) the ACP template or settings schema turns out to live in a different module than src/controllers/admin/settings.js advanced and needs a separate packaged change; (b) the maintenance-mode guard is implemented in a middleware whose guest handling or redirect logic cannot be shared with the group bypass (would justify splitting R2/R3 into a second executable package); (c) member_002's review shows the disabled-mode path is touched, or that group-name lookup needs cache invalidation work large enough to fund a third worker; (d) any new public requirement or confirmed prerequisite appears.",
+        "reason": "All four obligations (R1: meta array groupsExemptFromMaintenanceMode; R2: exempt-group bypass of maintenance redirect; R3: guests mapping for anonymous requests; R4: no change when maintenance is off) resolve in the same code path — the maintenance guard plus the advanced settings controller/template cited as F1 (src/controllers/admin/settings.js). R1's data must exist before R2/R3 can read it, R3 is a sub-case of R2 (guest membership), and R4 is a non-regression assertion on the same code, so none is a genuinely upstream executable package; they are one shared artifact and belong to a single accountable owner rather than three packages. No confirmed prerequisites and no public relation establishes ordering, so the plan is the minimal two-worker one: member_001 builds the patch, member_002 independently reviews it against R1-R4 as an entrypoint reviewer/requirement challenger without owning a duplicate package. No third worker: the work is small, single-file-family, and coordination cost would exceed expected value. Simpler alternative considered: keep only member_001 and skip independent review — rejected because R4 and the guests-as-200 requirement are precisely the subtle conditions most likely to be silently broken. P1 has no must_wait edges; only the review handoff, which happens inside the package rather than as a graph dependency."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 2226,
+        "completion_tokens": 914,
+        "total_tokens": 3140,
+        "prompt_tokens_details": {
+          "cached_tokens": 2048
+        },
+        "prompt_cache_hit_tokens": 2048,
+        "prompt_cache_miss_tokens": 178
+      },
+      "provider_response": "e330b46e-795e-4acf-b367-c65ec98d6a27"
+    },
+    {
+      "phase": "refine",
+      "wire": "2ee9086e4ffced8c2e924c028dc6910dd55984238e954f0c924c552a04ee3111",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Patch implementing the meta setting groupsExemptFromMaintenanceMode (array, editable in ACP), the maintenance-mode guard honoring group membership with guests group applied to unauthenticated requests, the advanced settings render passing non-privilege groups under groupsExemptFromMaintenanceMode, and a short mapping note of where each of R1-R4 is satisfied.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Independently review published patch against R1-R4: array-typed meta setting (R1), listed-group bypass yields 200 (R2), anonymous mapped to guests yields 200 when guests listed (R3), maintenance-off path untouched for all users (R4)."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "On the published patch: (a) meta config exposes groupsExemptFromMaintenanceMode as an editable array (R1); (b) maintenance on + member of listed group => 200 with normal content, unlisted logged-in user => holding page (R2); (c) maintenance on + anonymous request with guests listed => 200, with guests not listed => holding page (R3); (d) maintenance off => no request consults the new list, behavior identical to base commit b94bb1b (R4)."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "F1"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if: (a) the ACP template/settings schema proves to live outside src/controllers/admin/settings.js advanced and needs a separately executable change; (b) the maintenance guard cannot share guest-mapping logic with the group bypass, making R2/R3 a genuinely separate executable artifact; (c) member_002 finds the disabled-mode path is touched or that per-request group lookup needs substantial caching work justifying a third worker; (d) any new public requirement or confirmed prerequisite appears.",
+        "reason": "R1 (meta array groupsExemptFromMaintenanceMode), R2 (bypass for listed groups), R3 (anonymous => guests sub-case of R2), and R4 (non-regression when maintenance off) all resolve in one shared artifact: the maintenance guard plus the advanced settings controller/template at F1. R1's data must exist before R2/R3 read it, but that is an intra-package ordering, not a separate executable upstream product; R3 is a sub-case of R2 and R4 is a non-regression assertion on the same code. No confirmed prerequisites or public relations establish blocking ordering, so a single accountable package owned by member_001 is correct, with member_002 as requirement challenger/independent reviewer of the published patch (no duplicate package, no ownership). Simpler alternative — member_001 alone — rejected because R4 and the guests-as-200 case are exactly the subtle conditions most likely to regress silently; one independent reviewer adds real expected value at low coordination cost. No third worker: the work is one file family and coordination would exceed expected value. No must_wait edges; the review handoff is intra-package."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 3081,
+        "completion_tokens": 889,
+        "total_tokens": 3970,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 2697
+      },
+      "provider_response": "e9417f46-cd84-4b6a-9e59-bdb26f78ef44"
+    }
+  ],
+  "status": "valid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 9.576284646987915,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "owner": "member_001",
+        "product": "Patch implementing the meta setting groupsExemptFromMaintenanceMode (array, editable in ACP), the maintenance-mode guard honoring group membership with guests group applied to unauthenticated requests, the advanced settings render passing non-privilege groups under groupsExemptFromMaintenanceMode, and a short mapping note of where each of R1-R4 is satisfied.",
+        "verify_behavior": "On the published patch: (a) meta config exposes groupsExemptFromMaintenanceMode as an editable array (R1); (b) maintenance on + member of listed group => 200 with normal content, unlisted logged-in user => holding page (R2); (c) maintenance on + anonymous request with guests listed => 200, with guests not listed => holding page (R3); (d) maintenance off => no request consults the new list, behavior identical to base commit b94bb1b (R4).",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "F1"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "R1 (meta array groupsExemptFromMaintenanceMode), R2 (bypass for listed groups), R3 (anonymous => guests sub-case of R2), and R4 (non-regression when maintenance off) all resolve in one shared artifact: the maintenance guard plus the advanced settings controller/template at F1. R1's data must exist before R2/R3 read it, but that is an intra-package ordering, not a separate executable upstream product; R3 is a sub-case of R2 and R4 is a non-regression assertion on the same code. No confirmed prerequisites or public relations establish blocking ordering, so a single accountable package owned by member_001 is correct, with member_002 as requirement challenger/independent reviewer of the published patch (no duplicate package, no ownership). Simpler alternative — member_001 alone — rejected because R4 and the guests-as-200 case are exactly the subtle conditions most likely to regress silently; one independent reviewer adds real expected value at low coordination cost. No third worker: the work is one file family and coordination would exceed expected value. No must_wait edges; the review h",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "work_root",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ]
+}

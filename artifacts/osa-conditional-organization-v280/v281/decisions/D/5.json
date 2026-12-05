@@ -1,0 +1,218 @@
+{
+  "task": "mlflow__mlflow.93dab383.test_security.98fcde1d.lv1",
+  "arm": "D",
+  "source_packet": "3749fc75e470d943ae62e8fbc680782b4a0942523dce58a5413ec84ac5a2536c",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "a33bb14a1c2f8ce6a9b988fb103c95ec7254320832e1d82572b35607f3bfaf5d",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Restored getters get_allowed_hosts()/get_allowed_origins() and is_allowed_host_header() matcher in mlflow/server/security.py and security_utils.py, with truthy-env-else-default semantics, '*' wildcard short-circuit, shell-style glob for patterns containing '*', and False for empty/None host.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Challenge exact semantics: env truthiness vs empty list, whitespace/comma splitting, port handling, case sensitivity, and whether defaults include private-address hosts; report ambiguities to owner."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Direct calls per the published docstrings: env unset/empty/None falls back to defaults; truthy env list wins; '*' in allowed_hosts returns True for any host including hostile ones; None/'' host returns False; '*.example.com' matches 'a.example.com' but not 'example.com'."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Restored init_security_middleware(app): disable only when MLFLOW_SERVER_DISABLE_SECURITY_MIDDLEWARE == 'true'; Flask-CORS with localhost origins (or '*' when configured); before_request Host rejection with 403 except health endpoints; cross-origin state-changing API blocking with 403 excluding test-only helper paths; X-Content-Type-Options: nosniff on every enabled response; conditional uppercased X-Frame-Options omitted when empty/NONE/notebook-renderer; OPTIONS 200->204 for API endpoints only.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "entrypoint_reviewer",
+                "purpose": "Independently test the registered Flask app as an external consumer via test client: disable flag exact-match, health endpoint Host bypass, 204 conversion only from 200, header presence/omission, and legacy middleware on the delegation path to the P1 matcher."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "owner_candidate",
+              "behavior": "Flask test-client behavior: disable flag values 'true' (skipped) vs 'True'/'1'/unset (enabled); /health with bad Host returns non-403; bad Host elsewhere -> 403; cross-origin POST -> 403; GET unaffected; X-Content-Type-Options always 'nosniff'; X-Frame-Options uppercased and omitted where documented; OPTIONS 200 -> 204, OPTIONS 404 preserved."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R2"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent external behavioral review of the P2 middleware through a Flask test client, covering exact-match disable flag, health bypass, header presence/omission and conditional OPTIONS conversion as a second pair of eyes.",
+          "recipient": "member_002",
+          "exit_after": "Review report delivered to member_002; member_002 integrates or rejects findings and final signer reviews."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "static_reference",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P2 consumes the published getter/matcher names and call signatures (get_allowed_hosts, get_allowed_origins, is_allowed_host_header) rather than an internal implementation detail; P2 may develop in parallel against those signatures and only needs the exact landed versions of security.py/security_utils.py at integration time."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "Both touch mlflow/server/security.py; P1 and P2 must agree on file partitioning (getters/matcher vs middleware) and on preserving existing wildcard, private-address, notebook-renderer and conditional-OPTIONS helpers before merging into one final file."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) either package's landed file diverges from published signatures so P2's import-time assumptions break, (b) repository evidence shows the matcher must move out of security_utils.py or legacy middleware must be re-implemented rather than restored, or (c) member_002's external review finds a behavioral gap duplicated across both packages (i.e., one ownership boundary is wrong). Recombine into a single owner-led package with member_002 reviewing if coordination cost exceeds value.",
+        "reason": "Two obligations map cleanly onto two artifacts with different consumers: R1 is the pure, list-valued configuration/matching layer (getters + host matcher) and R2 is the app-instantiating middleware that consumes it. They share one file, so this is a 'static_reference' + 'coordinate' relationship, not a must_wait: P2 can build against the published signatures while P1 finalizes semantics, then both integrate into the same mlflow/server/security.py. Each package has exactly one owner; the other worker contributes independent review on the OTHER package, giving cross-check without duplicate ownership. The token budget (2 initial workers, optional third only for justified independent executable work) is respected: no third worker is added because the verification is expressible as a reviewer role on the existing packages. Historical cards 102ebd2985bd7650 and 27571227922729f9 both show this topology matched but ended without recorded delivery (negative evidence); conditions of compatibility/static-import-reference were missing there and here we explicitly classify the import relationship as static_reference (not blocking) and add a named reassessment trigger, keeping the simpler two-owner organization as the fallback if integration friction appears."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 3752,
+        "completion_tokens": 1455,
+        "total_tokens": 5207,
+        "prompt_tokens_details": {
+          "cached_tokens": 3328
+        },
+        "prompt_cache_hit_tokens": 3328,
+        "prompt_cache_miss_tokens": 424
+      },
+      "provider_response": "c16f2977-eb46-4d57-ae8c-8353a4a14712"
+    },
+    {
+      "phase": "refine",
+      "wire": "c9f5cf1ce1212807d9eabd525e3df74e5839d309031e1c38b0b5a994d8b5a248",
+      "offered": null,
+      "diagnostic": {
+        "message": "Expecting ':' delimiter: line 1 column 1153 (char 1152)"
+      },
+      "usage": {
+        "prompt_tokens": 5131,
+        "completion_tokens": 1368,
+        "total_tokens": 6499,
+        "prompt_tokens_details": {
+          "cached_tokens": 3200
+        },
+        "prompt_cache_hit_tokens": 3200,
+        "prompt_cache_miss_tokens": 1931
+      },
+      "provider_response": "5621bc3f-499f-4655-bf05-fcaa2a567804"
+    }
+  ],
+  "status": "invalid",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ]
+      ],
+      "current_differences": [],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ]
+      ],
+      "current_differences": [],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 12.9087393283844
+}

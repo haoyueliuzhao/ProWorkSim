@@ -1,0 +1,209 @@
+{
+  "task": "linkedin__Liger-Kernel.c856fbab.test_layer_norm.ed322799.lv1",
+  "arm": "C",
+  "source_packet": "34ebbe341548d84b5befb753a738ecfe8d78fa5bae1eef5c49d3caf9542bdd5c",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "c010a47ba30c72d880de539a388a067e81a65d28282625fbc0c66039cf2d9360",
+      "offered": {
+        "reason": "All six obligations resolve to a single shared artifact: one liger_layer_norm function in src/liger_kernel/transformers/functional.py plus whatever kernel/backend helper it needs. R1 (implement the function), R2 (mean/variance/affine with W, B, eps), R3 (integrate with the existing Liger kernel framework and correct LN math), R4 (any-shape, last-dim normalization), R5 (memory/perf, numerically stable eps), and R6 (transformer-compatible shapes and the functional ecosystem signature) are all satisfied or failed by the same code object and its tests. There is no genuine upstream prerequisite among them: the order of the issue sentences and a supplied interface template do not establish blocking order. Keeping the simpler organization (two initial workers: one implements, one independently reviews/tests against torch.nn.functional.layer_norm) is the baseline; I use it because historical cards are matched only on opening_two_workers + compatibility + funded_second and carry explicit negative evidence (topology alone produced no recorded delivery here) and no independent value. The historical conditions missing on this project are static_import_reference and user_example, so I do not assume an import-order dependency. I add a third worker only as an independent test designer/reviewer on the SAME package — not a duplicate owner — because the expected value of catching numerical-stability (eps) and shape-handling errors on the last dimension justifies one funded review turn; that worker acquires no ownership. Single accountable owner member_001, integrator member_001, independent reviewer member_002, isolated test design by member_003 with a clean exit.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P1",
+          "R5": "P1",
+          "R6": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "A working liger_layer_norm(X, W, B, eps) in src/liger_kernel/transformers/functional.py at the exact published path and signature, delegating to the existing Liger kernel/functional framework, plus tests asserting (a) mean-centering, (b) variance scaling with eps added to variance before sqrt, (c) affine W*normalized + B, (d) arbitrary-shape inputs normalized on the last dim, matched against torch.nn.functional.layer_norm within tolerance.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design and run an independent oracle test suite comparing liger_layer_norm to torch.nn.functional.layer_norm across shapes (2D/3D/4D, non-contiguous, single-row last dim) and eps values including very small and moderately large eps, checking output dtype/device/shape and gradient flow; also verify import of the exact symbol from the exact path with an unmodified signature."
+              },
+              {
+                "member": "member_003",
+                "role": "regression_auditor",
+                "purpose": "Audit that the change reuses the existing Liger kernel/backend path rather than adding a parallel implementation, that no existing functional interface is broken or renamed, and record the exact package candidate version tested, then exit."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "integration_candidate",
+              "behavior": "member_002 obtains member_001's exact integration candidate (exact commit/version, not a paraphrase), checks out that version, imports liger_layer_norm from src/liger_kernel/transformers/functional.py, and runs the oracle comparison against torch.nn.functional.layer_norm for the shape and eps matrix; the package is accepted only if it matches within tolerance for all cases and gradients propagate. member_002 reports a written pass/fail per case, and member_001 must present the recorded pass report as the delivery."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent oracle test design and regression audit for the single liger_layer_norm package: shape/eps matrix against torch.nn.functional.layer_norm, gradient flow, exact-signature import check, and confirmation that existing Liger functional interfaces and kernel paths are reused unbroken.",
+          "recipient": "member_002",
+          "exit_after": "member_002 accepts the exact integration candidate with a per-case pass report (or member_001 presents an equivalent independent pass report); after submitting the report and the audited candidate version, member_003 exits and holds no further turns."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P1",
+            "kind": "hypothesis",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "Hypothesis only, not a blocker: that the existing Liger functional/kernel framework already exposes a usable layer-norm kernel (or an easily adapted fused norm kernel). member_001 tests this first; if no reusable kernel exists, the scope widens and reassessment is triggered."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P1",
+            "kind": "static_reference",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "member_001 locates the exact existing kernel/functional symbols to call; no other package waits on this, since there is only one package."
+          }
+        ],
+        "first_turns": [
+          "member_001"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (1) member_001 finds no reusable Liger kernel/backend path for layer norm, so R3 requires new kernel work beyond a functional wrapper; (2) member_002's oracle shows systematic mismatch with torch.nn.functional.layer_norm on variance/eps semantics that requires interface-level decisions; (3) the repo at base commit c856fbab lacks the functional interface file or the symbol must live elsewhere; or (4) the exact-signature import fails, indicating the published interface path differs from the repo layout. Absent these, keep the two-worker plus one independent-reviewer organization; member_003's review turn is dropped if member_002's oracle suite already covers regression and kernel-reuse checks."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "A new member needs executable work, a receiver, a funded turn and an exit condition"
+      },
+      "usage": {
+        "prompt_tokens": 3141,
+        "completion_tokens": 1487,
+        "total_tokens": 4628,
+        "prompt_tokens_details": {
+          "cached_tokens": 2688
+        },
+        "prompt_cache_hit_tokens": 2688,
+        "prompt_cache_miss_tokens": 453
+      },
+      "provider_response": "6092203b-aa91-481c-a034-6b4823e78394"
+    }
+  ],
+  "status": "invalid",
+  "cards": [
+    {
+      "id": "102ebd2985bd7650",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Historical feasible operations: LINK, ROLE, TURN, VERIFY. Compare the current project's matched evidence, permissions, version and costs before using any part of this composition.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    },
+    {
+      "id": "27571227922729f9",
+      "stage": "opening",
+      "matched": [
+        [
+          "organization",
+          "opening_two_workers"
+        ],
+        [
+          "project",
+          "compatibility"
+        ],
+        [
+          "resources",
+          "funded_second"
+        ]
+      ],
+      "historical_conditions_missing": [
+        [
+          "project",
+          "public_output"
+        ],
+        [
+          "project",
+          "static_import_reference"
+        ],
+        [
+          "project",
+          "user_example"
+        ],
+        [
+          "work",
+          "obligations:2"
+        ]
+      ],
+      "current_differences": [
+        [
+          "project",
+          "shape_index"
+        ],
+        [
+          "work",
+          "obligations:4"
+        ]
+      ],
+      "action": "Retain the current organization when the present owner can execute the next verified step.",
+      "boundary": "Cross-task benefit is unknown. A failed delivery is an observed counterexample to universal success, not evidence that the organization caused failure.",
+      "negative_evidence": [
+        "A historical execution with this topology ended without a correct delivery or a recorded product. Check whether evidence, an accessible target and an independent contribution exist here. The cause and alternative outcome remain unknown."
+      ],
+      "evidence_level": "E2",
+      "effect": "Unknown",
+      "independent_value_established": false
+    }
+  ],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 6.882172346115112
+}

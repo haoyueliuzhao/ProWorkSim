@@ -1,0 +1,88 @@
+{
+  "task": "instance_internetarchive__openlibrary-7bf3238533070f2d24bafbb26eedf675d51941f6-v08d8e8889ec945ab821fb156c04c7d2e2810debb",
+  "arm": "A",
+  "source_packet": "a490708ccc455f7c0a022fb72c9ce5827bdb5cd40c64f350081608a9dc30846a",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "04d43aa9f7d25d50c483e83ee6881142b08241e08305c9977a56f1d587984f8b",
+      "offered": {
+        "reason": "All four obligations touch two files in one module and share a single contract: R1 defines the TypedDict, R2 is just its importability (satisfied structurally by defining it at module level, no separate work), R3 adds the provider method returning it, R4 consumes the same symbol on the update path. There is no confirmed upstream prerequisite, no external system, and no shared artifact other than the module-level type itself — so a single accountable package keeps coordination at zero. R1/R2/R3 are carried by the provider-side work and R4 by the consumer work, but since R2 is purely a consequence of how R1 is authored and R4 consumes R3's contract, folding both sides into one package is simpler than a handoff. Historical cards: none matched, so no counterexample or dilution evidence exists either way; plan rests on the public text only. Verification is a same-package independent reviewer (member_002) checking the published patch (not the owner's candidate), which is executable without acquiring ownership. No third worker is justified: the distinct work (interface authoring + indexing merge + one regression test) fits inside the owner's turn, and a join's coordination cost exceeds any expected value on a four-line contract.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Published patch to openlibrary/solr/data_provider.py defining module-level TypedDict WorkReadingLogSolrSummary (four int fields) and DataProvider.get_work_reading_log(work_key) -> WorkReadingLogSolrSummary | None, plus openlibrary/solr/update_work.py merging the returned mapping via doc.update and leaving the doc untouched on None; a short note on how the method is expected to source counts.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design the regression check before implementation: with a provider returning a mapping the built Solr doc carries all four count fields; with None the four keys are absent rather than zero/None."
+              },
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Independent reviewer of the published patch (not the owner candidate): confirm the TypedDict is module-level and importable alongside DataProvider, the method signature matches the public interface exactly, and update_work uses doc.update rather than in-place key assignment. Does not acquire ownership of any obligation."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Published patch is checked against the four obligations: import of WorkReadingLogSolrSummary from the module succeeds; signature returns the typed mapping or None; indexing path merges when a mapping is returned and leaves count fields absent when None; the designed regression check passes on the published patch."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "F1",
+              "F2"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P1",
+            "kind": "static_reference",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "Self-reference only: R4's consumer path imports and calls the WorkReadingLogSolrSummary type defined by R1/R3 in the same package. This is a compile-time symbol reference inside one owner's turn, not a blocking handoff — do not split into two packages over it."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if inspection of openlibrary/solr/data_provider.py shows the reading-log counts must come from a separate provider/backend that is not yet available (making R3 genuinely blocked), if update_work.py has a second work-document build site that also needs the merge, if the real DataProvider subclasses require an abstract stub for get_work_reading_log across multiple locations, or if the reviewer cannot sign off on one patch without an additional independent test pass — then consider a second package or the join."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "Repeated contributor duty in P1"
+      },
+      "usage": {
+        "prompt_tokens": 2374,
+        "completion_tokens": 1042,
+        "total_tokens": 3416,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 1990
+      },
+      "provider_response": "25f3f787-2889-4492-a1fa-e76b77b50ab5"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 5.26289701461792
+}

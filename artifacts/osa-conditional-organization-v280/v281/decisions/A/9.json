@@ -1,0 +1,141 @@
+{
+  "task": "instance_NodeBB__NodeBB-3c85b944e30a0ba8b3ec9e1f441c74f383625a15-v4fbcfae8b15e4ce5d132c408bca69ebb9cf146ed",
+  "arm": "A",
+  "source_packet": "a17e255c9a4eabb9a50e7e103bfe3c1bdb262316cadab5dab2d98994792582c3",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "b04e6d0e71b804f58269661c88db817b50cb1f3ef69a7c1a1591e93547393020",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P2",
+          "R3": "P2",
+          "R4": "P3"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Config surface: groupsExemptFromMaintenanceMode array added to meta/advanced settings config, written through the admin settings advanced route's save path, and passed to the admin/settings/advanced template render context (per public interface), so admins can add/remove group names. Includes a short handoff note stating the exact config key, storage shape, and render-context key.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Challenge the chosen storage key/shape against the public interface contract (array of group data in render context, array in meta config) and flag any mismatch before review."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "Reviewer confirms the key exists as an array in meta config, is settable via the admin advanced settings handler, and that the template receives groupsExemptFromMaintenanceMode in the render context; no implementation performed by reviewer."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "F1"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Maintenance-mode exemption check: request path treats an authenticated user as exempt if any of their group memberships appear in groupsExemptFromMaintenanceMode, and treats unauthenticated visitors as members of the guests group so they are exempt when 'guests' is listed. Delivered as a published patch against P1's published config key, plus a test matrix covering member/non-member/guest-listed/guest-not-listed cases.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Hand off the exact published config key, storage location and read helper from P1, including commit ref, so P2 reads the producer's exact version rather than re-deriving it."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "published_patch",
+              "behavior": "Checkout P1's published ref plus P2's patch; run the exemption test matrix and confirm exempt users get normal responses and non-exempt users still get the maintenance page, and that guests-listed yields a 200 for unauthenticated requests."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R2",
+              "R3",
+              "R1"
+            ]
+          },
+          {
+            "id": "P3",
+            "owner": "member_001",
+            "expected_product": "No-change guarantee for disabled maintenance mode: independent test/audit artifact showing that with maintenance mode off, behavior is identical for all users regardless of the exemption list (and an audit of the guard condition's placement so the exemption check is unreachable when maintenance mode is disabled).",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Design regression cases for maintenance-mode-disabled across exempt/non-exempt/guest users, independent of how P2 implemented the guard."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "integration_candidate",
+              "behavior": "Run the regression cases against the integrated candidate and confirm no behavioral delta with maintenance mode disabled while the exemption list is populated."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R4"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent regression auditing of R4 (maintenance-mode-disabled no-change guarantee) with test design that is not co-authored by P2's exemption-check owner, plus a requirement challenge on P1's config key/shape against the public interface contract.",
+          "recipient": "member_002",
+          "exit_after": "P3's regression audit is delivered and P1's key/shape challenge is resolved; member_002 has no further turn unless the join's evidence contradicts P2's review."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P1 publishes its ref and the exact config key/shape and render-context name in the handoff note; P2 starts from that ref (git checkout of the named commit) and greps for the key to confirm it matches the handoff before writing the exemption check."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P3",
+            "kind": "static_reference",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "P3 reads the published config key from P1's ref for its test fixtures; no blocking wait, since R4's guarantee is about the disabled branch and can be written against the key name alone."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P3",
+            "kind": "coordinate",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "P3 runs its regression suite against the integrated candidate containing P2's patch; if P2's guard leaks into the disabled path, P3 reports back to P2 rather than patching."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) P1's published key/shape does not match the public interface contract (render context key `groupsExemptFromMaintenanceMode` as an array), (b) P2's patch requires reading group membership through an API that also needs config changes owned by P1 (making P1->P2 a genuine blocking prerequisite for more than a key name), or (c) P3's regression audit shows a behavioral delta with maintenance mode disabled, which would move P3 from an independent audit to a blocking gate before P2 is considered done.",
+        "reason": "Three obligations, two of them (R2, R3) share a single runtime decision point in the maintenance guard, so they belong to one package: splitting R3 into its own package would force two workers to edit or test the same predicate with no independent unlock value. R1 is a shared artifact (the config key/shape and admin render context) that R2/R3 must consume, so P1 is an upstream producer; the dependency is a real handoff of an exact version, not merely issue sentence ordering, and is satisfied by a published ref plus a named key rather than a blocking design discussion. R4 is a non-regression property of the disabled branch; it can be specified in parallel against the key name (static reference only) and verified on the integrated candidate, so it does not block P2. Contributor roles are attached to existing packages rather than creating duplicate packages: member_001 hands off the key into P2 (a handoff, not ownership transfer) and member_002 challenges P1's shape. Historical cards: none supplied, so no matched conditions, counterexamples, or prior evidence on effectiveness exist; confidence in this split rests on the structure of the obligations alone. Simpler alternative considered: a single package owned by member_001 covering config + guard + tests, with member_002 only reviewing. That is cheaper in coordination and is preferable if the guard change turns out to be a few lines; the three-package plan is chosen only because it buys an independent R3 test designer and an independent R4 regression auditor whose evidence is not co-authored by the guard's author. If tokens are tight or P2's diff is trivial, collapse P3 into P2's verification and keep the simpler organization."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2226,
+        "completion_tokens": 1764,
+        "total_tokens": 3990,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 1842
+      },
+      "provider_response": "e1d0d84a-cef4-4011-8552-0166b6b340de"
+    }
+  ],
+  "status": "invalid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 8.910921096801758
+}

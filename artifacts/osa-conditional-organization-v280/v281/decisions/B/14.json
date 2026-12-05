@@ -1,0 +1,201 @@
+{
+  "task": "Lightning-AI__pytorch-lightning.126fa6f1.test_fsdp.744aa3f5.lv1",
+  "arm": "B",
+  "source_packet": "cd744fb5100dc7b0dd1869ba8a19909a3f33a2bc19752fa196512f30b95c7f8d",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "f016796264436f516ad92617e2c14c6b3d7b64373fcddd6aae4f262546b634d9",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Both helpers restored in src/lightning/fabric/strategies/fsdp.py: _get_full_state_dict_context(module, world_size, rank0_only=True) entering FSDP.state_dict_type with FULL_STATE_DICT plus FullStateDictConfig(rank0_only=rank0_only, offload_to_cpu=True) and FullOptimStateDictConfig(offload_to_cpu=True), rank0_only propagated to the model config, world_size unused; _is_sharded_checkpoint(path) returning path.is_dir() and (path / _METADATA_FILENAME).exists() with no shard/content validation. Existing call sites kept compatible.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "entrypoint_reviewer",
+                "purpose": "Independently confirm the exact call-site contract (argument forms, unpacking of the yielded state dicts, and the literal _METADATA_FILENAME symbol in this module) so the restore matches existing callers without changing them."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "owner_candidate",
+              "behavior": "String/signature review of the edited file: both helper names and parameter lists match the published interface exactly; rank0_only flows into FullStateDictConfig only; offload_to_cpu=True on both configs; context entered/exited via FSDP.state_dict_type so prior config is restored; _is_sharded_checkpoint returns False for files, True for a directory containing _METADATA_FILENAME, and False for a directory lacking it."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if the reviewer finds an existing caller requiring a non-default rank0_only behavior, a different metadata symbol than _METADATA_FILENAME, or imports that treat these helpers as public API; also if a hidden test requires world_size to alter behavior or _is_sharded_checkpoint to inspect contents — any of those would split P1 into a second package.",
+        "reason": "Both obligations describe two small functions in the SAME file, sharing the same module-level symbols (_METADATA_FILENAME, FSDP import, FullStateDictConfig/FullOptimStateDictConfig) and the same call sites — a shared artifact, so one accountable package with a single writer. There is no genuine upstream prerequisite: R2 is a plain statement about two sibling functions listed after R1 in the issue text, not a producer/consumer relation (issue sentence order is not a dependency), and no confirmed prerequisites are supplied. The plan is therefore minimal: member_001 owns and writes P1; member_002 acts as an independent reviewer of the SAME package (read-only verification of signature and branch behavior against the interface) without acquiring ownership, needing no duplicate package and no third worker — the work is one edit with no separable executable slice whose coordination cost would be justified."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "P1: an independent reviewer needs a published patch or accessible integration candidate"
+      },
+      "usage": {
+        "prompt_tokens": 2614,
+        "completion_tokens": 822,
+        "total_tokens": 3436,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280
+        },
+        "prompt_cache_hit_tokens": 1280,
+        "prompt_cache_miss_tokens": 1334
+      },
+      "provider_response": "00da358f-91ef-4024-a759-5cb4c554b788"
+    },
+    {
+      "phase": "refine",
+      "wire": "54bbb04435b3ae58c5c50e52176339568953b1dd6c5290ccc9d63a25b634aa12",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Both helpers restored in src/lightning/fabric/strategies/fsdp.py: _get_full_state_dict_context(module, world_size, rank0_only=True) entering FSDP.state_dict_type with FULL_STATE_DICT plus FullStateDictConfig(rank0_only=rank0_only, offload_to_cpu=True) and FullOptimStateDictConfig(offload_to_cpu=True), rank0_only propagated to the model config, world_size accepted but unused; _is_sharded_checkpoint(path) returning path.is_dir() and (path / _METADATA_FILENAME).exists() with no shard/content validation. Existing call sites kept compatible; the edit is published as a diff/patch artifact on the branch.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "entrypoint_reviewer",
+                "purpose": "Independently confirm the exact call-site contract (argument forms, unpacking of the yielded state dicts, and the literal _METADATA_FILENAME symbol in this module) so the restore matches existing callers without changing them."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Review the published patch plus the resulting file content: both helper names and parameter lists match the published interface exactly; rank0_only flows into FullStateDictConfig only; offload_to_cpu=True on both configs; context entered/exited via FSDP.state_dict_type so prior config is restored; world_size accepted but not consulted; _is_sharded_checkpoint returns False for a file path, True for a directory containing _METADATA_FILENAME, and False for a directory lacking it, with no content validation."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "R2"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if the reviewer finds an existing caller requiring non-default rank0_only behavior, a different metadata symbol than _METADATA_FILENAME, or imports treating these helpers as public API; also if a hidden test requires world_size to alter behavior or _is_sharded_checkpoint to inspect contents — any of those would split P1 into a second package or require a third worker.",
+        "reason": "Both obligations target two small functions in the SAME file sharing the same module-level symbols (FSDP import, FullStateDictConfig/FullOptimStateDictConfig, _METADATA_FILENAME) and the same call sites — one shared artifact, so a single accountable package with one writer. R2 is not an upstream prerequisite of R1: it is a sibling statement in the issue text (issue sentence order is not a blocking dependency) and no confirmed prerequisites are supplied. Minimal plan: member_001 owns and writes P1; member_002 independently reviews the SAME package (read-only signature/branch verification) without acquiring ownership, so no duplicate package is needed. No third worker: the work is one edit with no separable executable slice whose expected value would justify coordination and a funded turn. Simpler organization (one owner, one reviewer) is adequate and kept. Diagnostic fix: the reviewer's target is now the published patch (the produced artifact the reviewer can actually access) rather than an owner-private candidate file, so verification access is satisfied. Both first turns are funded and non-idle; no integration step is required since a single file is edited by its owner."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 3389,
+        "completion_tokens": 899,
+        "total_tokens": 4288,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280
+        },
+        "prompt_cache_hit_tokens": 1280,
+        "prompt_cache_miss_tokens": 2109
+      },
+      "provider_response": "2ad0d6bb-acbb-487c-8f31-97b1af6d864d"
+    }
+  ],
+  "status": "valid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 7.263847589492798,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "R1",
+          "R2"
+        ],
+        "owner": "member_001",
+        "product": "Both helpers restored in src/lightning/fabric/strategies/fsdp.py: _get_full_state_dict_context(module, world_size, rank0_only=True) entering FSDP.state_dict_type with FULL_STATE_DICT plus FullStateDictConfig(rank0_only=rank0_only, offload_to_cpu=True) and FullOptimStateDictConfig(offload_to_cpu=True), rank0_only propagated to the model config, world_size accepted but unused; _is_sharded_checkpoint(path) returning path.is_dir() and (path / _METADATA_FILENAME).exists() with no shard/content validation. Existing call sites kept compatible; the edit is published as a diff/patch artifact on the branch.",
+        "verify_behavior": "Review the published patch plus the resulting file content: both helper names and parameter lists match the published interface exactly; rank0_only flows into FullStateDictConfig only; offload_to_cpu=True on both configs; context entered/exited via FSDP.state_dict_type so prior config is restored; world_size accepted but not consulted; _is_sharded_checkpoint returns False for a file path, True for a directory containing _METADATA_FILENAME, and False for a directory lacking it, with no content validation.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "entrypoint_reviewer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Both obligations target two small functions in the SAME file sharing the same module-level symbols (FSDP import, FullStateDictConfig/FullOptimStateDictConfig, _METADATA_FILENAME) and the same call sites — one shared artifact, so a single accountable package with one writer. R2 is not an upstream prerequisite of R1: it is a sibling statement in the issue text (issue sentence order is not a blocking dependency) and no confirmed prerequisites are supplied. Minimal plan: member_001 owns and writes P1; member_002 independently reviews the SAME package (read-only signature/branch verification) without acquiring ownership, so no duplicate package is needed. No third worker: the work is one edit with no separable executable slice whose expected value would justify coordination and a funded turn. Simpler organization (one owner, one reviewer) is adequate and kept. Diagnostic fix: the reviewer's target is now the published patch (the produced artifact the reviewer can actually access) rather than an owner-private candidate file, so verification access is satisfied. Both first turns are funded ",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "entrypoint_reviewer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "work_root",
+      "role": "verify"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "work_root"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ]
+}

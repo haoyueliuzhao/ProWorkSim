@@ -1,0 +1,32 @@
+{
+  "task": "pandas-dev__pandas.82fa2715.test_formats.05080a4e.lv1",
+  "repo": "pandas-dev/pandas",
+  "base_commit": "82fa27153e5b646ecdb78cfc6ecf3e1750443892",
+  "issue": "## Task\n**Task Statement:**\n\nImplement the two listed compatibility hooks: `StorageExtensionDtype.na_value` must expose pandas' boxed `NA` singleton, and `setitem_datetimelike_compat` must preprocess datetime-like assignment values for object-dtype NumPy arrays and return the processed value.\n\nThe setitem helper does not perform the assignment itself. For non-object targets or values whose inferred dtype is not NumPy datetime64/timedelta64, it returns `other` unchanged.",
+  "public_interface": "### Interface Description 1\nBelow is **Interface Description 1**\n\nPath: `/testbed/pandas/core/dtypes/base.py`\n```python\nclass StorageExtensionDtype(ExtensionDtype):\n    \"\"\"ExtensionDtype that may be backed by more than one implementation.\"\"\"\n    name: str\n    _metadata = ('storage',)\n\n    @property\n    def na_value(self) -> libmissing.NAType:\n        \"\"\"\n        Default NA value to use for this storage extension type.\n        \n        This property returns the NA (Not Available) value that should be used\n        for missing data in arrays of this storage extension dtype. Unlike the\n        base ExtensionDtype which uses numpy.nan, StorageExtensionDtype uses\n        pandas' dedicated NA singleton value.\n        \n        Returns\n        -------\n        libmissing.NAType\n            The pandas NA singleton value, which is the standard missing data\n            representation for storage extension dtypes.\n        \n        Notes\n        -----\n        Return `libmissing.NA` itself. This is the user-facing boxed missing value,\n        not a backend's physical storage sentinel; callers such as\n        `ExtensionArray.take` consume this property.\n        \"\"\"\n        # <your code>\n```\n\n### Interface Description 2\nBelow is **Interface Description 2**\n\nPath: `/testbed/pandas/core/array_algos/putmask.py`\n```python\ndef setitem_datetimelike_compat(values: np.ndarray, num_set: int, other):\n    \"\"\"\n    Preprocess datetime-like values before assignment to a NumPy object array.\n    \n    Parameters\n    ----------\n    values : np.ndarray\n        The prospective target array; this function only inspects its dtype.\n    num_set : int\n        The number of elements to be set. For putmask operations, this corresponds to mask.sum().\n    other : Any\n        The value(s) to be assigned. Can be a scalar or array-like object.\n    \n    Returns\n    -------\n    Any\n        The processed `other` value. It is unchanged unless `values.dtype` is object\n        and pandas infers a NumPy datetime64 or timedelta64 dtype for `other`.\n    \n    Notes\n    -----\n    This function specifically addresses numpy issue #12550 where timedelta64 values\n    are incorrectly cast to integers when assigned to object arrays. In the special\n    inferred-datetime/timedelta branch it returns:\n    \n    1. Converting scalar values to a list repeated `num_set` times\n    2. Converting array-like values to a regular Python list\n    \n    The caller performs the actual assignment; no elements of `values` are modified here.\n    \"\"\"\n    # <your code>\n```\n\nRemember, **the interface template above is extremely important**. You must generate callable interfaces strictly according to the specified requirements, as this will directly determine whether you can pass our tests. If your implementation has incorrect naming or improper input/output formats, it may directly result in a 0% pass rate for this case.",
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "## Task\n**Task Statement:**",
+      "basis": "public functional statement; complete published interface supplied separately"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "Implement the two listed compatibility hooks: `StorageExtensionDtype.na_value` must expose pandas' boxed `NA` singleton, and `setitem_datetimelike_compat` must preprocess datetime-like assignment values for object-dtype NumPy arrays and return the processed value.",
+      "basis": "public functional statement; complete published interface supplied separately"
+    },
+    {
+      "id": "R3",
+      "exact_public_quote": "The setitem helper does not perform the assignment itself. For non-object targets or values whose inferred dtype is not NumPy datetime64/timedelta64, it returns `other` unchanged.",
+      "basis": "public functional statement; complete published interface supplied separately"
+    }
+  ],
+  "code": [],
+  "confirmed_prerequisites": [],
+  "relations": [],
+  "team_tokens": 5000000,
+  "candidate_member": {
+    "eligible": true
+  },
+  "public_scope": "Decision only. Requirement references do not establish work-package precedence."
+}

@@ -1,0 +1,510 @@
+{
+  "task": "instance_internetarchive__openlibrary-9bdfd29fac883e77dcbc4208cab28c06fd963ab2-v76304ecdb3a5954fcf13feb710e8c40fcf24b73c",
+  "arm": "D",
+  "source_packet": "5706f31795788dea81b7b15a480c5679fbdbba798ee5019a34373f1e6582997b",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "0108135938ed3714b734cafbd6289c1467941538f402eee423136ded3f98ac5a",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P1",
+          "R5": "P1",
+          "R6": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Patch to process_user_query() tokenizer/alias/multi-word/quoting/colon-escaping/OR logic, editing the existing code and its unit tests in the same module; published diff with test names and outputs for query-here, test, food rules author:pollan, By:pollan, title:food rules by:pollan, quoted title value, leading free text, flatland:a romance of many dimensions.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Independently derive expected outputs for R1/R2/R4/R5 examples from the public text before seeing the patch, then diff against owner's tests to catch over-fitting to one example."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "For each R4/R5/R6 non-lcc example, feed input to process_user_query() on the patched tree and confirm the exact expected output string; confirm non-field queries return input unchanged and that escaping/alias casing behave as stated."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Patch to the lcc: handling path (normalize-to-sortable, quote-if-space, prefix-star, no-star-when-user-quoted, range endpoints, human space values, existing-star preservation) plus the OR-repeated-clause behavior where it interacts with lcc values, with unit tests; published diff with outputs for lcc:NC760 .B2813 2004, lcc:QA76 .C2, lcc:[QA1 TO QA100], quoted lcc, unparseable lcc, and authors:Kim Harrison OR authors:Lynsay Sands.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Publish P1's final clause-splitting/field-detection contract (how field boundaries and lcc clauses reach the lcc branch) so P2 extends rather than forks the parser; recipient consumes the exact published patch revision."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Rebase/apply P2 onto P1's published head without conflicts, then run the full combined example set from all obligations on one tree and confirm zero regressions in P1 examples alongside all R6 lcc and OR examples."
+            },
+            "integrator": "member_002",
+            "evidence": [
+              "R3",
+              "R6",
+              "R2"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent oracle: derive expected strings for every obligation example from the public text alone and generate adversarial cases (quoted values containing spaces, colon inside quoted value, mixed-case lcc, value with existing *, two-field lcc range with cutter, OR across title/author) that neither owner wrote; no production code edits.",
+          "recipient": "member_001",
+          "exit_after": "Deliver the oracle case table plus pass/fail results against the integrated candidate; exit once member_001 has confirmed each failure is filed to P1 or P2 (tie broken by whether the failure is in lcc normalization or in clause/alias handling)."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "P1 publishes the clause-splitting and field-boundary contract (exact function/segment boundaries where lcc clauses are emitted, with the patch revision hash) and P2 has that exact revision applied locally; until then P2 works only on the normalization helper in isolation."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "Both agree on one shared behavior: multi-word parenthesization happens once, in the clause layer, not again in the lcc branch, so lcc quoted values do not get double-wrapped."
+          },
+          {
+            "upstream": "P3",
+            "downstream": "P1",
+            "kind": "must_wait",
+            "evidence": "R4",
+            "unlock_or_coordinate_when": "During P1's final-turn review, member_003's oracle table exists and its failures are triaged before P1 is published as final."
+          },
+          {
+            "upstream": "P3",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "During P2's final-turn review, member_003's oracle results on the integrated candidate are triaged before P2 is declared done."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P3",
+            "kind": "static_reference",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "member_003 may write the oracle table from the public text without waiting; but any oracle disagreement with P1 is only actionable once P1's published diff exists to inspect."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002",
+          "member_003"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) P1's patch shows the alias/multi-word layer and the lcc layer live in the same function such that rebasing P2 onto P1 costs more than one rework cycle — then merge P2 into P1 and drop to two workers; (b) member_003's oracle finds that no case distinguishes the two layers, i.e., all failures are in one layer, meaning the split added no independent discoverable failure; (c) P1 and P2 independently edit the same lines (merge conflict beyond small hunks); or (d) the lcc normalizer turns out to already exist in the repo and P2 reduces to a call site — then fold it into P1. Also reassess if any party asks for a public interface change, which is out of scope.",
+        "reason": "Obligations cluster into two genuinely separable artifacts rather than seven packages. R1/R2/R4/R5 are one cohesive transformation in one function (alias mapping, case-insensitive matching, free-text retention, multi-word parenthesization, quote retention, colon escaping, OR clause repetition) — splitting these would create must-negotiate coupling with no independent product. Ownership: P1 (member_001) owns R1/R2/R4/R5. R3 is a distinct classification-normalization product with its own parse/format rules (padding, hyphens, quote-vs-prefix-star, range endpoints, existing-star preservation) and its own failure modes; P2 (member_002) owns R3. R6 is assigned to P2 because its only non-overlapping content beyond P1's OR handling is the three lcc examples; its author/OR examples are verified jointly on the integrated tree. The single genuine upstream prerequisite is direction only: P2's lcc branch must be emitted from P1's clause boundaries, so P2 waits for P1's published boundary contract and otherwise builds the normalizer standalone — this is a handoff dependency, not an ordering inferred from the issue text. member_003 joins because oracle-from-spec validation is independently executable, catches the dominant realistic failure (owners writing tests that mirror their own code), and produces a leave-behind table; it writes first and is fed into both packages' review gates, exiting after triage. Comparison with the simpler organization (two workers, P1 covering everything and member_002 only reviewing): that is cheaper and avoids rebase risk, and is preferable if the pre-check shows the lcc normalization is a small helper or the two layers touch the same lines; the three-worker plan is justified only by the lcc spec's density (six distinct rules in one obligation) making a separate authored artifact plus independent oracle plausibly worth one extra funded turn. Cross-checks: historical cards are absent (organization_experience empty), so no matched-condition evidence supports or refutes the split; the only transferable caution is that issue-statement ordering and quoted examples do not establish precedence, which is why every listed dependency is justified by artifact transfer rather than by sentence order, and why no card is treated as proof the split improves outcomes."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "Blocking dependencies require confirmed public evidence"
+      },
+      "usage": {
+        "prompt_tokens": 3218,
+        "completion_tokens": 1986,
+        "total_tokens": 5204,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 3218
+      },
+      "provider_response": "3f1d0b88-de01-4990-ba8a-30910459c359"
+    },
+    {
+      "phase": "refine",
+      "wire": "a41218c91ab5fc540103552d1a462eb387469ed53f8061982fadd685180b929b",
+      "offered": {
+        "reason": "Diagnostic flags that \"Blocking dependencies require confirmed public evidence\"; confirmed_prerequisites is empty, so no must_wait edges are supported. The draft's four must_wait gates (P1→P2, P3→P1, P3→P2) were justified by artifact-transfer convenience, not public evidence. Rewritten: P1 and P2 both make code edits to process_user_query() in the same module, so their real relationship is coordination on a shared artifact, not a blocking handoff; each is independently executable from the public spec. The R6 author/OR wording is inseparable from P1's clause layer (its lcc examples are the only genuinely P2 content), so R6 stays with P2 for its lcc content and P1 verifies the non-lcc OR behavior on the integrated candidate. Keeping R2 with P2 was reconsidered: R2 (multi-word parenthesization, quote retention at the clause level, colon-escaping, OR-repeated field clauses) is clause-layer behavior in the same function as R1/R4/R5 — assigning it to P2 would create genuine line-level conflict. Moved R2 to P1. P2 then owns R3 and the R6 lcc-specific requirements only, a coherent normalization product. Simpler two-worker organization (member_001 owns all; member_002 reviews) is cheaper but the lcc spec has six distinct rules with fine-grained stated examples, making a separately authored normalizer with its own interpreter worth one extra funded worker (member_003 as independent oracle/spec-interpreter plus adversarial case designer). Dependencies used: coordinate (P1↔P2 for the shared segment-boundary contract), hypothesis (P1 or P2 disagreeing on this is falsifiable), static_reference (P3 consulting the public task and the published candidate, not a gate). No must_wait edges — no confirmed prerequisite exists publicly. historical cards absent, so no condition-matched evidence; the plan relies on the public spec's dense lcc rules and the realistic failure mode of owners writing tests that mirror their code. Reassess if P1 shows the lcc path can't be isolated, if the two packages touch the same lines beyond a small hunk, if the lcc normalizer already exists (fold P2 into P1), or if member_003's oracle finds no failure distinguishing the two layers.",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P2",
+          "R4": "P1",
+          "R5": "P1",
+          "R6": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Patch to process_user_query() covering alias mapping, case-insensitive alias match, free-text retention, multi-word parenthesization (with no double-wrap), quote retention on mapped aliases, colon escaping for ordinary text, and OR-repeated field clauses; plus unit tests for the non-lcc R4/R5/R2/R1 examples (query here, test, food rules author:pollan, food rules By:pollan, title:food rules by:pollan, title:\"food rules\" author:pollan, query here title:food rules author:pollan, flatland:a romance of many dimensions, title:(Holidays are Hell) authors:(Kim Harrison) OR authors:(Lynsay Sands), authors:Kim Harrison OR authors:Lynsay Sands). Published diff with the segment/field-boundary contract (where a field clause begins/ends and where the lcc branch is invoked) so P2 can plug the normalizer in without forking the parser.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "requirement_challenger",
+                "purpose": "Independently interpret R1/R2/R4/R5 examples from the public text before seeing the patch, then diff against owner's tests; flag over-fitting and any clause-layer choice that constrains the lcc branch P2 owns."
+              },
+              {
+                "member": "member_003",
+                "role": "independent_test_designer",
+                "purpose": "Adversarial case table for the clause layer derived only from the public text; pass/fail against P1's candidate before publication."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_003",
+              "target": "published_patch",
+              "behavior": "Feed each R4/R5/R2 example (and adversarial quoted/colon/OR cases) through process_user_query() on the archived P1 diff; require exact string equality with the public-stated outputs; confirm non-field queries return input unchanged and that no field value is double-wrapped."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R1",
+              "R2",
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Patch to the lcc: normalization path (convert to sortable LCC form; quote when normalized form contains a space; append * for unquoted space-free form; no * on user-quoted values; both endpoints of a range normalized with brackets and TO preserved; human space-bearing values treated as one class; existing * preserved with classifiable prefix normalized) plus unit tests; published diff with exact outputs for lcc:NC760 .B2813 2004, lcc:QA76 .C2, lcc:[QA1 TO QA100], quoted lcc, unparseable lcc, and existing-star lcc.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Publishes the exact segment-boundary contract and patch revision from P1 so P2 calls into the same parser rather than duplicating clause-splitting logic; P2 consumes P1's published artifact, not a staging gate."
+              },
+              {
+                "member": "member_003",
+                "role": "independent_test_designer",
+                "purpose": "Independent oracle for R3 examples and adversarial cases (mixed-case lcc, value with existing *, lcc range with cutter, quoted value with space) authored from the public text only."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "published_patch",
+              "behavior": "Run P2's diff against the R6 lcc examples plus P2's own adversarial cases; require exact equality with public-stated outputs (lcc:NC760 .B2813 2004 → lcc:\"NC-0760.00000000.B2813 2004\"; lcc:QA76 .C2 → lcc:QA-0076.00000000.C2*; lcc:[QA1 TO QA100] → lcc:[QA-0001.00000000 TO QA-0100.00000000]; quoted lcc keeps quotes and gains no *)."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R3",
+              "R6"
+            ]
+          }
+        ],
+        "join": {
+          "distinct_work": "Independent oracle: derive expected strings for every obligation example from the public text alone and design adversarial cases (quoted value with spaces, colon inside a quoted value, mixed-case alias on a multi-word field, mixed-case lcc, lcc with existing *, lcc range with cutter, OR across title and author); no production code edits.",
+          "recipient": "member_001",
+          "exit_after": "Deliver the oracle case table plus pass/fail results against both published candidates; exit once member_001 has triaged each failure to P1 (alias/clause/escaping/parenthesization) or P2 (lcc normalization) and filed it."
+        },
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R2",
+            "unlock_or_coordinate_when": "P1 publishes the exact segment-boundary contract (which tokens delimit a field clause and where the lcc branch is called, with patch revision) and P2 applies it to route lcc values; until then P2 develops and unit-tests the normalization helper standalone. No staging gate — both packages may publish independently."
+          },
+          {
+            "upstream": "P2",
+            "downstream": "P1",
+            "kind": "coordinate",
+            "evidence": "R3",
+            "unlock_or_coordinate_when": "Both agree that parenthesization of multi-word values happens exactly once, in the clause layer owned by P1, and the lcc branch consumes already-segmented values without re-wrapping — preventing double-wrap when lcc results are quoted but not parenthesized."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "hypothesis",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "Both agree that OR-repeated clause handling lives in P1 and P2 exposes lcc normalization as a pure function called per lcc clause (so OR-joined lcc clauses go through the same normalizer). If P1's published patch instead embeds lcc handling inline, coordination is not needed and the hypothesis is falsified."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "static_reference",
+            "evidence": "R1",
+            "unlock_or_coordinate_when": "Either owner may consult the other's published patch at any time to keep the shared function's structure coherent; no gating on this edge. Prompt for reassessment when reads show both editing overlapping lines rather than distinct segments."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002",
+          "member_003"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) P1's patch shows the lcc normalization is a one-line call into an existing helper — fold P2 into P1 and drop to two workers; (b) P1 and P2 edit the same lines beyond a small hunk after both publish, indicating the two-layer split isn't real; (c) member_003's oracle finds all failures fall in one layer, so the split added no independent discoverable failure; (d) the diagnostic gains confirmed public prerequisite evidence supporting a must_wait edge, in which case re-sequence accordingly; or (e) any party proposes a public interface change, which is out of scope."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 5076,
+        "completion_tokens": 2323,
+        "total_tokens": 7399,
+        "prompt_tokens_details": {
+          "cached_tokens": 3200
+        },
+        "prompt_cache_hit_tokens": 3200,
+        "prompt_cache_miss_tokens": 1876
+      },
+      "provider_response": "00ed8d38-0cf7-488b-bcea-6aba1804e68c"
+    }
+  ],
+  "status": "valid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 20.42240285873413,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002",
+      "member_003"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1",
+          "R2",
+          "R4",
+          "R5"
+        ],
+        "owner": "member_001",
+        "product": "Patch to process_user_query() covering alias mapping, case-insensitive alias match, free-text retention, multi-word parenthesization (with no double-wrap), quote retention on mapped aliases, colon escaping for ordinary text, and OR-repeated field clauses; plus unit tests for the non-lcc R4/R5/R2/R1 examples (query here, test, food rules author:pollan, food rules By:pollan, title:food rules by:pollan, title:\"food rules\" author:pollan, query here title:food rules author:pollan, flatland:a romance of many dimensions, title:(Holidays are Hell) authors:(Kim Harrison) OR authors:(Lynsay Sands), authors:Kim Harrison OR authors:Lynsay Sands). Published diff with the segment/field-boundary contract (where a field clause begins/ends and where the lcc branch is invoked) so P2 can plug the normalizer in without forking the parser.",
+        "verify_behavior": "Feed each R4/R5/R2 example (and adversarial quoted/colon/OR cases) through process_user_query() on the archived P1 diff; require exact string equality with the public-stated outputs; confirm non-field queries return input unchanged and that no field value is double-wrapped.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "requirement_challenger"
+          },
+          {
+            "member": "member_003",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_003",
+        "integrator": "member_001",
+        "evidence": [
+          "R1",
+          "R2",
+          "R4",
+          "R5"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R3",
+          "R6"
+        ],
+        "owner": "member_002",
+        "product": "Patch to the lcc: normalization path (convert to sortable LCC form; quote when normalized form contains a space; append * for unquoted space-free form; no * on user-quoted values; both endpoints of a range normalized with brackets and TO preserved; human space-bearing values treated as one class; existing * preserved with classifiable prefix normalized) plus unit tests; published diff with exact outputs for lcc:NC760 .B2813 2004, lcc:QA76 .C2, lcc:[QA1 TO QA100], quoted lcc, unparseable lcc, and existing-star lcc.",
+        "verify_behavior": "Run P2's diff against the R6 lcc examples plus P2's own adversarial cases; require exact equality with public-stated outputs (lcc:NC760 .B2813 2004 → lcc:\"NC-0760.00000000.B2813 2004\"; lcc:QA76 .C2 → lcc:QA-0076.00000000.C2*; lcc:[QA1 TO QA100] → lcc:[QA-0001.00000000 TO QA-0100.00000000]; quoted lcc keeps quotes and gains no *).",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "handoff"
+          },
+          {
+            "member": "member_003",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_001",
+        "evidence": [
+          "R3",
+          "R6"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R2"
+      },
+      {
+        "upstream": "P2",
+        "downstream": "P1",
+        "kind": "coordinate",
+        "evidence": "R3"
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "hypothesis",
+        "evidence": "R6"
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "static_reference",
+        "evidence": "R1"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002",
+      "member_003"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "Independent oracle: derive expected strings for every obligation example from the public text alone and design adversarial cases (quoted value with spaces, colon inside a quoted value, mixed-case alias on a multi-word field, mixed-case lcc, lcc with existing *, lcc range with cutter, OR across title and author); no production code edits.",
+      "recipient": "member_001",
+      "exit_condition": "Deliver the oracle case table plus pass/fail results against both published candidates; exit once member_001 has triaged each failure to P1 (alias/clause/escaping/parenthesization) or P2 (lcc normalization) and filed it.",
+      "reserved_tokens": 131072
+    },
+    "reason": "Diagnostic flags that \"Blocking dependencies require confirmed public evidence\"; confirmed_prerequisites is empty, so no must_wait edges are supported. The draft's four must_wait gates (P1→P2, P3→P1, P3→P2) were justified by artifact-transfer convenience, not public evidence. Rewritten: P1 and P2 both make code edits to process_user_query() in the same module, so their real relationship is coordination on a shared artifact, not a blocking handoff; each is independently executable from the public spec. The R6 author/OR wording is inseparable from P1's clause layer (its lcc examples are the only genuinely P2 content), so R6 stays with P2 for its lcc content and P1 verifies the non-lcc OR behavior on the integrated candidate. Keeping R2 with P2 was reconsidered: R2 (multi-word parenthesization, quote retention at the clause level, colon-escaping, OR-repeated field clauses) is clause-layer behavior in the same function as R1/R4/R5 — assigning it to P2 would create genuine line-level conflict. Moved R2 to P1. P2 then owns R3 and the R6 lcc-specific requirements only, a coherent normalizat",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D0",
+      "operation": "JOIN",
+      "member": "member_003"
+    },
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1",
+            "R2",
+            "R4",
+            "R5"
+          ],
+          "description": "Patch to process_user_query() covering alias mapping, case-insensitive alias match, free-text retention, multi-word parenthesization (with no double-wrap), quote retention on mapped aliases, colon escaping for ordinary text, and OR-repeated field clauses; plus unit tests for the non-lcc R4/R5/R2/R1 examples (query here, test, food rules author:pollan, food rules By:pollan, title:food rules by:pollan, title:\"food rules\" author:pollan, query here title:food rules author:pollan, flatland:a romance of many dimensions, title:(Holidays are Hell) authors:(Kim Harrison) OR authors:(Lynsay Sands), authors:Kim Harrison OR authors:Lynsay Sands). Published diff with the segment/field-boundary contract (where a field clause begins/ends and where the lcc branch is invoked) so P2 can plug the normalizer in without forking the parser."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R3",
+            "R6"
+          ],
+          "description": "Patch to the lcc: normalization path (convert to sortable LCC form; quote when normalized form contains a space; append * for unquoted space-free form; no * on user-quoted values; both endpoints of a range normalized with brackets and TO preserved; human space-bearing values treated as one class; existing * preserved with classifiable prefix normalized) plus unit tests; published diff with exact outputs for lcc:NC760 .B2813 2004, lcc:QA76 .C2, lcc:[QA1 TO QA100], quoted lcc, unparseable lcc, and existing-star lcc."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P1",
+      "role": "requirement_challenger"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_003",
+      "task": "P1",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_003",
+      "task": "P1",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P1",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P1"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_003",
+      "task": "P1"
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "P2",
+      "role": "implement"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "handoff"
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_003",
+      "task": "P2",
+      "role": "independent_test_designer"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "P2"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_003",
+      "task": "P2"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_003"
+    }
+  ]
+}

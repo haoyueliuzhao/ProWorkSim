@@ -1,0 +1,384 @@
+{
+  "task": "instance_navidrome__navidrome-3f2d24695e9382125dfe5e6d6c8bbeb4a313a4f9",
+  "arm": "B",
+  "source_packet": "e24fbd3d8da9f2789d7ccc12a660be596da4cc6c32cbd91dfe8a5a9515067cae",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "4ded87f84198af5c7bc6e867dfbc543e3d82f9fb0ee6dfce2f68c1bcadf181f4",
+      "offered": {
+        "reason": "Single repository (navidrome/navidrome) Go change with six tightly coupled obligations. R1 and R4 both edit the artwork package's constructor/struct and reader plumbing; R2 (nil tolerance, album/media-file paths unchanged) and R3 (artist external source behavior) are observable behaviors of exactly that code and must be verified against the same integrated artifact. R5 is call-site plumbing in routers and scanner that depends on R1's new argument (D1) but is preparation-parallel. R6 is scanner refresher pre-caching and reuses the cache-warmer injected alongside the artwork construction, so it lands in the same scanner wiring package as R5. Splitting into more than two packages would create overlapping ownership of the same files (artwork.go, newArtistReader, routers, scanner) and a coordination cost larger than any parallel gain, so the simpler organization wins: two accountable packages, both parallel in first turns, with member_002 reviewing the artwork package as an independent reviewer (review needs no ownership and no duplicate package).",
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P1",
+          "R5": "P2",
+          "R6": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Patch to core/artwork: NewArtwork gains a trailing core.ExternalMetadata argument stored on the struct as em; artist artwork path passes a.em into newArtistReader(ctx, artwork, artID, em); fromExternalSource signature changed in place to fromExternalSource(ctx context.Context, ar model.Artist, em core.ExternalMetadata) sourceFunc, downloading the resolved artist image URL over HTTP, returning the URL string as source id, propagating agents.ErrNotFound unchanged when no image is available, returning a 'error retrieveing cover from <status>' error including the numeric code on non-2xx, and falling back to the artist placeholder path/source id; nil em tolerated with album and media-file paths unchanged. Includes the core.ExternalMetadata ArtistImage(ctx, id) (*url.URL, error) implementation (nil URL + agents.ErrNotFound unchanged on no image; context error unchanged when canceled after lookup).",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "independent_test_designer",
+                "purpose": "Write black-box tests for the published interface: ArtistImage found/not-found/canceled cases, nil ExternalMetadata construction, album/media-file paths unchanged, external download success source id = URL string, ErrNotFound propagation, non-2xx error containing 'error retrieveing cover from' plus status code, and placeholder path source id."
+              },
+              {
+                "member": "member_001",
+                "role": "handoff",
+                "purpose": "Publish the exact commit/branch of the artwork package so member_002 can build the scanner/routers wiring against the final NewArtwork signature."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "Pull the exact published commit, run the artwork package tests: artist external source returns URL string id on success, propagates agents.ErrNotFound unchanged with nil reader when no image, returns no reader and an error containing 'error retrieveing cover from <numeric status>' on non-2xx, returns the placeholder path on total miss; nil em does not panic; album and media-file artwork behavior is byte-for-byte unchanged; ArtistImage returns nil+agents.ErrNotFound and propagates context.Canceled unchanged."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Patch to routers and scanner: every production site constructing Artwork passes a non-nil core.ExternalMetadata (new call plus injected store/agents), and the scanner refresher calls the injected cache warmer's PreCache with model.NewArtworkID(kind for artist artwork, artist ID) for each refreshed artist, building on member_001's exact published NewArtwork signature/commit.",
+            "contributors": [
+              {
+                "member": "member_001",
+                "role": "regression_auditor",
+                "purpose": "Report every remaining NewArtwork call site found by a repo-wide search against the published commit, and flag any nil-construction path or omitted PreCache call so P2 exits only when the signature rollout is complete."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Against the combined patch of both packages: go build ./... and existing suites pass; no NewArtwork call site remains with the old arity; a test asserting the refresher invokes cacheWarmer.PreCache with model.NewArtworkID(artist-artwork kind, artist.ID) for each refreshed artist; a nil-artwork-check confirms production instances carry non-nil ExternalMetadata."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R5",
+              "R6",
+              "D1"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "D1",
+            "unlock_or_coordinate_when": "member_002 obtains the exact commit SHA member_001 published for the NewArtwork signature change (argument appended after data store, file cache, ffmpeg) and confirms the struct field name em and the newArtistReader signature; P2 wiring is written and compiled against that SHA, not against a guess."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "Both packages touch scanner construction: member_002 needs the same cache warmer instance injected at the artwork construction site, so they agree on one wiring point for the pre-cache warmer before P2's refresher change is finalized."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) member_002's independent tests reveal that R3/R4 semantics cannot be delivered without changing the public shape beyond the quoted signatures, (b) the repo-wide search shows NewArtwork call sites in packages that would need a third owner's unrelated changes, (c) the scanner has no existing injected cache warmer so R6 requires new constructor plumbing that merits its own package, or (d) the exact published commit for R1 diverges from D1's stated argument order, breaking P2's parallel preparation."
+      },
+      "diagnostic": {
+        "field": [],
+        "message": "Support must have a distinct live member"
+      },
+      "usage": {
+        "prompt_tokens": 3080,
+        "completion_tokens": 1545,
+        "total_tokens": 4625,
+        "prompt_tokens_details": {
+          "cached_tokens": 2944
+        },
+        "prompt_cache_hit_tokens": 2944,
+        "prompt_cache_miss_tokens": 136
+      },
+      "provider_response": "bcebdf59-d23f-4d91-b347-f4e90e770a39"
+    },
+    {
+      "phase": "refine",
+      "wire": "6855717bf084b446b9a2b9995c9333434810e1c224400981d1a6947bdb93e45f",
+      "offered": {
+        "ownership": {
+          "R1": "P1",
+          "R2": "P1",
+          "R3": "P1",
+          "R4": "P1",
+          "R5": "P2",
+          "R6": "P2"
+        },
+        "packages": [
+          {
+            "id": "P1",
+            "owner": "member_001",
+            "expected_product": "Patch: core `ExternalMetadata` interface gains ArtistImage(ctx, id) (*url.URL, error) (nil URL + agents.ErrNotFound unchanged on miss; context error unchanged when canceled after lookup) with its implementation in the external metadata provider; core/artwork: NewArtwork takes a trailing core.ExternalMetadata arg stored on the struct (nil tolerated, album/media-file paths unchanged), artist kind switch passes a.em into newArtistReader(ctx, artwork, artID, em), fromExternalSource modified in place to fromExternalSource(ctx context.Context, ar model.Artist, em core.ExternalMetadata) sourceFunc which downloads the resolved URL over HTTP, returns the URL string as source id, propagates agents.ErrNotFound unchanged with nil reader, returns an error containing 'error retrieveing cover from' plus the numeric HTTP status on non-2xx, and falls back to the artist placeholder (returning its path as source id) when no local or external image exists.",
+            "contributors": [
+              {
+                "member": "member_002",
+                "role": "regression_auditor",
+                "purpose": "Audit that album and media-file artwork paths are behaviorally unchanged and that nil em does not panic; report any observable regression against the published commit."
+              }
+            ],
+            "verification": {
+              "reviewer": "member_002",
+              "target": "published_patch",
+              "behavior": "From the exact published commit: artist external source returns the URL string as source id on a successful download; returns nil reader and agents.ErrNotFound unchanged on miss; returns nil reader and an error containing 'error retrieveing cover from' with the numeric status on non-2xx; returns the placeholder path/id on total miss; nil em constructs and works; album/media-file retrieval unchanged; ArtistImage returns nil+ErrNotFound on miss and passes context.Canceled through unchanged."
+            },
+            "integrator": "none",
+            "evidence": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "id": "P2",
+            "owner": "member_002",
+            "expected_product": "Patch: every production Artwork construction site (routers, scanner) builds and injects a non-nil core.ExternalMetadata; the scanner refresher calls the injected cache warmer's PreCache with model.NewArtworkID(artist-artwork kind, artist.ID) for each refreshed artist.",
+            "contributors": [],
+            "verification": {
+              "reviewer": "member_001",
+              "target": "integration_candidate",
+              "behavior": "Against the combined patch: `go build ./...` and existing suites pass; no NewArtwork call site retains the old arity; a test asserts PreCache is invoked once per refreshed artist with the artist-artwork ID; production wiring supplies non-nil ExternalMetadata."
+            },
+            "integrator": "member_001",
+            "evidence": [
+              "R5",
+              "R6",
+              "D1"
+            ]
+          }
+        ],
+        "join": null,
+        "dependencies": [
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "must_wait",
+            "evidence": "D1",
+            "unlock_or_coordinate_when": "member_001 publishes the exact commit SHA with the final NewArtwork signature (em appended after data store, file cache, ffmpeg); member_002 compiles the call-site wiring against that SHA rather than a guess."
+          },
+          {
+            "upstream": "P1",
+            "downstream": "P2",
+            "kind": "coordinate",
+            "evidence": "R6",
+            "unlock_or_coordinate_when": "Both packages touch scanner construction: agree on the single wiring point where the cache warmer and the ExternalMetadata instance are injected, before P2 finalizes the refresher pre-cache call."
+          }
+        ],
+        "first_turns": [
+          "member_001",
+          "member_002"
+        ],
+        "final_signer": "member_001",
+        "reassess_when": "Reassess if (a) member_002's audit finds R3/R4 semantics require changing the public shape beyond the quoted signatures, (b) a repo-wide search shows NewArtwork call sites needing unrelated changes, (c) the scanner lacks an injectable cache warmer such that R6 needs its own constructor plumbing, or (d) the published NewArtwork commit diverges from D1's argument order.",
+        "reason": "Revised to fix the native diagnostic: the draft's P1 listed both member_001 (owner) and member_002 (contributor), which would leave P2's sole member effectively idle on support while P2 is funded; the graph now keeps support distinct and live — member_001 owns P1, member_002 owns and executes P2, and member_002 contributes the independent regression audit to P1, giving each worker a live funded path. Ownership is unchanged because the two packages map cleanly to the artwork core (R1–R4, one shared artifact) and the call-site/scanner wiring (R5–R6, depends on R1's signature via D1 but its preparation proceeds in parallel). The single genuine upstream gate is D1's constructor signature; the scanner wiring coordination is coordinate, not must_wait. No third worker is justified — there is no independent executable work whose expected value exceeds coordination cost. The simpler two-package organization is preserved: splitting artwork.go/newArtistReader across owners would create overlapping file ownership without parallel gain."
+      },
+      "diagnostic": null,
+      "usage": {
+        "prompt_tokens": 4525,
+        "completion_tokens": 1301,
+        "total_tokens": 5826,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 4141
+      },
+      "provider_response": "ce56c362-588b-42b2-9b06-c275d5caa706"
+    }
+  ],
+  "status": "valid",
+  "cards": [],
+  "library": "ad723c01780fff92047bd62d2c34cbe76ef8762319adf9bd138718cf7d5833f6",
+  "elapsed_s": 13.511773347854614,
+  "native_graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "P1",
+        "scope": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "owner": "member_001",
+        "product": "Patch: core `ExternalMetadata` interface gains ArtistImage(ctx, id) (*url.URL, error) (nil URL + agents.ErrNotFound unchanged on miss; context error unchanged when canceled after lookup) with its implementation in the external metadata provider; core/artwork: NewArtwork takes a trailing core.ExternalMetadata arg stored on the struct (nil tolerated, album/media-file paths unchanged), artist kind switch passes a.em into newArtistReader(ctx, artwork, artID, em), fromExternalSource modified in place to fromExternalSource(ctx context.Context, ar model.Artist, em core.ExternalMetadata) sourceFunc which downloads the resolved URL over HTTP, returns the URL string as source id, propagates agents.ErrNotFound unchanged with nil reader, returns an error containing 'error retrieveing cover from' plus the numeric HTTP status on non-2xx, and falls back to the artist placeholder (returning its path as source id) when no local or external image exists.",
+        "verify_behavior": "From the exact published commit: artist external source returns the URL string as source id on a successful download; returns nil reader and agents.ErrNotFound unchanged on miss; returns nil reader and an error containing 'error retrieveing cover from' with the numeric status on non-2xx; returns the placeholder path/id on total miss; nil em constructs and works; album/media-file retrieval unchanged; ArtistImage returns nil+ErrNotFound on miss and passes context.Canceled through unchanged.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "regression_auditor"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ]
+      },
+      {
+        "id": "P2",
+        "scope": [
+          "R5",
+          "R6"
+        ],
+        "owner": "member_002",
+        "product": "Patch: every production Artwork construction site (routers, scanner) builds and injects a non-nil core.ExternalMetadata; the scanner refresher calls the injected cache warmer's PreCache with model.NewArtworkID(artist-artwork kind, artist.ID) for each refreshed artist.",
+        "verify_behavior": "Against the combined patch: `go build ./...` and existing suites pass; no NewArtwork call site retains the old arity; a test asserts PreCache is invoked once per refreshed artist with the artist-artwork ID; production wiring supplies non-nil ExternalMetadata.",
+        "support": [],
+        "reviewer": "member_001",
+        "integrator": "member_001",
+        "evidence": [
+          "R5",
+          "R6",
+          "D1"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "must_wait",
+        "evidence": "D1"
+      },
+      {
+        "upstream": "P1",
+        "downstream": "P2",
+        "kind": "coordinate",
+        "evidence": "R6"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Revised to fix the native diagnostic: the draft's P1 listed both member_001 (owner) and member_002 (contributor), which would leave P2's sole member effectively idle on support while P2 is funded; the graph now keeps support distinct and live — member_001 owns P1, member_002 owns and executes P2, and member_002 contributes the independent regression audit to P1, giving each worker a live funded path. Ownership is unchanged because the two packages map cleanly to the artwork core (R1–R4, one shared artifact) and the call-site/scanner wiring (R5–R6, depends on R1's signature via D1 but its preparation proceeds in parallel). The single genuine upstream gate is D1's constructor signature; the scanner wiring coordination is coordinate, not must_wait. No third worker is justified — there is no independent executable work whose expected value exceeds coordination cost. The simpler two-package organization is preserved: splitting artwork.go/newArtistReader across owners would create overlapping file ownership without parallel gain.",
+    "simpler_alternative": "Current owner continues."
+  },
+  "operations": [
+    {
+      "dimension": "D2",
+      "operation": "SPLIT",
+      "member": "member_001",
+      "task": "work_root",
+      "children": [
+        {
+          "task_id": "P1",
+          "scope": [
+            "R1",
+            "R2",
+            "R3",
+            "R4"
+          ],
+          "description": "Patch: core `ExternalMetadata` interface gains ArtistImage(ctx, id) (*url.URL, error) (nil URL + agents.ErrNotFound unchanged on miss; context error unchanged when canceled after lookup) with its implementation in the external metadata provider; core/artwork: NewArtwork takes a trailing core.ExternalMetadata arg stored on the struct (nil tolerated, album/media-file paths unchanged), artist kind switch passes a.em into newArtistReader(ctx, artwork, artID, em), fromExternalSource modified in place to fromExternalSource(ctx context.Context, ar model.Artist, em core.ExternalMetadata) sourceFunc which downloads the resolved URL over HTTP, returns the URL string as source id, propagates agents.ErrNotFound unchanged with nil reader, returns an error containing 'error retrieveing cover from' plus the numeric HTTP status on non-2xx, and falls back to the artist placeholder (returning its path as source id) when no local or external image exists."
+        },
+        {
+          "task_id": "P2",
+          "scope": [
+            "R5",
+            "R6"
+          ],
+          "description": "Patch: every production Artwork construction site (routers, scanner) builds and injects a non-nil core.ExternalMetadata; the scanner refresher calls the injected cache warmer's PreCache with model.NewArtworkID(artist-artwork kind, artist.ID) for each refreshed artist."
+        }
+      ]
+    },
+    {
+      "dimension": "D1",
+      "operation": "ROLE",
+      "member": "member_002",
+      "task": "P1",
+      "role": "regression_auditor"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_002",
+      "task": "P1",
+      "role": "verify"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_001",
+      "peer": "member_002",
+      "task": "P1"
+    },
+    {
+      "dimension": "D2",
+      "operation": "OWNER",
+      "member": "member_002",
+      "task": "P2",
+      "role": "implement"
+    },
+    {
+      "dimension": "D5",
+      "operation": "VERIFY",
+      "member": "member_001",
+      "task": "P2",
+      "role": "verify"
+    },
+    {
+      "dimension": "D6",
+      "operation": "INTEGRATE",
+      "member": "member_001",
+      "task": "P2",
+      "role": "integrate"
+    },
+    {
+      "dimension": "D3",
+      "operation": "LINK",
+      "member": "member_002",
+      "peer": "member_001",
+      "task": "P2"
+    },
+    {
+      "dimension": "D4",
+      "operation": "DEPEND",
+      "member": "member_002",
+      "task": "P2",
+      "upstream": "P1"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_001"
+    },
+    {
+      "dimension": "D7",
+      "operation": "TURN",
+      "member": "member_002"
+    }
+  ]
+}
