@@ -470,9 +470,22 @@ def branch(iid, arm):
                     if arm == "OE-KEEP":
                         decision = frozen_keep(state)
                         return decision, [dict(phase="preregistered_keep", reply=decision)]
-                options = (
-                    cards(bank, "response", state, pk["repo"]) if arm == "OE" or paired else []
-                )
+                try:
+                    options = (
+                        cards(bank, "response", state, pk["repo"]) if arm == "OE" or paired else []
+                    )
+                except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                    former.stream.append(
+                        root / "retrieval-errors.jsonl",
+                        dict(
+                            decision=state["decision_key"],
+                            error=repr(exc),
+                            state_sha256=identity(state),
+                            disposition="unavailable; OSA receives no card at this opportunity",
+                        ),
+                    )
+                    options = []
+
                 shown, readout = select_cards(
                     row["exposure"],
                     options,

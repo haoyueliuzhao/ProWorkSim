@@ -61,6 +61,33 @@ def cases():
     return [json.loads(line) for line in BANK.read_text().splitlines()]
 
 
+def retrieval_state(state):
+    """Resolve a native test-event reference in the public snapshot without creating evidence."""
+    project = state["project_graph"]
+    candidate = project.get("candidate_validation") or {}
+    ref = candidate.get("exact_final_test")
+    if not ref or isinstance(ref, dict):
+        return state
+    matches = [
+        r
+        for r in project.get("recent_public_test_receipts", [])
+        if isinstance(r, dict)
+        and type(ref) is int
+        and r.get("test_sequence") == ref
+        and r.get("source_reference") == candidate.get("source_reference")
+        and r.get("tree_hash")
+        and r["tree_hash"] == candidate.get("tree_hash")
+    ]
+    exact = None
+    if len(matches) == 1:
+        receipt = matches[0]
+        exact = dict(receipt, passed=receipt.get("execution_status") == "PASSED")
+    return dict(
+        state,
+        project_graph=dict(project, candidate_validation=dict(candidate, exact_final_test=exact)),
+    )
+
+
 def cards(records, stage, state, repo):
     if stage == "opening":
         tags = set(features(state))
@@ -87,7 +114,7 @@ def cards(records, stage, state, repo):
             if len(chosen) == 2:
                 break
         return chosen
-    found = dual.retrieve(records, state, "R3", repo)
+    found = dual.retrieve(records, retrieval_state(state), "R3", repo)
     by_id = {c["id"]: c for c in records}
     result = []
     for hit in found:

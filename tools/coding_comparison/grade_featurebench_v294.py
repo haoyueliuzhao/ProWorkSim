@@ -115,6 +115,21 @@ def score(iid, method):
         official_instance=row["original_task"],
         official_complete=result.get("completed"),
     )
+    report_dir = dest / "eval_outputs" / row["original_task"] / "attempt-1"
+    logfile = report_dir / "run_instance.log"
+    logtext = logfile.read_text(errors="replace") if logfile.exists() else ""
+    import re
+
+    errors = re.findall(
+        r"(?:Restore project|Mask patch apply|Reverse apply) exit code: (?!0\b)-?\d+|Failed to apply (?:mask patch|test_patch)|No mask patch available to restore F2P test file",
+        logtext,
+    )
+    if not logtext or errors:
+        value.update(
+            resolved=None,
+            reason="Incomplete environment control during scoring",
+            environment_errors=errors,
+        )
     receipt.write_text(json.dumps(value, indent=2) + "\n")
     print(value)
 
