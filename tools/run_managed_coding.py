@@ -297,6 +297,7 @@ def generate(
     observer_type=Observer,
     opening=None,
     archived_profile=False,
+    actor_type=None,
 ):
     """The caller owns the task list, restart identity and cash admission. No global defaults are changed."""
     if mode not in {"K", "O1", "O2"}:
@@ -335,7 +336,8 @@ def generate(
     module = SimpleNamespace(
         **{
             **vars(first.M),
-            "Actor": runtime.Actor if archived_profile else ComparedActor,
+            "Actor": actor_type or (runtime.Actor if archived_profile else ComparedActor),
+            "public_context": getattr(actor_type, "public_context", first.M.public_context),
             "substrate": SimpleNamespace(
                 **{**vars(first.M.substrate), "prepare_case": runtime.prepare_case}
             ),
