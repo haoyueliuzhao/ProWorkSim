@@ -1,5 +1,7 @@
 # v291 审计报告：组织经验应当在什么情况下交给 OSA？
 
+**结案结果：v291 工程准入通过；FeatureBench 12/12 个选定仓库完成零费用环境验收，含 6/6 个单卡仓库。模型调用及正式任务评分均为 0。**
+
 2026 年 12 月 5 日。完成 80 个原案例的重构、40 个旧现场的开发回放和原生 SDK 验收。按新审计编号，v291 是经验索引工程，v292 才是独立检索确认。实际模型调用、付费、组织干预、官方代码评分均为零。[工程验收与版本摘要](../../artifacts/osa-conditional-index-v291/qualification.json)
 
 ## 一、审计提出的问题怎样修订
@@ -59,3 +61,28 @@ v293 的 60 个被动窗口按仓库和任务分为发现、修订、留出各 2
 按用户确认的 12 仓库范围，先限定已有真实代码树的 Level 1 任务，再枚举满足至少 48 个候选任务的 12 仓库组合，以不同层的总压缩字节最少为选择标准。选中的池包含 54 题，去重后 63.02 GiB，6 个仓库要求 GPU。每仓预先指定一道环境控制；这一关只检查可执行初态、测试入口、资源和隐蔽材料隔离。池中 28 题来自 Transformers，若从中取 48 题，该仓库至少占 22 题。环境控制的选仓结果不能直接支持仓库均衡的总体推断。[冻结的 12 仓库与分批顺序](../../artifacts/osa-conditional-index-v291/featurebench-12-plan.json)
 
 宿主 GPU 驱动为 580.178.04，项目引擎既有 CDI 声明引用缺失的 580.173.02 图形库。标准单卡启动在测试程序运行前失败。开发控制改用一个明确选定的设备，将与宿主驱动匹配的两份计算库复制到临时容器；NVML 找到了选定 UUID，CUDA 初始化成功，只枚举到 1 张 GPU。该办法不更改宿主驱动、CDI 或已有服务。它验证设备可见性和驱动初始化，实际库内核和训练吞吐不在此次控制范围。[单卡控制实测](../../artifacts/osa-conditional-index-v291/featurebench-device-control.json)
+
+## 五、12 仓库环境结案
+
+**每仓一题，共 12 个固定的官方 Level 1 工作区。** 12 份原始仓库 HEAD 均与各自题面记录的完整提交一致，镜像配置摘要和 linux/amd64 平台均已实查。每份都运行了官方遮蔽初始化，核对隐藏目标文件已排除，并记录干净工作树的 Git tree ID。12 份均用镜像内解释器和 pytest 跑通独立的测试入口控制；其中 packaging 另跑了仓库的公开版本测试，18,060 个用例全部通过。源码层的临时树只用于提前验证遮蔽，未来实验以官方初始化完成后的实际工作树为准。[最终汇总及逐仓回执](../../artifacts/osa-conditional-index-v291/featurebench-12-summary.json)
+
+| 仓库 | 池内 Level 1 题数 | 本次实测源提交 | 已验环境 | 原始回执 |
+| --- | ---: | --- | --- | --- |
+| pypa/packaging | 1 | 013f3b03a | CPU | [通过](../../artifacts/osa-conditional-index-v291/featurebench-smoke-pypa__packaging.013f3b03.test_metadata.e00b5801.lv1.json) |
+| pypa/setuptools | 1 | d198e86f5 | CPU | [通过](../../artifacts/osa-conditional-index-v291/featurebench-smoke-pypa__setuptools.d198e86f.test_bdist_wheel.51482fc6.lv1.json) |
+| mesonbuild/meson | 1 | f5d81d071 | CPU | [通过](../../artifacts/osa-conditional-index-v291/featurebench-smoke-mesonbuild__meson.f5d81d07.cargotests.8e49c2d0.lv1.json) |
+| fastapi/fastapi | 1 | 02e108d16 | CPU | [通过](../../artifacts/osa-conditional-index-v291/featurebench-smoke-fastapi__fastapi.02e108d1.test_compat.71e8518f.lv1.json) |
+| python/mypy | 1 | 8e2ce962d | CPU | [通过](../../artifacts/osa-conditional-index-v291/featurebench-smoke-python__mypy.8e2ce962.testconstraints.db380fe7.lv1.json) |
+| pypa/hatch | 2 | ff4b4040f | CPU | [通过](../../artifacts/osa-conditional-index-v291/featurebench-smoke-pypa__hatch.ff4b4040.test_config.38d2ef18.lv1.json) |
+| linkedin/Liger-Kernel | 6 | c856fbab9 | CPU＋单卡 | [通过](../../artifacts/osa-conditional-index-v291/featurebench-smoke-linkedin__Liger-Kernel.c856fbab.test_fused_add_rms_norm.fecadbdf.lv1.json) |
+| huggingface/trl | 1 | 02a34777c | CPU＋单卡 | [通过](../../artifacts/osa-conditional-index-v291/featurebench-smoke-huggingface__trl.02a34777.test_data_utils.827a9d15.lv1.json) |
+| Lightning-AI/pytorch-lightning | 10 | 126fa6f1b | CPU＋单卡 | [通过](../../artifacts/osa-conditional-index-v291/featurebench-smoke-Lightning-AI__pytorch-lightning.126fa6f1.test_connector.825ef3b1.lv1.json) |
+| optuna/optuna | 1 | e7c6f1dd7 | CPU＋单卡 | [通过](../../artifacts/osa-conditional-index-v291/featurebench-smoke-optuna__optuna.e7c6f1dd.test_heartbeat.5ad4d08f.lv1.json) |
+| huggingface/accelerate | 1 | a73fd3a19 | CPU＋单卡 | [通过](../../artifacts/osa-conditional-index-v291/featurebench-smoke-huggingface__accelerate.a73fd3a1.test_big_modeling.a10a845e.lv1.json) |
+| huggingface/transformers | 28 | e2e8dbed1 | CPU＋单卡 | [通过](../../artifacts/osa-conditional-index-v291/featurebench-smoke-huggingface__transformers.e2e8dbed.test_candidate_generator.bc0ea399.lv1.json) |
+
+六个 GPU 仓库分别在自己的固定镜像中通过了项目单卡适配检查，NVML 与 CUDA 均返回成功，且只枚举到指定设备。原生 CDI 的旧库引用仍属于共享环境条件；这里的通过记录采用项目临时容器内的计算库适配。没有运行模型、训练或 GPU 负载测试。最终查询显示，12 个镜像均留在项目缓存，本批临时容器 **0 个**。63.02 GiB 为不同压缩层大小之和；切换下载来源和故障恢复时的实际网络流量没有单独计量。
+
+首批排障分为三类。最小镜像的首个 OCI 归档缺少此 Docker 导入路径所需的 manifest.json；使用项目既有格式复用已验层后导入成功。一次试跑交接遗漏了 Python 路径类的导入，独立恢复后补齐回执。三个旧隔离控制中的遮蔽文件继承了宿主临时文件的属主；传输端将容器内副本设为实际运行身份后复验通过。另有仓库在国内镜像匿名鉴权或传输中断时进入恢复队列，只补缺失内容。原始派发状态与恢复后的最终成绩分开留档，环境结论以逐任务关闭回执为准。[首次派发](../../artifacts/osa-conditional-index-v291/featurebench-12-admission.json) · [保留的首次初始化异常](../../artifacts/osa-conditional-index-v291/featurebench-smoke-history)
+
+**下一阶段边界。** 本次取得的是 12 个仓库环境的可运行证据，54 道候选题中实际初始化了 12 道。独立的 48 个组织决策现场、60 个被动观察窗口和正式解题分数均未产生。预算和后续指令明确后，才可将这些环境用于付费确认。
