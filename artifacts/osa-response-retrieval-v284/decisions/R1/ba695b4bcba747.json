@@ -1,0 +1,77 @@
+{
+  "site": "ba695b4bcba747",
+  "arm": "R1",
+  "source": "48f3db92c935605062c064120da2117df87c4e6d9da479914f025eed930d48d0",
+  "selected": [
+    "3f62474ad7223814",
+    "db2c17b03fe12f41"
+  ],
+  "applicability": {
+    "3f62474ad7223814": {
+      "label": "YES",
+      "reason": "member_001 owns work_root and has a concrete, feasible next step: the failing public test invocation at step 42 is already on record, and the issue body pins a specific call path (sklearn/model_selection/_validation.py classes_ handling around cross_val_predict with MultiOutputClassifier). The owner can read the failing test output and the referenced code, diagnoses the error group, and iterate. No access is held only by another member."
+    },
+    "db2c17b03fe12f41": {
+      "label": "YES",
+      "reason": "The failure is unresolved and unverified (semantic_status UNVERIFIED, no bound receipts for scope_1/scope_2), and a second independent source exists: member_002 already ran the same validation test file to PASSED on its own version, so a complementary diagnostic on sklearn/model_selection/tests/test_validation.py would add version-bound evidence rather than duplicating member_001's failing run on test_multioutput.py. The peer is only useful if it does not just repeat the owner's check, so it must be scoped to the divergent test file/version."
+    }
+  },
+  "status": "valid",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "c6d73ad9ce578cd616a7249afcf5f2e7b54398f97c35beeec7aab8f156b07d25",
+      "shown": [
+        "3f62474ad7223814",
+        "db2c17b03fe12f41"
+      ],
+      "received": true,
+      "native_tool": true,
+      "normalized": false,
+      "schema_valid": true,
+      "compiled": true,
+      "usage": {
+        "prompt_tokens": 13702,
+        "completion_tokens": 1750,
+        "total_tokens": 15452,
+        "prompt_tokens_details": {
+          "cached_tokens": 12928
+        },
+        "prompt_cache_hit_tokens": 12928,
+        "prompt_cache_miss_tokens": 774
+      }
+    }
+  ],
+  "proposal": {
+    "assessment": {
+      "event": "Step-42 public regression on member_001's own final tree obj-c567f5b9c7d905481548e89b/v3 (tree_hash 8ef6cfc6…): single error group 53302091def889a1, AttributeError 'Ridge' object has no attribute 'classes_' at sklearn/multioutput.py:737, on node sklearn/tests/test_multioutput.py::test_base_chain_fit_and_predict, 4 occurrences, classification regression, open, on final content.",
+      "evidence": [
+        "trigger",
+        "candidate_validation",
+        "work_review",
+        "test_relevance",
+        "recent_public_test_receipts",
+        "peer_findings",
+        "structural_facts",
+        "decision_context",
+        "owner_next_steps",
+        "previous_adjustment"
+      ],
+      "confidence": "high"
+    },
+    "current_path": {
+      "actor": "member_001",
+      "next_action": "Re-run only the failing node on obj-c567f5b9c7d905481548e89b/v3 (pytest sklearn/tests/test_multioutput.py -k test_base_chain_fit_and_predict, no keyword filter) to isolate the regression from the 57-passing validation-tests result, then read sklearn/multioutput.py:737 and the surrounding _BaseChain/_validation.py classes_ handling and decide whether the chain must not expose predict_proba/classes_ when a sub-estimator lacks classes_ (guard) or whether the classes_ lift belongs on MultiOutputClassifier rather than _BaseChain; record the corrected tree and a GREEN receipt on the same node in the same selection.",
+      "obligation": "work_root owns scope_1 and scope_2 and must return a scoped, version-bound result: the issue's public reproducer (cross_val_predict with MultiOutputClassifier on method='predict_proba') must return per-label probability arrays, with the existing multioutput/chain test suite still green; currently 0 bound receipts and one open regression group on the owner's own final content.",
+      "blocker": "The owner's change moved classes_ handling into _BaseChain, so test_base_chain_fit_and_predict now fails because its Ridge sub-estimator has no classes_ (multioutput.py:737); the issue reproducer is still unverified on v3 (scope_1/scope_2 semantic_coverage unconfirmed, 0 bound receipts) and member_002 has no published patch or addressee to test v3 independently."
+    },
+    "choice": "KEEP",
+    "comparison": "KEEP: member_001 owns the writable work_root, can run tests on the exact failing version obj-c567f5b9c7d905481548e89b/v3, and has a specific discriminating next check (narrow the selection to the failing node and read multioutput.py:737). Best offered alternative 604adf462070a9eb (member_002 VERIFY on work_root) is not executable: member_002's test_access gives obj-520aa9e6ee8ece99dce73855/v1, can_test_in_own_workspace=false for member_001's version, published_patch=null, addressed_patches=[] — so it could only restate seq 45, not produce a version-bound verdict on v3. 1bcc491d7a3a2d7e/206589831bc11eac/9dead86366aacffb have the same access defect and would produce peer-workspace receipts that cannot validate a different final candidate. a1ccb4fc1c869698/1483229af3cd1ee1 add a third member for diagnosis that duplicates the already-open peer findings (seq 34/35) with no distinct source and no writable rights on the fix. c783379489dc3ee8/e4af19266b9b5148/70ed145e0151e32f/62ea0ab4405564b4/41a93395968f6476/8b6c8d7cc0416bd2 reassign member_001 away from the fix, spending the owner's editing turn and the final signer's validation window on a role change. 4ef154d8b8ed8304 releases a channel whose test-authoring product is still needed for scope_2. Cost of KEEP: one worker turn; no new member, no handoff.",
+    "reevaluate": {
+      "trigger": "member_001 records a run_tests receipt on obj-c567f5b9c7d905481548e89b/v4 (or later) covering sklearn/tests/test_multioutput.py::test_base_chain_fit_and_predict and the issue reproducer, or publishes a patch that member_002 can address.",
+      "evidence": "A new public receipt on a version beyond v3 with group 53302091def889a1 either closed (no AttributeError at multioutput.py:737) or persisting, plus a GREEN/bound receipt against the issue's exact reproducer statement 'Array with prediction probabilities.'"
+    }
+  },
+  "choice": "KEEP",
+  "operations": []
+}

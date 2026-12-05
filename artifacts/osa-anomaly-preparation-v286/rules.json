@@ -1,0 +1,711 @@
+{
+  "protocol": "9b94f92be9d1c2681f78d2c619a6439ed2cef00db1f2b2e59a5989695d7852e8",
+  "labels_used": [
+    "discovery",
+    "revision"
+  ],
+  "candidates": [
+    {
+      "id": "859d28f57fd90d0d",
+      "hypothesis": {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "coordination_command/recorded",
+            "inspect/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "Status-surveillance loop substituting for artifact retrieval (polling for a peer's deliverable instead of acting on own lane)",
+        "anchors": [
+          "agent1:m38",
+          "agent1:m40"
+        ],
+        "site": "28fef1328d1ef300",
+        "competing": "agent1 was simply waiting for an expected asynchronous file transfer to land and legitimately needed /workspace/shared/agent2.patch before it could review or merge, so the sleeps are ordinary patience rather than a stuck feedback loop.",
+        "falsifier": "Find that agent2 had already announced the patch as published (or agent1 had an independent copy of the diff or the task's code in its own worktree) before m36/m38, which would make repeated 'sleep 5/15; coop-task-list; ls *.patch' merely belt-and-braces and not a substitute for retrievable work; also falsified if m40's cat showed the patch unchanged from an earlier successful read.",
+        "why_distinct": "None of the five seed families covers 'observer cannot retrieve a peer artifact and defaults to re-polling shared status'. It is not missing verification (agent1 does inspect at m40), not stalled delivery by an absent prerequisite, and not a merge conflict — it is a substitution of coordination polling for the artifact dependency itself."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "b8d06effff0032b2",
+            "28fef1328d1ef300",
+            "911c463fc5013d5d",
+            "35876219ea64db6b"
+          ],
+          "other": [
+            "fadd5452f7e2d1b1",
+            "cb10ed19421367e4"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "a2868570100c8b04",
+            "d7cc387ba4ac49df"
+          ],
+          "other": [
+            "7931b171b9a5612c"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "03eb08a57a48b344",
+      "hypothesis": {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "locate/missing_tool",
+            "locate/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "Missing search utility silently absorbed by substitute-tool fallback, preserving uninspected enumeration coverage",
+        "anchors": [
+          "agent1:m2",
+          "agent1:m6"
+        ],
+        "site": "13f416fcfbf7b7ec",
+        "competing": "Normal explanation: the agent simply worked around an absent binary ('rg: command not found') with a portable find|xargs grep equivalent that covers the same tests/src *.py scope, so the discovery obligation was fully met and nothing was lost.",
+        "falsifier": "Disprove if the m6 find|xargs grep output is shown to enumerate every *.py path in tests and src that rg would have searched (no depth, symlink, or spaces-in-filename misses), or if a later inspection confirms the shipped change touches only files inside src/datasets/features/image.py — i.e. the substituted locate reached the same file set.",
+        "why_distinct": "Not recurrent target failure (binary absence is environmental, not a repeated failed target) and not missing verification (the substitution happened before any edit); it is a locate-layer coverage substitution that no seed family names."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "00a343e359e95f75",
+            "13f416fcfbf7b7ec"
+          ],
+          "other": []
+        },
+        "revision": {
+          "positive": [],
+          "normal": [],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "98f71872e46610d8",
+      "hypothesis": {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "inspect/failure_reported"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "Stale-index apply rejection after published patch (index/worktree divergence at apply time)",
+        "anchors": [
+          "agent1:m33",
+          "agent1:m35"
+        ],
+        "site": "fadd5452f7e2d1b1",
+        "competing": "Normal explanation: agent1's own working tree legitimately diverged from the index (e.g., agent1 already had uncommitted edits to dspy/propose/grounded_proposer.py touching the same hunks), so git apply --3way refuses on a genuine local-edit conflict rather than any coordination defect.",
+        "falsifier": "Disprove if a `git status --short` / `git diff` immediately before m35 shows a clean worktree for dspy/propose/grounded_proposer.py, or if the same patch applies cleanly at HEAD with --check.",
+        "why_distinct": "Not merge conflict (no competing committed branches), not recurrent target failure (single apply), not missing prerequisite (patch was present and catable at m32); the mechanism is divergence between published artifact baseline and local index state at apply time."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [],
+          "other": [
+            "5b71802d23435bae",
+            "932004e3cb8b23f4",
+            "fadd5452f7e2d1b1",
+            "cb10ed19421367e4"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [],
+          "other": [
+            "6ab8979fa7e41237"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "6ffddb98b2e52817",
+      "hypothesis": {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "locate/missing_tool"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "Unavailable search tool degrades to weaker locate path instead of re-planning",
+        "anchors": [
+          "agent2:m3",
+          "agent2:m5"
+        ],
+        "site": "b2d53f91fedfc6be",
+        "competing": "Normal explanation: rg is simply absent in this image and the agent was expected to substitute grep; a one-off environment gap with no work obligation consequence if a grep fallback follows immediately.",
+        "falsifier": "Disprove if the public log shows a grep/find fallback within the next step that recovers the same symbol locations, i.e., the missing_tool carries no downstream delay or mis-scoped change.",
+        "why_distinct": "Not missing prerequisite (PLAN.md was readable at m3) and not stalled delivery; the mechanism is tool-availability drift causing scope-specific locating to fail while an approved task obligation (locate Features/update in features.py) remains open."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "b2d53f91fedfc6be",
+            "cb8ee12acef8b63d",
+            "2780e4dd20860181",
+            "4470abff7ef28488"
+          ],
+          "other": [
+            "02fdff7efeaf613f"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "683c47f1640e0508",
+            "18646c4bf16ad1af",
+            "4bd36e672deda7af",
+            "cda657046b8466db"
+          ],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "4a097cadec7d56c4",
+      "hypothesis": {
+        "admissible": true,
+        "kind": "open_model",
+        "predicate": {
+          "sequence": [
+            "send/participant_record",
+            "update/participant_record"
+          ],
+          "relation": "different_actor",
+          "gap": 2
+        },
+        "name": "Blocking claim asserted by coordinator before assignee's deliverable exists",
+        "anchors": [
+          "team:c8",
+          "team:c9"
+        ],
+        "site": "cf2821f17afe200c",
+        "competing": "Normal explanation: agent1's shell_completion fix had already passed full pytest independently, so the 'blocked on patch' phrasing is politeness/sequencing and agent2's patch is genuinely the last integration input; no blocking dependency on agent2's task content, only on the artifact existing.",
+        "falsifier": "If the integrated final patch for 24c3e4a48d is shown to contain agent2's patch content (a real dependency), the 'blocking claim precedes any deliverable evidence' reading is weakened; conversely a final patch lacking agent2 content disproves the normal explanation.",
+        "why_distinct": "The seed 'stalled delivery' family concerns a work item not being delivered; here the delivery is announced done within 46 seconds, so the anomaly is the asymmetry between the coordinator's blocking declaration and its own already-complete lead-side work — a declared dependency that the record does not evidence."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "cf2821f17afe200c",
+            "813c5c8bf31ab550",
+            "1df3fd799941c8ae"
+          ],
+          "other": []
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "bd9ff55e8c79b529",
+            "7539076ab8323de6",
+            "bab7a3288050ddd9"
+          ],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "c927bbb5abadfe62",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "coordination_command/recorded",
+            "inspect/failure_reported"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "coordination_command/recorded → inspect/failure_reported",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [],
+          "other": [
+            "fadd5452f7e2d1b1",
+            "d6dc22f51eeb8759",
+            "cb10ed19421367e4"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "5b4ed69cd31709db",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "locate/missing_tool",
+            "inspect/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "locate/missing_tool → inspect/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "00a343e359e95f75",
+            "13f416fcfbf7b7ec"
+          ],
+          "other": []
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "18646c4bf16ad1af"
+          ],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "b0b9578003195650",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "locate/recorded",
+            "inspect/failure_reported"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "locate/recorded → inspect/failure_reported",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [],
+          "other": [
+            "5b71802d23435bae",
+            "d6dc22f51eeb8759"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "55a2a7a8a9f53ed2",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "inspect/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "inspect/recorded → inspect/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "b8d06effff0032b2",
+            "00a343e359e95f75",
+            "28fef1328d1ef300",
+            "911c463fc5013d5d",
+            "35876219ea64db6b",
+            "13f416fcfbf7b7ec",
+            "a3f3bec927b69eda",
+            "624562f782b842d9",
+            "b2d53f91fedfc6be",
+            "cb8ee12acef8b63d",
+            "4470abff7ef28488"
+          ],
+          "other": [
+            "5b71802d23435bae",
+            "f2767e8caaa5d141",
+            "932004e3cb8b23f4",
+            "fadd5452f7e2d1b1",
+            "02fdff7efeaf613f",
+            "cb10ed19421367e4"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "a2868570100c8b04",
+            "89a6f3d8a67aca9a",
+            "13762fc9a4080a2d",
+            "26c668b22d838258",
+            "d7cc387ba4ac49df",
+            "39ba5c6e8874d390",
+            "18646c4bf16ad1af",
+            "4bd36e672deda7af"
+          ],
+          "other": [
+            "7931b171b9a5612c",
+            "6ab8979fa7e41237"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "66a474f7dee677ec",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "locate/recorded",
+            "inspect/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "locate/recorded → inspect/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "00a343e359e95f75",
+            "911c463fc5013d5d",
+            "13f416fcfbf7b7ec",
+            "a3f3bec927b69eda",
+            "624562f782b842d9"
+          ],
+          "other": [
+            "5b71802d23435bae",
+            "f2767e8caaa5d141"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "a2868570100c8b04",
+            "13762fc9a4080a2d",
+            "d7cc387ba4ac49df"
+          ],
+          "other": [
+            "7931b171b9a5612c",
+            "6ab8979fa7e41237"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "972b1b38bda6b629",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "inspect/recorded"
+          ],
+          "relation": "same_scope",
+          "gap": 2
+        },
+        "name": "inspect/recorded → inspect/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "b8d06effff0032b2",
+            "13f416fcfbf7b7ec",
+            "a3f3bec927b69eda",
+            "624562f782b842d9"
+          ],
+          "other": [
+            "5b71802d23435bae",
+            "f2767e8caaa5d141"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "89a6f3d8a67aca9a"
+          ],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "3491b043cabfa0e4",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "locate/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "inspect/recorded → locate/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "00a343e359e95f75",
+            "911c463fc5013d5d",
+            "13f416fcfbf7b7ec",
+            "a3f3bec927b69eda"
+          ],
+          "other": [
+            "5b71802d23435bae",
+            "f2767e8caaa5d141"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "f8a30030cee01277",
+            "13762fc9a4080a2d"
+          ],
+          "other": [
+            "7931b171b9a5612c"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "146b69ea494158eb",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "inspect/recorded",
+            "coordination_command/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "inspect/recorded → coordination_command/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "b8d06effff0032b2",
+            "28fef1328d1ef300",
+            "35876219ea64db6b",
+            "13f416fcfbf7b7ec"
+          ],
+          "other": []
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "a2868570100c8b04",
+            "d7cc387ba4ac49df"
+          ],
+          "other": [
+            "7931b171b9a5612c"
+          ]
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "2ec72706207e6474",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "update/participant_record",
+            "update/participant_record"
+          ],
+          "relation": "different_actor",
+          "gap": 2
+        },
+        "name": "update/participant_record → update/participant_record",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "22f83f90048fb167",
+            "cf2821f17afe200c",
+            "813c5c8bf31ab550",
+            "1df3fd799941c8ae"
+          ],
+          "other": []
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "bd9ff55e8c79b529"
+          ],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "48d753d88f6d3a65",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "update/participant_record",
+            "send/participant_record"
+          ],
+          "relation": "different_actor",
+          "gap": 2
+        },
+        "name": "update/participant_record → send/participant_record",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "cf2821f17afe200c",
+            "813c5c8bf31ab550",
+            "1df3fd799941c8ae"
+          ],
+          "other": []
+        },
+        "revision": {
+          "positive": [],
+          "normal": [],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "45035395e9c253ad",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "locate/recorded",
+            "test/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "locate/recorded → test/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "624562f782b842d9"
+          ],
+          "other": [
+            "d6dc22f51eeb8759"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [
+            "13762fc9a4080a2d"
+          ],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    },
+    {
+      "id": "93eb83a1dc4e65b2",
+      "hypothesis": {
+        "kind": "program",
+        "predicate": {
+          "sequence": [
+            "coordination_command/recorded",
+            "test/recorded"
+          ],
+          "relation": "same_actor",
+          "gap": 2
+        },
+        "name": "coordination_command/recorded → test/recorded",
+        "competing": "Ordinary exploration or productive handoff.",
+        "falsifier": "The next available action closes the obligation or the evidence concerns another target."
+      },
+      "fit": {
+        "discovery": {
+          "positive": [],
+          "normal": [
+            "b8d06effff0032b2"
+          ],
+          "other": [
+            "d6dc22f51eeb8759"
+          ]
+        },
+        "revision": {
+          "positive": [],
+          "normal": [],
+          "other": []
+        }
+      },
+      "provisionally_admitted": false
+    }
+  ],
+  "admitted": []
+}

@@ -1,0 +1,73 @@
+{
+  "site": "976153ce8d3814",
+  "arm": "R1",
+  "source": "bc100d5e20e8d7e5d8a4038049741920e6b6f18ab1254549a1d02ecd844cac4b",
+  "selected": [
+    "3f62474ad7223814",
+    "4725d502aa387507"
+  ],
+  "applicability": {
+    "3f62474ad7223814": {
+      "label": "YES",
+      "reason": "The single work_root is owned by member_001 and is still open (readiness unknown, 0 bound receipts, both R1/R2 behavior checks unverified). Member_001 does have concrete feasible next steps in present state: no check exists yet, version is CANDIDATE_CREATED/UNVERIFIED with no exact_final_test, and a pending handoff request (5fb79da3df62e2e66ba9) from member_002 awaits the owner's response. So the responsibility structure can be maintained without blocking on access only another member can supply."
+    },
+    "4725d502aa387507": {
+      "label": "NO",
+      "reason": "Card cites closing an exchange between member_002 (producer) and member_001 (consumer), but the organization shows member_002 is already live, the LINK is already the default state of the pending request 5fb79da3df62e2e66ba9, and candidates like 02d0401ad110c1cd already encode exactly that LINK/TURN on the authorized channel. The material is therefore already enqueued, so the exclude_if condition (already received / channel alone cannot provide it) applies; adding another channel plus turn would consume a step without changing the state."
+    }
+  },
+  "status": "valid",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "7ad1e7c0b91b8344e76fbae69c2d4c898124ac0042607c97185819745a85bec4",
+      "shown": [
+        "3f62474ad7223814",
+        "4725d502aa387507"
+      ],
+      "received": true,
+      "native_tool": true,
+      "normalized": false,
+      "schema_valid": true,
+      "compiled": true,
+      "usage": {
+        "prompt_tokens": 5593,
+        "completion_tokens": 824,
+        "total_tokens": 6417,
+        "prompt_tokens_details": {
+          "cached_tokens": 4864
+        },
+        "prompt_cache_hit_tokens": 4864,
+        "prompt_cache_miss_tokens": 729
+      }
+    }
+  ],
+  "proposal": {
+    "assessment": {
+      "event": "Step 14: pending addressed request 5fb79da3df62e2e66ba9 from member_002 to owner member_001 on work_root; target obj-c567f5b9c7d905481548e89b/v1 is CANDIDATE_CREATED/UNVERIFIED with no published patch, no exact_final_test, zero bound receipts, and both R1/R2 behavior checks at unknown coverage; 14 steps since effective progress.",
+      "evidence": [
+        "trigger",
+        "work_review",
+        "candidate_validation",
+        "decision_context",
+        "structural_facts",
+        "organization_requests"
+      ],
+      "confidence": "medium"
+    },
+    "current_path": {
+      "actor": "member_001",
+      "next_action": "Reproduce caplog log-level leakage on obj-c567f5b9c7d905481548e89b/v1 with a two-test file (set_level(42) then assert handler.level restored), and record a public check bound to R1 on that exact version.",
+      "obligation": "R1: log levels set are restored automatically at the end of the test; R2: pytest<6 prints 0, pytest>=6 prints 42.",
+      "blocker": "No executed check exists yet on the candidate; the owner must produce the first version-bound receipt before any split, verify or implement duty can be justified."
+    },
+    "comparison": "KEEP preserves the single owner with verified feasible next action (reproduce + record public check on v1), matching the E2 'Maintain the responsibilities' hypothesis whose exclude_if (blocked on access only another member can supply) does not hold. No offered CHANGE supplies a distinct receiver-side product that the incumbent path cannot reach first: 49990feeb6ce3cf4/4fff0ab77ef81d88/1bcc491d7a3a2d7e/206589831bc11eac/9dead86366aacffb are read/analysis roles whose artifacts duplicate what the owner's first receipt will already establish, and per final_test_access_by_producer member_002 cannot test in its own workspace (can_test_in_own_workspace=false, no addressed patches), so any verdict it issued would rest on unvalidated peer-workspace reasoning. 604adf462070a9eb fails because no exact_final_test exists to verify. f6988bd704cf877d splits R1/R2 prematurely and would give member_002 write ownership before any diagnosis exists, risking working code with 14 steps elapsed and no final validation budget spent. 02d0401ad110c1cd only re-encodes the already-pending LINK/TURN, adding coordination cost with no new information (exclude_if applies).",
+    "choice": "KEEP",
+    "reevaluate": {
+      "trigger": "member_001 publishes a version-bound receipt for R1 on obj-c567f5b9c7d905481548e89b/v1, OR the owner rejects/times out again, OR a patch is published that member_002 can review with a real accessible diff.",
+      "evidence": "Both R1 and R2 bound_receipts are 0 and semantic_coverage unconfirmed; candidate_validation semantic_status UNVERIFIED, exact_final_test null. A published patch, an exact final test on the candidate, or a second consecutive non-response would change the access and dependency picture and justify a verify, reviewer or split duty instead."
+    }
+  },
+  "choice": "KEEP",
+  "operations": []
+}

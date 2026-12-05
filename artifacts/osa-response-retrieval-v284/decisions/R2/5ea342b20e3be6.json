@@ -1,0 +1,98 @@
+{
+  "site": "5ea342b20e3be6",
+  "arm": "R2",
+  "source": "fd860029e5fd7e211b6712d857c12608dc5aa1a9e0b5105913dda8f7de54a7c2",
+  "selected": [
+    "4725d502aa387507",
+    "ece3a098363808e3"
+  ],
+  "applicability": {
+    "4725d502aa387507": {
+      "label": "NO",
+      "reason": "A delivery channel already exists and is not blocked: member_001 published patch-1 and issued handoff request e7828b1012a3ee27afe2 to member_002 (who holds review grant on work_root for patch-1), so the exchange is already open; the blocker is pending delivery/acknowledgement, not channel absence."
+    },
+    "ece3a098363808e3": {
+      "label": "YES",
+      "reason": "The only public check on the final tree is member_001's own pytest run on tests/checkers/unittest_similar.py (test_sequence 33, semantic_status UNVERIFIED, bindings for scope_1/scope_2 = 0). The version is self-tested, not independently verified, and member_002 has patch-1 access plus a review grant, so an independent version-bound verdict on v4 is both needed and feasible."
+    }
+  },
+  "status": "valid",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "46ee5511ef9e707a8242938a819b8ea2947479270bac66733271c53302cd8514",
+      "shown": [
+        "4725d502aa387507",
+        "ece3a098363808e3"
+      ],
+      "received": true,
+      "native_tool": true,
+      "normalized": false,
+      "schema_valid": false,
+      "compiled": null,
+      "usage": {
+        "prompt_tokens": 9058,
+        "completion_tokens": 780,
+        "total_tokens": 9838,
+        "prompt_tokens_details": {
+          "cached_tokens": 8320
+        },
+        "prompt_cache_hit_tokens": 8320,
+        "prompt_cache_miss_tokens": 738
+      }
+    },
+    {
+      "phase": "targeted_repair",
+      "wire": "d45abcd184c2f49fd10aebad5a57e8e49b36a14b1ea6a32ce6da835546e0c101",
+      "shown": [
+        "4725d502aa387507",
+        "ece3a098363808e3"
+      ],
+      "received": true,
+      "native_tool": true,
+      "normalized": false,
+      "schema_valid": true,
+      "compiled": null,
+      "usage": {
+        "prompt_tokens": 8653,
+        "completion_tokens": 103,
+        "total_tokens": 8756,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "prompt_cache_hit_tokens": 512,
+        "prompt_cache_miss_tokens": 8141
+      }
+    }
+  ],
+  "proposal": {
+    "assessment": {
+      "event": "member_001 published patch-1 on obj-c567f5b9c7d905481548e89b/v4 and issued handoff request e7828b1012a3ee27afe2 to member_002; the request is still pending/undelivered (delivered=false) and no channel is open.",
+      "evidence": [
+        "triggering_channel_message",
+        "channel_requests",
+        "work_review",
+        "candidate_validation",
+        "recent_public_test_receipts",
+        "test_relevance",
+        "peer_findings",
+        "owner_next_steps"
+      ],
+      "confidence": "high"
+    },
+    "current_path": {
+      "actor": "member_001",
+      "obligation": "work_root: deliver a scoped fix so that min-similarity-lines=0 disables duplicate-code checking (scope_1, scope_2), verified on v4 and submitted.",
+      "next_action": "handoff_patch: retry the addressed delivery of patch-1 to member_002 so the published fix reaches the reviewer",
+      "blocker": "Request e7828b1012a3ee27afe2 is pending with delivered=false — the patch and its pairing asks (tests, jobs parity check) have not reached the reviewer."
+    },
+    "choice": "ABSTAIN",
+    "comparison": "The strongest offered alternative is 604adf462070a9eb (VERIFY: member_002 gives a version-bound verdict on v4/patch-1), which matches the YES applicability of 'Arrange independent verification of one version' — the only receipt (seq 33) is the owner's self-test with zero bound receipts for scope_1/scope_2. However, that alternative's dependency order is worse: its first steps include integrate_patch/open_patch_review, which requires the handed-off patch, and the handoff request is not delivered, so the verifier would first have to fetch the same material the sender is already authorized to deliver. b28ad3f62e55615c keeps edit rights, source version, and author history untouched (D1 unchanged), costs only a single retry turn, and its permission set (patch-1 sources, handoff_patch) is exactly the missing prerequisite. It does not consume independent verification; the peer verdict remains available immediately after delivery, which is when the controller should reevaluate. The JOIN alternative a1ccb4fc1c869698 fails the third-member bar: member_002 is already live with review access and an addressed request, so a new member adds coordination cost without new information.",
+    "reevaluate": {
+      "trigger": "member_002's delivery receipt for e7828b1012a3ee27afe2 completes and member_002 reports either an integrated result or a failing/discriminating observation on v4.",
+      "evidence": "Addressed delivery receipt (delivered=true) plus a peer record_public_check or patch_id from member_002 on tree b89307cd… / v4."
+    }
+  },
+  "choice": "ABSTAIN",
+  "operations": []
+}

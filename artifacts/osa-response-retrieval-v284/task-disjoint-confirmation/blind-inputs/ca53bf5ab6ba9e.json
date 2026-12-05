@@ -1,0 +1,448 @@
+{
+  "site": "ca53bf5ab6ba9e",
+  "public_state": {
+    "issue": "CountVectorizer's get_feature_names raise not NotFittedError when the vocabulary parameter is provided\nIf you initialize a `CounterVectorizer` and try to perform a transformation without training you will get a `NotFittedError` exception.\r\n\r\n```python\r\nIn [1]: from sklearn.feature_extraction.text import CountVectorizer\r\nIn [2]: vectorizer = CountVectorizer()\r\nIn [3]: corpus = [\r\n    ...:     'This is the first document.',\r\n    ...:     'This is the second second document.',\r\n    ...:     'And the third one.',\r\n    ...:     'Is this the first document?',\r\n    ...: ]\r\n\r\nIn [4]: vectorizer.transform(corpus)\r\nNotFittedError: CountVectorizer - Vocabulary wasn't fitted.\r\n```\r\nOn the other hand if ",
+    "native_trigger": {},
+    "obligations": {
+      "work_root": {
+        "owner": "member_001",
+        "dependencies": [],
+        "reviewer": "member_002",
+        "expected_product": "work-package result linked to a scoped public behavior and version",
+        "requirement_refs": [
+          "scope_1",
+          "scope_2"
+        ],
+        "satisfaction": "open",
+        "readiness": "unknown",
+        "behavior_checks": [
+          {
+            "requirement_id": "scope_1",
+            "public_quote": "CountVectorizer's get_feature_names raise not NotFittedError when the vocabulary parameter is provided",
+            "bound_receipts": 0,
+            "semantic_coverage": "unconfirmed",
+            "target_source": {
+              "object_id": "obj-c567f5b9c7d905481548e89b",
+              "version_id": "v2"
+            },
+            "check": null,
+            "verification_status": "unknown"
+          },
+          {
+            "requirement_id": "scope_2",
+            "public_quote": "If you initialize a `CounterVectorizer` and try to perform a transformation without training you will get a `NotFittedError` exception.\r\n\r\n```python\r\nIn [1]: from sklearn.feature_extraction.text import CountVectorizer\r\nIn [2]: vectorizer = CountVectorizer()\r\nIn [3]: corpus = [\r\n    ...:     'This is the first document.',\r\n    ...:     'This is the second second document.',\r\n    ...:     'And the third one.',\r\n    ...:     'Is this the first document?',\r\n    ...: ]\r\n\r\nIn [4]: vectorizer.transform(corpus)\r\nNotFittedError: CountVectorizer - Vocabulary wasn't fitted.\r\n```\r\nOn the other hand if you provide the `vocabulary` at the initialization of the vectorizer you could transform a corpus without a prior training, right?\r\n\r\n```python\r\nIn [1]: from sklearn.feature_extraction.text import CountVectorizer\r\n\r\nIn [2]: vectorizer = CountVectorizer()\r\n\r\nIn [3]: corpus = [\r\n    ...:     'This is the first document.',\r\n    ...:     'This is the second second document.',\r\n    ...:     'And the third one.',\r\n    ...:     'Is this the first document?',\r\n    ...: ]\r\n\r\nIn [4]: vocabulary = ['and', 'document', 'first', 'is', 'one', 'second', 'the', 'third', 'this']\r\n\r\nIn [5]: vectorizer = CountVectorizer(vocabulary=vocabulary)\r\n\r\nIn [6]: hasattr(vectorizer, \"vocabulary_\")\r\nOut[6]: False\r\n\r\nIn [7]: vectorizer.get_feature_names()\r\nNotFittedError: CountVectorizer - Vocabulary wasn't fitted.\r\n\r\nIn [8]: vectorizer.transform(corpus)\r\nOut[8]:\r\n<4x9 sparse matrix of type '<class 'numpy.int64'>'\r\n        with 19 stored elements in Compressed Sparse Row format>\r\n\r\nIn [9]: hasattr(vectorizer, \"vocabulary_\")\r\nOut[9]: True\r\n```\r\n\r\nThe `CountVectorizer`'s `transform` calls `_validate_vocabulary` method which sets the `vocabulary_` instance variable.\r\n\r\nIn the same manner I believe that the `get_feature_names` method should not raise `NotFittedError` if the vocabulary parameter is provided but the vectorizer has not been trained.",
+            "bound_receipts": 0,
+            "semantic_coverage": "unconfirmed",
+            "target_source": {
+              "object_id": "obj-c567f5b9c7d905481548e89b",
+              "version_id": "v2"
+            },
+            "check": null,
+            "verification_status": "unknown"
+          }
+        ]
+      }
+    },
+    "organization": {
+      "version": 3,
+      "members": {
+        "member_001": "live",
+        "member_002": "live"
+      },
+      "roles": {},
+      "priority": [],
+      "collaboration": [
+        [
+          "work_root",
+          "member_001",
+          "member_002"
+        ],
+        [
+          "work_root",
+          "member_002",
+          "member_001"
+        ]
+      ],
+      "work": {
+        "work_root": {
+          "owner": "member_001",
+          "dependencies": [],
+          "reviewer": "member_002",
+          "authors": [
+            "member_001"
+          ],
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "children": [],
+          "completed": false
+        }
+      }
+    },
+    "budget": {
+      "available_tokens": 4177392,
+      "remaining_attempts": 486,
+      "remaining_decisions": 486
+    },
+    "permissions": null,
+    "activity": {
+      "step": 26,
+      "opportunities_since_distinct_activity": 5,
+      "last_changed_version_step": 21,
+      "last_test_step": 16,
+      "members": {
+        "member_001": {
+          "opportunities": 13,
+          "rejected": 2,
+          "distinct_read_requests": 7,
+          "changed_versions": 1
+        },
+        "member_002": {
+          "opportunities": 13,
+          "distinct_read_requests": 6,
+          "executed_tests": 1,
+          "rejected": 1
+        }
+      },
+      "interpretation": "Activity proxies only. Reading a new query does not establish a correct diagnosis. Executed checks do not establish issue coverage.",
+      "transition_counts": {
+        "activity": 23,
+        "information_gain": 0,
+        "engineering_progress": 2
+      },
+      "opportunities_since_effective_progress": 5
+    },
+    "bindings": {
+      "scope_1": 0,
+      "scope_2": 0
+    },
+    "incident": null,
+    "check": null,
+    "compared_outcomes": null,
+    "handoff_requests": null,
+    "work_event": {},
+    "version": {
+      "stage": null,
+      "source_reference": null,
+      "patch_id": null,
+      "exact_final_test": null,
+      "stale_own_test_count": null,
+      "semantic_status": null
+    },
+    "recent_public_checks": [],
+    "worker_requests": [],
+    "candidates": {
+      "49990feeb6ce3cf4": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "diagnose"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "reproducible diagnosis",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "a1ccb4fc1c869698": {
+        "operations": [
+          {
+            "dimension": "D0",
+            "operation": "JOIN",
+            "member": "member_003"
+          },
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_003",
+            "task": "work_root",
+            "role": "diagnose"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_003",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_003"
+          }
+        ],
+        "producer": "member_003",
+        "consumer": "member_001",
+        "artifact": "independent diagnosis",
+        "reserved_worker_actions": [
+          "member_003"
+        ]
+      },
+      "4fff0ab77ef81d88": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "requirement_challenger"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "cited public requirement, competing interpretation and discriminating check",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "1bcc491d7a3a2d7e": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "entrypoint_reviewer"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "public user entrypoint and call path, with a reproducible check",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "206589831bc11eac": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "independent_test_designer"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "version-bound independent boundary/regression test and its observed result",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      },
+      "9dead86366aacffb": {
+        "operations": [
+          {
+            "dimension": "D1",
+            "operation": "ROLE",
+            "member": "member_002",
+            "task": "work_root",
+            "role": "regression_auditor"
+          },
+          {
+            "dimension": "D3",
+            "operation": "LINK",
+            "member": "member_002",
+            "peer": "member_001",
+            "task": "work_root"
+          },
+          {
+            "dimension": "D7",
+            "operation": "TURN",
+            "member": "member_002"
+          }
+        ],
+        "producer": "member_002",
+        "consumer": "member_001",
+        "artifact": "compatibility check on the identified candidate and its execution receipt",
+        "reserved_worker_actions": [
+          "member_002"
+        ]
+      }
+    },
+    "provenance": {
+      "coverage": "58690e6541ce0492313b57a66722c05742776f87080f8a8519c796dd5a649aa1"
+    }
+  },
+  "cards": {
+    "3f62474ad7223814": {
+      "title": "Maintain the responsibilities",
+      "L1": {
+        "operations": [
+          "KEEP"
+        ],
+        "historical_observations": 51,
+        "sources_digest": "c7f8b07ea1c9132f2ae2a1a834a2634698afe89727d16d8d4b0087f8139c7bbf"
+      },
+      "L2": "Check whether the current owner has a feasible, specific next step.",
+      "L3": {
+        "action": "Maintain the responsibilities",
+        "applies_if": "The current owner has a feasible, specific next step.",
+        "exclude_if": "The next step is blocked on work or access only another member can supply."
+      },
+      "prior_observed_triggers": [
+        "trigger:failure",
+        "trigger:regression",
+        "trigger:stalled",
+        "trigger:verification",
+        "trigger:workload"
+      ],
+      "evidence_level": "E2",
+      "lifecycle": "Hypothesis",
+      "causal_effect": "Unknown"
+    },
+    "4725d502aa387507": {
+      "title": "Open a delivery channel and fund a turn",
+      "L1": {
+        "operations": [
+          "LINK",
+          "TURN"
+        ],
+        "historical_observations": 7,
+        "sources_digest": "43dcd7c3b75551844e5b65103ea51299b186484d9ee77fef3773b3087e4f9785"
+      },
+      "L2": "Check whether a named producer has information or a product for a named consumer and the exchange is blocked.",
+      "L3": {
+        "action": "Open a delivery channel and fund a turn",
+        "applies_if": "A named producer has information or a product for a named consumer and the exchange is blocked.",
+        "exclude_if": "The material was already received or the channel alone cannot provide it."
+      },
+      "prior_observed_triggers": [
+        "trigger:workload"
+      ],
+      "evidence_level": "E2",
+      "lifecycle": "Hypothesis",
+      "causal_effect": "Unknown"
+    },
+    "a30ba3bd4f832c91": {
+      "title": "Separate a bounded work scope and hand it back",
+      "L1": {
+        "operations": [
+          "LINK",
+          "SCOPE_WORK",
+          "TURN"
+        ],
+        "historical_observations": 1,
+        "sources_digest": "7a32b812185b9ab3c87b17ccb609704b6673bcd75956352cc4f5b4a72c40d243"
+      },
+      "L2": "Check whether there are distinct uncovered obligations and the receiver can integrate the resulting product.",
+      "L3": {
+        "action": "Separate a bounded work scope and hand it back",
+        "applies_if": "There are distinct uncovered obligations and the receiver can integrate the resulting product.",
+        "exclude_if": "The work duplicates an existing owner or no distinct executable scope is evidenced."
+      },
+      "prior_observed_triggers": [
+        "trigger:workload"
+      ],
+      "evidence_level": "E2",
+      "lifecycle": "Hypothesis",
+      "causal_effect": "Unknown"
+    },
+    "db2c17b03fe12f41": {
+      "title": "Allocate complementary diagnostic work",
+      "L1": {
+        "operations": [
+          "LINK",
+          "ROLE",
+          "TURN"
+        ],
+        "historical_observations": 20,
+        "sources_digest": "86d01c5e2d1643cfa5467903d08a53d65ced6db17020998e202aaf87615f4204"
+      },
+      "L2": "Check whether an unresolved problem has a second accessible source or independent diagnostic action.",
+      "L3": {
+        "action": "Allocate complementary diagnostic work",
+        "applies_if": "An unresolved problem has a second accessible source or independent diagnostic action.",
+        "exclude_if": "The peer would only repeat the same check or the owner already has an actionable explanation."
+      },
+      "prior_observed_triggers": [
+        "trigger:failure",
+        "trigger:regression",
+        "trigger:stalled",
+        "trigger:workload"
+      ],
+      "evidence_level": "E2",
+      "lifecycle": "Hypothesis",
+      "causal_effect": "Unknown"
+    },
+    "ece3a098363808e3": {
+      "title": "Arrange independent verification of one version",
+      "L1": {
+        "operations": [
+          "LINK",
+          "TURN",
+          "VERIFY"
+        ],
+        "historical_observations": 6,
+        "sources_digest": "b0608d1abd9f1698a4fded65f7ac9e28aaf385c1064abac757a752cc850e21b9"
+      },
+      "L2": "Check whether a specific consequential behavior or version is unverified; a peer can acquire and test it.",
+      "L3": {
+        "action": "Arrange independent verification of one version",
+        "applies_if": "A specific consequential behavior or version is unverified; a peer can acquire and test it.",
+        "exclude_if": "A binding check already covers the behavior, the candidate is inaccessible, or evidence cannot return to the owner."
+      },
+      "prior_observed_triggers": [
+        "trigger:delivery",
+        "trigger:stalled",
+        "trigger:workload"
+      ],
+      "evidence_level": "E2",
+      "lifecycle": "Hypothesis",
+      "causal_effect": "Unknown"
+    }
+  }
+}

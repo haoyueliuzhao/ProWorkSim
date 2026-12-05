@@ -1,0 +1,73 @@
+{
+  "site": "4d5d01d7699b64",
+  "arm": "R1",
+  "source": "1846af396b07772c80a703b1ecab1473a69b5d3a1c7c5f5a019c6d2cb363c67f",
+  "selected": [
+    "3f62474ad7223814",
+    "db2c17b03fe12f41"
+  ],
+  "applicability": {
+    "3f62474ad7223814": {
+      "label": "YES",
+      "reason": "Member_001 owns work_root with a concrete, feasible next step: v8 turned the named node (test_viewcode_epub_default) from passed at v6 to failed at v8, and two open behavior checks (R1: viewcode_enable_epub=False, R2: module pages not created for epub by default) remain unbound with zero receipts. The owner has budget (443 attempts, ~1.48M tokens) and can act immediately: revert or repair v8 and bind the check to the named node, which does not require another member's work or access."
+    },
+    "db2c17b03fe12f41": {
+      "label": "YES",
+      "reason": "An unresolved problem exists (the v6->v8 regression on the same node) with complementary independent actions available: member_002 is idle, has already produced relevant receipts (seq 27, 60 FAILED on the same file), and has a pending handoff request plus unconsumed candidates for diagnose, verify, requirement_challenger, entrypoint_reviewer, independent_test_designer and regression_auditor roles. These are distinct diagnostic/verification actions rather than repeats, and member_001's own artifacts so far are all FAILED/UNVERIFIED, so no actionable explanation is established."
+    }
+  },
+  "status": "valid",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "fc3af917e594a152701f602bf312841212d229903863feae61eb1269cd3f6a9e",
+      "shown": [
+        "3f62474ad7223814",
+        "db2c17b03fe12f41"
+      ],
+      "received": true,
+      "native_tool": true,
+      "normalized": false,
+      "schema_valid": true,
+      "compiled": true,
+      "usage": {
+        "prompt_tokens": 6533,
+        "completion_tokens": 978,
+        "total_tokens": 7511,
+        "prompt_tokens_details": {
+          "cached_tokens": 5760
+        },
+        "prompt_cache_hit_tokens": 5760,
+        "prompt_cache_miss_tokens": 773
+      }
+    }
+  ],
+  "proposal": {
+    "assessment": {
+      "event": "Regression on the named node tests/test_ext_viewcode.py::test_viewcode_epub_default: passed at obj-c567f5b9c7d905481548e89b/v6 (seq 38) and failed at obj-c567f5b9c7d905481548e89b/v8 (seq 64) under the same recorded pytest selection, per the paired root journals; R1 (viewcode_enable_epub=False) and R2 (no module pages for epub by default) remain unbound with zero receipts.",
+      "evidence": [
+        "trigger",
+        "test_outcome_comparison",
+        "recent_public_test_receipts",
+        "work_review",
+        "candidate_validation",
+        "previous_adjustment"
+      ],
+      "confidence": "high"
+    },
+    "current_path": {
+      "actor": "member_001",
+      "next_action": "On v8, identify the viewcode change that made test_viewcode_epub_default fail relative to v6 (inspect the v6->v8 diff in sphinx/ext/viewcode.py and the extension's epub-format handling), then publish a repair patch or new version and run pytest tests/test_ext_viewcode.py to show the named node passing again.",
+      "obligation": "R1/R2 on work_root: viewcode must honor viewcode_enable_epub=False so module pages are not created for epub by default, evidenced by a bound check on version v8+.",
+      "blocker": "No public patch exists for member_002 to validate; the only current evidence is a FAILED own-workspace run at v8 (seq 64), and the v6->v8 causal change is undetermined."
+    },
+    "choice": "KEEP",
+    "comparison": "KEEP beats the offered alternatives because the blocking fact is a defect in the owner's own v8 work, not a missing independent check. 604adf462070a9eb (verify) cannot validate anything: final_test_access_by_producer shows member_002 has published_patch=null and can_test_in_own_workspace=false, so a verdict would restate the already-recorded seq 27/60 FAILED receipts and add no bound receipt for R1/R2. 49990feeb6ce3cf4 (diagnose) and 1bcc491d7a3a2d7e (entrypoint review) would duplicate investigation the owner must do anyway to fix its own diff, delaying the repair. 4fff0ab77ef81d88 (requirement_challenger) is premature: no competing interpretation of the issue is known, and the regression is unambiguous. 9dead86366aacffb (regression_auditor) presumes an identified candidate that does not exist (v8 is regressed, no patch). 02d0401ad110c1cd (channel grant) only authorizes the same verification path with no new evidence product. KEEP costs nothing in coordination and preserves working time for the repair; once a patch or new version is published, the verify/regression_auditor patches become genuinely useful because member_002 can then inspect an accessible patch.",
+    "reevaluate": {
+      "trigger": "member_001 publishes a patch or a new version on work_root in which tests/test_ext_viewcode.py::test_viewcode_epub_default passes.",
+      "evidence": "A run_tests receipt showing that node passing on the new version, or a published patch_id that member_002 can inspect via final_test_access_by_producer."
+    }
+  },
+  "choice": "KEEP",
+  "operations": []
+}

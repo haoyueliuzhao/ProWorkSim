@@ -53,7 +53,7 @@ class DecisionHistory:
         return frame
 
 
-def generation(trail, observer_type, **limits):
+def generation(trail, observer_type, *, window_recorder=None, **limits):
     """Call the returned generator with observer_type set to the returned native observer."""
     history = DecisionHistory(trail.out)
     generator, _ = native.runtime_generate(trail, **limits)
@@ -62,12 +62,17 @@ def generation(trail, observer_type, **limits):
     def state(world, runtime, facts, arm):
         public = current.public_state(world, runtime, facts, arm)
         history.freeze(public, runtime.opportunities)
+        if window_recorder is not None:
+            window_recorder.at_decision(public, runtime.opportunities)
         return public
 
     class Observed(observer_type):
         def observe(self, outcome, facts):
             history.observe(outcome, self.rt.opportunities)
-            return super().observe(outcome, facts)
+            result = super().observe(outcome, facts)
+            if window_recorder is not None:
+                window_recorder.after_action(self.w, self.rt.opportunities, outcome)
+            return result
 
     def assess(public, ask):
         def recorded(wire, phase):

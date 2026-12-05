@@ -1,0 +1,66 @@
+{
+  "site": "4d5d01d7699b64",
+  "arm": "R2",
+  "source": "1846af396b07772c80a703b1ecab1473a69b5d3a1c7c5f5a019c6d2cb363c67f",
+  "selected": [
+    "3f62474ad7223814",
+    "db2c17b03fe12f41"
+  ],
+  "applicability": null,
+  "status": "valid",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "c8fc63bbbc709d04af4d641802d425a8a26b4224e135cf9ce28baae42348d9a8",
+      "shown": [
+        "3f62474ad7223814",
+        "db2c17b03fe12f41"
+      ],
+      "received": true,
+      "native_tool": true,
+      "normalized": false,
+      "schema_valid": true,
+      "compiled": true,
+      "usage": {
+        "prompt_tokens": 6253,
+        "completion_tokens": 1187,
+        "total_tokens": 7440,
+        "prompt_tokens_details": {
+          "cached_tokens": 6016
+        },
+        "prompt_cache_hit_tokens": 6016,
+        "prompt_cache_miss_tokens": 237
+      }
+    }
+  ],
+  "proposal": {
+    "assessment": {
+      "event": "Paired root pytest receipts show tests/test_ext_viewcode.py::test_viewcode_epub_default passed at obj-c567f5b9c7d905481548e89b/v6 (seq 38) and failed at v8 (seq 64) under the same recorded selection, so member_001's candidate introduced a regression on its own target while the file-level suite already failed at v6.",
+      "evidence": [
+        "trigger",
+        "test_outcome_comparison",
+        "recent_public_test_receipts",
+        "work_review",
+        "candidate_validation",
+        "decision_context",
+        "structural_facts",
+        "previous_adjustment"
+      ],
+      "confidence": "medium"
+    },
+    "current_path": {
+      "actor": "member_001",
+      "next_action": "Re-run only the named node tests/test_ext_viewcode.py::test_viewcode_epub_default at obj-c567f5b9c7d905481548e89b/v8 and compare it with the isolated v6 outcome, then fix or revert the change that made the epub-disabled default create module pages.",
+      "obligation": "R1 viewcode_enable_epub=False and R2 module pages should not be created for epub by default, at obj-c567f5b9c7d905481548e89b/v8, with bound behavior evidence.",
+      "blocker": "The owner has only whole-file pytest outcomes; the file failed at both versions, so the isolated node failure and its cause at v8 are not yet distinguished from pre-existing file-level failures."
+    },
+    "choice": "KEEP",
+    "comparison": "Best offered alternative 9dead86366aacffb (regression_auditor) would have member_002 produce a compatibility check on the candidate, but member_002 cannot execute against obj-c567f5b9c7d905481548e89b/v8 (final_test_access_by_producer.can_test_in_own_workspace=false, no published or addressed patch), so it must ask the owner to publish and would add an exchange round before any evidence exists. It also duplicates what the paired receipts already establish (that a regression exists) while adding no discriminating data. 604adf462070a9eb (verifier) and 206589831bc11eac (independent_test_designer) hit the same access wall; 206589831bc11eac could design a boundary test but its result would be on member_002's own tree, which cannot validate a different final candidate. 49990feeb6ce3cf4/1bcc491d7a3a2d7e/4fff0ab77ef81d88 add diagnosis or requirement challenge, but the requirement is already single-read (viewcode_enable_epub default False; no epub module pages unless enabled) and the remaining unknown is which edit at v8 broke it, which only the owner holding v8 can bisect. 02d0401ad110c1cd is a channel grant with no product content. KEEP costs zero coordination rounds and lets member_001 spend its remaining turns isolating the node, preserving working code and final-validation time; the independent-reviewer channel stays available once the owner publishes a patch.",
+    "reevaluate": {
+      "trigger": "member_001 publishes a patch, reports an isolated run of tests/test_ext_viewcode.py::test_viewcode_epub_default, or goes a further stretch with no version change.",
+      "evidence": "Then re-check: a published patch allows an independent reader to review and run patch review tests; an isolated node result distinguishes the v8 regression from the file-level failures already present at v6; continued inactivity without a new version would raise a stall rather than a persistent regression."
+    }
+  },
+  "choice": "KEEP",
+  "operations": []
+}

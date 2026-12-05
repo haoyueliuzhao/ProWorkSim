@@ -1,0 +1,97 @@
+{
+  "site": "e8feaeaaa099e8",
+  "arm": "R0",
+  "source": "c716ae3066c5f004d157c1d79b3af283ce4ebb5428a404340916e9553c2c9c66",
+  "selected": [],
+  "applicability": {},
+  "status": "valid",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "48ba95920eb493359a67f77fa68260548b7c5d0959f25d8f27c4b6eb37f07e7a",
+      "shown": [],
+      "received": true,
+      "native_tool": true,
+      "normalized": false,
+      "schema_valid": true,
+      "compiled": true,
+      "usage": {
+        "prompt_tokens": 5081,
+        "completion_tokens": 1536,
+        "total_tokens": 6617,
+        "prompt_tokens_details": {
+          "cached_tokens": 4864
+        },
+        "prompt_cache_hit_tokens": 4864,
+        "prompt_cache_miss_tokens": 217
+      }
+    },
+    {
+      "phase": "critic",
+      "wire": "67c0d063ec4d87c8b9dc76c1d39511b1699635c34e59b0f40e06bcb4bed9f221",
+      "shown": [],
+      "received": true,
+      "native_tool": true,
+      "normalized": false,
+      "schema_valid": true,
+      "compiled": null,
+      "usage": {
+        "prompt_tokens": 5263,
+        "completion_tokens": 571,
+        "total_tokens": 5834,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 5007
+      }
+    },
+    {
+      "phase": "targeted_repair",
+      "wire": "14e9d6067bb1d2cd5aa157453901cff0c11162e6518bc556942ae0d72ff921d7",
+      "shown": [],
+      "received": true,
+      "native_tool": true,
+      "normalized": false,
+      "schema_valid": true,
+      "compiled": null,
+      "usage": {
+        "prompt_tokens": 6329,
+        "completion_tokens": 931,
+        "total_tokens": 7260,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 6073
+      }
+    }
+  ],
+  "proposal": {
+    "assessment": {
+      "event": "Workload trigger on member_002, step 18, addressed to member_002's request 5fb79da3df62e2e66ba9. Obligation: work_root is owned by member_001 with two unconfirmed behavior checks (scope_1: ProjectState.__init__ can assume real_apps is a set; scope_2: assertions instead of silent conversion, internal API). Candidate obj-c567f5b9c7d905481548e89b/v2 exists at stage CANDIDATE_CREATED with semantic_status UNVERIFIED, no patch published, no exact final test, no bound receipts. No prior decisions, no scoped receipts, no reports.",
+      "evidence": [
+        "trigger",
+        "work_review",
+        "candidate_validation",
+        "decision_context",
+        "channel_requests"
+      ],
+      "confidence": "medium"
+    },
+    "current_path": {
+      "actor": "member_001",
+      "next_action": "publish a patch on obj-c567f5b9c7d905481548e89b/v2 that makes ProjectState.__init__ assert real_apps is a set (when non-None) instead of converting, plus a version-bound check",
+      "obligation": "work-package result linked to a scoped public behavior and version (scope_1, scope_2)",
+      "blocker": "Candidate v2 has no published patch, no addressed patch and no exact test sequence; member_002 cannot test the owner's workspace, so the scope_1/scope_2 behavior is unverified and the owner has no independent check to close on."
+    },
+    "choice": "KEEP",
+    "comparison": "Both member_002 roles act on the same unresolved gap: candidate v2 is semantically unverified and the checks are behavioral (does __init__ assert rather than coerce? does any internal caller still pass a non-set?). The independent_test_designer path (206589831bc11eac) produces the one thing nobody has: a version-bound boundary/regression test with an observed result, which directly attaches to the check==null behavior_checks and can be re-run by the owner on the exact tree hash. A requirement_challenger (4fff0ab77ef81d88) would restate an already-clear public quote rather than produce executable evidence; entrypoint_reviewer (1bcc491d7a3a2d7e) is largely redundant since the issue itself names the internal construction and PR #14760; regression_auditor (9dead86366aacffb) is plausible but depends on a candidate existing and is weaker while it is already \"compatible-by-construction\" and unpublished; 604adf462070a9eb verify is premature with no patch. The 02d0401ad110c1cd channel reopens an already-addressed request and yields no engineering product, and a1ccb4fc1c869698 adds a third member without evidence that distinct work is needed. Cost is one member reading the target plus one test authoring pass; no working code is disturbed and member_001 keeps the write path and final validation time.",
+    "reevaluate": {
+      "trigger": "member_001 publishes a patch (latest_public_patch becomes non-empty) or the v2 candidate changes version_id/tree_hash/stage, or a candidate_validation record binds an exact_final_test to the current tree hash.",
+      "evidence": "candidate_validation.candidate (stage, exact_final_test, exact_peer_test_sequences, semantic_status), work_review.packages.work_root.latest_public_patch and observed_on_target, or a bound receipt under scope_1 or scope_2."
+    }
+  },
+  "choice": "KEEP",
+  "operations": []
+}

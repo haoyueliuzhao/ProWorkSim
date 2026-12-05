@@ -1,0 +1,59 @@
+{
+  "site": "acec7f83a7c057",
+  "arm": "R0",
+  "source": "68934522d290332d7610783f197a022ef4c34e87316bd3fa41aa3cbb0428fb10",
+  "selected": [],
+  "applicability": {},
+  "status": "valid",
+  "phases": [
+    {
+      "phase": "draft",
+      "wire": "d7912af48abec9f798850866b73a3a3a2b70745c6d684cc0d119cebb0023748a",
+      "shown": [],
+      "received": true,
+      "native_tool": true,
+      "normalized": false,
+      "schema_valid": true,
+      "compiled": true,
+      "usage": {
+        "prompt_tokens": 8973,
+        "completion_tokens": 740,
+        "total_tokens": 9713,
+        "prompt_tokens_details": {
+          "cached_tokens": 8704
+        },
+        "prompt_cache_hit_tokens": 8704,
+        "prompt_cache_miss_tokens": 269
+      }
+    }
+  ],
+  "proposal": {
+    "choice": "KEEP",
+    "assessment": {
+      "event": "Public regression on member_001's v11 tree: TestPlotting::test_limits fails with xlim (-0.5, 3.5) instead of (0.5, 2.5), i.e. the new Nominal ±0.5 rule is being applied where the existing plot-level `.limit()` must still win; 7 other failures are also_on_baseline pandas OptionError noise.",
+      "evidence": [
+        "trigger",
+        "candidate_validation",
+        "recent_public_test_receipts",
+        "test_relevance",
+        "work_review",
+        "peer_findings",
+        "previous_adjustment"
+      ],
+      "confidence": "high"
+    },
+    "current_path": {
+      "actor": "member_001",
+      "next_action": "Fix the explicit-limit precedence in the Nominal/plot finalize path so `.limit(x=(0.5, 2.5))` is not overridden by the ±0.5 category rule (which currently also misfires when limits are numeric), then re-run the same `-k \"Nominal or categorical or limit or scale\"` selection on tests/_core/test_plot.py::TestPlotting::test_limits plus tests/_core/test_scales.py, and only then run the focused Nominal assertions on a fresh version and submit.",
+      "obligation": "scope_1/scope_2: Nominal scales must render like categorical scales (±0.5 bounds, no grid, inverted y) without regressing explicit user limits",
+      "blocker": "Member's own final-tree receipt shows a regression group where the new ±0.5 logic overrides the explicit numeric limit at tests/_core/test_plot.py:1160"
+    },
+    "comparison": "Prior adjustment was KEEP with no product; no member_002 product was adopted (peer findings are open reports, not a version-bound test on v11). None of the offered patches adds information beyond what member_001 already has: member_002 has no writable package, no reviewable patch and cannot test the v11 tree (final_test_access: can_test_in_own_workspace=false), so every alternative would produce a message-only artifact, repeating open sequences 29/33/51/57/62. The single differential fact is the test_limits regression itself, which member_001 can reproduce and fix directly with the same selection. Adding a third member (a1ccb4fc1c869698) costs a join and a turn for a diagnosis the owner already has from the public receipt. 5d76f19a598b75cb removes the only reviewer role without adding anything.",
+    "reevaluate": {
+      "evidence": "test_sequence 72 receipt and peer_findings sequences 29/33/51/57/62 (candidate_validation, recent_public_test_receipts, peer_findings)",
+      "trigger": "Re-evaluate if test_limits still fails on a newer member_001 version, or if a version-bound public check on the entrypoint (test_plot.py::TestScaling::test_inferred_categorical_converter with Nominal) regresses further."
+    }
+  },
+  "choice": "KEEP",
+  "operations": []
+}
