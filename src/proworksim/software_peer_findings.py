@@ -18,6 +18,11 @@ RESPONSE = {
         "disposition": {"enum": ["checked", "declined"]},
         "reason": {"type": "string", "minLength": 1, "maxLength": 600},
         "test_sequence": {"type": "integer", "minimum": 1},
+        "applied_action_sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional. Cite your recorded edit that used this finding, before the named check on the tested version.",
+        },
         "node": {"type": "string", "minLength": 1},
     },
     "required": ["sequence", "disposition", "reason"],
@@ -90,6 +95,8 @@ def response(world, actor, args):
         world.org_reject(
             "Give the observed result or the reason to decline.", "finding_reason_required"
         )
+    if "applied_action_sequence" in reply and reply["disposition"] != "checked":
+        world.org_reject("An applied edit needs a checked finding.", "finding_adoption_check")
     result = {"status": reply["disposition"], "reason": reply["reason"], "actor": actor}
     if reply["disposition"] == "checked":
         from .software_work_test_evidence import node_outcomes
@@ -136,6 +143,59 @@ def response(world, actor, args):
                 status="open",
                 check_reported=True,
                 relevance="failed or unbound behavior check; finding remains open",
+            )
+        if "applied_action_sequence" in reply:
+            n = reply["applied_action_sequence"]
+            if not item["sequence"] < n < seq:
+                world.org_reject(
+                    "Cite your edit between the delivered finding and this test.",
+                    "finding_adoption_order",
+                )
+            edit = world.state["software_events"][n - 1]
+            ref = edit.get("source_reference") or {}
+            paths = set(edit.get("paths", []))
+            relevant = set(item.get("reported_paths", []))
+            if (
+                edit.get("actor_id") != actor
+                or edit.get("kind") != "edit"
+                or not paths
+                or ref.get("object_id") != current["object_id"]
+                or (relevant and not paths & relevant)
+            ):
+                world.org_reject(
+                    "The cited edit must be yours and concern the reported material.",
+                    "finding_adoption_source",
+                )
+            touched = paths & relevant if relevant else paths
+            if ref != current:
+                original = world._bundle(actor, reference=ref)[2]
+                tested = world._bundle(actor, reference=current)[2]
+                if any(
+                    (
+                        p in original["files"],
+                        original["files"].get(p),
+                        original.get("entry_metadata", {}).get(p),
+                    )
+                    != (
+                        p in tested["files"],
+                        tested["files"].get(p),
+                        tested.get("entry_metadata", {}).get(p),
+                    )
+                    for p in touched
+                ):
+                    world.org_reject(
+                        "The cited edit's content changed before the named check.",
+                        "finding_adoption_version",
+                    )
+            result["adoption"] = dict(
+                finding_sequence=item["sequence"],
+                action_sequence=n,
+                edited_source=ref,
+                tested_source=current,
+                paths=sorted(touched),
+                check_sequence=seq,
+                verified=result["status"] == "checked",
+                basis="recipient citation plus native edit and named test",
             )
     return item, result
 
