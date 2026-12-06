@@ -1,0 +1,819 @@
+{
+  "task": "psf__requests-2317",
+  "issue": "method = builtin_str(method) problem",
+  "scope_1_is_title": true,
+  "inputs": "artifacts/osa-original25-experience-v295/inputs/psf__requests-2317.json",
+  "opening": "controller_fallback",
+  "opening_card": {
+    "id": "5f5b478e3940e44e7c5f",
+    "family": "diagnosis",
+    "operations": [
+      "ROLE",
+      "LINK",
+      "TURN",
+      "TURN"
+    ],
+    "common_public_features": [
+      "multiple_source_directories",
+      "static_import_reference"
+    ],
+    "outcome": {
+      "adopted": null,
+      "correct_delivery": false,
+      "delivered": null,
+      "formed": null,
+      "verified": null
+    },
+    "evidence_level": "historical opening case; structural analogy only"
+  },
+  "opening_tokens": 10332,
+  "phases": {
+    "draft": {
+      "path": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/opening-api/draft/api/032a119c-baf0-49ad-a176-a8868dce5c13/response.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/opening-api/draft/api/032a119c-baf0-49ad-a176-a8868dce5c13/request.json",
+      "finish_reason": "tool_calls",
+      "error": "Expecting ':' delimiter: line 1 column 2529 (char 2528)",
+      "schema_error": null,
+      "error_type": "JSONDecodeError",
+      "received_previous_error": null,
+      "valid": false,
+      "obligations": [
+        "scope_1",
+        "scope_2"
+      ],
+      "duplicate": {},
+      "absent": null,
+      "packages": [],
+      "members": null,
+      "newcomer": null,
+      "tokens": 4792
+    },
+    "repair": {
+      "path": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/opening-api/repair/api/d8682652-49ec-44e3-be6d-63e0ee97c4b8/response.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/opening-api/repair/api/d8682652-49ec-44e3-be6d-63e0ee97c4b8/request.json",
+      "finish_reason": "tool_calls",
+      "error": "Each obligation needs exactly one accountable package",
+      "schema_error": null,
+      "error_type": "ValueError",
+      "received_previous_error": "Expecting ':' delimiter: line 1 column 2529 (char 2528)",
+      "valid": false,
+      "obligations": [
+        "scope_1",
+        "scope_2"
+      ],
+      "duplicate": {
+        "scope_2": 2
+      },
+      "absent": [],
+      "packages": [
+        {
+          "id": "fix_bytes_method",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_002",
+          "product": "Patched requests/sessions.py: the method normalization no longer blanket-applies builtin_str; bytes methods (e.g. b'GET') are decoded to a native string 'GET' before being stored on the PreparedRequest, while str methods pass through unchanged. Record the exact edited line and the chosen decoding helper (to_native_string or equivalent compat approach) in the package record.",
+          "verify_behavior": "In the testbed interpreter, Session.request(method=b'GET') yields a prepared request whose .method is the native string 'GET' rather than \"b'GET'\", and Session.request(method='POST') still yields 'POST'; same check via PreparedRequest.prepare_method directly.",
+          "reviewer": "member_001",
+          "support": [
+            {
+              "member": "member_001",
+              "role": "requirement_challenger"
+            }
+          ],
+          "integrator": "member_001"
+        },
+        {
+          "id": "bytes_method_regression_test",
+          "scope": [
+            "scope_2"
+          ],
+          "owner": "member_001",
+          "product": "New offline regression tests added to test_requests.py, pytest-collectable under /opt/miniconda3/envs/testbed/bin/python -m pytest, exercising PreparedRequest.prepare_method and/or a mocked adapter with b'GET' -> 'GET', b'POST' -> 'POST', 'GET' -> 'GET', plus a str/unicode pass-through case; no network access required.",
+          "verify_behavior": "The added tests fail on the unpatched line (builtin_str(b'GET') == \"b'GET'\") and pass once sessions.py decodes bytes methods; the existing test module still collects successfully and finishes green after the fix.",
+          "reviewer": "member_001",
+          "support": [
+            {
+              "member": "member_002",
+              "role": "independent_test_designer"
+            }
+          ],
+          "integrator": "member_001"
+        }
+      ],
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "newcomer": {
+        "distinct_work": "none",
+        "recipient": "none",
+        "exit_condition": "not onboarded: no distinct executable work beyond fix and regression test",
+        "reserved_tokens": 0
+      },
+      "tokens": 5540
+    }
+  },
+  "graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "scope_1",
+          "scope_2"
+        ],
+        "owner": "member_001",
+        "product": "Repair and integrate the public issue.",
+        "verify_behavior": "Verify the required user-visible behavior on the final product.",
+        "support": [],
+        "reviewer": "none",
+        "integrator": "none",
+        "evidence": [
+          "scope_1",
+          "scope_2"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Single accountable root package.",
+    "simpler_alternative": "Current owner continues."
+  },
+  "activation": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/episode/opening-contract.json",
+  "decisions": [
+    {
+      "legal_options": 9,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "OWNER",
+        "ROLE",
+        "SPLIT",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 12,
+      "key": "0d75ff0bc8e8d6f3514a0dc4b2754614adf98271e3c42aed39eb643f9a25a142",
+      "status": "CHANGE",
+      "source": "model",
+      "choice": "02d0401ad110c1cd",
+      "card": {
+        "id": "36715ef4a851ba1ce860",
+        "pattern": null,
+        "choice": "02d0401ad110c1cd",
+        "family": "handoff",
+        "dimensions": [
+          "D3",
+          "D7"
+        ],
+        "applicability": "Applicable",
+        "reason": "legal link covers pending endpoints and blocked package",
+        "exception": "recipient already has the exact usable version",
+        "expected": "authorized package channel",
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": null,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [
+        {
+          "dimension": "D3",
+          "operation": "LINK",
+          "member": "member_002",
+          "peer": "member_001",
+          "task": "work_root",
+          "request": "5fb79da3df62e2e66ba9"
+        },
+        {
+          "dimension": "D7",
+          "operation": "TURN",
+          "member": "member_002"
+        }
+      ],
+      "version_before": 0,
+      "version_after": 2,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/episode/decisions/0012/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/episode/osa-api/15f4ae70-b1fa-43f3-b15c-932abc3ca56d/request.json",
+      "assignment": {
+        "assignment_id": "0d75ff0bc8e8d6f3514a0dc4b2754614adf98271e3c42aed39eb643f9a25a142",
+        "producer_id": "member_002",
+        "receiver_id": "member_001",
+        "work_package_ids": [
+          "work_root"
+        ],
+        "after_sequence": 14,
+        "graph_from": 0,
+        "graph_to": 2,
+        "expected": "member_002's diagnosis is delivered to member_001 on work_root; member_001 receives the exact location (requests/sessions.py Session.request) and fix shape, makes the change on obj-c567f5b9c7d905481548e89b/v1, and records a network-free check that b'GET' becomes 'GET' — closing the ungranted_channel blocker so the owner can complete and submit.",
+        "artifacts": [],
+        "administrative_change": false,
+        "receiver_knowledge_before": {
+          "member": "member_001",
+          "through_event": 14,
+          "own_sequences": [
+            1,
+            2,
+            3,
+            4,
+            6,
+            8,
+            10,
+            13
+          ],
+          "presented_sequences": [],
+          "fingerprints": [],
+          "basis": "Observed public events and explicit readback. Unrecorded knowledge is unknown."
+        },
+        "counterfactual_gain": null,
+        "native_products": [],
+        "addressed_findings": [
+          {
+            "sequence": 15,
+            "source": {
+              "object_id": "obj-520aa9e6ee8ece99dce73855",
+              "version_id": "v1"
+            },
+            "stage": "open",
+            "basis": "addressed technical report; relevance or causal adoption not established"
+          },
+          {
+            "sequence": 23,
+            "source": {
+              "object_id": "obj-520aa9e6ee8ece99dce73855",
+              "version_id": "v1"
+            },
+            "stage": "open",
+            "basis": "addressed technical report; relevance or causal adoption not established"
+          }
+        ]
+      },
+      "channel_followup": [
+        {
+          "request": "5fb79da3df62e2e66ba9",
+          "request_step": 12,
+          "next_same_route": {
+            "step": 13,
+            "actor": "member_002",
+            "action": "send_message",
+            "sdk_sequence": 351,
+            "ok": true,
+            "error": null,
+            "peer": "member_001",
+            "task": "work_root",
+            "request": null,
+            "message_sequence": 15,
+            "body_hash": "d728c41d4fdc63f86a014d03687540d2e1a5ca987c4198c30b8f4611bebd06d5"
+          },
+          "exact_body_seen": false
+        }
+      ]
+    },
+    {
+      "legal_options": 9,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "OWNER",
+        "REMOVE_LINK",
+        "ROLE",
+        "SPLIT",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 13,
+      "key": "468e5471b164337ce82d18ac1dc4ef1154b17b5a6a341339526130027a13e0f5",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "0a980694e38ccbd27219",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 2,
+      "version_after": 2,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/episode/decisions/0013/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/episode/osa-api/32d92954-be63-4f0f-bf73-0468fdd53b95/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 8,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "REMOVE_LINK",
+        "ROLE",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 23,
+      "key": "908ec3b6b4df8eaa8f69e6d49788ad4ad958eb7113c2f26c90408a9a8f23bbd1",
+      "status": "ABSTAIN",
+      "source": "model",
+      "choice": "ABSTAIN",
+      "card": {
+        "id": "3fffd32366e96ff9245b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": null,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [],
+      "version_before": 2,
+      "version_after": 2,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/episode/decisions/0023/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/episode/osa-api/f0ea9994-d8e4-42df-bbbd-3dd863ca44d3/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 8,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "REMOVE_LINK",
+        "ROLE",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 29,
+      "key": "21882ceeae3cd78b56cc9bf0826ebdf47c68acb994d296940d6a41d453b7219f",
+      "status": "ABSTAIN",
+      "source": "model",
+      "choice": "ABSTAIN",
+      "card": {
+        "id": "3fffd32366e96ff9245b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": null,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [],
+      "version_before": 2,
+      "version_after": 2,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/episode/decisions/0029/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/episode/osa-api/9d699e77-294c-457c-bdfd-6b69e0fd790b/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 7,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "ROLE",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 42,
+      "key": "51b74f8967ec63c99475b4d486d0b75586b7c10c2689e00f4c57bccf16c0495a",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "08bdb110ec239997780b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 2,
+      "version_after": 2,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/episode/decisions/0042/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/episode/osa-api/b8f0f028-e812-4f8e-ae24-b65aef0cbdcf/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 7,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "ROLE",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 46,
+      "key": "2c2055dcf62501bf5de1edbd5590f2dd77a20f1bdb7fe5a6c6b9a0be93703dc0",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "08bdb110ec239997780b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 2,
+      "version_after": 2,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/episode/decisions/0046/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/episode/osa-api/78edde18-fd8d-4582-ac6b-4a78bd730fc6/request.json",
+      "assignment": null,
+      "channel_followup": []
+    }
+  ],
+  "tools": [
+    {
+      "step": 12,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 322,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": "5fb79da3df62e2e66ba9",
+      "message_sequence": null,
+      "body_hash": "e535bfd34d7d109e3be5265edd0a99ed3cbcbce0d017bff83fd49bac20f9c892"
+    },
+    {
+      "step": 13,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 351,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 15,
+      "body_hash": "d728c41d4fdc63f86a014d03687540d2e1a5ca987c4198c30b8f4611bebd06d5"
+    },
+    {
+      "step": 18,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 485,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "path": "requests/sessions.py"
+    },
+    {
+      "step": 20,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 539,
+      "ok": true,
+      "error": null,
+      "passed": false,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "test_requests.py"
+        ]
+      }
+    },
+    {
+      "step": 21,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 567,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 23,
+      "body_hash": "c13a6a94c39316f8b11b93c77ef0685cd7fd6e3a75042d314e7414742a006da6"
+    },
+    {
+      "step": 22,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 594,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v3"
+      },
+      "path": "requests/sessions.py"
+    },
+    {
+      "step": 30,
+      "actor": "member_001",
+      "action": "create_file",
+      "sdk_sequence": 813,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v4"
+      },
+      "path": "requests/_method_regression_placeholder.txt"
+    },
+    {
+      "step": 32,
+      "actor": "member_001",
+      "action": "delete_file",
+      "sdk_sequence": 867,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v5"
+      },
+      "path": "requests/_method_regression_placeholder.txt"
+    },
+    {
+      "step": 36,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 974,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v5"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "test_requests.py"
+        ],
+        "keyword": "ContentEncodingDetection"
+      }
+    },
+    {
+      "step": 40,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 1082,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v6"
+      },
+      "path": "test_requests.py"
+    },
+    {
+      "step": 42,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 1139,
+      "ok": true,
+      "error": null,
+      "passed": false,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v6"
+      },
+      "selection": {
+        "keyword": "TestBytesMethodRegression",
+        "kind": "pytest",
+        "targets": [
+          "test_requests.py"
+        ]
+      }
+    },
+    {
+      "step": 45,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 1227,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v7"
+      },
+      "path": "requests/sessions.py"
+    },
+    {
+      "step": 46,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 1254,
+      "ok": true,
+      "error": null,
+      "passed": false,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v7"
+      },
+      "selection": {
+        "keyword": "TestBytesMethodRegression",
+        "kind": "pytest",
+        "targets": [
+          "test_requests.py"
+        ]
+      }
+    },
+    {
+      "step": 49,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 1337,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v8"
+      },
+      "path": "test_requests.py"
+    },
+    {
+      "step": 50,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 1364,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v8"
+      },
+      "selection": {
+        "keyword": "TestBytesMethodRegression",
+        "kind": "pytest",
+        "targets": [
+          "test_requests.py"
+        ]
+      }
+    },
+    {
+      "step": 52,
+      "actor": "member_001",
+      "action": "fix_patch",
+      "sdk_sequence": 1425,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v8"
+      },
+      "path": null
+    },
+    {
+      "step": 54,
+      "actor": "member_001",
+      "action": "complete_work",
+      "sdk_sequence": 1486,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 56,
+      "actor": "member_001",
+      "action": "submit_integration",
+      "sdk_sequence": 1540,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v8"
+      },
+      "path": null
+    }
+  ],
+  "event_log": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/episode/runtime/experience.jsonl",
+  "work": {
+    "work_root": "COMPLETED"
+  },
+  "termination": "terminal_DELIVERED",
+  "tokens": 3185625,
+  "paths": [
+    "requests/sessions.py",
+    "test_requests.py"
+  ],
+  "report": "runs/coding-baselines-25-20261130/scores/osa-original25-experience-v295/OE/psf__requests-2317/logs/run_evaluation/pws25-d67cffb346924a819a42920f0e67989b/OE/psf__requests-2317/report.json",
+  "test_failures": {
+    "FAIL_TO_PASS": [],
+    "PASS_TO_PASS": [],
+    "FAIL_TO_FAIL": [],
+    "PASS_TO_FAIL": []
+  },
+  "grade": {
+    "code": true,
+    "delivery": true
+  },
+  "endpoints": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/endpoints.json",
+  "locked_patch": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/psf__requests-2317/locked.patch",
+  "previous": {
+    "code": true,
+    "delivery": true
+  }
+}

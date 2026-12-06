@@ -1,0 +1,708 @@
+{
+  "task": "astropy__astropy-7606",
+  "issue": "Unit equality comparison with None raises TypeError for UnrecognizedUnit",
+  "scope_1_is_title": true,
+  "inputs": "artifacts/osa-original25-experience-v295/inputs/astropy__astropy-7606.json",
+  "opening": "controller_fallback",
+  "opening_card": {
+    "id": "361d2efbe9922547e4ce",
+    "family": "integration",
+    "operations": [
+      "ROLE",
+      "VERIFY",
+      "INTEGRATE",
+      "LINK",
+      "TURN",
+      "TURN"
+    ],
+    "common_public_features": [
+      "exception",
+      "issue_names_source_file",
+      "static_import_reference",
+      "type_contract",
+      "user_example"
+    ],
+    "outcome": {
+      "adopted": null,
+      "correct_delivery": true,
+      "delivered": null,
+      "formed": null,
+      "verified": null
+    },
+    "evidence_level": "historical opening case; structural analogy only"
+  },
+  "opening_tokens": 11881,
+  "phases": {
+    "draft": {
+      "path": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/opening-api/draft/api/3b077501-1481-4380-8610-32eab251a957/response.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/opening-api/draft/api/3b077501-1481-4380-8610-32eab251a957/request.json",
+      "finish_reason": "tool_calls",
+      "error": "Each obligation needs exactly one accountable package",
+      "schema_error": null,
+      "error_type": "ValueError",
+      "received_previous_error": null,
+      "valid": false,
+      "obligations": [
+        "scope_1",
+        "scope_2"
+      ],
+      "duplicate": {
+        "scope_1": 2,
+        "scope_2": 2
+      },
+      "absent": [],
+      "packages": [
+        {
+          "id": "fix_unrecognized_eq",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_002",
+          "product": "Patch astropy/units/core.py so UnrecognizedUnit.__eq__ returns False when compared with None (and other objects that cannot be parsed as a unit) instead of invoking Unit(None) and raising TypeError, while keeping True for identically named UnrecognizedUnits and False for genuinely different units/strings. Add regression tests in astropy/units/tests covering `u.Unit('asdf', parse_strict='silent') == None` is False, `x != None` is True, and unchanged equality with itself, another 'asdf' unit, and a valid unit like u.m.",
+          "verify_behavior": "Run the issue reproducer and the new tests: x == None returns False with no exception, x == u.Unit('asdf', parse_strict='silent') is True, and existing units equality tests still pass.",
+          "reviewer": "member_001",
+          "support": [
+            {
+              "member": "member_001",
+              "role": "requirement_challenger"
+            }
+          ],
+          "integrator": "member_001"
+        },
+        {
+          "id": "verify_reproducer",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_001",
+          "product": "Independent verification record: run the exact public snippet via `/opt/miniconda3/envs/testbed/bin/python -m pytest` on the new/updated unit tests and a direct interpreter check that `u.Unit('asdf', parse_strict='silent') == None` is False without raising, plus regression checks that valid unit comparisons (u.m == u.m, u.m == u.s) and UnrecognizedUnit equality semantics are unchanged.",
+          "verify_behavior": "Reproducer no longer raises TypeError; result is False; no regression in astropy/units test suite subset.",
+          "reviewer": "none",
+          "support": [],
+          "integrator": "member_001"
+        }
+      ],
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "newcomer": {
+        "distinct_work": "None — no distinct executable work identified; a third identical worker would duplicate the same core.py edit or the same verification.",
+        "recipient": "none",
+        "exit_condition": "No turn started; not admitted.",
+        "reserved_tokens": 0
+      },
+      "tokens": 5442
+    },
+    "repair": {
+      "path": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/opening-api/repair/api/b47f76a9-3d74-4925-99e6-284088906052/response.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/opening-api/repair/api/b47f76a9-3d74-4925-99e6-284088906052/request.json",
+      "finish_reason": "tool_calls",
+      "error": "Each obligation needs exactly one accountable package",
+      "schema_error": null,
+      "error_type": "ValueError",
+      "received_previous_error": "Each obligation needs exactly one accountable package",
+      "valid": false,
+      "obligations": [
+        "scope_1",
+        "scope_2"
+      ],
+      "duplicate": {
+        "scope_1": 2,
+        "scope_2": 2
+      },
+      "absent": [],
+      "packages": [
+        {
+          "id": "fix_unrecognized_eq",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_002",
+          "product": "Patch astropy/units/core.py so UnrecognizedUnit.__eq__ returns False when compared with None (and other objects that cannot be parsed as a unit) instead of calling Unit(None) and raising TypeError, while returning True for identically named UnrecognizedUnits and False for genuinely different units/strings; also update __ne__/comparison behavior noted in the traceback context consistently. Add regression tests in astropy/units/tests covering `u.Unit('asdf', parse_strict='silent') == None` is False without raising, `x != None` is True, and unchanged equality with itself, another 'asdf' unit, and valid units like u.m.",
+          "verify_behavior": "Run the issue reproducer and new tests: x == None returns False with no exception; x == u.Unit('asdf', parse_strict='silent') is True; u.m == u.m True and u.m == u.s False; existing units equality tests pass.",
+          "reviewer": "member_001",
+          "support": [
+            {
+              "member": "member_001",
+              "role": "requirement_challenger"
+            }
+          ],
+          "integrator": "member_001"
+        },
+        {
+          "id": "verify_reproducer",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_001",
+          "product": "Independent verification record: run the exact public snippet via `/opt/miniconda3/envs/testbed/bin/python -m pytest` against the new/updated unit tests plus a direct interpreter check that `u.Unit('asdf', parse_strict='silent') == None` is False without raising; regression-check valid unit comparisons (u.m == u.m, u.m == u.s) and UnrecognizedUnit equality semantics.",
+          "verify_behavior": "Reproducer no longer raises TypeError and returns False; no regression in the astropy/units test subset.",
+          "reviewer": "none",
+          "support": [],
+          "integrator": "member_001"
+        }
+      ],
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "newcomer": {
+        "distinct_work": "None — no distinct executable work identified; a third identical worker would duplicate either the same core.py edit or the same verification.",
+        "recipient": "none",
+        "exit_condition": "No turn started; member_003 not admitted.",
+        "reserved_tokens": 0
+      },
+      "tokens": 6439
+    }
+  },
+  "graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "scope_1",
+          "scope_2"
+        ],
+        "owner": "member_001",
+        "product": "Repair and integrate the public issue.",
+        "verify_behavior": "Verify the required user-visible behavior on the final product.",
+        "support": [],
+        "reviewer": "none",
+        "integrator": "none",
+        "evidence": [
+          "scope_1",
+          "scope_2"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Single accountable root package.",
+    "simpler_alternative": "Current owner continues."
+  },
+  "activation": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/episode/opening-contract.json",
+  "decisions": [
+    {
+      "legal_options": 9,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "OWNER",
+        "ROLE",
+        "SCOPE_WORK",
+        "SPLIT",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": "repair_format",
+      "step": 9,
+      "key": "adb84b1d95998e835d76c4a123af98e518683b290491d1756dcecf3ded79a221",
+      "status": "ABSTAIN",
+      "source": "controller_fallback",
+      "choice": "ABSTAIN",
+      "card": {
+        "id": "0a980694e38ccbd27219",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [],
+      "version_before": 0,
+      "version_after": 0,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/episode/decisions/0009/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/episode/osa-api/37395e92-b02a-4ea3-b4ec-627a38fd1990/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 8,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "OWNER",
+        "ROLE",
+        "SPLIT",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 10,
+      "key": "fdf1e58793115ee6a0716dd0142f9d2877c8fffde89ea4df45b3d6a76f7c7178",
+      "status": "ABSTAIN",
+      "source": "model",
+      "choice": "ABSTAIN",
+      "card": {
+        "id": "0a980694e38ccbd27219",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [],
+      "version_before": 0,
+      "version_after": 0,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/episode/decisions/0010/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/episode/osa-api/788d1aa9-5756-489f-a37e-ab64a4957c6b/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 8,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "OWNER",
+        "ROLE",
+        "SPLIT",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 11,
+      "key": "a5345fc8a72a7a94526f503688298b9e3d6a8d623cfd16ccff6b1170b3d8f6e5",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "0a980694e38ccbd27219",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 0,
+      "version_after": 0,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/episode/decisions/0011/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/episode/osa-api/d0928ccf-24df-4e1f-84ef-547637aced1a/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 9,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "OWNER",
+        "ROLE",
+        "SCOPE_WORK",
+        "SPLIT",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 12,
+      "key": "6f4a4f60225be065671eb34d67ff7dbbaca64605f863e6ccccf969f09d18ad86",
+      "status": "ABSTAIN",
+      "source": "model",
+      "choice": "ABSTAIN",
+      "card": {
+        "id": "0a980694e38ccbd27219",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [],
+      "version_before": 0,
+      "version_after": 0,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/episode/decisions/0012/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/episode/osa-api/e4d5710f-3ac6-4d9c-9c40-67f15169dba5/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 9,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "OWNER",
+        "ROLE",
+        "SPLIT",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 17,
+      "key": "6dd7e70e9e6b3d46261b9cd9285e526a8cd45aeda283a3dfdad22d07d97b4301",
+      "status": "ABSTAIN",
+      "source": "model",
+      "choice": "ABSTAIN",
+      "card": {
+        "id": "bd3c05ae82fc62e03f08",
+        "pattern": "358edf9db7e06a54824fc7d5",
+        "choice": "02d0401ad110c1cd",
+        "family": "handoff",
+        "dimensions": [
+          "D3",
+          "D7"
+        ],
+        "applicability": "Applicable",
+        "reason": "legal link covers pending endpoints and blocked package",
+        "exception": "recipient already has the exact usable version",
+        "expected": "authorized package channel",
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [],
+      "version_before": 0,
+      "version_after": 0,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/episode/decisions/0017/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/episode/osa-api/ac0c6e79-c8f9-4b12-927b-1701ddc66ada/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 8,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "OWNER",
+        "ROLE",
+        "SPLIT",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 18,
+      "key": "648bdb22d847931940e6b77ec4f761c7797f505bc3d9f10d44bf5f6b2c5598f8",
+      "status": "ABSTAIN",
+      "source": "model",
+      "choice": "ABSTAIN",
+      "card": {
+        "id": "08bdb110ec239997780b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [],
+      "version_before": 0,
+      "version_after": 0,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/episode/decisions/0018/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/episode/osa-api/18b4493a-e33a-44c6-a85c-1aa18fd91acb/request.json",
+      "assignment": null,
+      "channel_followup": []
+    }
+  ],
+  "tools": [
+    {
+      "step": 8,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 214,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "root_goal",
+      "request": null,
+      "message_sequence": 9,
+      "body_hash": "ec200cf080ed10e953b8c88c782476437188e9ff0c33eddc10f68b8561868ca1"
+    },
+    {
+      "step": 9,
+      "actor": "member_001",
+      "action": "send_message",
+      "sdk_sequence": 241,
+      "ok": true,
+      "error": null,
+      "peer": "member_002",
+      "task": "root_goal",
+      "request": null,
+      "message_sequence": 10,
+      "body_hash": "9b2da09727c43f50c3cea4a1848fddc9a130e852230caf9179215bd11759f8be"
+    },
+    {
+      "step": 11,
+      "actor": "member_001",
+      "action": "send_message",
+      "sdk_sequence": 295,
+      "ok": false,
+      "error": "Choose canonical repository-relative files.",
+      "peer": "organization_strategy",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": null,
+      "body_hash": null
+    },
+    {
+      "step": 12,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 322,
+      "ok": true,
+      "error": null,
+      "peer": "organization_strategy",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": null,
+      "body_hash": null
+    },
+    {
+      "step": 16,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 432,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v1"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "astropy/units/tests/test_units.py"
+        ]
+      }
+    },
+    {
+      "step": 17,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 461,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": "5fb79da3df62e2e66ba9",
+      "message_sequence": null,
+      "body_hash": "41fc3ea6fd168d8bccfdbee48435d806feaa899e471f69bcb6d6dbc22a256301"
+    },
+    {
+      "step": 18,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 488,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "root_goal",
+      "request": null,
+      "message_sequence": 16,
+      "body_hash": "e85605f628806bef274c2a929914046d167232b23f00127d279fda3e4388efee"
+    },
+    {
+      "step": 21,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 570,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "path": "astropy/units/core.py"
+    },
+    {
+      "step": 25,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 677,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v3"
+      },
+      "path": "astropy/units/tests/test_units.py"
+    },
+    {
+      "step": 27,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 731,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v3"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "astropy/units/tests/test_units.py"
+        ]
+      }
+    },
+    {
+      "step": 28,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 760,
+      "ok": false,
+      "error": "Unknown published evidence",
+      "passed": null,
+      "executed": null,
+      "source": null,
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "astropy/units/tests/test_units.py"
+        ]
+      }
+    },
+    {
+      "step": 29,
+      "actor": "member_001",
+      "action": "fix_patch",
+      "sdk_sequence": 787,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v3"
+      },
+      "path": null
+    },
+    {
+      "step": 35,
+      "actor": "member_001",
+      "action": "complete_work",
+      "sdk_sequence": 946,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 37,
+      "actor": "member_001",
+      "action": "submit_integration",
+      "sdk_sequence": 998,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v3"
+      },
+      "path": null
+    }
+  ],
+  "event_log": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/episode/runtime/experience.jsonl",
+  "work": {
+    "work_root": "COMPLETED"
+  },
+  "termination": "terminal_DELIVERED",
+  "tokens": 1843427,
+  "paths": [
+    "astropy/units/core.py",
+    "astropy/units/tests/test_units.py"
+  ],
+  "report": "runs/coding-baselines-25-20261130/scores/osa-original25-experience-v295/OE/astropy__astropy-7606/logs/run_evaluation/pws25-022c4f26befc4192a296668b4893def3/OE/astropy__astropy-7606/report.json",
+  "test_failures": {
+    "FAIL_TO_PASS": [],
+    "PASS_TO_PASS": [],
+    "FAIL_TO_FAIL": [],
+    "PASS_TO_FAIL": []
+  },
+  "grade": {
+    "code": true,
+    "delivery": true
+  },
+  "endpoints": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/endpoints.json",
+  "locked_patch": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/astropy__astropy-7606/locked.patch",
+  "previous": {
+    "code": true,
+    "delivery": true
+  }
+}

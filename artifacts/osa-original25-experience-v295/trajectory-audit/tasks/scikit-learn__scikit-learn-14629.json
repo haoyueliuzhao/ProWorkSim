@@ -1,0 +1,694 @@
+{
+  "task": "scikit-learn__scikit-learn-14629",
+  "issue": "AttributeError with cross_val_predict(method='predict_proba') when using MultiOuputClassifier",
+  "scope_1_is_title": true,
+  "inputs": "artifacts/osa-original25-experience-v295/inputs/scikit-learn__scikit-learn-14629.json",
+  "opening": "model_valid",
+  "opening_card": {
+    "id": "361d2efbe9922547e4ce",
+    "family": "integration",
+    "operations": [
+      "ROLE",
+      "VERIFY",
+      "INTEGRATE",
+      "LINK",
+      "TURN",
+      "TURN"
+    ],
+    "common_public_features": [
+      "exception",
+      "issue_names_source_file",
+      "public_output",
+      "static_import_reference",
+      "type_contract",
+      "user_example"
+    ],
+    "outcome": {
+      "adopted": null,
+      "correct_delivery": true,
+      "delivered": null,
+      "formed": null,
+      "verified": null
+    },
+    "evidence_level": "historical opening case; structural analogy only"
+  },
+  "opening_tokens": 13485,
+  "phases": {
+    "draft": {
+      "path": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/scikit-learn__scikit-learn-14629/opening-api/draft/api/bafdf911-0cd8-42a9-8a8e-d7c192617a88/response.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/scikit-learn__scikit-learn-14629/opening-api/draft/api/bafdf911-0cd8-42a9-8a8e-d7c192617a88/request.json",
+      "finish_reason": "tool_calls",
+      "error": "Each obligation needs exactly one accountable package",
+      "schema_error": null,
+      "error_type": "ValueError",
+      "received_previous_error": null,
+      "valid": false,
+      "obligations": [
+        "scope_1",
+        "scope_2"
+      ],
+      "duplicate": {
+        "scope_1": 2,
+        "scope_2": 2
+      },
+      "absent": [],
+      "packages": [
+        {
+          "id": "fix_validation",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_002",
+          "product": "Patch to sklearn/model_selection/_validation.py cross_val_predict: in the predict_proba/decision_function branch, obtain per-output classes via estimator.classes_ when available, else fall back to [est.classes_ for est in estimator.estimators_] (multi-output), and build the inv_bin_indices/output mapping accordingly, so results are assembled per column class without AttributeError. Must not change existing single-output behavior.",
+          "verify_behavior": "With the issue's repro (MultiOutputClassifier(LinearDiscriminantAnalysis) over make_multilabel_classification, cv=5, method='predict_proba'), cross_val_predict returns an Array with prediction probabilities instead of raising AttributeError 'MultiOutputClassifier' object has no attribute 'classes_'; and method='predict' still works as before.",
+          "reviewer": "member_001",
+          "support": [
+            {
+              "member": "member_001",
+              "role": "requirement_challenger"
+            }
+          ],
+          "integrator": "member_001"
+        },
+        {
+          "id": "regression_test",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_001",
+          "product": "Independent regression test asserting cross_val_predict(..., method='predict_proba') on MultiOutputClassifier works and yields probability-shaped output consistent with per-output estimators_[i].classes_, plus a check that method='predict' path is unchanged; placed under sklearn/model_selection tests using the public test entry (pytest).",
+          "verify_behavior": "Running the new test through /opt/miniconda3/envs/testbed/bin/python -m pytest passes only after the fix (fails with AttributeError on the base commit), confirming the reproducer exercises the reported bug.",
+          "reviewer": "member_002",
+          "support": [
+            {
+              "member": "member_002",
+              "role": "independent_test_designer"
+            }
+          ],
+          "integrator": "member_001"
+        }
+      ],
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "newcomer": {
+        "distinct_work": "No third artifact warranted: both scopes are served by one code path in _validation.py; a third identical worker would duplicate the fix or the regression test with no distinct deliverable.",
+        "recipient": "none",
+        "exit_condition": "Not applicable; member_003 not onboarded.",
+        "reserved_tokens": 0
+      },
+      "tokens": 6225
+    },
+    "repair": {
+      "path": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/scikit-learn__scikit-learn-14629/opening-api/repair/api/55c65645-88bc-41a7-aa34-bcdbb41cac8b/response.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/scikit-learn__scikit-learn-14629/opening-api/repair/api/55c65645-88bc-41a7-aa34-bcdbb41cac8b/request.json",
+      "finish_reason": "tool_calls",
+      "error": null,
+      "schema_error": null,
+      "error_type": null,
+      "received_previous_error": "Each obligation needs exactly one accountable package",
+      "valid": true,
+      "obligations": [
+        "scope_1",
+        "scope_2"
+      ],
+      "duplicate": {},
+      "absent": [],
+      "packages": [
+        {
+          "id": "fix_validation",
+          "scope": [
+            "scope_1"
+          ],
+          "owner": "member_002",
+          "product": "Patch to sklearn/model_selection/_validation.py cross_val_predict: when invoking method='predict_proba' (and decision_function) on a multi-output estimator, obtain per-output classes from estimator.estimators_[i].classes_ rather than estimator.classes_, and assemble the output columns accordingly so the AttributeError is gone while single-output behavior is unchanged.",
+          "verify_behavior": "Running the issue reproducer (MultiOutputClassifier(LinearDiscriminantAnalysis()) over make_multilabel_classification, cv=5, method='predict_proba') with the test entry returns the expected array of probabilities instead of raising AttributeError 'MultiOutputClassifier' object has no attribute 'classes_'.",
+          "reviewer": "member_001",
+          "support": [
+            {
+              "member": "member_001",
+              "role": "requirement_challenger"
+            }
+          ],
+          "integrator": "member_001"
+        },
+        {
+          "id": "regression_test",
+          "scope": [
+            "scope_2"
+          ],
+          "owner": "member_001",
+          "product": "Independent regression test under sklearn/model_selection tests asserting cross_val_predict(method='predict_proba') on a MultiOutputClassifier yields probability output consistent with per-output estimators_[i].classes_, plus a check that method='predict' remains unaffected; runnable via the public test entry.",
+          "verify_behavior": "The new pytest test fails on base commit with the reported AttributeError and passes once fix_validation is applied, demonstrating the reproducer in the issue description exercises the bug and the per-output classes semantics are honored.",
+          "reviewer": "member_002",
+          "support": [
+            {
+              "member": "member_002",
+              "role": "independent_test_designer"
+            }
+          ],
+          "integrator": "member_001"
+        }
+      ],
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "newcomer": {
+        "distinct_work": "No third artifact warranted: both obligations live in the single code path in _validation.py that the two packages already cover, so a third identical worker would only duplicate the fix or the regression test.",
+        "recipient": "none",
+        "exit_condition": "Not applicable; member_003 is not onboarded.",
+        "reserved_tokens": 0
+      },
+      "tokens": 7260
+    }
+  },
+  "graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "fix_validation",
+        "scope": [
+          "scope_1"
+        ],
+        "owner": "member_002",
+        "product": "Patch to sklearn/model_selection/_validation.py cross_val_predict: when invoking method='predict_proba' (and decision_function) on a multi-output estimator, obtain per-output classes from estimator.estimators_[i].classes_ rather than estimator.classes_, and assemble the output columns accordingly so the AttributeError is gone while single-output behavior is unchanged.",
+        "verify_behavior": "Running the issue reproducer (MultiOutputClassifier(LinearDiscriminantAnalysis()) over make_multilabel_classification, cv=5, method='predict_proba') with the test entry returns the expected array of probabilities instead of raising AttributeError 'MultiOutputClassifier' object has no attribute 'classes_'.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "requirement_challenger"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_001",
+        "evidence": [
+          "scope_1",
+          "F1",
+          "F3",
+          "F2",
+          "E2"
+        ]
+      },
+      {
+        "id": "regression_test",
+        "scope": [
+          "scope_2"
+        ],
+        "owner": "member_001",
+        "product": "Independent regression test under sklearn/model_selection tests asserting cross_val_predict(method='predict_proba') on a MultiOutputClassifier yields probability output consistent with per-output estimators_[i].classes_, plus a check that method='predict' remains unaffected; runnable via the public test entry.",
+        "verify_behavior": "The new pytest test fails on base commit with the reported AttributeError and passes once fix_validation is applied, demonstrating the reproducer in the issue description exercises the bug and the per-output classes semantics are honored.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "scope_2",
+          "F1",
+          "F3",
+          "E11"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "fix_validation",
+        "downstream": "regression_test",
+        "kind": "coordinate",
+        "evidence": "E11"
+      },
+      {
+        "upstream": "fix_validation",
+        "downstream": "regression_test",
+        "kind": "static_reference",
+        "evidence": "F1"
+      }
+    ],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "No third artifact warranted: both obligations live in the single code path in _validation.py that the two packages already cover, so a third identical worker would only duplicate the fix or the regression test.",
+      "recipient": "none",
+      "exit_condition": "Not applicable; member_003 is not onboarded.",
+      "reserved_tokens": 0
+    },
+    "reason": "The issue describes one defect: cross_val_predict's predict_proba branch reading estimator.classes_ on a multi-output estimator (F1, F3). scope_1 (the AttributeError) is the concrete failure and is owned by member_002 as the code patch in _validation.py. scope_2 (the broader description: reproducer, per-output classes semantics, expected probability array) is expressed as an independent regression test owned by member_001, so each obligation is covered by exactly one accountable package with a distinct accessible product. Support roles are crossed so each package gets challenge/design from the other member, and reviewer/integrator is the final signer member_001. Relations use E11 (static import reference) as coordination only, not ordering proof; there are no confirmed prerequisites so no must_wait. A third worker is not added because the two available identical workers already cover fix and independent verification without duplication.",
+    "simpler_alternative": "One worker could both patch and test, but then the test author is also the fix author and may shape the test to the patch, weakening independent verification. The two-worker split (fix vs. independent regression test) is the minimal arrangement that both resolves the reported failure and verifies it against a specific accessible product and behavior. A third identical worker adds neither simpler nor distinct coverage since there is only one code path; not onboarded."
+  },
+  "activation": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/scikit-learn__scikit-learn-14629/episode/opening-contract.json",
+  "decisions": [
+    {
+      "legal_options": 15,
+      "legal_operations": [
+        "DEPEND",
+        "JOIN",
+        "LINK",
+        "REMOVE_ROLE",
+        "ROLE",
+        "TURN"
+      ],
+      "fallback_stage": null,
+      "step": 25,
+      "key": "dec14db68f5ee5d11e35a815f9f5c653200b1245daa8c83ae4c6164d4a7e27d3",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "08bdb110ec239997780b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 12,
+      "version_after": 12,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/scikit-learn__scikit-learn-14629/episode/decisions/0025/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/scikit-learn__scikit-learn-14629/episode/osa-api/10a5125f-2a1f-4784-935f-b419423ea8b1/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 16,
+      "legal_operations": [
+        "DEPEND",
+        "HANDOFF",
+        "JOIN",
+        "LINK",
+        "REMOVE_ROLE",
+        "ROLE",
+        "TURN"
+      ],
+      "fallback_stage": "critic_format",
+      "step": 28,
+      "key": "1eb4f73fa986b845d4312b0487a89effc6672a6a5e701f500c14887e513f06b9",
+      "status": "ABSTAIN",
+      "source": "controller_fallback",
+      "choice": "ABSTAIN",
+      "card": {
+        "id": "08bdb110ec239997780b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [],
+      "version_before": 12,
+      "version_after": 12,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/scikit-learn__scikit-learn-14629/episode/decisions/0028/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/scikit-learn__scikit-learn-14629/episode/osa-api/cdf77436-c506-459e-8360-9bdabe6aa4b0/request.json",
+      "assignment": null,
+      "channel_followup": []
+    }
+  ],
+  "tools": [
+    {
+      "step": 18,
+      "actor": "member_002",
+      "action": "replace_file",
+      "sdk_sequence": 483,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v2"
+      },
+      "path": "sklearn/model_selection/_validation.py"
+    },
+    {
+      "step": 20,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 537,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v2"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "sklearn/model_selection/tests/test_validation.py"
+        ],
+        "keyword": "predict_proba or decision_function or multioutput"
+      }
+    },
+    {
+      "step": 21,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 565,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "path": "sklearn/model_selection/tests/test_validation.py"
+    },
+    {
+      "step": 22,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 592,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v2"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "sklearn/model_selection/tests/test_validation.py",
+          "sklearn/tests/test_multioutput.py"
+        ]
+      }
+    },
+    {
+      "step": 23,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 620,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v3"
+      },
+      "path": "sklearn/model_selection/tests/test_validation.py"
+    },
+    {
+      "step": 25,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 674,
+      "ok": true,
+      "error": null,
+      "passed": false,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v3"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "sklearn/model_selection/tests/test_validation.py::test_cross_val_predict_with_method_multilabel_multioutput_classifier"
+        ]
+      }
+    },
+    {
+      "step": 27,
+      "actor": "member_001",
+      "action": "send_message",
+      "sdk_sequence": 730,
+      "ok": true,
+      "error": null,
+      "peer": "member_002",
+      "task": "fix_validation",
+      "request": null,
+      "message_sequence": 37,
+      "body_hash": "e99c99d22c374917b7cad50d822e95ec65e402d932093c236dd4a4bcfbdda1e2"
+    },
+    {
+      "step": 28,
+      "actor": "member_002",
+      "action": "fix_patch",
+      "sdk_sequence": 757,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v2"
+      },
+      "path": null
+    },
+    {
+      "step": 30,
+      "actor": "member_002",
+      "action": "handoff_patch",
+      "sdk_sequence": 811,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 32,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 865,
+      "ok": false,
+      "error": "Send an ordinary addressed project message with the finding.",
+      "peer": "member_001",
+      "task": "fix_validation",
+      "request": null,
+      "message_sequence": null,
+      "body_hash": null
+    },
+    {
+      "step": 33,
+      "actor": "member_001",
+      "action": "run_patch_review_tests",
+      "sdk_sequence": 892,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v2"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "sklearn/model_selection/tests/test_validation.py"
+        ]
+      }
+    },
+    {
+      "step": 34,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 921,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "fix_validation",
+      "request": null,
+      "message_sequence": 46,
+      "body_hash": "bb8509189dcdee4a0b3f75cc790f42194be96f9387e404d41ba2e596876b2e74"
+    },
+    {
+      "step": 36,
+      "actor": "member_002",
+      "action": "complete_work",
+      "sdk_sequence": 975,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 37,
+      "actor": "member_001",
+      "action": "integrate_patch",
+      "sdk_sequence": 1007,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v4"
+      },
+      "path": null
+    },
+    {
+      "step": 39,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 1061,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v4"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "sklearn/model_selection/tests/test_validation.py"
+        ]
+      }
+    },
+    {
+      "step": 40,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 1095,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "root_goal",
+      "request": null,
+      "message_sequence": 53,
+      "body_hash": "f75ff1958d84ebf02ac3ec2ed06d5c8d860e5133f162083d46f3f1852bee1337"
+    },
+    {
+      "step": 44,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 1202,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "fix_validation",
+      "request": null,
+      "message_sequence": 55,
+      "body_hash": "13408dcf948931bf99968d14079ac0dd36b65b3bbc1bdeb6b0191509dde52d8c"
+    },
+    {
+      "step": 45,
+      "actor": "member_001",
+      "action": "complete_work",
+      "sdk_sequence": 1229,
+      "ok": true,
+      "error": null,
+      "patch": "patch-2",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 47,
+      "actor": "member_001",
+      "action": "send_message",
+      "sdk_sequence": 1283,
+      "ok": true,
+      "error": null,
+      "peer": "member_002",
+      "task": "regression_test",
+      "request": null,
+      "message_sequence": 60,
+      "body_hash": "f33230e0a27a0f7bc841f675f76f087b6ba880a2d8634025e3b5d24b3b1b83c8"
+    },
+    {
+      "step": 53,
+      "actor": "member_002",
+      "action": "run_patch_review_tests",
+      "sdk_sequence": 1447,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v4"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "sklearn/model_selection/tests/test_validation.py"
+        ],
+        "keyword": "multioutput or multilabel or cross_val_predict"
+      }
+    },
+    {
+      "step": 56,
+      "actor": "member_001",
+      "action": "submit_integration",
+      "sdk_sequence": 1531,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v4"
+      },
+      "path": null
+    }
+  ],
+  "event_log": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/scikit-learn__scikit-learn-14629/episode/runtime/experience.jsonl",
+  "work": {
+    "work_root": "ASSIGNED",
+    "fix_validation": "COMPLETED",
+    "regression_test": "COMPLETED"
+  },
+  "termination": "terminal_DELIVERED",
+  "tokens": 3225344,
+  "paths": [
+    "sklearn/model_selection/_validation.py",
+    "sklearn/model_selection/tests/test_validation.py"
+  ],
+  "report": "runs/coding-baselines-25-20261130/scores/osa-original25-experience-v295/OE/scikit-learn__scikit-learn-14629/logs/run_evaluation/pws25-486080d4cf7243149fd82b38be254e69/OE/scikit-learn__scikit-learn-14629/report.json",
+  "test_failures": {
+    "FAIL_TO_PASS": [
+      "sklearn/tests/test_multioutput.py::test_multi_output_classes_[estimator1]"
+    ],
+    "PASS_TO_PASS": [],
+    "FAIL_TO_FAIL": [],
+    "PASS_TO_FAIL": []
+  },
+  "grade": {
+    "code": false,
+    "delivery": false
+  },
+  "endpoints": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/scikit-learn__scikit-learn-14629/endpoints.json",
+  "locked_patch": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/scikit-learn__scikit-learn-14629/locked.patch",
+  "previous": {
+    "code": false,
+    "delivery": false
+  }
+}

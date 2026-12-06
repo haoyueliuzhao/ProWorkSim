@@ -1,0 +1,901 @@
+{
+  "task": "pydata__xarray-3993",
+  "issue": "DataArray.integrate has a 'dim' arg, but Dataset.integrate has a 'coord' arg",
+  "scope_1_is_title": true,
+  "inputs": "artifacts/osa-original25-experience-v295/inputs/pydata__xarray-3993.json",
+  "opening": "controller_fallback",
+  "opening_card": {
+    "id": "5f5b478e3940e44e7c5f",
+    "family": "diagnosis",
+    "operations": [
+      "ROLE",
+      "LINK",
+      "TURN",
+      "TURN"
+    ],
+    "common_public_features": [
+      "multiple_source_directories",
+      "static_import_reference",
+      "user_example"
+    ],
+    "outcome": {
+      "adopted": null,
+      "correct_delivery": false,
+      "delivered": null,
+      "formed": null,
+      "verified": null
+    },
+    "evidence_level": "historical opening case; structural analogy only"
+  },
+  "opening_tokens": 12554,
+  "phases": {
+    "draft": {
+      "path": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/opening-api/draft/api/2f568e5e-f958-4c1f-8345-0ebb6405da74/response.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/opening-api/draft/api/2f568e5e-f958-4c1f-8345-0ebb6405da74/request.json",
+      "finish_reason": "tool_calls",
+      "error": "Each obligation needs exactly one accountable package",
+      "schema_error": null,
+      "error_type": "ValueError",
+      "received_previous_error": null,
+      "valid": false,
+      "obligations": [
+        "scope_1",
+        "scope_2"
+      ],
+      "duplicate": {
+        "scope_1": 2,
+        "scope_2": 2
+      },
+      "absent": [],
+      "packages": [
+        {
+          "id": "pkg_impl",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_002",
+          "product": "Modified xarray/core/dataarray.py where DataArray.integrate uses 'coord' as the argument (renamed from 'dim'), consistent with Dataset.integrate and both differentiate methods. Implement a deprecation path so that passing dim=... still works during the cycle (emit a FutureWarning/DeprecationWarning directing users to coord=), and update any internal callers/docstrings within dataarray.py. Final diff plus a short note in the handoff describing the deprecation approach and any updated docstrings.",
+          "verify_behavior": "Calling da.integrate(coord='x') returns the same numerical result as the previous da.integrate(dim='x'); the 'coord' keyword is accepted; using dim= emits a deprecation warning but still computes correctly; passing both or neither raises a clear error.",
+          "reviewer": "member_001",
+          "support": [
+            {
+              "member": "member_001",
+              "role": "requirement_challenger"
+            }
+          ],
+          "integrator": "member_001"
+        },
+        {
+          "id": "pkg_test_verify",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_001",
+          "product": "New/updated tests in xarray/tests/test_dataarray.py (and cross-check test_dataset.py) covering: coord= works and matches Dataset.integrate semantics; dim= deprecation path warning + correct value; error on conflicting/absent arguments. Plus a written verification verdict (pass/fail with pytest output snippet) confirming the public behavior on DataArray.integrate.",
+          "verify_behavior": "Run `python -m pytest xarray/tests/test_dataarray.py -k integrate` and `-k differentiate` plus the dataset equivalents; new tests pass, old dim= usage warns, and the reported issue's example (da.integrate(coord='x')) works without warnings.",
+          "reviewer": "member_001",
+          "support": [
+            {
+              "member": "member_002",
+              "role": "independent_test_designer"
+            }
+          ],
+          "integrator": "member_001"
+        }
+      ],
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "newcomer": {
+        "distinct_work": "Independent audit of the deprecation cycle decision: confirm the rename dim->coord is implemented as a deprecation (warning) rather than hard removal, scan the repository (docs, asv_bench, other callers) for remaining uses of DataArray.integrate(dim=...) that would break or go untested, and report findings to member_001 for the sign-off.",
+        "recipient": "member_001",
+        "exit_condition": "Grep report listing every remaining dim= usage of DataArray.integrate plus a recommendation whether the chosen deprecation approach is consistent with the project's cycle, delivered to member_001; no source edits.",
+        "reserved_tokens": 400000
+      },
+      "tokens": 5727
+    },
+    "repair": {
+      "path": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/opening-api/repair/api/f305415a-4c6d-4f2a-a2cf-b7c789caa305/response.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/opening-api/repair/api/f305415a-4c6d-4f2a-a2cf-b7c789caa305/request.json",
+      "finish_reason": "tool_calls",
+      "error": "Resource reservation without a new member",
+      "schema_error": null,
+      "error_type": "ValueError",
+      "received_previous_error": "Each obligation needs exactly one accountable package",
+      "valid": false,
+      "obligations": [
+        "scope_1",
+        "scope_2"
+      ],
+      "duplicate": {},
+      "absent": [],
+      "packages": [
+        {
+          "id": "pkg_integrate_coord",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_002",
+          "product": "Modified xarray/core/dataarray.py: DataArray.integrate signature changed from 'dim' to 'coord' (matching Dataset.integrate and both differentiate methods), with a deprecation path so dim=... still computes but emits a FutureWarning/DeprecationWarning pointing to coord=; docstring updated to describe integration over a coordinate. Deliverable is the file diff plus the updated tests in xarray/tests/test_dataarray.py exercising coord=, dim= deprecation, and the no-arg error, with a pytest run log.",
+          "verify_behavior": "da.integrate(coord='x') returns numerically identical results to the old da.integrate(dim='x'); coord= is accepted without warning; dim= emits a deprecation warning and still computes correct values; the reported example (da.integrate(coord='x')) matches ds.integrate(coord='x') semantics; passing neither raises a clear error. Verified by running `python -m pytest xarray/tests/test_dataarray.py -k integrate` and the dataset integrate tests.",
+          "reviewer": "member_001",
+          "support": [
+            {
+              "member": "member_001",
+              "role": "independent_test_designer"
+            }
+          ],
+          "integrator": "member_001"
+        }
+      ],
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "newcomer": {
+        "distinct_work": "Independent verification of the delivered diff: run the integrate/differentiate tests and a repo-wide grep audit for remaining DataArray.integrate(dim=...) callers in docs/asv_bench and confirm no broken or untested caller remains; report pass/fail to member_001. No source edits.",
+        "recipient": "member_001",
+        "exit_condition": "A verification verdict (pass/fail with pytest output snippet) plus a grep report of every remaining dim= usage of DataArray.integrate, delivered to member_001 for sign-off; no source edits.",
+        "reserved_tokens": 400000
+      },
+      "tokens": 6827
+    }
+  },
+  "graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "scope_1",
+          "scope_2"
+        ],
+        "owner": "member_001",
+        "product": "Repair and integrate the public issue.",
+        "verify_behavior": "Verify the required user-visible behavior on the final product.",
+        "support": [],
+        "reviewer": "none",
+        "integrator": "none",
+        "evidence": [
+          "scope_1",
+          "scope_2"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Single accountable root package.",
+    "simpler_alternative": "Current owner continues."
+  },
+  "activation": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/episode/opening-contract.json",
+  "decisions": [
+    {
+      "legal_options": 11,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "OWNER",
+        "ROLE",
+        "SPLIT",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 11,
+      "key": "328c6da8d2f27e8282066f70df94704b3a53fdedffe6b2b02950b1a9791e505b",
+      "status": "CHANGE",
+      "source": "model",
+      "choice": "c6be926e5cda845f",
+      "card": {
+        "id": "36715ef4a851ba1ce860",
+        "pattern": null,
+        "choice": "c6be926e5cda845f",
+        "family": "handoff",
+        "dimensions": [
+          "D3",
+          "D7"
+        ],
+        "applicability": "Applicable",
+        "reason": "legal link covers pending endpoints and blocked package",
+        "exception": "recipient already has the exact usable version",
+        "expected": "authorized package channel",
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": null,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [
+        {
+          "dimension": "D3",
+          "operation": "LINK",
+          "member": "member_001",
+          "peer": "member_002",
+          "task": "work_root",
+          "request": "f19a181616e4e00689c1"
+        },
+        {
+          "dimension": "D7",
+          "operation": "TURN",
+          "member": "member_001"
+        }
+      ],
+      "version_before": 0,
+      "version_after": 2,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/episode/decisions/0011/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/episode/osa-api/6204d2ff-9194-4be5-b568-7ce5cd6dffc4/request.json",
+      "assignment": {
+        "assignment_id": "328c6da8d2f27e8282066f70df94704b3a53fdedffe6b2b02950b1a9791e505b",
+        "producer_id": "member_001",
+        "receiver_id": "member_002",
+        "work_package_ids": [
+          "work_root"
+        ],
+        "after_sequence": 12,
+        "graph_from": 0,
+        "graph_to": 2,
+        "expected": "member_001 retries send_message to member_002; receipt recorded as delivered, then member_001 begins edits in its writable work_root and records the reproduction check described above before any submission.",
+        "artifacts": [],
+        "administrative_change": false,
+        "receiver_knowledge_before": {
+          "member": "member_002",
+          "through_event": 12,
+          "own_sequences": [
+            5,
+            7,
+            9,
+            11
+          ],
+          "presented_sequences": [],
+          "fingerprints": [],
+          "basis": "Observed public events and explicit readback. Unrecorded knowledge is unknown."
+        },
+        "counterfactual_gain": null,
+        "native_products": [],
+        "addressed_findings": [
+          {
+            "sequence": 13,
+            "source": {
+              "object_id": "obj-c567f5b9c7d905481548e89b",
+              "version_id": "v1"
+            },
+            "stage": "open",
+            "basis": "addressed technical report; relevance or causal adoption not established"
+          }
+        ]
+      },
+      "channel_followup": [
+        {
+          "request": "f19a181616e4e00689c1",
+          "request_step": 11,
+          "next_same_route": {
+            "step": 12,
+            "actor": "member_001",
+            "action": "send_message",
+            "sdk_sequence": 324,
+            "ok": true,
+            "error": null,
+            "peer": "member_002",
+            "task": "work_root",
+            "request": null,
+            "message_sequence": 13,
+            "body_hash": "0e7fee96bbb144e57595b53f452b03260324ac3c4add82ce7ddcb35302120cad"
+          },
+          "exact_body_seen": false
+        }
+      ]
+    },
+    {
+      "legal_options": 11,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "OWNER",
+        "REMOVE_LINK",
+        "ROLE",
+        "SPLIT",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 12,
+      "key": "659d8272c9d81e2a15e2aa46fe222fd7bf78a9fd27eedf04f05e2612b3f55a54",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "499c958b7544a5efb2a3",
+        "pattern": "e7ced1336e2ae7494ebdc8ee",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Unknown",
+        "reason": "may be proposed for inspection; evidence of an incremental product remains incomplete",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 2,
+      "version_after": 2,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/episode/decisions/0012/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/episode/osa-api/8181f56e-be34-4b58-b170-5573f1424c4f/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 8,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "REMOVE_LINK",
+        "ROLE",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 23,
+      "key": "1f5fe96b46a05f8705f444145f80572dcb19b652cdc077db7fac6ac3a9a1d6e6",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "08bdb110ec239997780b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 2,
+      "version_after": 2,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/episode/decisions/0023/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/episode/osa-api/24f0f84a-55cd-4061-ac8b-4d7e672a8ed7/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 8,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "REMOVE_LINK",
+        "ROLE",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 36,
+      "key": "6290672c1e097a55d3cb453f8eaed62039f8b131d31ca495d2e617a63c08eb40",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "08bdb110ec239997780b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 2,
+      "version_after": 2,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/episode/decisions/0036/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/episode/osa-api/b2a8491a-c396-4b45-9325-8f4705dc8c8a/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 8,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "REMOVE_LINK",
+        "ROLE",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 50,
+      "key": "a9cb5218aef12a5281fd1aee0a046958e16a6269a4ccce2827f60c26c8ceae37",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "08bdb110ec239997780b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 2,
+      "version_after": 2,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/episode/decisions/0050/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/episode/osa-api/cd4f221f-a582-42b4-833a-f98f3efca848/request.json",
+      "assignment": null,
+      "channel_followup": []
+    }
+  ],
+  "tools": [
+    {
+      "step": 11,
+      "actor": "member_001",
+      "action": "send_message",
+      "sdk_sequence": 295,
+      "ok": true,
+      "error": null,
+      "peer": "member_002",
+      "task": "work_root",
+      "request": "f19a181616e4e00689c1",
+      "message_sequence": null,
+      "body_hash": "362bab57aee62e277e8e7fc9d37be6519f46012cc49c9874c02edfacb8a2267e"
+    },
+    {
+      "step": 12,
+      "actor": "member_001",
+      "action": "send_message",
+      "sdk_sequence": 324,
+      "ok": true,
+      "error": null,
+      "peer": "member_002",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 13,
+      "body_hash": "0e7fee96bbb144e57595b53f452b03260324ac3c4add82ce7ddcb35302120cad"
+    },
+    {
+      "step": 13,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 351,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 14,
+      "body_hash": "1fc5e4a789e665e354cd47e7f993d39eb7763b794cce5002e96ff7be751618de"
+    },
+    {
+      "step": 16,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 432,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "path": "xarray/core/dataarray.py"
+    },
+    {
+      "step": 18,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 486,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v3"
+      },
+      "path": "xarray/core/dataarray.py"
+    },
+    {
+      "step": 22,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 594,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v3"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "xarray/tests/test_dataarray.py",
+          "xarray/tests/test_dataset.py"
+        ],
+        "keyword": "integrate"
+      }
+    },
+    {
+      "step": 25,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 676,
+      "ok": false,
+      "error": "Unknown published evidence",
+      "passed": null,
+      "executed": null,
+      "source": null,
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "xarray/tests/test_dataarray.py",
+          "xarray/tests/test_dataset.py"
+        ],
+        "keyword": "integrate"
+      }
+    },
+    {
+      "step": 27,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 730,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v1"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "xarray/tests/test_dataarray.py",
+          "xarray/tests/test_dataset.py"
+        ],
+        "keyword": "integrate"
+      }
+    },
+    {
+      "step": 29,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 785,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 30,
+      "body_hash": "aeeced2ee51a743481e6433e7dde9adb50197ec1096258902167bae669621b10"
+    },
+    {
+      "step": 34,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 917,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v4"
+      },
+      "path": "xarray/tests/test_dataarray.py"
+    },
+    {
+      "step": 35,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 946,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 36,
+      "body_hash": "27d78245b87d9f67f3837f582cb30c43766f68a108a54855d1a43c8a788d4aeb"
+    },
+    {
+      "step": 36,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 973,
+      "ok": true,
+      "error": null,
+      "passed": false,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v4"
+      },
+      "selection": {
+        "kind": "pytest",
+        "keyword": "integrate",
+        "targets": [
+          "xarray/tests/test_dataarray.py",
+          "xarray/tests/test_dataset.py"
+        ]
+      }
+    },
+    {
+      "step": 37,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 1002,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 39,
+      "body_hash": "6d2539f8fcd52a6f866151861d4746da37677e108febdb019f2b95fb6ab244af"
+    },
+    {
+      "step": 38,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 1029,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v5"
+      },
+      "path": "xarray/core/dataarray.py"
+    },
+    {
+      "step": 39,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 1056,
+      "ok": false,
+      "error": "Unknown published evidence",
+      "passed": null,
+      "executed": null,
+      "source": null,
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "xarray/tests/test_dataarray.py"
+        ]
+      }
+    },
+    {
+      "step": 45,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 1222,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 45,
+      "body_hash": "c91c2e8462536ed4243e0dc1e9e592d69c6682d1c851f6bb12f8da5b6ad63cb2"
+    },
+    {
+      "step": 48,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 1302,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v6"
+      },
+      "path": "xarray/tests/test_dataarray.py"
+    },
+    {
+      "step": 50,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 1353,
+      "ok": true,
+      "error": null,
+      "passed": false,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v6"
+      },
+      "selection": {
+        "kind": "pytest",
+        "keyword": "integrate",
+        "targets": [
+          "xarray/tests/test_dataarray.py",
+          "xarray/tests/test_dataset.py"
+        ]
+      }
+    },
+    {
+      "step": 51,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 1384,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 51,
+      "body_hash": "b673108304684d7c3d1ed336f75c1def1512264f057c71b16f2447717760d9e0"
+    },
+    {
+      "step": 52,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 1411,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v7"
+      },
+      "path": "xarray/tests/test_dataarray.py"
+    },
+    {
+      "step": 54,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 1470,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v7"
+      },
+      "selection": {
+        "keyword": "integrate",
+        "kind": "pytest",
+        "targets": [
+          "xarray/tests/test_dataarray.py",
+          "xarray/tests/test_dataset.py"
+        ]
+      }
+    },
+    {
+      "step": 58,
+      "actor": "member_001",
+      "action": "fix_patch",
+      "sdk_sequence": 1582,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v7"
+      },
+      "path": null
+    },
+    {
+      "step": 64,
+      "actor": "member_001",
+      "action": "handoff_patch",
+      "sdk_sequence": 1746,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 66,
+      "actor": "member_001",
+      "action": "complete_work",
+      "sdk_sequence": 1797,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 68,
+      "actor": "member_001",
+      "action": "submit_integration",
+      "sdk_sequence": 1853,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v7"
+      },
+      "path": null
+    }
+  ],
+  "event_log": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/episode/runtime/experience.jsonl",
+  "work": {
+    "work_root": "COMPLETED"
+  },
+  "termination": "terminal_DELIVERED",
+  "tokens": 3960695,
+  "paths": [
+    "xarray/core/dataarray.py",
+    "xarray/tests/test_dataarray.py"
+  ],
+  "report": "runs/coding-baselines-25-20261130/scores/osa-original25-experience-v295/OE/pydata__xarray-3993/logs/run_evaluation/pws25-1504fe501a1b4dd0a3b7b6b611688745/OE/pydata__xarray-3993/report.json",
+  "test_failures": {
+    "FAIL_TO_PASS": [
+      "xarray/tests/test_dataset.py::test_integrate[True]",
+      "xarray/tests/test_dataset.py::test_integrate[False]"
+    ],
+    "PASS_TO_PASS": [],
+    "FAIL_TO_FAIL": [],
+    "PASS_TO_FAIL": []
+  },
+  "grade": {
+    "code": false,
+    "delivery": false
+  },
+  "endpoints": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/endpoints.json",
+  "locked_patch": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-3993/locked.patch",
+  "previous": {
+    "code": false,
+    "delivery": false
+  }
+}

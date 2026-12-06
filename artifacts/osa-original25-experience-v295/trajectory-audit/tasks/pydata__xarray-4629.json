@@ -1,0 +1,652 @@
+{
+  "task": "pydata__xarray-4629",
+  "issue": "merge(combine_attrs='override') does not copy attrs but instead references attrs from the first object",
+  "scope_1_is_title": true,
+  "inputs": "artifacts/osa-original25-experience-v295/inputs/pydata__xarray-4629.json",
+  "opening": "model_valid",
+  "opening_card": {
+    "id": "5f5b478e3940e44e7c5f",
+    "family": "diagnosis",
+    "operations": [
+      "ROLE",
+      "LINK",
+      "TURN",
+      "TURN"
+    ],
+    "common_public_features": [
+      "multiple_source_directories",
+      "static_import_reference",
+      "user_example"
+    ],
+    "outcome": {
+      "adopted": null,
+      "correct_delivery": false,
+      "delivered": null,
+      "formed": null,
+      "verified": null
+    },
+    "evidence_level": "historical opening case; structural analogy only"
+  },
+  "opening_tokens": 6331,
+  "phases": {
+    "draft": {
+      "path": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-4629/opening-api/draft/api/7ecc42b1-b994-4a26-8eca-81c8a4eb02bb/response.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-4629/opening-api/draft/api/7ecc42b1-b994-4a26-8eca-81c8a4eb02bb/request.json",
+      "finish_reason": "tool_calls",
+      "error": null,
+      "schema_error": null,
+      "error_type": null,
+      "received_previous_error": null,
+      "valid": true,
+      "obligations": [
+        "scope_1",
+        "scope_2"
+      ],
+      "duplicate": {},
+      "absent": [],
+      "packages": [
+        {
+          "id": "merge_override_fix",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_002",
+          "product": "Patch in xarray/core/merge.py so the combine_attrs=='override' branch of the attrs merge helper returns a fresh copy (dict(variable_attrs[0])) instead of aliasing the first object's attrs mapping, plus a regression test in xarray/tests/test_merge.py reproducing the issue example (merge two Datasets with override, mutate merged .attrs, assert source attrs unchanged).",
+          "verify_behavior": "Run the issue's minimal example as an executable assertion: after xds3 = xr.merge([xds1, xds2], combine_attrs='override'); xds3.attrs['a'] = 'd', xds1.attrs['a'] must still be 'b' while xds3.attrs['a'] == 'd'. Also assert a deepcopy-independent path: merged attrs is not the same object as xds1.attrs. Run /opt/miniconda3/envs/testbed/bin/python -m pytest xarray/tests/test_merge.py and confirm no regressions.",
+          "reviewer": "member_001",
+          "support": [
+            {
+              "member": "member_001",
+              "role": "independent_test_designer"
+            }
+          ],
+          "integrator": "member_001"
+        }
+      ],
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "newcomer": {
+        "distinct_work": "No additional distinct work is currently warranted: the defect is a one-line aliasing fix in xarray/core/merge.py with a directly corresponding regression test, and the single package already covers both public obligations.",
+        "recipient": "none",
+        "exit_condition": "Not opened; no distinct executable work exists beyond the single package.",
+        "reserved_tokens": 0
+      },
+      "tokens": 6331
+    }
+  },
+  "graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "scope_1",
+          "scope_2"
+        ],
+        "owner": "member_002",
+        "product": "Patch in xarray/core/merge.py so the combine_attrs=='override' branch of the attrs merge helper returns a fresh copy (dict(variable_attrs[0])) instead of aliasing the first object's attrs mapping, plus a regression test in xarray/tests/test_merge.py reproducing the issue example (merge two Datasets with override, mutate merged .attrs, assert source attrs unchanged).",
+        "verify_behavior": "Run the issue's minimal example as an executable assertion: after xds3 = xr.merge([xds1, xds2], combine_attrs='override'); xds3.attrs['a'] = 'd', xds1.attrs['a'] must still be 'b' while xds3.attrs['a'] == 'd'. Also assert a deepcopy-independent path: merged attrs is not the same object as xds1.attrs. Run /opt/miniconda3/envs/testbed/bin/python -m pytest xarray/tests/test_merge.py and confirm no regressions.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_001",
+        "evidence": [
+          "F1",
+          "F2",
+          "scope_1",
+          "scope_2"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "static_reference",
+        "evidence": "F1"
+      }
+    ],
+    "schedule": [
+      "member_002",
+      "member_001"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "No additional distinct work is currently warranted: the defect is a one-line aliasing fix in xarray/core/merge.py with a directly corresponding regression test, and the single package already covers both public obligations.",
+      "recipient": "none",
+      "exit_condition": "Not opened; no distinct executable work exists beyond the single package.",
+      "reserved_tokens": 0
+    },
+    "reason": "The issue is a localized aliasing defect: the override branch returns the first object's attrs mapping by reference rather than a copy. Both public obligations (scope_1 the override-does-not-copy defect; scope_2 the full issue body, example, and expected behavior) are satisfied by one change to xarray/core/merge.py plus one regression test in xarray/tests/test_merge.py. The only relevant tracked source is F1 (merge.py), with F2 (dataset.py) providing the merge/attrs entrypoints exercised by the example. Import edges E1-E3 are ordinary module imports and do not impose task ordering, so no must_wait or confirmed prerequisite exists. Two identical-skill workers suffice: member_002 owns the fix and test; member_001 independently designs/executes the mutation-isolation check and signs. A third worker would duplicate the same edit surface with no accountable recipient.",
+    "simpler_alternative": "The simpler alternative is a single-worker package: one person patches merge.py and adds the regression test, then verifies locally. That is nearly enough, but it makes the author the sole judge of the exact behavior the issue complains about (post-merge mutation isolation). Keeping the two-worker form at the same cost — owner writes fix+test, member_001 independently states and runs the must-not-alias assertion and signs — is appropriate; anything larger (per-file packages, extra workers, diagnostic pre-phase) is insufficient justification, since the change touches one function branch and has an unambiguous oracle."
+  },
+  "activation": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-4629/episode/opening-contract.json",
+  "decisions": [
+    {
+      "legal_options": 7,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "OWNER",
+        "REMOVE_ROLE",
+        "ROLE",
+        "SPLIT",
+        "TURN"
+      ],
+      "fallback_stage": null,
+      "step": 4,
+      "key": "cd2187cf848e48bdbe7df553f64414e6b50c4cd632b4c9f1c1a8ea0cd07b62aa",
+      "status": "ABSTAIN",
+      "source": "model",
+      "choice": "ABSTAIN",
+      "card": {
+        "id": "499c958b7544a5efb2a3",
+        "pattern": "e7ced1336e2ae7494ebdc8ee",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Unknown",
+        "reason": "may be proposed for inspection; evidence of an incremental product remains incomplete",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [],
+      "version_before": 7,
+      "version_after": 7,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-4629/episode/decisions/0004/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-4629/episode/osa-api/094e8585-989a-4258-a64a-8da9c3a6af13/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 7,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "REMOVE_ROLE",
+        "ROLE",
+        "SCOPE_WORK",
+        "TURN"
+      ],
+      "fallback_stage": "critic_format",
+      "step": 20,
+      "key": "dc1f97213f3ad5a29e3007e0edd9ca43c1f095d37504e4b4a20dcc4595c266b3",
+      "status": "ABSTAIN",
+      "source": "controller_fallback",
+      "choice": "ABSTAIN",
+      "card": {
+        "id": "08bdb110ec239997780b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [],
+      "version_before": 7,
+      "version_after": 7,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-4629/episode/decisions/0020/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-4629/episode/osa-api/0eb6c3e4-3ef2-4671-bb5f-c22fea602316/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 7,
+      "legal_operations": [
+        "HANDOFF",
+        "JOIN",
+        "LINK",
+        "REMOVE_ROLE",
+        "ROLE",
+        "TURN"
+      ],
+      "fallback_stage": null,
+      "step": 21,
+      "key": "1f6ac8e40930bdb7db17c1857847b318676ba28aa7cab79a8e64257a57ffa3b2",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "08bdb110ec239997780b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 7,
+      "version_after": 7,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-4629/episode/decisions/0021/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-4629/episode/osa-api/4d4bac87-4f05-4e5e-b8ee-e86f9eeed5b5/request.json",
+      "assignment": null,
+      "channel_followup": []
+    }
+  ],
+  "tools": [
+    {
+      "step": 11,
+      "actor": "member_002",
+      "action": "replace_file",
+      "sdk_sequence": 291,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v2"
+      },
+      "path": "xarray/core/merge.py"
+    },
+    {
+      "step": 16,
+      "actor": "member_001",
+      "action": "send_message",
+      "sdk_sequence": 428,
+      "ok": true,
+      "error": null,
+      "peer": "member_002",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 15,
+      "body_hash": "2ff29f250f4851fe014e1455c5c62ce7b084b086c4d25a2dd75f4f6df397af7e"
+    },
+    {
+      "step": 17,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 455,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 16,
+      "body_hash": "94f01276308a92071e0c8f5698752fd99055fecefe6323d001c795093379b2c3"
+    },
+    {
+      "step": 19,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 509,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v2"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "xarray/tests/test_merge.py"
+        ]
+      }
+    },
+    {
+      "step": 20,
+      "actor": "member_001",
+      "action": "send_message",
+      "sdk_sequence": 537,
+      "ok": true,
+      "error": null,
+      "peer": "organization_strategy",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": null,
+      "body_hash": null
+    },
+    {
+      "step": 21,
+      "actor": "member_002",
+      "action": "fix_patch",
+      "sdk_sequence": 564,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v2"
+      },
+      "path": null
+    },
+    {
+      "step": 23,
+      "actor": "member_002",
+      "action": "handoff_patch",
+      "sdk_sequence": 618,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 27,
+      "actor": "member_002",
+      "action": "complete_work",
+      "sdk_sequence": 725,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 28,
+      "actor": "member_001",
+      "action": "integrate_patch",
+      "sdk_sequence": 752,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "path": null
+    },
+    {
+      "step": 29,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 779,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 29,
+      "body_hash": "26f8ed0282a2962812a9d383765bfdf221e639c0f9f33ce3791b96271b61b000"
+    },
+    {
+      "step": 30,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 806,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "xarray/tests/test_merge.py"
+        ]
+      }
+    },
+    {
+      "step": 31,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 835,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 32,
+      "body_hash": "a5a9a422136c0c976ab0d1ebb07e308b0934e4c20f98964bc9298e3eee97242f"
+    },
+    {
+      "step": 35,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 942,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 34,
+      "body_hash": "95d74a2883e18adc9a64b64d5e22c4980895e2f9145950acc708a9cc456f52d7"
+    },
+    {
+      "step": 37,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 996,
+      "ok": false,
+      "error": "Send an ordinary addressed project message with the finding.",
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": null,
+      "body_hash": null
+    },
+    {
+      "step": 38,
+      "actor": "member_001",
+      "action": "send_message",
+      "sdk_sequence": 1023,
+      "ok": true,
+      "error": null,
+      "peer": "member_002",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 36,
+      "body_hash": "4a1d0dfb242ae94035a81846ffc3763c3a3e8d0ee221d51a374423015da6a660"
+    },
+    {
+      "step": 44,
+      "actor": "member_002",
+      "action": "replace_file",
+      "sdk_sequence": 1192,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v3"
+      },
+      "path": "xarray/tests/test_merge.py"
+    },
+    {
+      "step": 45,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 1219,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v3"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "xarray/tests/test_merge.py"
+        ]
+      }
+    },
+    {
+      "step": 47,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 1275,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 46,
+      "body_hash": "d67051a40158a8962726cf720c83706e21787b583129677ff5ef2d90b0b70f89"
+    },
+    {
+      "step": 49,
+      "actor": "member_002",
+      "action": "fix_patch",
+      "sdk_sequence": 1337,
+      "ok": true,
+      "error": null,
+      "patch": "patch-2",
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v3"
+      },
+      "path": null
+    },
+    {
+      "step": 50,
+      "actor": "member_001",
+      "action": "integrate_patch",
+      "sdk_sequence": 1365,
+      "ok": true,
+      "error": null,
+      "patch": "patch-2",
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v3"
+      },
+      "path": null
+    },
+    {
+      "step": 51,
+      "actor": "member_002",
+      "action": "complete_work",
+      "sdk_sequence": 1392,
+      "ok": true,
+      "error": null,
+      "patch": "patch-2",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 52,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 1419,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v3"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "xarray/tests/test_merge.py"
+        ]
+      }
+    },
+    {
+      "step": 53,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 1449,
+      "ok": false,
+      "error": "Send an ordinary addressed project message with the finding.",
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": null,
+      "body_hash": null
+    },
+    {
+      "step": 55,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 1508,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 55,
+      "body_hash": "7f446ccd71fb567952fff02e0bbfbc1b5c644930a35c7f853f84b2c84cefc225"
+    },
+    {
+      "step": 58,
+      "actor": "member_001",
+      "action": "submit_integration",
+      "sdk_sequence": 1586,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v3"
+      },
+      "path": null
+    }
+  ],
+  "event_log": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-4629/episode/runtime/experience.jsonl",
+  "work": {
+    "work_root": "COMPLETED"
+  },
+  "termination": "terminal_DELIVERED",
+  "tokens": 3269277,
+  "paths": [
+    "xarray/core/merge.py",
+    "xarray/tests/test_merge.py"
+  ],
+  "report": "runs/coding-baselines-25-20261130/scores/osa-original25-experience-v295/OE/pydata__xarray-4629/logs/run_evaluation/pws25-3d47bbbcd6f5482ea7b84ce64fb33eb1/OE/pydata__xarray-4629/report.json",
+  "test_failures": {
+    "FAIL_TO_PASS": [],
+    "PASS_TO_PASS": [],
+    "FAIL_TO_FAIL": [],
+    "PASS_TO_FAIL": []
+  },
+  "grade": {
+    "code": true,
+    "delivery": true
+  },
+  "endpoints": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-4629/endpoints.json",
+  "locked_patch": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/pydata__xarray-4629/locked.patch",
+  "previous": {
+    "code": true,
+    "delivery": true
+  }
+}

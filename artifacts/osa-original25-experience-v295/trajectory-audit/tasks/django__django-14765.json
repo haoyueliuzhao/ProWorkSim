@@ -1,0 +1,617 @@
+{
+  "task": "django__django-14765",
+  "issue": "ProjectState.__init__() can assume its real_apps argument is a set",
+  "scope_1_is_title": true,
+  "inputs": "artifacts/osa-original25-experience-v295/inputs/django__django-14765.json",
+  "opening": "controller_fallback",
+  "opening_card": {
+    "id": "5f5b478e3940e44e7c5f",
+    "family": "diagnosis",
+    "operations": [
+      "ROLE",
+      "LINK",
+      "TURN",
+      "TURN"
+    ],
+    "common_public_features": [
+      "multiple_source_directories",
+      "static_import_reference"
+    ],
+    "outcome": {
+      "adopted": null,
+      "correct_delivery": false,
+      "delivered": null,
+      "formed": null,
+      "verified": null
+    },
+    "evidence_level": "historical opening case; structural analogy only"
+  },
+  "opening_tokens": 11213,
+  "phases": {
+    "draft": {
+      "path": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/opening-api/draft/api/49e839e3-7657-4e8b-855e-a4c691f92915/response.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/opening-api/draft/api/49e839e3-7657-4e8b-855e-a4c691f92915/request.json",
+      "finish_reason": "tool_calls",
+      "error": "Each obligation needs exactly one accountable package",
+      "schema_error": null,
+      "error_type": "ValueError",
+      "received_previous_error": null,
+      "valid": false,
+      "obligations": [
+        "scope_1",
+        "scope_2"
+      ],
+      "duplicate": {
+        "scope_2": 2
+      },
+      "absent": [],
+      "packages": [
+        {
+          "id": "impl_state_init",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_001",
+          "product": "Edited django/db/migrations/state.py: ProjectState.__init__ replaces the isinstance(real_apps, set) check / conditional set() conversion with an assertion that real_apps is a set when non-None (e.g. assert real_apps is None or isinstance(real_apps, set)); real_apps stored as-is otherwise; no other behavioral change in the file.",
+          "verify_behavior": "Constructing ProjectState() and ProjectState(real_apps={'a'}) succeeds and .real_apps is None/{{'a'}} respectively; constructing ProjectState(real_apps=['a']) raises AssertionError rather than silently converting; the existing migrations test suite (tests/migrations) and tests/runtests.py --noinput --parallel 1 pass. Verified by diff read plus running the migration tests against the edited tree.",
+          "reviewer": "member_002",
+          "support": [
+            {
+              "member": "member_002",
+              "role": "independent_test_designer"
+            }
+          ],
+          "integrator": "member_001"
+        },
+        {
+          "id": "verify_callers",
+          "scope": [
+            "scope_2"
+          ],
+          "owner": "member_002",
+          "product": "Audit of all in-tree ProjectState(...) call sites (grep across django/ and tests/) plus targeted before/after test results: a short report listing each caller and whether real_apps is a set literal/set-valued, identifying any caller that would now trip the assertion, and confirmation that the migrations test suite is unchanged apart from the intended API tightening.",
+          "verify_behavior": "Report enumerates every real_apps= call site with file:line; running the migration test suite on the implementation commit shows no new failures attributable to the assertion; any assertion breach in-tree would be reported as a defect rather than patched by this package.",
+          "reviewer": "member_001",
+          "support": [],
+          "integrator": "member_001"
+        }
+      ],
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "newcomer": {
+        "distinct_work": "none required: the change is a one-line assertion in a single function plus a grep audit; a third identical worker would duplicate the implementer's or reviewer's scope without distinct executable work.",
+        "recipient": "none",
+        "exit_condition": "not spawned; no distinct product to deliver",
+        "reserved_tokens": 0
+      },
+      "tokens": 5100
+    },
+    "repair": {
+      "path": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/opening-api/repair/api/e73f1572-29b6-4b1a-9dd9-67c51227a918/response.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/opening-api/repair/api/e73f1572-29b6-4b1a-9dd9-67c51227a918/request.json",
+      "finish_reason": "tool_calls",
+      "error": "Each obligation needs exactly one accountable package",
+      "schema_error": null,
+      "error_type": "ValueError",
+      "received_previous_error": "Each obligation needs exactly one accountable package",
+      "valid": false,
+      "obligations": [
+        "scope_1",
+        "scope_2"
+      ],
+      "duplicate": {
+        "scope_1": 2
+      },
+      "absent": [],
+      "packages": [
+        {
+          "id": "assert_real_apps",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_001",
+          "product": "Edited django/db/migrations/state.py: in ProjectState.__init__ (line 91) the isinstance(real_apps, set) check and conditional set() conversion are replaced by an assertion that real_apps is a set when non-None (assert real_apps is None or isinstance(real_apps, set)); the real_apps attribute is stored from the passed set with no copying/conversion; no other behavior in the file changes.",
+          "verify_behavior": "ProjectState() has .real_apps == set() (or None per existing semantics, unchanged); ProjectState(real_apps={'auth'}) preserves that set; ProjectState(real_apps=['auth']) now raises AssertionError instead of being silently converted. Verified by reading the diff and running /opt/miniconda3/envs/testbed/bin/python tests/runtests.py --noinput --parallel 1 with the migrations test module, all passing.",
+          "reviewer": "member_002",
+          "support": [
+            {
+              "member": "member_002",
+              "role": "independent_test_designer"
+            }
+          ],
+          "integrator": "member_001"
+        },
+        {
+          "id": "acceptance_checks",
+          "scope": [
+            "scope_1"
+          ],
+          "owner": "member_002",
+          "product": "Independent acceptance record for the tightened ProjectState contract: targeted check script/commands showing None and set real_apps are accepted with the set preserved, a non-set (list) raises AssertionError, plus a grep listing of in-tree ProjectState(real_apps=...) call sites confirming each passes a set or None; recorded pass/fail with file:line references.",
+          "verify_behavior": "Each of the three constructed cases produces the expected outcome against the edited tree, the call-site grep enumerates every real_apps= usage under django/ and tests/ with no non-set caller, and any finding is reported as a defect to member_001 rather than patched here.",
+          "reviewer": "member_001",
+          "support": [],
+          "integrator": "member_001"
+        }
+      ],
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "newcomer": {
+        "distinct_work": "none required",
+        "recipient": "none",
+        "exit_condition": "not spawned; the task is a single-funtion assertion change plus a static caller audit, so a third identical worker would duplicate implementation or review scope",
+        "reserved_tokens": 0
+      },
+      "tokens": 6113
+    }
+  },
+  "graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "scope_1",
+          "scope_2"
+        ],
+        "owner": "member_001",
+        "product": "Repair and integrate the public issue.",
+        "verify_behavior": "Verify the required user-visible behavior on the final product.",
+        "support": [],
+        "reviewer": "none",
+        "integrator": "none",
+        "evidence": [
+          "scope_1",
+          "scope_2"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "reason": "Single accountable root package.",
+    "simpler_alternative": "Current owner continues."
+  },
+  "activation": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/episode/opening-contract.json",
+  "decisions": [
+    {
+      "legal_options": 7,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "ROLE",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 12,
+      "key": "d49a727ef45cb8894f1b980bfb14dcc0917a94244c6f90620d7f29e3ab83e1a1",
+      "status": "ABSTAIN",
+      "source": "model",
+      "choice": "ABSTAIN",
+      "card": {
+        "id": "0a980694e38ccbd27219",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [],
+      "version_before": 0,
+      "version_after": 0,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/episode/decisions/0012/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/episode/osa-api/7e76ef55-0f55-44be-8f09-523e2db9cb89/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 8,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "ROLE",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 14,
+      "key": "adff93480f30c73246a82764381c1c09e7e98b3ede2e53feb646062c3e2ca7f9",
+      "status": "ABSTAIN",
+      "source": "model",
+      "choice": "ABSTAIN",
+      "card": {
+        "id": "36715ef4a851ba1ce860",
+        "pattern": null,
+        "choice": "02d0401ad110c1cd",
+        "family": "handoff",
+        "dimensions": [
+          "D3",
+          "D7"
+        ],
+        "applicability": "Applicable",
+        "reason": "legal link covers pending endpoints and blocked package",
+        "exception": "recipient already has the exact usable version",
+        "expected": "authorized package channel",
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": null,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [],
+      "version_before": 0,
+      "version_after": 0,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/episode/decisions/0014/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/episode/osa-api/b67e5cce-bae5-4e89-b5a6-1426946f94d8/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 7,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "ROLE",
+        "TURN",
+        "VERIFY"
+      ],
+      "fallback_stage": null,
+      "step": 15,
+      "key": "0119fabd0dc5f84310d40499b7852cbe09279538c79f6e6e36f40782bf96bb55",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "08bdb110ec239997780b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 0,
+      "version_after": 0,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/episode/decisions/0015/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/episode/osa-api/40dc36ab-ae74-45f9-859e-e4628155a318/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 1,
+      "legal_operations": [
+        "LINK",
+        "TURN"
+      ],
+      "fallback_stage": "repair_validation",
+      "step": 27,
+      "key": "92e5d078d2028cb60c06fc70e4ab685f95deef91ed4f8ce086e2423fc26f375a",
+      "status": "ABSTAIN",
+      "source": "controller_fallback",
+      "choice": "ABSTAIN",
+      "card": {
+        "id": "bd3c05ae82fc62e03f08",
+        "pattern": "358edf9db7e06a54824fc7d5",
+        "choice": "c6be926e5cda845f",
+        "family": "handoff",
+        "dimensions": [
+          "D3",
+          "D7"
+        ],
+        "applicability": "Unknown",
+        "reason": "may be proposed for inspection; evidence of an incremental product remains incomplete",
+        "exception": "recipient already has the exact usable version",
+        "expected": "authorized package channel",
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [],
+      "version_before": 0,
+      "version_after": 0,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/episode/decisions/0027/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/episode/osa-api/86e02e1a-3f68-47a2-851b-3885849dd0c1/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 0,
+      "legal_operations": [],
+      "fallback_stage": null,
+      "step": 28,
+      "key": "d15fea18ae493791bb9676c6e7205e149b05247fd6c4bf7f9e8fc1f0d1baa339",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "3386f45bed4c952f6619",
+        "pattern": "a6708f800b5b16349c97fccd",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Unknown",
+        "reason": "may be proposed for inspection; evidence of an incremental product remains incomplete",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": null,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 0,
+      "version_after": 0,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/episode/decisions/0028/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/episode/osa-api/0d960b43-58eb-4846-9653-c599d2af654d/request.json",
+      "assignment": null,
+      "channel_followup": []
+    }
+  ],
+  "tools": [
+    {
+      "step": 11,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 295,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "path": "django/db/migrations/state.py"
+    },
+    {
+      "step": 13,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 349,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "selection": {
+        "kind": "django",
+        "targets": [
+          "migrations.test_state"
+        ]
+      }
+    },
+    {
+      "step": 14,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 377,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": "5fb79da3df62e2e66ba9",
+      "message_sequence": null,
+      "body_hash": "0ff5a8097d0ad073874d29bb50d5d310f7ea35de19daf6e4f0662088500a3092"
+    },
+    {
+      "step": 16,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 431,
+      "ok": false,
+      "error": "Django target 'migrations.test_state.ProjectStateTests.test_real_apps' does not resolve to a current public test module or declared object. Labels are relative to tests/: use app.module[.TestClass[.test_method]], without a leading tests. Read the public tests/ tree and copy an existing module; no target was executed.",
+      "passed": null,
+      "executed": null,
+      "source": null,
+      "selection": {
+        "kind": "django",
+        "targets": [
+          "migrations.test_state.ProjectStateTests.test_real_apps"
+        ]
+      }
+    },
+    {
+      "step": 18,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 485,
+      "ok": false,
+      "error": "Django target 'migrations.tests.ProjectStateTests.test_real_apps' does not resolve to a current public test module or declared object. Labels are relative to tests/: use app.module[.TestClass[.test_method]], without a leading tests. Read the public tests/ tree and copy an existing module; no target was executed.",
+      "passed": null,
+      "executed": null,
+      "source": null,
+      "selection": {
+        "kind": "django",
+        "targets": [
+          "migrations.tests.ProjectStateTests.test_real_apps"
+        ]
+      }
+    },
+    {
+      "step": 22,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 593,
+      "ok": false,
+      "error": "Django target 'migrations.test_state.ProjectStateTests' does not resolve to a current public test module or declared object. Labels are relative to tests/: use app.module[.TestClass[.test_method]], without a leading tests. Read the public tests/ tree and copy an existing module; no target was executed.",
+      "passed": null,
+      "executed": null,
+      "source": null,
+      "selection": {
+        "kind": "django",
+        "targets": [
+          "migrations.test_state.ProjectStateTests"
+        ]
+      }
+    },
+    {
+      "step": 23,
+      "actor": "member_001",
+      "action": "fix_patch",
+      "sdk_sequence": 620,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "path": null
+    },
+    {
+      "step": 25,
+      "actor": "member_001",
+      "action": "complete_work",
+      "sdk_sequence": 674,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 26,
+      "actor": "member_002",
+      "action": "integrate_patch",
+      "sdk_sequence": 701,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v2"
+      },
+      "path": null
+    },
+    {
+      "step": 27,
+      "actor": "member_001",
+      "action": "send_message",
+      "sdk_sequence": 728,
+      "ok": true,
+      "error": null,
+      "peer": "member_002",
+      "task": "work_root",
+      "request": "f19a181616e4e00689c1",
+      "message_sequence": null,
+      "body_hash": "5c1f7fa76ac918192aab14622d4e3354ee6753843600744e8cb6c61054c7863c"
+    },
+    {
+      "step": 30,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 809,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v2"
+      },
+      "selection": {
+        "kind": "django",
+        "targets": [
+          "migrations.test_state"
+        ]
+      }
+    },
+    {
+      "step": 31,
+      "actor": "member_001",
+      "action": "submit_integration",
+      "sdk_sequence": 838,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "path": null
+    }
+  ],
+  "event_log": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/episode/runtime/experience.jsonl",
+  "work": {
+    "work_root": "COMPLETED"
+  },
+  "termination": "terminal_DELIVERED",
+  "tokens": 1155996,
+  "paths": [
+    "django/db/migrations/state.py"
+  ],
+  "report": "runs/coding-baselines-25-20261130/scores/osa-original25-experience-v295/OE/django__django-14765/logs/run_evaluation/pws25-68ab653bf4fb4b50997b9e413a2e2a03/OE/django__django-14765/report.json",
+  "test_failures": {
+    "FAIL_TO_PASS": [],
+    "PASS_TO_PASS": [],
+    "FAIL_TO_FAIL": [],
+    "PASS_TO_FAIL": []
+  },
+  "grade": {
+    "code": true,
+    "delivery": true
+  },
+  "endpoints": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/endpoints.json",
+  "locked_patch": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/django__django-14765/locked.patch",
+  "previous": {
+    "code": true,
+    "delivery": true
+  }
+}

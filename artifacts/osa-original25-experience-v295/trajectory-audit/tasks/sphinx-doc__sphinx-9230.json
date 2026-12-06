@@ -1,0 +1,911 @@
+{
+  "task": "sphinx-doc__sphinx-9230",
+  "issue": "Doc rendering is incorrect when :param has datatype dict(str,str)",
+  "scope_1_is_title": true,
+  "inputs": "artifacts/osa-original25-experience-v295/inputs/sphinx-doc__sphinx-9230.json",
+  "opening": "model_valid",
+  "opening_card": {
+    "id": "4bfbb88aaa108dfc0b8b",
+    "family": "validate",
+    "operations": [
+      "ROLE",
+      "VERIFY",
+      "LINK",
+      "TURN"
+    ],
+    "common_public_features": [
+      "public_output",
+      "static_import_reference"
+    ],
+    "outcome": {
+      "adopted": null,
+      "correct_delivery": true,
+      "delivered": null,
+      "formed": null,
+      "verified": null
+    },
+    "evidence_level": "historical opening case; structural analogy only"
+  },
+  "opening_tokens": 10496,
+  "phases": {
+    "draft": {
+      "path": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/opening-api/draft/api/8ae7a1c8-4c9a-45a9-83d9-4b2aaa6f2570/response.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/opening-api/draft/api/8ae7a1c8-4c9a-45a9-83d9-4b2aaa6f2570/request.json",
+      "finish_reason": "tool_calls",
+      "error": "Each obligation needs exactly one accountable package",
+      "schema_error": null,
+      "error_type": "ValueError",
+      "received_previous_error": null,
+      "valid": false,
+      "obligations": [
+        "scope_1",
+        "scope_2"
+      ],
+      "duplicate": {
+        "scope_2": 2
+      },
+      "absent": [],
+      "packages": [
+        {
+          "id": "fix_field_parser",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_001",
+          "product": "Patch to sphinx/util/docutils.py (docfield/type parsing) so \":param dict(str, str) opc_meta: (optional)\" yields param_name=opc_meta and paramtype=\"dict(str, str)\", splitting on the first space outside nested parentheses rather than on the first space/rparen. Committed change plus a regression test in tests/test_domain_py.py or tests/test_ext_autodoc*.py covering the exact issue string.",
+          "verify_behavior": "Run the test entry point /opt/miniconda3/envs/testbed/bin/python -m pytest on the new regression test and on tests/ for python domain + autodoc/docfields; the parsed field must produce name 'opc_meta' and type 'dict(str, str)' with no stray ')' and no type/name swap.",
+          "reviewer": "member_002",
+          "support": [
+            {
+              "member": "member_002",
+              "role": "independent_test_designer"
+            }
+          ],
+          "integrator": "member_001"
+        },
+        {
+          "id": "verify_rendering",
+          "scope": [
+            "scope_2"
+          ],
+          "owner": "member_002",
+          "product": "Independent reproduction report: a minimal docstring using \":param dict(str, str) opc_meta: (optional)\" built on the base commit, capturing the current wrong rendering, then a post-fix build (HTML and/or doctree dump) showing 'opc_meta (dict(str,str))' with the (optional) description intact. Includes a case with a following ':param' line and no-space variant 'dict(str,str)' to guard boundaries.",
+          "verify_behavior": "Build the reproduction doc with the test entry point's python environment (sphinx-build / pytest doctree checks); assert the rendered param field text matches 'opc_meta (dict(str, str))' semantics and that description text is not truncated or shifted into the type.",
+          "reviewer": "member_001",
+          "support": [
+            {
+              "member": "member_001",
+              "role": "handoff"
+            }
+          ],
+          "integrator": "member_001"
+        }
+      ],
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "newcomer": {
+        "distinct_work": "None proposed; no distinct artifact beyond the parser patch and the rendering verification exists for this issue.",
+        "recipient": "none",
+        "exit_condition": "Not activated.",
+        "reserved_tokens": 0
+      },
+      "tokens": 4890
+    },
+    "repair": {
+      "path": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/opening-api/repair/api/34e76dc9-2cd1-4ace-88a1-d473aaec327c/response.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/opening-api/repair/api/34e76dc9-2cd1-4ace-88a1-d473aaec327c/request.json",
+      "finish_reason": "tool_calls",
+      "error": null,
+      "schema_error": null,
+      "error_type": null,
+      "received_previous_error": "Each obligation needs exactly one accountable package",
+      "valid": true,
+      "obligations": [
+        "scope_1",
+        "scope_2"
+      ],
+      "duplicate": {},
+      "absent": [],
+      "packages": [
+        {
+          "id": "fix_param_type_parsing",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_001",
+          "product": "Patch to the docfield type/name parsing path (sphinx/util/docutils.py field parsing, reached via sphinx/domains/python.py type_to_xref) so that ':param dict(str, str) opc_meta: (optional)' yields param_name='opc_meta' and paramtype='dict(str, str)'. Splitting must respect nested parentheses and commas. Plus a committed regression test covering the exact issue string, both 'dict(str, str)' and 'dict(str,str)' variants, and a following ':param' line.",
+          "verify_behavior": "Run /opt/miniconda3/envs/testbed/bin/python -m pytest on the new regression test plus tests/test_domain_py.py and docfield/autodoc tests: the affected docstring must render 'opc_meta (dict(str, str))' with the '(optional)' description intact, no stray ')' and no type/name swap.",
+          "reviewer": "member_002",
+          "support": [
+            {
+              "member": "member_002",
+              "role": "independent_test_designer"
+            }
+          ],
+          "integrator": "member_001"
+        }
+      ],
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "newcomer": {
+        "distinct_work": "None proposed; the parser fix and its regression test are a single artifact requiring one accountable owner.",
+        "recipient": "none",
+        "exit_condition": "Not activated.",
+        "reserved_tokens": 0
+      },
+      "tokens": 5606
+    }
+  },
+  "graph": {
+    "reason": "The bug is a single parsing defect: docfield handling of \":param dict(str, str) opc_meta: (optional)\" splits the type at the inner comma/parenthesis, yielding the reported \"str) opc_meta (dict(str,)\". One accountable package fixes it and carries both obligations (scope_1 headline, scope_2 reproduction + expected output), since the reproduction is the same code path and needs one owner. member_001 owns the fix and is final signer; member_002 independently designs the test and reviews. No must_wait edges: confirmed_prerequisites is empty and all E-relations are static imports only. Third worker not justified.",
+    "simpler_alternative": "A single worker fixing the field parser and adding the exact-issue-string regression test would likely be enough for the public test, but it cannot independently confirm the *rendered* output. Two workers keep that independent check cheap while still producing one artifact; a third would duplicate it.",
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "scope_1",
+          "scope_2"
+        ],
+        "owner": "member_001",
+        "product": "Patch to the docfield type/name parsing path (sphinx/util/docutils.py field parsing, reached via sphinx/domains/python.py type_to_xref) so that ':param dict(str, str) opc_meta: (optional)' yields param_name='opc_meta' and paramtype='dict(str, str)'. Splitting must respect nested parentheses and commas. Plus a committed regression test covering the exact issue string, both 'dict(str, str)' and 'dict(str,str)' variants, and a following ':param' line.",
+        "verify_behavior": "Run /opt/miniconda3/envs/testbed/bin/python -m pytest on the new regression test plus tests/test_domain_py.py and docfield/autodoc tests: the affected docstring must render 'opc_meta (dict(str, str))' with the '(optional)' description intact, no stray ')' and no type/name swap.",
+        "support": [
+          {
+            "member": "member_002",
+            "role": "independent_test_designer"
+          }
+        ],
+        "reviewer": "member_002",
+        "integrator": "member_001",
+        "evidence": [
+          "F2",
+          "F5",
+          "E4",
+          "E5"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [
+      "member_001",
+      "member_002"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "None proposed; the parser fix and its regression test are a single artifact requiring one accountable owner.",
+      "recipient": "none",
+      "exit_condition": "Not activated.",
+      "reserved_tokens": 0
+    }
+  },
+  "activation": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/episode/opening-contract.json",
+  "decisions": [
+    {
+      "legal_options": 7,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "OWNER",
+        "REMOVE_ROLE",
+        "ROLE",
+        "SPLIT",
+        "TURN"
+      ],
+      "fallback_stage": null,
+      "step": 2,
+      "key": "236896e0b914f1733cba754703b91936f63e506d104d5ce4a80c1e8aa5807d7d",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "499c958b7544a5efb2a3",
+        "pattern": "e7ced1336e2ae7494ebdc8ee",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Unknown",
+        "reason": "may be proposed for inspection; evidence of an incremental product remains incomplete",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 6,
+      "version_after": 6,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/episode/decisions/0002/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/episode/osa-api/5507ef85-a4e8-4360-97fb-49b68c663a88/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 6,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "REMOVE_ROLE",
+        "ROLE",
+        "TURN"
+      ],
+      "fallback_stage": null,
+      "step": 41,
+      "key": "3e693784897e26a0b1db15b083753e0c53abf74c4e53a4ba7eb3210a995fb7b2",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "3fffd32366e96ff9245b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": null,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 6,
+      "version_after": 6,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/episode/decisions/0041/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/episode/osa-api/056207f7-0456-4dbd-a5cb-9fe722f7a0e8/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 6,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "REMOVE_ROLE",
+        "ROLE",
+        "TURN"
+      ],
+      "fallback_stage": null,
+      "step": 47,
+      "key": "66be00d8a3fca05004d4a415464a3fef9d528f82eb7903b198f5c469772299fe",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "3fffd32366e96ff9245b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": null,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 6,
+      "version_after": 6,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/episode/decisions/0047/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/episode/osa-api/f705b473-2623-4ed5-af20-ef1f9e9b1f87/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 6,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "REMOVE_ROLE",
+        "ROLE",
+        "TURN"
+      ],
+      "fallback_stage": null,
+      "step": 49,
+      "key": "d5b510cd6fa3fc7fbb9a38435f9e896915c55b4f804d08e3f711fafb0a895aa1",
+      "status": "CHANGE",
+      "source": "model",
+      "choice": "49990feeb6ce3cf4",
+      "card": {
+        "id": "3fffd32366e96ff9245b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": null,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [
+        {
+          "dimension": "D1",
+          "operation": "ROLE",
+          "member": "member_002",
+          "task": "work_root",
+          "role": "diagnose"
+        },
+        {
+          "dimension": "D3",
+          "operation": "LINK",
+          "member": "member_002",
+          "peer": "member_001",
+          "task": "work_root"
+        },
+        {
+          "dimension": "D7",
+          "operation": "TURN",
+          "member": "member_002"
+        }
+      ],
+      "version_before": 6,
+      "version_after": 9,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/episode/decisions/0049/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/episode/osa-api/989ba11b-e204-49d7-adaa-773cf8fb9377/request.json",
+      "assignment": {
+        "assignment_id": "d5b510cd6fa3fc7fbb9a38435f9e896915c55b4f804d08e3f711fafb0a895aa1",
+        "producer_id": "member_002",
+        "receiver_id": "member_001",
+        "work_package_ids": [
+          "work_root"
+        ],
+        "after_sequence": 52,
+        "graph_from": 6,
+        "graph_to": 9,
+        "expected": "member_002 sends member_001 a diagnosis citing tests/test_util_docfields.py:66 and sphinx/util/docfields.py, stating which side is wrong and the exact expected rendered values for both spacing variants and the backward-compat cases.",
+        "artifacts": [],
+        "administrative_change": false,
+        "receiver_knowledge_before": {
+          "member": "member_001",
+          "through_event": 52,
+          "own_sequences": [
+            1,
+            2,
+            3,
+            4,
+            6,
+            8,
+            10,
+            12,
+            14,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            26,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52
+          ],
+          "presented_sequences": [
+            23
+          ],
+          "fingerprints": [
+            "153d7a425eabcfbef1b4bd289b7c580fa07e3aa7dc9ef4b440f9642ee1551787",
+            "5df7527fc06d85f9437eece2582338aa890d44fef394799e63b532fbf561cb86",
+            "7c4e6e0717fa16add03a33b25c069f585fe9cc7a6f343838e595b456098682ac",
+            "95aa407c4206e26f8545adedcb05ce3de2dc90bbdcbb025ef437b2a2d39d2fa5"
+          ],
+          "basis": "Observed public events and explicit readback. Unrecorded knowledge is unknown."
+        },
+        "counterfactual_gain": null,
+        "native_products": [],
+        "addressed_findings": [
+          {
+            "sequence": 60,
+            "source": {
+              "object_id": "obj-520aa9e6ee8ece99dce73855",
+              "version_id": "v1"
+            },
+            "stage": "open",
+            "basis": "addressed technical report; relevance or causal adoption not established"
+          }
+        ]
+      },
+      "channel_followup": []
+    },
+    {
+      "legal_options": 7,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "REMOVE_ROLE",
+        "ROLE",
+        "TURN"
+      ],
+      "fallback_stage": null,
+      "step": 55,
+      "key": "f0911491db3a8b2da90ad3cfd60504af25243effca3e38a9e8b2da33b3ba9797",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "3fffd32366e96ff9245b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": null,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 9,
+      "version_after": 9,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/episode/decisions/0055/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/episode/osa-api/5c05eb4d-c97a-45f6-aa64-c519c848f827/request.json",
+      "assignment": null,
+      "channel_followup": []
+    }
+  ],
+  "tools": [
+    {
+      "step": 24,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 645,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 23,
+      "body_hash": "09c067d34fb3da749ef6c3d53eff630bfe264f507e4a2809b909dd0a3ce0772e"
+    },
+    {
+      "step": 35,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 943,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "path": "sphinx/util/docfields.py"
+    },
+    {
+      "step": 36,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 970,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v3"
+      },
+      "path": "sphinx/util/docfields.py"
+    },
+    {
+      "step": 39,
+      "actor": "member_001",
+      "action": "write_file",
+      "sdk_sequence": 1051,
+      "ok": false,
+      "error": "Path is absent from this source version. Copy an exact path from list_files or search_repository. To create a new file, explicitly use create_file; write_file only replaces an existing file.",
+      "patch": null,
+      "source": null,
+      "path": "tests/test_util_docfields.py"
+    },
+    {
+      "step": 40,
+      "actor": "member_001",
+      "action": "create_file",
+      "sdk_sequence": 1078,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v4"
+      },
+      "path": "tests/test_util_docfields.py"
+    },
+    {
+      "step": 41,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 1105,
+      "ok": true,
+      "error": null,
+      "passed": false,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v4"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "tests/test_util_docfields.py"
+        ]
+      }
+    },
+    {
+      "step": 45,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 1218,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v5"
+      },
+      "path": "tests/test_util_docfields.py"
+    },
+    {
+      "step": 46,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 1245,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v6"
+      },
+      "path": "tests/test_util_docfields.py"
+    },
+    {
+      "step": 47,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 1272,
+      "ok": true,
+      "error": null,
+      "passed": false,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v6"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "tests/test_util_docfields.py"
+        ]
+      }
+    },
+    {
+      "step": 48,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 1300,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v7"
+      },
+      "path": "tests/test_util_docfields.py"
+    },
+    {
+      "step": 49,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 1327,
+      "ok": true,
+      "error": null,
+      "passed": false,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v7"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "tests/test_util_docfields.py"
+        ]
+      }
+    },
+    {
+      "step": 53,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 1443,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v8"
+      },
+      "path": "tests/test_util_docfields.py"
+    },
+    {
+      "step": 55,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 1497,
+      "ok": true,
+      "error": null,
+      "passed": false,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v8"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "tests/test_util_docfields.py"
+        ]
+      }
+    },
+    {
+      "step": 58,
+      "actor": "member_002",
+      "action": "send_message",
+      "sdk_sequence": 1579,
+      "ok": true,
+      "error": null,
+      "peer": "member_001",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 60,
+      "body_hash": "488d676989e2cc95a85845fd6a09a0a3bc5146940f4fc4f697292e716faba250"
+    },
+    {
+      "step": 59,
+      "actor": "member_001",
+      "action": "replace_file",
+      "sdk_sequence": 1606,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v9"
+      },
+      "path": "tests/test_util_docfields.py"
+    },
+    {
+      "step": 61,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 1659,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v9"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "tests/test_util_docfields.py"
+        ]
+      }
+    },
+    {
+      "step": 62,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 1687,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v1"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "tests/test_util_docutils.py",
+          "tests/test_domain_py.py"
+        ]
+      }
+    },
+    {
+      "step": 63,
+      "actor": "member_001",
+      "action": "fix_patch",
+      "sdk_sequence": 1715,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v9"
+      },
+      "path": null
+    },
+    {
+      "step": 67,
+      "actor": "member_001",
+      "action": "handoff_patch",
+      "sdk_sequence": 1828,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 69,
+      "actor": "member_001",
+      "action": "send_message",
+      "sdk_sequence": 1884,
+      "ok": false,
+      "error": "Send an ordinary addressed project message with the finding.",
+      "peer": "member_002",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": null,
+      "body_hash": null
+    },
+    {
+      "step": 71,
+      "actor": "member_001",
+      "action": "send_message",
+      "sdk_sequence": 1940,
+      "ok": true,
+      "error": null,
+      "peer": "member_002",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 74,
+      "body_hash": "0cfebd78cc3b9c7a86ba22f17f2d752dbf416e3a14ab4cd8b181fd18c2f639dd"
+    },
+    {
+      "step": 72,
+      "actor": "member_002",
+      "action": "run_patch_review_tests",
+      "sdk_sequence": 1967,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v9"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "tests/test_util_docfields.py",
+          "tests/test_util_docutils.py",
+          "tests/test_domain_py.py"
+        ]
+      }
+    },
+    {
+      "step": 73,
+      "actor": "member_001",
+      "action": "complete_work",
+      "sdk_sequence": 1996,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 75,
+      "actor": "member_001",
+      "action": "submit_integration",
+      "sdk_sequence": 2050,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v9"
+      },
+      "path": null
+    }
+  ],
+  "event_log": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/episode/runtime/experience.jsonl",
+  "work": {
+    "work_root": "COMPLETED"
+  },
+  "termination": "terminal_DELIVERED",
+  "tokens": 4222346,
+  "paths": [
+    "sphinx/util/docfields.py",
+    "tests/test_util_docfields.py"
+  ],
+  "report": "runs/coding-baselines-25-20261130/scores/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/logs/run_evaluation/pws25-2e316300d5bb476eb6a573cf2f2e8157/OE/sphinx-doc__sphinx-9230/report.json",
+  "test_failures": {
+    "FAIL_TO_PASS": [],
+    "PASS_TO_PASS": [],
+    "FAIL_TO_FAIL": [],
+    "PASS_TO_FAIL": []
+  },
+  "grade": {
+    "code": true,
+    "delivery": true
+  },
+  "endpoints": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/endpoints.json",
+  "locked_patch": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/sphinx-doc__sphinx-9230/locked.patch",
+  "previous": {
+    "code": false,
+    "delivery": false
+  }
+}

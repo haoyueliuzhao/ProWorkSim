@@ -1,0 +1,650 @@
+{
+  "task": "matplotlib__matplotlib-24627",
+  "issue": "cla(), clf() should unset the `.axes` and `.figure` attributes of deparented artists",
+  "scope_1_is_title": true,
+  "inputs": "artifacts/osa-original25-experience-v295/inputs/matplotlib__matplotlib-24627.json",
+  "opening": "model_valid",
+  "opening_card": {
+    "id": "361d2efbe9922547e4ce",
+    "family": "integration",
+    "operations": [
+      "ROLE",
+      "VERIFY",
+      "INTEGRATE",
+      "LINK",
+      "TURN",
+      "TURN"
+    ],
+    "common_public_features": [
+      "one_source_directory",
+      "public_output",
+      "static_import_reference",
+      "type_contract",
+      "user_example"
+    ],
+    "outcome": {
+      "adopted": null,
+      "correct_delivery": true,
+      "delivered": null,
+      "formed": null,
+      "verified": null
+    },
+    "evidence_level": "historical opening case; structural analogy only"
+  },
+  "opening_tokens": 5010,
+  "phases": {
+    "draft": {
+      "path": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/matplotlib__matplotlib-24627/opening-api/draft/api/dac728ce-5d5d-4a62-bea9-f70f474bc2d3/response.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/matplotlib__matplotlib-24627/opening-api/draft/api/dac728ce-5d5d-4a62-bea9-f70f474bc2d3/request.json",
+      "finish_reason": "tool_calls",
+      "error": null,
+      "schema_error": null,
+      "error_type": null,
+      "received_previous_error": null,
+      "valid": true,
+      "obligations": [
+        "scope_1",
+        "scope_2"
+      ],
+      "duplicate": {},
+      "absent": [],
+      "packages": [
+        {
+          "id": "fix_deparent",
+          "scope": [
+            "scope_1",
+            "scope_2"
+          ],
+          "owner": "member_002",
+          "product": "Patch in lib/matplotlib/figure.py (Figure.clf/cla path) and the Axes clearing path so that clearing axes/figures unparents contained artists by setting artist.axes=None (and artist.figure=None), matching Artist.remove() semantics. Include a regression test reproducing: f,a=plt.subplots(); l,=a.plot([1,2]); a.cla(); assert l.axes is None, plus the clf() equivalent and the remove() control case.",
+          "verify_behavior": "In a fresh interpreter with Agg backend: (1) after a.cla(), the previously plotted line's .axes is None and .figure is None; (2) after f.clf(), deparented artists have .axes is None and .figure is None; (3) l.remove() still yields l.axes is None; (4) new regression test in lib/matplotlib/tests/ passes and existing test_axes.py/test_collections.py suites remain green.",
+          "reviewer": "member_001",
+          "support": [
+            {
+              "member": "member_001",
+              "role": "diagnose"
+            },
+            {
+              "member": "member_001",
+              "role": "entrypoint_reviewer"
+            }
+          ],
+          "integrator": "member_001"
+        }
+      ],
+      "members": [
+        "member_001",
+        "member_002"
+      ],
+      "newcomer": {
+        "distinct_work": "None required: the defect and its regression test are a single localized change in figure.py/Axes clearing; there is no separable component (no widgets/collections or docs deliverable) that justifies independent work.",
+        "recipient": "none",
+        "exit_condition": "Not invoked; member_003 remains inactive unless the fix owner reports a cross-module (widgets/collections) regression that needs a separate auditor.",
+        "reserved_tokens": 0
+      },
+      "tokens": 5010
+    }
+  },
+  "graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "work_root",
+        "scope": [
+          "scope_1",
+          "scope_2"
+        ],
+        "owner": "member_002",
+        "product": "Patch in lib/matplotlib/figure.py (Figure.clf/cla path) and the Axes clearing path so that clearing axes/figures unparents contained artists by setting artist.axes=None (and artist.figure=None), matching Artist.remove() semantics. Include a regression test reproducing: f,a=plt.subplots(); l,=a.plot([1,2]); a.cla(); assert l.axes is None, plus the clf() equivalent and the remove() control case.",
+        "verify_behavior": "In a fresh interpreter with Agg backend: (1) after a.cla(), the previously plotted line's .axes is None and .figure is None; (2) after f.clf(), deparented artists have .axes is None and .figure is None; (3) l.remove() still yields l.axes is None; (4) new regression test in lib/matplotlib/tests/ passes and existing test_axes.py/test_collections.py suites remain green.",
+        "support": [
+          {
+            "member": "member_001",
+            "role": "diagnose"
+          },
+          {
+            "member": "member_001",
+            "role": "entrypoint_reviewer"
+          }
+        ],
+        "reviewer": "member_001",
+        "integrator": "member_001",
+        "evidence": [
+          "F1",
+          "F3",
+          "F5"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "upstream": "work_root",
+        "downstream": "work_root",
+        "kind": "coordinate",
+        "evidence": "E1"
+      }
+    ],
+    "schedule": [
+      "member_002",
+      "member_001"
+    ],
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "None required: the defect and its regression test are a single localized change in figure.py/Axes clearing; there is no separable component (no widgets/collections or docs deliverable) that justifies independent work.",
+      "recipient": "none",
+      "exit_condition": "Not invoked; member_003 remains inactive unless the fix owner reports a cross-module (widgets/collections) regression that needs a separate auditor.",
+      "reserved_tokens": 0
+    },
+    "reason": "Both obligations describe one defect: cla()/clf() fail to unset .axes/.figure on deparented artists, whereas Artist.remove() does. The fix lives in the Axes/Figure clearing path with a regression test mirroring the issue snippet. One owner (member_002) implements fix + test; member_001 diagnoses, reviews the pyplot entrypoint behavior, and signs off as final signer. The coordinate relation reflects the static figure.py -> artist.py import (E1), not a must_wait, since no confirmed prerequisite exists. A single package keeps both scopes covered exactly once without artificial splitting.",
+    "simpler_alternative": "Simpler alternative: one owner does both fix and test with self-review. Insufficient because the issue's correct answer depends on matching remove() semantics precisely and not breaking existing axes/collections tests; an independent reviewer (member_001) checking the public pyplot entrypoint and the remove() control case catches semantic drift, and member_001 must be the accountable final signer anyway. Adding a third or splitting the scopes would duplicate work on the same code path."
+  },
+  "activation": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/matplotlib__matplotlib-24627/episode/opening-contract.json",
+  "decisions": [
+    {
+      "legal_options": 7,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "REMOVE_ROLE",
+        "ROLE",
+        "TURN"
+      ],
+      "fallback_stage": null,
+      "step": 32,
+      "key": "9ebeefafa7f1d151e5f4b88b56590f37f9e1a6126cce1301023581c1f4f7c3cf",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "0a980694e38ccbd27219",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 8,
+      "version_after": 8,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/matplotlib__matplotlib-24627/episode/decisions/0032/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/matplotlib__matplotlib-24627/episode/osa-api/d8013d23-d40c-457f-812f-f7310c18b372/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 7,
+      "legal_operations": [
+        "JOIN",
+        "LINK",
+        "REMOVE_ROLE",
+        "ROLE",
+        "TURN"
+      ],
+      "fallback_stage": null,
+      "step": 45,
+      "key": "9c507de98aae7695c106d88e8d3514cd401d90062c0ca95b9fb6533e3cfccc3e",
+      "status": "KEEP",
+      "source": "model",
+      "choice": "KEEP",
+      "card": {
+        "id": "3fffd32366e96ff9245b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": null,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": true,
+      "operations": [],
+      "version_before": 8,
+      "version_after": 8,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/matplotlib__matplotlib-24627/episode/decisions/0045/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/matplotlib__matplotlib-24627/episode/osa-api/83e74e9b-6277-434c-9ca8-01acd0d3816f/request.json",
+      "assignment": null,
+      "channel_followup": []
+    },
+    {
+      "legal_options": 8,
+      "legal_operations": [
+        "HANDOFF",
+        "JOIN",
+        "LINK",
+        "REMOVE_ROLE",
+        "ROLE",
+        "TURN"
+      ],
+      "fallback_stage": null,
+      "step": 52,
+      "key": "cecfc51a48cf93ae3deaafe1930a1203829d178e6f3b6f7e45259dd2adad9324",
+      "status": "CHANGE",
+      "source": "model",
+      "choice": "37f346a4265f5f98",
+      "card": {
+        "id": "08bdb110ec239997780b",
+        "pattern": "fd737cd60020172d1ab3336c",
+        "choice": "KEEP",
+        "family": "retain",
+        "dimensions": [],
+        "applicability": "Applicable",
+        "reason": "incumbent has an open writable obligation",
+        "exception": "specific unresolved access or coordination blocker",
+        "expected": null,
+        "outcome": {
+          "adopted": null,
+          "correct_delivery": false,
+          "delivered": null,
+          "formed": null,
+          "verified": null
+        },
+        "evidence_level": "candidate; prior occurrence is not proof of benefit"
+      },
+      "match": false,
+      "operations": [
+        {
+          "operation": "HANDOFF",
+          "dimension": "D6",
+          "member": "member_002",
+          "task": "work_root",
+          "patch": "patch-1",
+          "recipient": "member_001"
+        },
+        {
+          "dimension": "D7",
+          "operation": "TURN",
+          "member": "member_002"
+        }
+      ],
+      "version_before": 8,
+      "version_after": 10,
+      "decision": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/matplotlib__matplotlib-24627/episode/decisions/0052/decision.json",
+      "wire": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/matplotlib__matplotlib-24627/episode/osa-api/de3142ef-7fa3-45b5-b7f7-2fb648dc2ac3/request.json",
+      "assignment": {
+        "assignment_id": "cecfc51a48cf93ae3deaafe1930a1203829d178e6f3b6f7e45259dd2adad9324",
+        "producer_id": "member_002",
+        "receiver_id": "member_001",
+        "work_package_ids": [
+          "work_root"
+        ],
+        "after_sequence": 59,
+        "graph_from": 8,
+        "graph_to": 10,
+        "expected": "member_001 receives patch-1 as an addressed immutable patch, runs the discriminating selection on the final candidate and on the original tree, reports the differential result, and submits the integration.",
+        "artifacts": [],
+        "administrative_change": false,
+        "receiver_knowledge_before": {
+          "member": "member_001",
+          "through_event": 58,
+          "own_sequences": [
+            1,
+            2,
+            4,
+            6,
+            8,
+            10,
+            12,
+            14,
+            16,
+            18,
+            20,
+            21,
+            23,
+            25,
+            27,
+            30
+          ],
+          "presented_sequences": [],
+          "fingerprints": [
+            "134b7bde1f6ee31579d2c350a6a96c9c98c101a2ea7dc5866d2ab54cc04c5c90",
+            "b3834c0d1839e5ba2d9b8ee398c26a6fa7d841607c30dbbd994b0feb8fd6fa67"
+          ],
+          "basis": "Observed public events and explicit readback. Unrecorded knowledge is unknown."
+        },
+        "counterfactual_gain": null,
+        "native_products": [],
+        "addressed_findings": []
+      },
+      "channel_followup": []
+    }
+  ],
+  "tools": [
+    {
+      "step": 14,
+      "actor": "member_001",
+      "action": "send_message",
+      "sdk_sequence": 377,
+      "ok": true,
+      "error": null,
+      "peer": "member_002",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 16,
+      "body_hash": "60148ab63a637983e80bb3211fc13d46b651a8276245965a906ed5c8bcd7d74b"
+    },
+    {
+      "step": 29,
+      "actor": "member_002",
+      "action": "replace_file",
+      "sdk_sequence": 780,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v2"
+      },
+      "path": "lib/matplotlib/axes/_base.py"
+    },
+    {
+      "step": 30,
+      "actor": "member_001",
+      "action": "send_message",
+      "sdk_sequence": 807,
+      "ok": true,
+      "error": null,
+      "peer": "member_002",
+      "task": "work_root",
+      "request": null,
+      "message_sequence": 30,
+      "body_hash": "a9f848758559b739b4641e0cadd44b20b7cb6a457f64c1744b70c23f020532f1"
+    },
+    {
+      "step": 36,
+      "actor": "member_002",
+      "action": "replace_file",
+      "sdk_sequence": 971,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v3"
+      },
+      "path": "lib/matplotlib/axes/_base.py"
+    },
+    {
+      "step": 39,
+      "actor": "member_002",
+      "action": "replace_file",
+      "sdk_sequence": 1052,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v4"
+      },
+      "path": "lib/matplotlib/axes/_base.py"
+    },
+    {
+      "step": 43,
+      "actor": "member_002",
+      "action": "replace_file",
+      "sdk_sequence": 1160,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v5"
+      },
+      "path": "lib/matplotlib/tests/test_axes.py"
+    },
+    {
+      "step": 45,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 1219,
+      "ok": true,
+      "error": null,
+      "passed": false,
+      "executed": true,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v5"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "lib/matplotlib/tests/test_axes.py::test_cla_unparents_children",
+          "lib/matplotlib/tests/test_axes.py::test_clf_unparents_children",
+          "lib/matplotlib/tests/test_axes.py::test_remove_unparents_artist_control"
+        ]
+      }
+    },
+    {
+      "step": 46,
+      "actor": "member_002",
+      "action": "replace_file",
+      "sdk_sequence": 1248,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v6"
+      },
+      "path": "lib/matplotlib/axes/_base.py"
+    },
+    {
+      "step": 47,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 1275,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v6"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "lib/matplotlib/tests/test_axes.py::test_cla_unparents_children",
+          "lib/matplotlib/tests/test_axes.py::test_clf_unparents_children",
+          "lib/matplotlib/tests/test_axes.py::test_remove_unparents_artist_control"
+        ]
+      }
+    },
+    {
+      "step": 48,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 1304,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v6"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "lib/matplotlib/tests/test_collections.py"
+        ]
+      }
+    },
+    {
+      "step": 49,
+      "actor": "member_002",
+      "action": "run_tests",
+      "sdk_sequence": 1332,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v6"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "lib/matplotlib/tests/test_axes.py"
+        ]
+      }
+    },
+    {
+      "step": 52,
+      "actor": "member_002",
+      "action": "fix_patch",
+      "sdk_sequence": 1420,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v6"
+      },
+      "path": null
+    },
+    {
+      "step": 53,
+      "actor": "member_002",
+      "action": "handoff_patch",
+      "sdk_sequence": 1450,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 66,
+      "actor": "member_001",
+      "action": "run_patch_review_tests",
+      "sdk_sequence": 1806,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-520aa9e6ee8ece99dce73855",
+        "version_id": "v6"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "lib/matplotlib/tests/test_axes.py"
+        ],
+        "keyword": "unparent or cla or clf"
+      }
+    },
+    {
+      "step": 71,
+      "actor": "member_001",
+      "action": "integrate_patch",
+      "sdk_sequence": 1942,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "path": null
+    },
+    {
+      "step": 72,
+      "actor": "member_002",
+      "action": "complete_work",
+      "sdk_sequence": 1969,
+      "ok": true,
+      "error": null,
+      "patch": "patch-1",
+      "source": null,
+      "path": null
+    },
+    {
+      "step": 73,
+      "actor": "member_001",
+      "action": "run_tests",
+      "sdk_sequence": 1996,
+      "ok": true,
+      "error": null,
+      "passed": true,
+      "executed": true,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "selection": {
+        "kind": "pytest",
+        "targets": [
+          "lib/matplotlib/tests/test_axes.py",
+          "lib/matplotlib/tests/test_collections.py"
+        ]
+      }
+    },
+    {
+      "step": 75,
+      "actor": "member_001",
+      "action": "submit_integration",
+      "sdk_sequence": 2056,
+      "ok": true,
+      "error": null,
+      "patch": null,
+      "source": {
+        "object_id": "obj-c567f5b9c7d905481548e89b",
+        "version_id": "v2"
+      },
+      "path": null
+    }
+  ],
+  "event_log": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/matplotlib__matplotlib-24627/episode/runtime/experience.jsonl",
+  "work": {
+    "work_root": "COMPLETED"
+  },
+  "termination": "terminal_DELIVERED",
+  "tokens": 4114975,
+  "paths": [
+    "lib/matplotlib/axes/_base.py",
+    "lib/matplotlib/tests/test_axes.py"
+  ],
+  "report": "runs/coding-baselines-25-20261130/scores/osa-original25-experience-v295/OE/matplotlib__matplotlib-24627/logs/run_evaluation/pws25-ae13d2bce4e24e0b9c32700f0571bf97/OE/matplotlib__matplotlib-24627/report.json",
+  "test_failures": {
+    "FAIL_TO_PASS": [],
+    "PASS_TO_PASS": [],
+    "FAIL_TO_FAIL": [],
+    "PASS_TO_FAIL": []
+  },
+  "grade": {
+    "code": true,
+    "delivery": true
+  },
+  "endpoints": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/matplotlib__matplotlib-24627/endpoints.json",
+  "locked_patch": "runs/coding-baselines-25-20261130/generation/osa-original25-experience-v295/OE/matplotlib__matplotlib-24627/locked.patch",
+  "previous": {
+    "code": true,
+    "delivery": false
+  }
+}
