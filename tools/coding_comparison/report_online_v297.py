@@ -61,7 +61,11 @@ def report():
                         and receipt["status"] == "CHANGE"
                     ):
                         decisions["按卡片调整"] += 1
-        detail.append(dict(**row, opening=opening, opening_reason=raw.get("reason")))
+        status = root / "generation-status.json"
+        termination = read(status).get("termination") if status.is_file() else None
+        detail.append(
+            dict(**row, opening=opening, opening_reason=raw.get("reason"), termination=termination)
+        )
     summary = dict(**s, opening=phases, decisions=decisions, task_detail=detail)
     save(DEST / "comparison.json", summary)
     stamp = datetime.fromtimestamp(s["measured_at"], ZoneInfo("Asia/Shanghai")).strftime(
@@ -103,6 +107,27 @@ def report():
         text += [
             "",
             f"25 个正常闭合回合平均每题 {m.get('tokens', 0) / 25:,.0f} token，¥{m.get('nano_yuan', 0) / 25e9:.2f}。",
+        ]
+    if ended and s["scored"] == 25:
+        gap = [r for r in detail if r["current"] == {"code": True, "delivery": False}]
+        stopped = sum(r["termination"] == "budget_boundary_without_delivery" for r in gap)
+        previous_gap = sum(r["historical"] == {"code": True, "delivery": False} for r in detail)
+        dependencies = sum(
+            r["opening_reason"] == "Blocking dependencies require confirmed public evidence"
+            for r in detail
+        )
+        losses = [
+            r["task"]
+            for r in detail
+            if r["historical"]["delivery"] and r["current"]["delivery"] is False
+        ]
+        text += [
+            "",
+            "## 交付差距",
+            "",
+            f"上轮有 {previous_gap} 题最终代码正确却没有正确交付，本轮为 {len(gap)} 题。其中 {stopped} 题记录为到达单题 token 边界时仍未交付。上轮交付通过、本轮未通过的任务为 {'、'.join(losses)}。",
+            "",
+            f"开局回退下降，但剩余 {phases['回退']} 次回退中有 {dependencies} 次来自模型提出了缺少公开证据的强制前置依赖。预算边界解释了回合在哪里停止；仅凭这一次独立生成，还不能判断增加预算能挽回多少交付。",
         ]
     text += [
         "",
