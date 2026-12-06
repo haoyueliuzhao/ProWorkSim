@@ -28,6 +28,7 @@ def report():
     p = read(PLAN)
     ranks = Counter()
     dispositions = Counter()
+    card_decisions = Counter()
     shown = 0
     with_card = 0
     detail = []
@@ -43,10 +44,28 @@ def report():
         if exp.exists():
             import json
 
+            decisions = {
+                v["key"]: v
+                for file in root.glob("episode/decisions/*/decision.json")
+                if (v := read(file)).get("key")
+            }
             for line in exp.read_text().splitlines():
                 e = json.loads(line)
                 key = "change_proposal" if e["choice"] not in ("KEEP", "ABSTAIN") else e["choice"]
                 dispositions[key] += 1
+                matched = decisions.get(e["key"])
+                if not matched:
+                    card_decisions["awaiting_receipt"] += 1
+                    continue
+                card_decisions["linked_decisions"] += 1
+                if e.get("shown"):
+                    card_decisions["card_present"] += 1
+                    if (
+                        e["shown"][0].get("choice") == e["choice"]
+                        and matched.get("disposition_source") == "model"
+                    ):
+                        if matched.get("status") in ("KEEP", "CHANGE"):
+                            card_decisions[matched["status"]] += 1
         detail.append(dict(r, opening=read(opening)["status"] if opening.exists() else None))
     summary = dict(
         **s,
@@ -54,6 +73,7 @@ def report():
         opening_cards=shown,
         openings_with_cards=with_card,
         dynamic_proposals=dispositions,
+        dynamic_card_alignment=card_decisions,
     )
     summary["interpretation"] = (
         "One new experienced-policy run per original task; historical paired difference is descriptive."
@@ -118,6 +138,8 @@ def report():
         f"本批沿用旧账本余额 ¥{p['inherited_available_nano'] / 1e9:.2f}，不扩额。实际已支出 ¥{c.get('nano_yuan', 0) / 1e9:.2f}，已结算 {c.get('tokens', 0):,} token，{c.get('calls', 0)} 次调用。账本扣除在途预约后可用 ¥{s['available_nano'] / 1e9:.2f}。生成最多六路，评分最多两路，预算收紧时减少新启回合。",
         "",
         f"已记录的初始组织图中，模型合法输出 {ranks['model_valid']} 次，控制器回退 {ranks['controller_fallback']} 次。{with_card} 次开局实际展示经验；展示不等于采纳。",
+        "",
+        f"中途组织决策中，已有 {card_decisions['linked_decisions']} 个能关联执行回执，{card_decisions['card_present']} 个实际呈现了首张经验。模型选择与卡片相同且获执行的决定中，维持分工 {card_decisions['KEEP']} 次，改变分工 {card_decisions['CHANGE']} 次。选择一致能说明建议与最终行动相符，不能证明模型因这张卡才做出该选择。",
         "",
         "## 逐题记录",
         "",
