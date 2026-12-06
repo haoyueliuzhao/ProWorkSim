@@ -216,6 +216,8 @@ def residual():
             or not (MAIN_PLAN.parent / "results.json").is_file()
         ):
             raise RuntimeError("Wait for the original results and both recovery queues")
+        if (DEST / "residual-admission.json").exists():
+            return
         historical = [
             read(ROOT / "artifacts" / tag / "results.json")["rows"]
             for tag in ("osa-original25-experience-v295", "osa-original25-online-v297")
@@ -283,8 +285,13 @@ def summarize(eligible, excluded, errors):
                     receipt=str((base / "endpoints.json").relative_to(ROOT)) if endpoints else None,
                 )
             )
+        selected = (GEN if t in eligible else SRC) / "OE" / t
+        selected_status = selected / "generation-status.json"
         final.append(
             dict(
+                termination=read(selected_status).get("termination")
+                if selected_status.is_file()
+                else None,
                 task=t,
                 source="independent_recovery" if t in eligible else "first_attempt",
                 current=current,
@@ -325,6 +332,24 @@ def summarize(eligible, excluded, errors):
         lines.append(
             f"| {title} | {sum(r['prior'][key] is True for r in final)}/25 | {first['endpoints'][key]['counts'].get('passed', 0)} | {n[True]} | {n[False]} | {n[None]} | {n[True] / 25:.0%}–{(n[True] + n[None]) / 25:.0%} |"
         )
+    comparable = [r for r in final if all(type(v) is bool for v in r["current"].values())]
+    gaps = [r for r in comparable if r["current"] == dict(code=True, delivery=False)]
+    started = min(read(f)["time"] for f in SRC.glob("OE/*/started.json"))
+    ended = max(
+        max(read(f)["finished"] for f in folder.glob("OE/*/generation-status.json"))
+        for folder in (SRC, GEN)
+    )
+    scored = max(
+        f.stat().st_mtime for folder in (SRC, GEN) for f in folder.glob("OE/*/endpoints.json")
+    )
+    lines += [
+        "",
+        f"首轮峰值 25 题同时生成，上轮为 6 题。自本轮首次启动至最后一次运行或评分结束约 {(max(ended, scored) - started) / 60:.1f} 分钟，包含中断和独立恢复。首轮 25 题共 36 份开局答复，全部参数完整，14 题初稿通过、8 题修订后通过、3 题回退；上轮回退 10 题。",
+        "",
+        f"在两轮均有确定结果的 {len(comparable)} 题上，代码通过从 {sum(r['prior']['code'] for r in comparable)} 题变为 {sum(r['current']['code'] for r in comparable)} 题，正确交付从 {sum(r['prior']['delivery'] for r in comparable)} 题变为 {sum(r['current']['delivery'] for r in comparable)} 题。本轮其中 {len(gaps)} 题代码正确却未正确交付，{sum(r['termination'] == 'budget_boundary_without_delivery' for r in gaps)} 题终止记录为到达单题 token 边界仍未提交。",
+        "",
+        "Requests-2317 的测试回执 29 暴露了观察器错误：回执只有原测试选择与报告编号，旧观察器仍读取具名用例字段。独立恢复使用同一冻结输入，修订只涉及对这类回执的观察。",
+    ]
     lines += [
         "",
         f"首轮与恢复合计 {tok:,} token、¥{paid / 1e9:.2f}，账本可用余额 ¥{left / 1e9:.2f}。恢复本身实付 ¥{totals.get('settled', {}).get('nano_yuan', 0) / 1e9:.2f}。",
@@ -338,6 +363,16 @@ def summarize(eligible, excluded, errors):
             f"| {a['task']} | {a['status']} | {labels[a['recovery']['code']]} | {labels[a['recovery']['delivery']]} |"
         )
     for a in attempts:
+        if a["status"] == "technical_unknown":
+            log = GEN / "OE" / a["task"] / "episode/runtime/experience.jsonl"
+            if log.is_file():
+                with log.open() as f:
+                    if any(
+                        '"Batch cash ceiling"' in line and '"model_attempt"' in line for line in f
+                    ):
+                        lines.append(
+                            f"\n{a['task']} 的恢复回合在下一次 API 调用预约时触发累计现金上限，未取得正常终态。"
+                        )
         gate = a.get("final_admission") or {}
         if a["status"] == "insufficient_cash_for_observed_task_cost":
             lines.append(
