@@ -205,10 +205,55 @@ def coordinate(*, supplement=False):
             summarize(eligible, excluded, errors)
 
 
+def residual():
+    """Use the released concurrency cushion only after all incumbent attempts have closed."""
+    plan = read(PLAN)
+    with (GEN / "supplement.lock").open("a") as extra, (GEN / "coordinator.lock").open("a") as main:
+        fcntl.flock(extra, fcntl.LOCK_EX)
+        fcntl.flock(main, fcntl.LOCK_EX)
+        if (
+            not (DEST / "results.json").is_file()
+            or not (MAIN_PLAN.parent / "results.json").is_file()
+        ):
+            raise RuntimeError("Wait for the original results and both recovery queues")
+        historical = [
+            read(ROOT / "artifacts" / tag / "results.json")["rows"]
+            for tag in ("osa-original25-experience-v295", "osa-original25-online-v297")
+        ]
+        lower = {}
+        for rows in historical:
+            for row in rows:
+                if row["status"] == "closed" and row["scored"]:
+                    fee = row["usage"]["settled"]["nano_yuan"]
+                    lower[row["task"]] = min(lower.get(row["task"], fee), fee)
+        decision = []
+        for t in plan["pilot"]:
+            if not fault(t) or (GEN / "OE" / t / "started.json").exists():
+                continue
+            free, _ = funding(plan)
+            cost = lower[t]
+            row = dict(task=t, available_nano=free, lower_observed_task_cost_nano=cost)
+            decision.append(row)
+            if free < cost:
+                row["status"] = "insufficient_cash_for_observed_task_cost"
+                continue
+            row["generation_exit"] = invoke("worker", t)
+            end = GEN / "OE" / t / "generation-status.json"
+            if end.is_file() and read(end)["status"] == "closed":
+                row["scoring_exit"] = invoke("score", t)
+            row["status"] = read(end)["status"] if end.is_file() else "missing_completion"
+        save(DEST / "residual-admission.json", decision)
+
+
 def summarize(eligible, excluded, errors):
     p = read(PLAN)
     first = read(MAIN_PLAN.parent / "results.json")
     left, _ = funding(p)
+    admissions = (
+        {x["task"]: x for x in read(DEST / "residual-admission.json")}
+        if (DEST / "residual-admission.json").exists()
+        else {}
+    )
     attempts = []
     final = []
     for row in first["rows"]:
@@ -226,7 +271,10 @@ def summarize(eligible, excluded, errors):
             attempts.append(
                 dict(
                     task=t,
-                    status=status.get("status", excluded.get(t, "unknown")),
+                    status=status.get(
+                        "status", admissions.get(t, {}).get("status", excluded.get(t, "unknown"))
+                    ),
+                    final_admission=admissions.get(t),
                     opening=read(base / "opening.json")["status"]
                     if (base / "opening.json").is_file()
                     else None,
@@ -269,13 +317,13 @@ def summarize(eligible, excluded, errors):
         "",
         "首轮使用相同题单。仅对测试选择回执导致观察器 KeyError 的中断题，使用修订版各独立运行一次。下列覆盖表每题只取一个结果，首轮确定的失败均保留。",
         "",
-        "| 指标 | 首轮已确认通过 | 加入恢复后通过 | 加入恢复后失败 | 仍未定 |",
-        "|---|---:|---:|---:|---:|",
+        "| 指标 | v297 | 本轮首轮已确认通过 | 恢复后已确认通过 | 恢复后已确认失败 | 未定 | 25 题可能范围 |",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for key, title in (("code", "官方代码"), ("delivery", "正确交付")):
         n = counts[key]
         lines.append(
-            f"| {title} | {first['endpoints'][key]['counts'].get('passed', 0)} | {n[True]}/25 | {n[False]} | {n[None]} |"
+            f"| {title} | {sum(r['prior'][key] is True for r in final)}/25 | {first['endpoints'][key]['counts'].get('passed', 0)} | {n[True]} | {n[False]} | {n[None]} | {n[True] / 25:.0%}–{(n[True] + n[None]) / 25:.0%} |"
         )
     lines += [
         "",
@@ -289,6 +337,12 @@ def summarize(eligible, excluded, errors):
         lines.append(
             f"| {a['task']} | {a['status']} | {labels[a['recovery']['code']]} | {labels[a['recovery']['delivery']]} |"
         )
+    for a in attempts:
+        gate = a.get("final_admission") or {}
+        if a["status"] == "insufficient_cash_for_observed_task_cost":
+            lines.append(
+                f"\n{a['task']} 保留为未定。准入时可用 ¥{gate['available_nano'] / 1e9:.2f}，这道题前两轮中较低的完整运行费用为 ¥{gate['lower_observed_task_cost_nano'] / 1e9:.2f}。"
+            )
     lines += [
         "",
         "[首轮逐题结果](v299-original25-online.md) · [恢复回执和逐题数据](../../artifacts/osa-original25-online-v299-observer-r1/results.json)",
@@ -298,7 +352,9 @@ def summarize(eligible, excluded, errors):
 
 if __name__ == "__main__":
     cmd, *args = sys.argv[1:]
-    if cmd == "reconcile":
+    if cmd == "residual":
+        residual()
+    elif cmd == "reconcile":
         # Only close after both independent coordinators have released their producer locks.
         with (
             (GEN / "supplement.lock").open("a") as extra,
