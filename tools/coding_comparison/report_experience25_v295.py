@@ -81,6 +81,30 @@ def report():
         lines.append(
             f"| {n} | {e['historical_passed']}/25（{percent(e['historical_passed'])}） | {counts.get('passed', 0)} | {counts.get('failed', 0)} | {counts.get('unresolved_or_pending', 0)} | {lo:.0%}–{hi:.0%} | {counts.get('gain', 0)}／{counts.get('loss', 0)} |"
         )
+    if (GEN / "coordinator.lock").exists() and (DEST / "results.json").is_file():
+        lines.extend(["", "**结案判断**", ""])
+        for key, title in (("code", "官方代码"), ("delivery", "正确交付")):
+            ep = s["endpoints"][key]
+            base = ep["historical_passed"]
+            yes = ep["counts"].get("passed", 0)
+            unknown = ep["counts"].get("unresolved_or_pending", 0)
+            if unknown:
+                direction = (
+                    "即使全部未定都失败，仍高于历史值"
+                    if yes > base
+                    else "即使全部未定都通过，仍低于历史值"
+                    if yes + unknown < base
+                    else "现有边界不足以确认严格升降"
+                )
+                lines.append(f"- {title}确认通过 {yes} 题，另有 {unknown} 题未定，{direction}。")
+            else:
+                delta = yes - base
+                direction = (
+                    "持平"
+                    if delta == 0
+                    else f"{'高' if delta > 0 else '低'} {abs(delta)} 题（{abs(delta) * 4} 个百分点）"
+                )
+                lines.append(f"- {title}通过 {yes}/25，历史为 {base}/25，相对历史{direction}。")
     lines += [
         "",
         "分母固定为 25。技术中断、未取得可信评分、预算未准入和仍在运行的任务保留原题身份。正确交付要求末次合法提交通过官方评分；最终代码另按终止时的锁定工作树评分。相同树、相同补丁复用同一官方判定。",
@@ -124,8 +148,51 @@ def report():
     tmp.replace(REPORT)
 
 
+def finish():
+    import fcntl
+    import subprocess
+
+    # The collector holds this lock until generation and asynchronous grading both finish.
+    with (GEN / "coordinator.lock").open("a") as gate:
+        fcntl.flock(gate, fcntl.LOCK_EX)
+        if not (DEST / "results.json").is_file():
+            raise RuntimeError("Collector stopped without a final result; preserve pending state")
+        report()
+    files = [
+        str(p.relative_to(ROOT))
+        for p in (
+            DEST / "comparison.json",
+            DEST / "results.json",
+            DEST / "queue-exceptions.json",
+            REPORT,
+        )
+    ]
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+
+    if (
+        git("branch", "--show-current") != "main"
+        or git("remote", "get-url", "origin") != "https://github.com/haoyueliuzhao/ProWorkSim.git"
+    ):
+        raise RuntimeError("Completion report saved; publication target changed")
+    git("add", "--", *files)
+    if git("diff", "--cached", "--name-only", "--", *files):
+        git(
+            "commit",
+            "--only",
+            "-m",
+            "Publish final single-arm original 25 task outcomes and historical paired changes",
+            "--",
+            *files,
+        )
+    git("push", "origin", "main")
+
+
 if __name__ == "__main__":
-    if sys.argv[1:] == ["monitor"]:
+    if sys.argv[1:] == ["finish"]:
+        finish()
+    elif sys.argv[1:] == ["monitor"]:
         import fcntl
         import time
 
