@@ -218,13 +218,16 @@ def snapshot():
 
 def coordinate():
     p = read(PLAN)
+    limits = p.get("dispatch", {})
+    slots = limits.get("generation", 6)
     with (
         (GEN / "coordinator.lock").open("a") as guard,
-        ThreadPoolExecutor(6) as workers,
-        ThreadPoolExecutor(2) as graders,
+        ThreadPoolExecutor(slots) as workers,
+        ThreadPoolExecutor(limits.get("grading", 2)) as graders,
     ):
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        pending = list(p["pilot"])
+        pending = list(limits.get("order", p["pilot"]))
+        start = time.monotonic()
         running = {}
         scores = {}
         errors = []
@@ -232,6 +235,17 @@ def coordinate():
             view = snapshot()
             left = view["available_nano"]
             active = 6 if left >= 40_000_000_000 else 3 if left >= 15_000_000_000 else 1
+            if limits:
+                ramp = limits["start_width"] * (
+                    1 + int((time.monotonic() - start) / limits["start_seconds"])
+                )
+                active = min(slots, ramp)
+                spent = {
+                    r["task"]: sum(u["nano_yuan"] for u in r["usage"].values())
+                    for r in view["rows"]
+                }
+                estimated = limits["estimated_nano"]
+                projected = sum(max(0, estimated[t] - spent[t]) for t in running.values())
             while pending and len(running) < active:
                 t = pending[0]
                 root = GEN / "OE" / t
@@ -259,11 +273,19 @@ def coordinate():
                     pending.pop(0)
                     freeze_file(GEN / "admission" / (t + ".json"), dict(status="cash_not_started"))
                     continue
+                if limits:
+                    if running and projected + estimated[t] > left:
+                        break
+                    projected += estimated[t]
                 pending.pop(0)
                 running[workers.submit(invoke, "worker", t)] = t
             if not running and not scores:
                 continue
-            done, _ = wait([*running, *scores], timeout=30, return_when=FIRST_COMPLETED)
+            done, _ = wait(
+                [*running, *scores],
+                timeout=5 if limits and active < slots else 30,
+                return_when=FIRST_COMPLETED,
+            )
             for fut in done:
                 is_gen = fut in running
                 t = (running if is_gen else scores).pop(fut)
@@ -293,11 +315,13 @@ def coordinate():
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if args[:1] == ["--v297"]:
+    if args[:1] in (["--v297"], ["--v299"]):
         CAMPAIGN_ARGS = args[:1]
         args = args[1:]
         OLD = DEST
-        V = "osa-original25-online-v297"
+        if CAMPAIGN_ARGS == ["--v299"]:
+            OLD = ROOT / "artifacts/osa-original25-online-v297"
+        V = "osa-original25-online-" + CAMPAIGN_ARGS[0][2:]
         DEST = ROOT / "artifacts" / V
         PLAN = DEST / "protocol.json"
         GEN = GEN.parent / V
