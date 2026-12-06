@@ -1,0 +1,269 @@
+{
+  "task": "matplotlib__matplotlib-25122",
+  "repo": "matplotlib/matplotlib",
+  "base_commit": "5ec2bd279729ff534719b8bf238dbbca907b93c5",
+  "base_tree": "754b5f9bb040349ca581c53b5fca1c71d1decd51",
+  "issue": "[Bug]: Windows correction is not correct in `mlab._spectral_helper`\n### Bug summary\r\n\r\nWindows correction is not correct in `mlab._spectral_helper`:\r\nhttps://github.com/matplotlib/matplotlib/blob/3418bada1c1f44da1f73916c5603e3ae79fe58c1/lib/matplotlib/mlab.py#L423-L430\r\n\r\nThe `np.abs` is not needed, and give wrong result for window with negative value, such as `flattop`.\r\nFor reference, the implementation of scipy can be found here :\r\nhttps://github.com/scipy/scipy/blob/d9f75db82fdffef06187c9d8d2f0f5b36c7a791b/scipy/signal/_spectral_py.py#L1854-L1859\r\n\r\n### Code for reproduction\r\n\r\n```python\r\nimport numpy as np\r\nfrom scipy import signal\r\nwindow = signal.windows.flattop(512)\r\nprint(np.abs(window).sum()**2-window.sum()**2)\r\n```\r\n\r\n\r\n### Actual outcome\r\n\r\n4372.942556173262\r\n\r\n### Expected outcome\r\n\r\n0\r\n\r\n### Additional information\r\n\r\n_No response_\r\n\r\n### Operating system\r\n\r\n_No response_\r\n\r\n### Matplotlib Version\r\n\r\nlatest\r\n\r\n### Matplotlib Backend\r\n\r\n_No response_\r\n\r\n### Python version\r\n\r\n_No response_\r\n\r\n### Jupyter version\r\n\r\n_No response_\r\n\r\n### Installation\r\n\r\nNone\n",
+  "repository_roots": [
+    "lib",
+    "doc",
+    "examples",
+    "extern",
+    "tutorials",
+    "plot_types",
+    "src",
+    ".github",
+    "tools",
+    "LICENSE",
+    "requirements",
+    "ci",
+    ".circleci",
+    ".appveyor.yml",
+    ".coveragerc",
+    ".flake8",
+    ".git-blame-ignore-revs",
+    ".git_archival.txt",
+    ".gitattributes",
+    ".gitignore"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/mlab.py",
+      "sha256": "242db82751ba813626d4717e6f0a26d261ced5e8ca89bc31fa77d78756027874",
+      "symbols": [
+        {
+          "name": "_spectral_helper",
+          "line": 291,
+          "declaration": "def _spectral_helper(x, y=None, NFFT=None, Fs=None, detrend_func=None,"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "setupext.py",
+      "sha256": "15a459074b5ef9d533585e4ec031b64cbf2408a8b63f4782e2186f4b1dd01503",
+      "symbols": [
+        {
+          "name": "Python",
+          "line": 367,
+          "declaration": "class Python(SetupPackage):"
+        },
+        {
+          "name": "Matplotlib",
+          "line": 380,
+          "declaration": "class Matplotlib(SetupPackage):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/_type1font.py",
+      "sha256": "9ccbae9bbeb187929f4ec0855bcdc9821b6a026fc1f8afde955ade33c556776d",
+      "symbols": [
+        {
+          "name": "value",
+          "line": 83,
+          "declaration": "def value(self):"
+        },
+        {
+          "name": "value",
+          "line": 93,
+          "declaration": "def value(self):"
+        },
+        {
+          "name": "value",
+          "line": 100,
+          "declaration": "def value(self):"
+        },
+        {
+          "name": "value",
+          "line": 144,
+          "declaration": "def value(self):"
+        },
+        {
+          "name": "value",
+          "line": 157,
+          "declaration": "def value(self):"
+        },
+        {
+          "name": "value",
+          "line": 167,
+          "declaration": "def value(self):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/backend_bases.py",
+      "sha256": "23d662176dc762f6f588939c00ccb42508155716e50e5860f23471857d9b0682",
+      "symbols": [
+        {
+          "name": "_safe_pyplot_import",
+          "line": 93,
+          "declaration": "def _safe_pyplot_import():"
+        },
+        {
+          "name": "register_backend",
+          "line": 119,
+          "declaration": "def register_backend(format, backend, description=None):"
+        },
+        {
+          "name": "get_registered_canvas_class",
+          "line": 138,
+          "declaration": "def get_registered_canvas_class(format):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/tests/test_backend_bases.py",
+      "sha256": "bd9f710f8ef90f08595dbcd738ec30d28a5c85325433c0fbd8648a8347f7eb03",
+      "symbols": [
+        {
+          "name": "test_uses_per_path",
+          "line": 22,
+          "declaration": "def test_uses_per_path():"
+        },
+        {
+          "name": "test_canvas_ctor",
+          "line": 62,
+          "declaration": "def test_canvas_ctor():"
+        },
+        {
+          "name": "test_get_default_filename",
+          "line": 66,
+          "declaration": "def test_get_default_filename():"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "lib/matplotlib/tests/test_backend_cairo.py",
+      "sha256": "3b62d3623b1f3e7fff6cab53cf8306181a1da52b21a0f933bb420db1cd7cc662",
+      "symbols": [
+        {
+          "name": "test_patch_alpha_coloring",
+          "line": 12,
+          "declaration": "def test_patch_alpha_coloring(fig_test, fig_ref):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "lib/matplotlib/_type1font.py",
+      "target": "lib/matplotlib/cbook.py",
+      "line": 33,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "lib/matplotlib/backend_bases.py",
+      "target": "lib/matplotlib/_pylab_helpers.py",
+      "line": 48,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "lib/matplotlib/backend_bases.py",
+      "target": "lib/matplotlib/backend_managers.py",
+      "line": 49,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "lib/matplotlib/backend_bases.py",
+      "target": "lib/matplotlib/cbook.py",
+      "line": 50,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "lib/matplotlib/tests/test_backend_bases.py",
+      "target": "lib/matplotlib/backend_bases.py",
+      "line": 4,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "lib/matplotlib/tests/test_backend_bases.py",
+      "target": "lib/matplotlib/backend_tools.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "lib/matplotlib/tests/test_backend_bases.py",
+      "target": "lib/matplotlib/figure.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "lib/matplotlib/tests/test_backend_cairo.py",
+      "target": "lib/matplotlib/testing/decorators.py",
+      "line": 5,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "scope_1",
+      "exact_public_quote": "[Bug]: Windows correction is not correct in `mlab._spectral_helper`"
+    },
+    {
+      "id": "scope_2",
+      "exact_public_quote": "### Bug summary\r\n\r\nWindows correction is not correct in `mlab._spectral_helper`:\r\nhttps://github.com/matplotlib/matplotlib/blob/3418bada1c1f44da1f73916c5603e3ae79fe58c1/lib/matplotlib/mlab.py#L423-L430\r\n\r\nThe `np.abs` is not needed, and give wrong result for window with negative value, such as `flattop`.\r\nFor reference, the implementation of scipy can be found here :\r\nhttps://github.com/scipy/scipy/blob/d9f75db82fdffef06187c9d8d2f0f5b36c7a791b/scipy/signal/_spectral_py.py#L1854-L1859\r\n\r\n### Code for reproduction\r\n\r\n```python\r\nimport numpy as np\r\nfrom scipy import signal\r\nwindow = signal.windows.flattop(512)\r\nprint(np.abs(window).sum()**2-window.sum()**2)\r\n```\r\n\r\n\r\n### Actual outcome\r\n\r\n4372.942556173262\r\n\r\n### Expected outcome\r\n\r\n0\r\n\r\n### Additional information\r\n\r\n_No response_\r\n\r\n### Operating system\r\n\r\n_No response_\r\n\r\n### Matplotlib Version\r\n\r\nlatest\r\n\r\n### Matplotlib Backend\r\n\r\n_No response_\r\n\r\n### Python version\r\n\r\n_No response_\r\n\r\n### Jupyter version\r\n\r\n_No response_\r\n\r\n### Installation\r\n\r\nNone"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": true,
+    "conditions": "distinct executable work, a receiver, a funded turn and an exit condition"
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

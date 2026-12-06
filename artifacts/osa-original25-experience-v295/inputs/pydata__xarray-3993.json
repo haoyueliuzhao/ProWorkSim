@@ -1,0 +1,376 @@
+{
+  "task": "pydata__xarray-3993",
+  "repo": "pydata/xarray",
+  "base_commit": "8cc34cb412ba89ebca12fc84f76a9e452628f1bc",
+  "base_tree": "2c5856b5d192ae699f4e68d4586b2aedc61372c0",
+  "issue": "DataArray.integrate has a 'dim' arg, but Dataset.integrate has a 'coord' arg\nThis is just a minor gripe but I think it should be fixed.\r\n\r\nThe API syntax is inconsistent:\r\n```python\r\nds.differentiate(coord='x')\r\nda.differentiate(coord='x')\r\nds.integrate(coord='x')\r\nda.integrate(dim='x')   # why dim??\r\n```\r\nIt should definitely be `coord` - IMO it doesn't make sense to integrate or differentiate over a dim because a dim by definition has no information about the distance between grid points. I think because the distinction between dims and coords is one of the things that new users have to learn about, we should be strict to not confuse up the meanings in the documentation/API.\r\n\r\nThe discussion on the original PR [seems to agree](https://github.com/pydata/xarray/pull/2653#discussion_r246164990), so I think this was just an small oversight.\r\n\r\nThe only question is whether it requires a deprecation cycle?\r\n\n",
+  "repository_roots": [
+    "xarray",
+    "doc",
+    ".github",
+    "asv_bench",
+    "ci",
+    "licenses",
+    "properties",
+    ".binder",
+    ".codecov.yml",
+    ".coveragerc",
+    ".gitattributes",
+    ".gitignore",
+    ".pep8speaks.yml",
+    ".pre-commit-config.yaml",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    "HOW_TO_RELEASE.md",
+    "LICENSE",
+    "README.rst",
+    "conftest.py"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "xarray/core/dataarray.py",
+      "sha256": "135d4214681f6a7ae52840032d6740844814e7634cb18e21de3362ad94ad96b0",
+      "symbols": [
+        {
+          "name": "DataArray",
+          "line": 221,
+          "declaration": "class DataArray(AbstractArray, DataWithCoords):"
+        },
+        {
+          "name": "dims",
+          "line": 651,
+          "declaration": "def dims(self) -> Tuple[Hashable, ...]:"
+        },
+        {
+          "name": "dims",
+          "line": 661,
+          "declaration": "def dims(self, value):"
+        },
+        {
+          "name": "coords",
+          "line": 781,
+          "declaration": "def coords(self) -> DataArrayCoordinates:"
+        },
+        {
+          "name": "differentiate",
+          "line": 3424,
+          "declaration": "def differentiate("
+        },
+        {
+          "name": "integrate",
+          "line": 3483,
+          "declaration": "def integrate("
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "xarray/core/dataset.py",
+      "sha256": "8eff1a3c84d578e9ceeaa676b716fae773924c684f9fa7ea062527bfe07dfe70",
+      "symbols": [
+        {
+          "name": "Dataset",
+          "line": 512,
+          "declaration": "class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):"
+        },
+        {
+          "name": "dims",
+          "line": 745,
+          "declaration": "def dims(self) -> Mapping[Hashable, int]:"
+        },
+        {
+          "name": "coords",
+          "line": 1529,
+          "declaration": "def coords(self) -> DatasetCoordinates:"
+        },
+        {
+          "name": "differentiate",
+          "line": 5907,
+          "declaration": "def differentiate(self, coord, edge_order=1, datetime_unit=None):"
+        },
+        {
+          "name": "integrate",
+          "line": 5966,
+          "declaration": "def integrate(self, coord, datetime_unit=None):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "xarray/core/coordinates.py",
+      "sha256": "427c4d38b5ff0506d4c984c5b28d79197dbf3ab71a6085a1ea812710f73bcb93",
+      "symbols": [
+        {
+          "name": "dims",
+          "line": 47,
+          "declaration": "def dims(self) -> Union[Mapping[Hashable, int], Tuple[Hashable, ...]]:"
+        },
+        {
+          "name": "dims",
+          "line": 202,
+          "declaration": "def dims(self) -> Mapping[Hashable, int]:"
+        },
+        {
+          "name": "dims",
+          "line": 275,
+          "declaration": "def dims(self) -> Tuple[Hashable, ...]:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "xarray/plot/dataset_plot.py",
+      "sha256": "071d5b973c6952ae2c7c5a45f7e5c83799c93ad11136d23722e6c0b889890add",
+      "symbols": [
+        {
+          "name": "_infer_meta_data",
+          "line": 20,
+          "declaration": "def _infer_meta_data(ds, x, y, hue, hue_style, add_guide):"
+        },
+        {
+          "name": "_infer_scatter_data",
+          "line": 77,
+          "declaration": "def _infer_scatter_data(ds, x, y, hue, markersize, size_norm, size_mapping=None):"
+        },
+        {
+          "name": "_parse_size",
+          "line": 109,
+          "declaration": "def _parse_size(data, norm):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "xarray/tests/test_dataarray.py",
+      "sha256": "a975631a31e1ecae4ed413e4a2cb99d2fa8e2b328e3ad04f2039c99d5c207ad8",
+      "symbols": [
+        {
+          "name": "TestDataArray",
+          "line": 52,
+          "declaration": "class TestDataArray:"
+        },
+        {
+          "name": "TestReduce",
+          "line": 4569,
+          "declaration": "class TestReduce:"
+        },
+        {
+          "name": "TestReduce1D",
+          "line": 4599,
+          "declaration": "class TestReduce1D(TestReduce):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "xarray/tests/test_dataset.py",
+      "sha256": "3e6bf38709e8b6916d45c94e8d980b1b309267ad1b56391d8998a4ffbd938203",
+      "symbols": [
+        {
+          "name": "create_test_data",
+          "line": 63,
+          "declaration": "def create_test_data(seed=None):"
+        },
+        {
+          "name": "create_append_test_data",
+          "line": 88,
+          "declaration": "def create_append_test_data(seed=None):"
+        },
+        {
+          "name": "create_test_multiindex",
+          "line": 160,
+          "declaration": "def create_test_multiindex():"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "xarray/core/dataarray.py",
+      "target": "xarray/plot/plot.py",
+      "line": 25,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "xarray/core/dataarray.py",
+      "target": "xarray/core/accessor_dt.py",
+      "line": 38,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "xarray/core/dataarray.py",
+      "target": "xarray/core/accessor_str.py",
+      "line": 39,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "xarray/core/dataset.py",
+      "target": "xarray/coding/cftimeindex.py",
+      "line": 39,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "xarray/core/dataset.py",
+      "target": "xarray/plot/dataset_plot.py",
+      "line": 40,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "xarray/core/dataset.py",
+      "target": "xarray/core/alignment.py",
+      "line": 54,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "xarray/core/coordinates.py",
+      "target": "xarray/core/indexes.py",
+      "line": 19,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "xarray/core/coordinates.py",
+      "target": "xarray/core/merge.py",
+      "line": 20,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "xarray/core/coordinates.py",
+      "target": "xarray/core/variable.py",
+      "line": 22,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "xarray/plot/dataset_plot.py",
+      "target": "xarray/core/alignment.py",
+      "line": 6,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "xarray/plot/dataset_plot.py",
+      "target": "xarray/plot/facetgrid.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "xarray/tests/test_dataarray.py",
+      "target": "xarray/coding/times.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "xarray/tests/test_dataarray.py",
+      "target": "xarray/convert.py",
+      "line": 22,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "xarray/tests/test_dataarray.py",
+      "target": "xarray/core/common.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E15",
+      "source": "xarray/tests/test_dataset.py",
+      "target": "xarray/coding/cftimeindex.py",
+      "line": 26,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E16",
+      "source": "xarray/tests/test_dataset.py",
+      "target": "xarray/core/common.py",
+      "line": 28,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E17",
+      "source": "xarray/tests/test_dataset.py",
+      "target": "xarray/core/npcompat.py",
+      "line": 29,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "scope_1",
+      "exact_public_quote": "DataArray.integrate has a 'dim' arg, but Dataset.integrate has a 'coord' arg"
+    },
+    {
+      "id": "scope_2",
+      "exact_public_quote": "This is just a minor gripe but I think it should be fixed.\r\n\r\nThe API syntax is inconsistent:\r\n```python\r\nds.differentiate(coord='x')\r\nda.differentiate(coord='x')\r\nds.integrate(coord='x')\r\nda.integrate(dim='x')   # why dim??\r\n```\r\nIt should definitely be `coord` - IMO it doesn't make sense to integrate or differentiate over a dim because a dim by definition has no information about the distance between grid points. I think because the distinction between dims and coords is one of the things that new users have to learn about, we should be strict to not confuse up the meanings in the documentation/API.\r\n\r\nThe discussion on the original PR [seems to agree](https://github.com/pydata/xarray/pull/2653#discussion_r246164990), so I think this was just an small oversight.\r\n\r\nThe only question is whether it requires a deprecation cycle?"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": true,
+    "conditions": "distinct executable work, a receiver, a funded turn and an exit condition"
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

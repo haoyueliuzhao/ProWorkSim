@@ -1,0 +1,238 @@
+{
+  "task": "psf__requests-2317",
+  "repo": "psf/requests",
+  "base_commit": "091991be0da19de9108dbe5e3752917fea3d7fdc",
+  "base_tree": "156c355e1b64871036b7308d16ceccc8a72e0d7d",
+  "issue": "method = builtin_str(method) problem\nIn requests/sessions.py is a command:\n\nmethod = builtin_str(method)\nConverts method from\nb’GET’\nto\n\"b'GET’\"\n\nWhich is the literal string, no longer a binary string.  When requests tries to use the method \"b'GET’”, it gets a 404 Not Found response.\n\nI am using python3.4 and python-neutronclient (2.3.9) with requests (2.4.3).  neutronclient is broken because it uses this \"args = utils.safe_encode_list(args)\" command which converts all the values to binary string, including method.\n\nI'm not sure if this is a bug with neutronclient or a bug with requests, but I'm starting here.  Seems if requests handled the method value being a binary string, we wouldn't have any problem.\n\nAlso, I tried in python2.6 and this bug doesn't exist there. Some difference between 2.6 and 3.4 makes this not work right.\n\n",
+  "repository_roots": [
+    "requests",
+    "docs",
+    "ext",
+    ".gitignore",
+    "AUTHORS.rst",
+    "HISTORY.rst",
+    "LICENSE",
+    "MANIFEST.in",
+    "Makefile",
+    "NOTICE",
+    "README.rst",
+    "requirements.txt",
+    "setup.cfg",
+    "setup.py",
+    "test_requests.py"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "requests/sessions.py",
+      "sha256": "968b595aa5367cec2dc5e519511da8ce2c7d1f6d7c28a9712effa64ae372e104",
+      "symbols": [
+        {
+          "name": "merge_setting",
+          "line": 39,
+          "declaration": "def merge_setting(request_setting, session_setting, dict_class=OrderedDict):"
+        },
+        {
+          "name": "merge_hooks",
+          "line": 72,
+          "declaration": "def merge_hooks(request_hooks, session_hooks, dict_class=OrderedDict):"
+        },
+        {
+          "name": "SessionRedirectMixin",
+          "line": 88,
+          "declaration": "class SessionRedirectMixin(object):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "requests/cookies.py",
+      "sha256": "06330ab6b23c4d7403e68415793a18b64441175e3d788f395215ac046c2c25a7",
+      "symbols": [
+        {
+          "name": "values",
+          "line": 218,
+          "declaration": "def values(self):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "requests/packages/urllib3/packages/ordered_dict.py",
+      "sha256": "55068f38d7e154cb1bf01eb75e0ed93b2749a8813f8f378c8553773de73aa20c",
+      "symbols": [
+        {
+          "name": "values",
+          "line": 120,
+          "declaration": "def values(self):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "requests/packages/urllib3/response.py",
+      "sha256": "924e2bee1f3c18b55a1d216c2710f6e33d09fe54492aa5de555bf7440f949399",
+      "symbols": [
+        {
+          "name": "DeflateDecoder",
+          "line": 13,
+          "declaration": "class DeflateDecoder(object):"
+        },
+        {
+          "name": "_get_decoder",
+          "line": 39,
+          "declaration": "def _get_decoder(mode):"
+        },
+        {
+          "name": "HTTPResponse",
+          "line": 46,
+          "declaration": "class HTTPResponse(io.IOBase):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "test_requests.py",
+      "sha256": "e0f10cee274f0a40816209cbb01aef2d146b39ad78f38502402e95c4c0b4287a",
+      "symbols": [
+        {
+          "name": "httpbin",
+          "line": 51,
+          "declaration": "def httpbin(*suffix):"
+        },
+        {
+          "name": "RequestsTestCase",
+          "line": 56,
+          "declaration": "class RequestsTestCase(unittest.TestCase):"
+        },
+        {
+          "name": "TestContentEncodingDetection",
+          "line": 1020,
+          "declaration": "class TestContentEncodingDetection(unittest.TestCase):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "requests/sessions.py",
+      "target": "requests/auth.py",
+      "line": 15,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "requests/sessions.py",
+      "target": "requests/cookies.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "requests/sessions.py",
+      "target": "requests/models.py",
+      "line": 19,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "requests/packages/urllib3/response.py",
+      "target": "requests/packages/urllib3/_collections.py",
+      "line": 5,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "requests/packages/urllib3/response.py",
+      "target": "requests/packages/urllib3/packages/six.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "requests/packages/urllib3/response.py",
+      "target": "requests/packages/urllib3/util/response.py",
+      "line": 9,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "test_requests.py",
+      "target": "requests/adapters.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "test_requests.py",
+      "target": "requests/auth.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "test_requests.py",
+      "target": "requests/compat.py",
+      "line": 18,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "scope_1",
+      "exact_public_quote": "method = builtin_str(method) problem"
+    },
+    {
+      "id": "scope_2",
+      "exact_public_quote": "In requests/sessions.py is a command:\n\nmethod = builtin_str(method)\nConverts method from\nb’GET’\nto\n\"b'GET’\"\n\nWhich is the literal string, no longer a binary string.  When requests tries to use the method \"b'GET’”, it gets a 404 Not Found response.\n\nI am using python3.4 and python-neutronclient (2.3.9) with requests (2.4.3).  neutronclient is broken because it uses this \"args = utils.safe_encode_list(args)\" command which converts all the values to binary string, including method.\n\nI'm not sure if this is a bug with neutronclient or a bug with requests, but I'm starting here.  Seems if requests handled the method value being a binary string, we wouldn't have any problem.\n\nAlso, I tried in python2.6 and this bug doesn't exist there. Some difference between 2.6 and 3.4 makes this not work right."
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": true,
+    "conditions": "distinct executable work, a receiver, a funded turn and an exit condition"
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

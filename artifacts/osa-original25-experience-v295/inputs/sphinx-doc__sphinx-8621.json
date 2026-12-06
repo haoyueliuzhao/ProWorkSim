@@ -1,0 +1,283 @@
+{
+  "task": "sphinx-doc__sphinx-8621",
+  "repo": "sphinx-doc/sphinx",
+  "base_commit": "21698c14461d27933864d73e6fba568a154e83b3",
+  "base_tree": "b7d5b7493809bfc6eb1cd0ceaddc2f458f38aef4",
+  "issue": "kbd role produces incorrect HTML when compound-key separators (-, + or ^) are used as keystrokes\n**Describe the bug**\r\n\r\nThe `:kbd:` role produces incorrect HTML when:\r\n\r\n1) defining standalone keystrokes that use any of the compound-key separators (`-`, `+` and `^`)\r\n2) defining compound keystrokes where one or more keystrokes use any of the compound-key separators (`-`, `+` and `^`)\r\n\r\n**To Reproduce**\r\n\r\nFor the below three keyboard definitions:\r\n```\r\n(1) :kbd:`-`\r\n(2) :kbd:`+`\r\n(3) :kbd:`Shift-+`\r\n```\r\n\r\nThe following three incorrect output is generated:\r\n\r\n(1) `-` is treated as a separator with two \"blank\" keystrokes around it.\r\n\r\n```\r\n<kbd class=\"kbd docutils literal notranslate\"><kbd class=\"kbd docutils literal notranslate\"></kbd>-<kbd class=\"kbd docutils literal notranslate\"></kbd></kbd>\r\n```\r\n\r\n(2) `+` is treated as a separator with two \"blank\" keystrokes around it.\r\n\r\n```\r\n<kbd class=\"kbd docutils literal notranslate\"><kbd class=\"kbd docutils literal notranslate\"></kbd>+<kbd class=\"kbd docutils literal notranslate\"></kbd></kbd>\r\n```\r\n\r\n(3) `+` is treated as a separator within a compound-keystroke, with two \"blank\" keystrokes around it.\r\n\r\n```\r\n<kbd class=\"kbd docutils literal notranslate\"><kbd class=\"kbd docutils literal notranslate\">Shift</kbd>-<kbd class=\"kbd docutils literal notranslate\"></kbd>+<kbd class=\"kbd docutils literal notranslate\"></kbd></kbd>\r\n```\r\n\r\n**Expected behavior**\r\n\r\nFor single keystrokes that use `-`, `+` or`^`, just a single `kbd` element should be created.\r\n\r\nFor compound-keystrokes, the algorithm should differentiate between `-`, `+` and `^` characters appearing in separator vs keystroke positions (currently, it's very simplistic, it just treats all these characters as separators using a simple regexp).\r\n\r\n**Screenshot**\r\n\r\n![image](https://user-images.githubusercontent.com/698770/103331652-a2268680-4ab2-11eb-953a-2f50c8cb7a00.png)\r\n\r\n\r\n**Environment info**\r\n- OS: Windows\r\n- Python version: 3.9.1\r\n- Sphinx version: 3.4.0\r\n- Sphinx extensions:  -\r\n- Extra tools: -\r\n\n",
+  "repository_roots": [
+    "tests",
+    "sphinx",
+    "doc",
+    ".github",
+    "utils",
+    ".circleci",
+    ".codecov.yml",
+    ".gitignore",
+    "AUTHORS",
+    "CHANGES",
+    "CHANGES.old",
+    "CODE_OF_CONDUCT",
+    "CONTRIBUTING.rst",
+    "EXAMPLES",
+    "LICENSE",
+    "MANIFEST.in",
+    "Makefile",
+    "README.rst",
+    "babel.cfg",
+    "bindep.txt"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "sphinx/transforms/post_transforms/images.py",
+      "sha256": "d1614c66e1be9a733e2383c37657ecd1f02f8b29111159bd3e20db853fffff5a",
+      "symbols": [
+        {
+          "name": "BaseImageConverter",
+          "line": 31,
+          "declaration": "class BaseImageConverter(SphinxTransform):"
+        },
+        {
+          "name": "ImageDownloader",
+          "line": 48,
+          "declaration": "class ImageDownloader(BaseImageConverter):"
+        },
+        {
+          "name": "DataURIExtractor",
+          "line": 114,
+          "declaration": "class DataURIExtractor(BaseImageConverter):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "sphinx/util/images.py",
+      "sha256": "255f494586ede8778f4590c07b92a0db4bb32454b0a9ece7b4b4d848da90c459",
+      "symbols": [
+        {
+          "name": "get_image_size",
+          "line": 39,
+          "declaration": "def get_image_size(filename: str) -> Optional[Tuple[int, int]]:"
+        },
+        {
+          "name": "guess_mimetype_for_stream",
+          "line": 56,
+          "declaration": "def guess_mimetype_for_stream(stream: IO, default: Optional[str] = None) -> Optional[str]:"
+        },
+        {
+          "name": "guess_mimetype",
+          "line": 64,
+          "declaration": "def guess_mimetype(filename: str = '', default: Optional[str] = None) -> Optional[str]:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "sphinx/ext/autodoc/__init__.py",
+      "sha256": "5156432ccdf4e1f7896d74939b9c882917e3736010c054b1e0e82cfdeda6a464",
+      "symbols": [
+        {
+          "name": "between",
+          "line": 213,
+          "declaration": "def between(marker: str, what: Sequence[str] = None, keepempty: bool = False,"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "sphinx/application.py",
+      "sha256": "43bd48ed4f7a4a4e82349d99b9bb9de6252095cb69d300b7d438f23562975510",
+      "symbols": [
+        {
+          "name": "Sphinx",
+          "line": 129,
+          "declaration": "class Sphinx:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "tests/test_build_html.py",
+      "sha256": "ccc2a6f6364fd7dc4f3cb54c3e0c0394e0dae5fc37fdd642b65d18d046a02535",
+      "symbols": [
+        {
+          "name": "cached_etree_parse",
+          "line": 50,
+          "declaration": "def cached_etree_parse():"
+        },
+        {
+          "name": "flat_dict",
+          "line": 63,
+          "declaration": "def flat_dict(d):"
+        },
+        {
+          "name": "tail_check",
+          "line": 72,
+          "declaration": "def tail_check(check):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "tests/roots/test-image-in-parsed-literal/conf.py",
+      "sha256": "7f9129f973b72aa10aac173513fa6bb915a5b8ff5f614cbf99a2cf409ac9d737",
+      "symbols": [],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "sphinx/transforms/post_transforms/images.py",
+      "target": "sphinx/util/typing.py",
+      "line": 14,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "sphinx/transforms/post_transforms/images.py",
+      "target": "sphinx/util/docutils.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "sphinx/transforms/post_transforms/images.py",
+      "target": "sphinx/application.py",
+      "line": 18,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "sphinx/util/images.py",
+      "target": "sphinx/util/typing.py",
+      "line": 15,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "sphinx/ext/autodoc/__init__.py",
+      "target": "sphinx/util/inspect.py",
+      "line": 15,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "sphinx/ext/autodoc/__init__.py",
+      "target": "sphinx/util/typing.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "sphinx/ext/autodoc/__init__.py",
+      "target": "sphinx/application.py",
+      "line": 23,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "sphinx/application.py",
+      "target": "sphinx/io.py",
+      "line": 19,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "sphinx/application.py",
+      "target": "sphinx/util/typing.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "sphinx/application.py",
+      "target": "sphinx/util/docutils.py",
+      "line": 23,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "tests/test_build_html.py",
+      "target": "sphinx/errors.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "tests/test_build_html.py",
+      "target": "sphinx/testing/util.py",
+      "line": 22,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "tests/test_build_html.py",
+      "target": "sphinx/util/inventory.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "scope_1",
+      "exact_public_quote": "kbd role produces incorrect HTML when compound-key separators (-, + or ^) are used as keystrokes"
+    },
+    {
+      "id": "scope_2",
+      "exact_public_quote": "**Describe the bug**\r\n\r\nThe `:kbd:` role produces incorrect HTML when:\r\n\r\n1) defining standalone keystrokes that use any of the compound-key separators (`-`, `+` and `^`)\r\n2) defining compound keystrokes where one or more keystrokes use any of the compound-key separators (`-`, `+` and `^`)\r\n\r\n**To Reproduce**\r\n\r\nFor the below three keyboard definitions:\r\n```\r\n(1) :kbd:`-`\r\n(2) :kbd:`+`\r\n(3) :kbd:`Shift-+`\r\n```\r\n\r\nThe following three incorrect output is generated:\r\n\r\n(1) `-` is treated as a separator with two \"blank\" keystrokes around it.\r\n\r\n```\r\n<kbd class=\"kbd docutils literal notranslate\"><kbd class=\"kbd docutils literal notranslate\"></kbd>-<kbd class=\"kbd docutils literal notranslate\"></kbd></kbd>\r\n```\r\n\r\n(2) `+` is treated as a separator with two \"blank\" keystrokes around it.\r\n\r\n```\r\n<kbd class=\"kbd docutils literal notranslate\"><kbd class=\"kbd docutils literal notranslate\"></kbd>+<kbd class=\"kbd docutils literal notranslate\"></kbd></kbd>\r\n```\r\n\r\n(3) `+` is treated as a separator within a compound-keystroke, with two \"blank\" keystrokes around it.\r\n\r\n```\r\n<kbd class=\"kbd docutils literal notranslate\"><kbd class=\"kbd docutils literal notranslate\">Shift</kbd>-<kbd class=\"kbd docutils literal notranslate\"></kbd>+<kbd class=\"kbd docutils literal notranslate\"></kbd></kbd>\r\n```\r\n\r\n**Expected behavior**\r\n\r\nFor single keystrokes that use `-`, `+` or`^`, just a single `kbd` element should be created.\r\n\r\nFor compound-keystrokes, the algorithm should differentiate between `-`, `+` and `^` characters appearing in separator vs keystroke positions (currently, it's very simplistic, it just treats all these characters as separators using a simple regexp).\r\n\r\n**Screenshot**\r\n\r\n![image](https://user-images.githubusercontent.com/698770/103331652-a2268680-4ab2-11eb-953a-2f50c8cb7a00.png)\r\n\r\n\r\n**Environment info**\r\n- OS: Windows\r\n- Python version: 3.9.1\r\n- Sphinx version: 3.4.0\r\n- Sphinx extensions:  -\r\n- Extra tools: -"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": true,
+    "conditions": "distinct executable work, a receiver, a funded turn and an exit condition"
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}
