@@ -561,6 +561,11 @@ def branch(iid, arm):
             import traceback
 
             res.update(error=repr(exc), traceback=traceback.format_exc())
+        from proworksim.software_submission_receipts import submission_receipts
+        try:
+            res["submission_attempts"] = submission_receipts(root / "episode/runtime/experience.jsonl")
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            res["submission_attempts"] = dict(available=False, error=str(exc))
         accounts = {
             s: usage(iid, f"{V}-{arm}" + s, path=ROOT / p["ledger"]) for s in ("", "-opening")
         }

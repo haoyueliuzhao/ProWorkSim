@@ -161,6 +161,60 @@ def review_route(world, package, members):
     return steps
 
 
+def explain_vacant_reviews(world, readiness):
+    for pkg in readiness["package_chain"]["packages"]:
+        if not (
+            pkg.get("independent_review_required")
+            and not pkg.get("reviewer")
+            and "independent_current_review" in pkg["missing"]
+        ):
+            continue
+        tid, owner = pkg["task_id"], pkg["owner"]
+        available = (
+            world.available_workers() - {owner} - set(world.dynamic()["work"][tid]["authors"])
+        )
+        availability = getattr(world, "runtime_availability", None)
+        if callable(availability):
+            available -= {
+                m for m, v in availability().items() if v.get("can_receive_work") is False
+            }
+        eligible = sorted(available)
+        pkg["vacant_review"] = dict(
+            owner=owner,
+            eligible=eligible,
+            task_id=tid,
+            next_tool="assign_verification" if eligible else "send_message",
+            purpose="Owner calls assign_verification with this task_id, one eligible reviewer, and a reason."
+            if eligible
+            else "Ask organization_strategy for an eligible independent reviewer.",
+        )
+        existing_route = next(
+            (r for r in readiness.get("review_routes", []) if r and r[0].get("task_id") == tid),
+            None,
+        )
+        if existing_route:
+            pkg["vacant_review"].update(
+                next_tool=existing_route[0]["tool"],
+                next_actor=existing_route[0]["actor"],
+                existing_route=existing_route[0],
+                purpose="Use the already available review route for this published patch.",
+            )
+            continue
+        if eligible and not any(
+            a.get("tool") == "assign_verification" and a.get("task_id") == tid
+            for a in readiness["next_actions"]
+        ):
+            readiness["next_actions"].insert(
+                0,
+                dict(
+                    actor=owner,
+                    tool="assign_verification",
+                    task_id=tid,
+                    eligible_reviewers=eligible,
+                ),
+            )
+
+
 def supplement(world, readiness, members=None):
     if readiness.get("terminal"):
         return readiness
@@ -192,6 +246,7 @@ def supplement(world, readiness, members=None):
             if not (a.get("task_id") in covered and "org_review_patch" in a.get("tools", []))
         ]
         readiness["next_actions"] = [r[0] for r in routes] + other
+    explain_vacant_reviews(world, readiness)
     gaps = readiness["gaps"]
     if (
         readiness["package_chain"]["package_chain_ready"]

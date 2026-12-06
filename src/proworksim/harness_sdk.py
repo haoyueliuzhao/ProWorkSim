@@ -30,7 +30,7 @@ from pydantic import PrivateAttr
 
 from .model_policy import (CONTROL_TOOLS, FORMAT_FEEDBACK_BUDGETED_V033, ModelPolicy,
                            _strict_json, format_recovery_instruction, normalize_config)
-from .format_diagnostics import exception_diagnostic, feedback_diagnostics, schema_diagnostic
+from .format_diagnostics import exception_diagnostic, feedback_diagnostics, schema_conflicts
 from .staff_runtime import PolicyBoundaryError
 from .storage import digest, json_bytes
 
@@ -616,7 +616,7 @@ class HarnessWorker:
                 "Arguments violate the public tool schema",
                 validation_type=type(error).__name__,
                 model_call_id=self._association["call_id"],
-                parser_failure=schema_diagnostic(error)
+                parser_failure=schema_conflicts(name, self.schemas[name], arguments, error)
                 if hasattr(error, "validator")
                 else exception_diagnostic(
                     ValueError("Unknown adapter failure"), stage=parser_stage

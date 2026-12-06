@@ -62,11 +62,38 @@ def report():
                     ):
                         decisions["按卡片调整"] += 1
         status = root / "generation-status.json"
-        termination = read(status).get("termination") if status.is_file() else None
+        generation = read(status) if status.is_file() else {}
+        termination = generation.get("termination")
         detail.append(
-            dict(**row, opening=opening, opening_reason=raw.get("reason"), termination=termination)
+            dict(
+                **row,
+                opening=opening,
+                opening_reason=raw.get("reason"),
+                termination=termination,
+                **(
+                    {"submission_attempts": generation["submission_attempts"]}
+                    if "submission_attempts" in generation
+                    else {}
+                ),
+            )
         )
     summary = dict(**s, opening=phases, decisions=decisions, task_detail=detail)
+    recorded = [
+        r["submission_attempts"]
+        for r in detail
+        if r.get("submission_attempts", {}).get("available")
+    ]
+    if recorded:
+        counts = Counter()
+        for item in recorded:
+            counts.update(item["counts"])
+        summary["submission_stages"] = dict(
+            episodes=len(recorded),
+            intent=sum(
+                a.get("intent_recorded", True) for item in recorded for a in item["attempts"]
+            ),
+            outcomes=counts,
+        )
     save(DEST / "comparison.json", summary)
     stamp = datetime.fromtimestamp(s["measured_at"], ZoneInfo("Asia/Shanghai")).strftime(
         "%m-%d %H:%M"
@@ -103,6 +130,11 @@ def report():
         "",
         f"本批可用 ¥{p['starting_available_nano'] / 1e9:.2f}，已结算 ¥{m.get('nano_yuan', 0) / 1e9:.2f}，实际 {m.get('tokens', 0):,} token，{m.get('calls', 0)} 次调用。上轮 25 题共 ¥{old['nano_yuan'] / 1e9:.2f}、{old['tokens']:,} token。",
     ]
+    if recorded:
+        text += [
+            "",
+            f"在有提交轨迹的 {len(recorded)} 题中，模型表达提交意图 {summary['submission_stages']['intent']} 次，格式拒绝 {counts['format_rejected']} 次、执行器拒绝 {counts['executor_rejected']} 次、取得正式提交回执 {counts['accepted']} 次。",
+        ]
     if len(detail) == 25 and all(x["status"] == "closed" for x in detail) and not m.get("pending"):
         text += [
             "",

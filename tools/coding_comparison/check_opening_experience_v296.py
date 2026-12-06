@@ -142,7 +142,13 @@ def controls(packet):
                             {
                                 "function": {
                                     "name": "submit_initial_graph",
-                                    "arguments": json.dumps(answer),
+                                    "arguments": json.dumps(
+                                        {
+                                            k: v
+                                            for k, v in answer.items()
+                                            if k not in ("reason", "simpler_alternative")
+                                        }
+                                    ),
                                 }
                             }
                         ]

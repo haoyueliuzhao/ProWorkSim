@@ -271,6 +271,8 @@ def summarize(failures, dispositions=None, *, include_nodes=False):
                 disposition=reason,
             )
         )
+        if node.startswith("@selection/"):
+            groups[-1]["record_kind"] = "incomplete_selection_receipt"
         if stage:
             groups[-1]["failure_stage"] = stage
         if kind == "changed_or_new_test":
@@ -296,12 +298,16 @@ def presentation(groups):
     ordered = sorted(
         groups, key=lambda g: (bool(g["disposition"]), PRIORITY[g["classification"]], -g["count"])
     )
+    visible = [{k: v for k, v in group.items() if k != "node_sequences"} for group in ordered[:4]]
+    for group in visible:
+        if group.get("record_kind") == "incomplete_selection_receipt":
+            group["selection_receipt_marker"] = group.pop("node")
     # One representative per distinct group before allocating any repeated example.
     return dict(
         counts=dict(counts),
         open_count=sum(g["count"] for g in unresolved),
         total_groups=len(groups),
-        groups=[{k: v for k, v in g.items() if k != "node_sequences"} for g in ordered[:4]],
+        groups=visible,
         other_groups=[
             {k: g[k] for k in ("id", "classification", "exception", "project_site", "count")}
             for g in ordered[4:]
@@ -310,21 +316,35 @@ def presentation(groups):
     )
 
 
-def rerun_targets(groups, source):
+def rerun_targets(groups, source, tests=None):
     """Bound a worker-facing batch to the tool's 16 targets; keep original receipts."""
     names = []
+    selections = []
     for group in groups:
         if group["disposition"] or group["classification"] == "also_on_baseline":
             continue
         for node, sequence in group["node_sequences"].items():
-            names.append(dict(node=node, last_failure=sequence, group=group["id"]))
-    if not names:
+            if node.startswith("@selection/"):
+                row = (tests or {}).get(str(sequence), {})
+                selection = row.get("selection")
+                record = dict(
+                    test_sequence=sequence, group=group["id"], report_id=row.get("test_id")
+                )
+                if "selection" in row and node == "@selection/" + key(selection)[:20]:
+                    record["rerun_arguments"] = (
+                        {"selection": selection} if selection is not None else {}
+                    )
+                selections.append(record)
+            else:
+                names.append(dict(node=node, last_failure=sequence, group=group["id"]))
+    if not names and not selections:
         return None
     return dict(
         source_reference=source,
         named_checks=names[:16],
+        incomplete_selections=selections,
         remaining=len(names) - min(len(names), 16),
-        action="Use run_tests with the matching public frontend on this version. Inspect the named failure before editing. If an existing public receipt justifies a disposition, cite it on this version. A narrower green selection alone leaves other cases open.",
+        action="Rerun named checks with their public frontend. For an incomplete selection inspect its original receipt and repeat its recorded selection, or explain its group using failure_disposition on the current version.",
     )
 
 

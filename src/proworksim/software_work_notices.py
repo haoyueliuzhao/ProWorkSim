@@ -55,7 +55,100 @@ def pending(world, actor):
     return incoming, advice
 
 
-def present(world, actor, shown, meta, raw=None):
+def closing_notice(packet, ready, actor, budget=None, members=(), allocation=None):
+    """Derive advice solely from the same public readiness snapshot as the signing gate."""
+    from . import software_delivery_steps as delivery
+
+    if not ready or ready.get("terminal"):
+        return
+    chain = ready.get("package_chain", {}).get("packages", [])
+    ref = (ready.get("final_identity") or {}).get("source_reference")
+    signer_ready = ready.get("ready_to_submit") is True and not ready.get("gaps")
+    if not signer_ready:
+        for key, tool_key in (("delivery_gap", "next_tool"), ("delivery_action", "tool")):
+            if (packet.get(key) or {}).get(tool_key) == "submit_integration":
+                packet.pop(key)
+    if signer_ready:
+        packet["submission_window"] = dict(
+            signer=delivery.SIGNER,
+            source=ref,
+            next_action="submit_integration",
+            alternative="Reopening work can invalidate completion, bound patch and review. Close the revised package, retest affected versions and explicitly submit again.",
+        )
+    obligations = []
+    for pkg in chain:
+        if not pkg.get("missing"):
+            continue
+        completed = pkg.get("completion") or {}
+        obligations.append(
+            dict(
+                package=pkg["task_id"],
+                closure_owner=pkg["owner"],
+                reviewer=pkg.get("reviewer"),
+                blocks_delivery=True,
+                needs=pkg["missing"],
+                published_patch=completed.get("patch_id"),
+                version=(completed.get("identity") or {}).get("source_reference"),
+                version_rule="Use the current owned version to close; review its exact published candidate.",
+                **({"vacant_review": pkg["vacant_review"]} if pkg.get("vacant_review") else {}),
+            )
+        )
+    if obligations:
+        packet["delivery_obligations"] = obligations
+    hint = packet.get("delivery_gap") or {}
+    if hint.get("next_tool") == "complete_work" and not signer_ready:
+        hint.update(
+            scope="owned package only",
+            team_ready=False,
+            reason="Check this package on its current version. Final submission still depends on the team gaps.",
+        )
+    if budget is None:
+        return
+    if budget["available_tokens"] > (5 * len(chain) + 4) * delivery.CALL_BOUND:
+        return
+    sequence = delivery.closing_sequence(ready)
+    bounds = delivery.request_bounds(budget)
+    estimate = (
+        delivery.reserved_tokens(sequence, bounds)
+        if sequence
+        else delivery.opening_reserve(budget, members)
+    )
+    available = budget["available_tokens"]
+    held = {}
+    if allocation and allocation["member"] == actor:
+        available, estimate = allocation["available"], allocation["estimate"]
+        held = dict(
+            held_for_later=allocation["held_for_later"],
+            allocation_reason=allocation["reason"],
+            member_allowance_before_request=available - allocation["held_for_later"],
+        )
+    # Warn one ordinary action ahead of the reserve window. This changes the
+    # information available for the decision, not who is allowed to act.
+    if available <= estimate + bounds.get(actor, delivery.CALL_BOUND) + bounds.get(
+        delivery.SIGNER, delivery.CALL_BOUND
+    ):
+        packet["closing_budget"] = dict(
+            available=available,
+            **held,
+            estimated_reserve=estimate,
+            signer=delivery.SIGNER,
+            remaining_steps=[dict(actor=a["actor"], tool=a.get("tool")) for a in sequence],
+            next_known_actions=[
+                {k: a[k] for k in ("actor", "tool", "task_id", "patch_id") if k in a}
+                for a in ready.get("next_actions", [])
+                if a.get("tool")
+            ]
+            if not sequence
+            else [],
+            blocked_by=ready.get("gaps", []) if not sequence else [],
+            basis="Current actionable closing path"
+            if sequence
+            else "Provisional reserve; no complete actionable path yet",
+            warning="Another ordinary action may spend the signing opportunity. Resolve the next prerequisite or explicitly submit when ready.",
+        )
+
+
+def present(world, actor, shown, meta, raw=None, runtime=None):
     world.presenting_material.pop(actor, None)
     if not meta["snapshots"]:
         return
@@ -106,6 +199,21 @@ def present(world, actor, shown, meta, raw=None):
                 packet["delivery_waiting_for"] = [
                     {k: a[k] for k in ("actor", "tool", "patch_id") if k in a} for a in actions
                 ]
+        budget = runtime.team_budget.snapshot() if ready and runtime else None
+        closing_notice(
+            packet,
+            ready,
+            actor,
+            budget,
+            runtime.labels if runtime else (),
+            getattr(runtime, "active_delivery_allocation", None),
+        )
+        if (
+            actor == "member_001"
+            and "submission_window" in packet
+            and any(t["function"]["name"] == "submit_integration" for t in shown["tools"])
+        ):
+            meta["signing_window_offered"] = packet["submission_window"]["source"]
     work = world.dynamic()["work"]
     own = {
         t: (r.get("file_scope") or "package scope")

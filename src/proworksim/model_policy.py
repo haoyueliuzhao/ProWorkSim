@@ -63,7 +63,7 @@ def _strict_json(text):
         value = {}
         for key, item in items:
             if key in value:
-                raise ValueError("Duplicate JSON keys are not a single unambiguous decision")
+                raise ValueError(f"Duplicate JSON key {key[:80]!r}: emit each field exactly once in its object")
             value[key] = item
         return value
 

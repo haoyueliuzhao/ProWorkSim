@@ -268,7 +268,12 @@ def worker_view(packet, plan, who, version):
     for q in plan["packages"]:
         duties = [x["role"] for x in q["support"] if x["member"] == who]
         for name, role in (
-            ("owner", "implement"),
+            (
+                "owner",
+                "produce the named work product"
+                if plan.get("contract") == opening.EXECUTION_CONTRACT
+                else "implement",
+            ),
             ("integrator", "integrate"),
             ("reviewer", "verify"),
         ):
@@ -283,12 +288,46 @@ def worker_view(packet, plan, who, version):
                     owner=q["owner"],
                     duties=duties,
                     scope=q["scope"],
-                    **({k: q[k] for k in ("requirement_refs", "recipient")} if "requirement_refs" in q else {}),
+                    **(
+                        {k: q[k] for k in ("requirement_refs", "recipient")}
+                        if "requirement_refs" in q
+                        else {}
+                    ),
+                    **(
+                        {
+                            "closure": {
+                                "required_for_delivery": True,
+                                "closed_by": q["owner"],
+                                "signer": plan["final_signer"],
+                                "version": "Current package version; publish authored work, or bind evidence to the exact tested version.",
+                                "if_reopened": "Completion and dependent verification may need renewal.",
+                            }
+                        }
+                        if plan.get("contract") == opening.EXECUTION_CONTRACT
+                        else {}
+                    ),
                     product=q["product"],
                     check=q["verify_behavior"],
                 )
             )
+    by_id = {q["id"]: q for q in plan["packages"]}
+    handoffs = []
+    for e in plan["relations"]:
+        if e["kind"] in opening.HANDOFF_KINDS:
+            upstream, downstream = by_id[e["upstream"]], by_id[e["downstream"]]
+            if who in (upstream["owner"], downstream["owner"]):
+                handoffs.append(
+                    dict(
+                        product=upstream["product"],
+                        producer=upstream["owner"],
+                        receiver=downstream["owner"],
+                        downstream=downstream["id"],
+                        needed_by=e["kind"].removeprefix("handoff_before_"),
+                        may_prepare_now=True,
+                    )
+                )
     return dict(
+        **({"product_handoffs": handoffs} if handoffs else {}),
         member=who,
         organization_version=version,
         active_members=plan["members"],

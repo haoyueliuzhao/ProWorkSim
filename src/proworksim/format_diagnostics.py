@@ -68,11 +68,31 @@ def schema_diagnostic(error):
         "observed_type": json_type(error.instance),
         "position": None,
     }
+    if error.validator in {"maxLength", "minLength", "maxItems", "minItems"}:
+        result.update(actual_length=len(error.instance), limit=error.validator_value)
+        if list(error.absolute_path)[:1] == ["failure_disposition"]:
+            result["repair"] = (
+                "Keep the applicable open group IDs and same-version evidence. Return one failure_disposition object with unique keys."
+            )
     if error.validator == "required" and isinstance(error.instance, dict):
         result["missing_fields"] = [
             key for key in error.validator_value if key not in error.instance
         ]
     return result
+
+
+def schema_conflicts(name, validator, arguments, first):
+    diagnostic = schema_diagnostic(first)
+    diagnostic["tool"] = name
+    remaining = [
+        schema_diagnostic(e)
+        for e in validator.iter_errors(arguments)
+        if (e.absolute_path, e.absolute_schema_path)
+        != (first.absolute_path, first.absolute_schema_path)
+    ]
+    if remaining:
+        diagnostic["other_conflicts"] = remaining
+    return diagnostic
 
 
 def feedback_diagnostics(body, adapter_failure, *, adapter):

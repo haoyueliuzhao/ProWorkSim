@@ -104,6 +104,181 @@ def proposal_schema(packet):
     return spec
 
 
+HANDOFF_KINDS = (
+    "handoff_before_implementation",
+    "handoff_before_verification",
+    "handoff_before_integration",
+)
+EXECUTION_CONTRACT = "initial-products-v298"
+
+
+def execution_schema(packet):
+    from .software_graph_execution_v230 import CALL_BOUND
+
+    spec = proposal_schema(packet)
+    props = spec["properties"]
+    if "newcomer" in props and packet["team_tokens"] < CALL_BOUND:
+        del props["newcomer"], spec["allOf"]
+        props["members"]["items"] = old.enum([A, B])
+    for field in ("reason", "simpler_alternative"):
+        del props[field]
+        spec["required"].remove(field)
+    if "newcomer" in props:
+        props["newcomer"]["properties"]["reserved_tokens"].update(
+            minimum=CALL_BOUND, maximum=packet["team_tokens"]
+        )
+    fields = props["packages"]["items"]["properties"]
+    fields["reviewer"]["description"] = (
+        "none or a different active member. The owner cannot independently approve this package."
+    )
+    fields["support"]["description"] = (
+        "Only other active members. The owner's own work belongs in product."
+    )
+    fields["recipient"]["description"] = (
+        "Active receiver of this package's product. May be its owner."
+    )
+    active_pool = props["members"]["items"]["enum"]
+    for role in ("owner", "recipient"):
+        fields[role].update(enum=list(active_pool))
+    for role in ("reviewer", "integrator"):
+        fields[role].update(enum=["none", *active_pool])
+    fields["support"]["items"]["properties"]["member"].update(enum=list(active_pool))
+    props["schedule"]["items"] = old.enum(active_pool)
+    edge = props["relations"]["items"]
+    kinds = ["coordinate", "static_reference", "hypothesis", *HANDOFF_KINDS]
+    proof = [v["id"] for v in packet.get("confirmed_prerequisites", [])]
+    if proof:
+        kinds.append("must_wait")
+        edge["allOf"] = [
+            {
+                "if": {"properties": {"kind": {"const": "must_wait"}}},
+                "then": {"properties": {"evidence": old.enum(proof)}},
+            }
+        ]
+    edge["properties"]["kind"] = dict(
+        old.enum(kinds),
+        description="A handoff names when downstream needs the upstream product; preparation may start now. Only must_wait blocks the whole package.",
+    )
+    return spec
+
+
+def field_problem(error):
+    path = ".".join(map(str, error.absolute_path)) or "$"
+    if error.validator == "enum":
+        return f"{path}: received {str(error.instance)[:100]!r}; allowed {error.validator_value}"
+    if error.validator in ("maxLength", "minLength", "maxItems", "minItems"):
+        return f"{path}: length {len(error.instance)}; {error.validator}={error.validator_value}"
+    if error.validator == "additionalProperties" and isinstance(error.instance, dict):
+        extras = sorted(set(error.instance) - set(error.schema.get("properties", {})))
+        return f"{path}: unexpected fields {extras}; retain the named executable fields"
+    return repair_hint(error)
+
+
+def compile_execution(packet, proposal):
+    """Collect independently actionable errors before returning one repair request."""
+    errors = [
+        field_problem(e)
+        for e in Draft202012Validator(execution_schema(packet)).iter_errors(proposal)
+    ]
+    if not isinstance(proposal, dict):
+        raise ValueError("initial graph: expected an object")
+    packs = proposal.get("packages")
+    members = proposal.get("members")
+    declared = {}
+    owners = defaultdict(list)
+    if isinstance(packs, list) and isinstance(members, list):
+        for i, q in enumerate(packs):
+            if not isinstance(q, dict) or not isinstance(q.get("id"), str):
+                continue
+            name = q["id"]
+            path = f"packages[{i}:{name}]"
+            if name in declared:
+                errors.append(f"{path}.id: duplicate {name}")
+            declared[name] = q
+            owner = q.get("owner")
+            for key in ("owner", "recipient", "reviewer", "integrator"):
+                value = q.get(key)
+                if (
+                    value is not None
+                    and value not in members
+                    and not (key in ("reviewer", "integrator") and value == "none")
+                ):
+                    errors.append(f"{path}.{key}: {value!r} must reference an active member")
+            if q.get("reviewer") == owner and owner is not None:
+                errors.append(
+                    f"{path}.reviewer: {owner} owns this package; use none or another active member"
+                )
+            for j, v in (
+                enumerate(q.get("support") or []) if isinstance(q.get("support"), list) else ()
+            ):
+                if isinstance(v, dict) and (
+                    v.get("member") == owner or v.get("member") not in members
+                ):
+                    errors.append(
+                        f"{path}.support[{j}].member: {v.get('member')!r}; omit owner support or select another active member"
+                    )
+            for k in (
+                q.get("accountable_for", []) if isinstance(q.get("accountable_for"), list) else ()
+            ):
+                if isinstance(k, str):
+                    owners[k].append(name)
+        conflicts = {
+            r["id"]: owners[r["id"]] for r in packet["obligations"] if len(owners[r["id"]]) != 1
+        }
+        if conflicts:
+            errors.append(
+                f"packages[].accountable_for: expected one primary package per requirement; current owners {conflicts}"
+            )
+    proofs = {v["id"]: v for v in packet.get("confirmed_prerequisites", [])}
+    for i, e in (
+        enumerate(proposal.get("relations", []))
+        if isinstance(proposal.get("relations"), list)
+        else ()
+    ):
+        if not isinstance(e, dict):
+            continue
+        a, b, k = e.get("upstream"), e.get("downstream"), e.get("kind")
+        if (
+            not isinstance(a, str)
+            or not isinstance(b, str)
+            or a not in declared
+            or b not in declared
+        ):
+            errors.append(f"relations[{i}]: unknown package endpoint {a!r} → {b!r}")
+            continue
+        src, dst = declared[a], declared[b]
+        if k == "must_wait":
+            evidence = e.get("evidence")
+            proof = proofs.get(evidence, {}) if isinstance(evidence, str) else {}
+            if (
+                not proof
+                or a == b
+                or not isinstance(src.get("accountable_for"), list)
+                or not isinstance(dst.get("accountable_for"), list)
+                or proof["upstream_obligation"] not in (src.get("accountable_for") or [])
+                or proof["downstream_obligation"] not in (dst.get("accountable_for") or [])
+            ):
+                errors.append(
+                    f"relations[{i}] {a} → {b}: {evidence!r} does not prove a blocking prerequisite. Use coordinate or an appropriate product handoff if downstream can prepare independently."
+                )
+        elif k in HANDOFF_KINDS and (a == b or src.get("recipient") != dst.get("owner")):
+            errors.append(
+                f"relations[{i}] {a} → {b}: a handoff needs distinct packages and upstream.recipient equal to downstream.owner"
+            )
+    if errors:
+        raise ValueError("\n".join(dict.fromkeys(errors)))
+    plan = deepcopy(proposal)
+    plan.update(
+        contract=EXECUTION_CONTRACT,
+        final_signer=A,
+        reason="Activate the selected initial work packages.",
+    )
+    plan.setdefault("newcomer", fixed(packet)["newcomer"])
+    for q in plan["packages"]:
+        q["scope"] = q.pop("accountable_for")
+    return _compile_validated(packet, plan, revised=True)
+
+
 def compile_proposal(packet, proposal):
     if (
         isinstance(proposal, dict)
@@ -162,6 +337,16 @@ def fixed(packet):
 
 
 def compile_plan(packet, offered):
+    if isinstance(offered, dict) and offered.get("contract") == EXECUTION_CONTRACT:
+        wire = deepcopy(offered)
+        del wire["contract"], wire["reason"]
+        if wire.pop("final_signer") != A:
+            raise ValueError("final_signer: controller identity mismatch")
+        if C not in wire["members"] and wire["newcomer"] == fixed(packet)["newcomer"]:
+            del wire["newcomer"]
+        for q in wire["packages"]:
+            q["accountable_for"] = q.pop("scope")
+        return compile_execution(packet, wire)
     if isinstance(offered, dict) and offered.get("contract") == "shared-requirements-v296":
         wire = deepcopy(offered)
         del wire["contract"]
@@ -377,6 +562,10 @@ def activate(w, rt, packet, offered):
                 newcomer=plan["newcomer"],
                 source=native.sha(packet),
             )
+            if plan.get("contract") == EXECUTION_CONTRACT:
+                receipt["product_handoffs"] = [
+                    deepcopy(e) for e in plan["relations"] if e["kind"] in HANDOFF_KINDS
+                ]
             w.audit_state()["adaptive_opening"] = receipt
             w._event_dynamic(
                 A,

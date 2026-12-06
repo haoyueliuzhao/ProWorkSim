@@ -325,7 +325,7 @@ def declarations(tools):
                     "reason": {"type": "string", "minLength": 1, "maxLength": 600},
                     "evidence_sequence": {"type": "integer", "minimum": 1},
                 },
-                "description": "Explain specific open failure group IDs on this exact tree. A confirmed regression "
+                "description": "Optional. Emit this object once. Copy the applicable IDs from public_failure_summary.open_group_ids; reason is 1–600 characters, distinct from the submission message. If citing evidence_sequence, use an actual public test receipt for this exact source version. A confirmed regression "
                 "requires a subsequent, requirement-verified passing public check or a successful rerun.",
             }
         if fn["name"] == "dynamic_status":
@@ -619,22 +619,21 @@ class Runtime(core.Profile.runtime_type):
             hold = max(0, available - CALL_BOUND)
             reason = "allow progress or address a prerequisite"
         hold = min(hold, max(0, available - CALL_BOUND))
-        self.recorder.record(
-            "delivery_budget_v273",
-            dict(
-                member=actor,
-                available=available,
-                estimate=reserve,
-                held_for_later=hold,
-                reason=reason,
-                opportunity=self.opportunities + 1,
-            ),
-            worker_id=actor,
+        allocation = dict(
+            member=actor,
+            available=available,
+            estimate=reserve,
+            held_for_later=hold,
+            reason=reason,
+            opportunity=self.opportunities + 1,
         )
+        self.recorder.record("delivery_budget_v273", allocation, worker_id=actor)
+        self.active_delivery_allocation = allocation
         self.team_budget.native_allocation = limit - hold
         try:
             return super()._step()
         finally:
+            self.active_delivery_allocation = None
             self.team_budget.native_allocation = limit
 
 
@@ -961,7 +960,8 @@ class World(core.World):
                     )
                     if k in g
                 }
-                for g in groups[:4]
+                for g in receipt["public_failure_summary"].get("groups", [])
+                if g.get("node")
             ]
             if comparison:
                 receipt["baseline_comparison"] = {
@@ -1088,14 +1088,18 @@ class World(core.World):
             view["public_repair_evidence"] = comparison
         groups = regressions.pending(self, core.FINAL, view, include_nodes=True)
         if groups:
-            targets = regressions.rerun_targets(groups, view["source_reference"])
+            targets = regressions.rerun_targets(
+                groups, view["source_reference"], self.audit_state()["tests"]
+            )
             if targets:
                 view["outstanding_public_checks"] = targets
             summary = regressions.presentation(groups)
             view["public_failure_summary"] = summary
             view["still_failing_public_cases"] = {
                 "count": sum(g["count"] for g in groups),
-                "examples": [(g["node"], g["test_sequence"]) for g in summary["groups"]],
+                "examples": [
+                    (g["node"], g["test_sequence"]) for g in summary["groups"] if g.get("node")
+                ],
             }
             if summary["open_count"]:
                 view.update(stage="PUBLIC_FAILURES_NEED_REVIEW", exact_final_test=None)
@@ -1135,12 +1139,12 @@ class World(core.World):
             summary = regressions.presentation(groups)
             if summary.get("open_count"):
                 self.org_reject(
-                    "Rerun the outstanding named checks on the corrected version, or use "
+                    "Rerun the outstanding tests or original incomplete selections on the corrected version, or use "
                     "failure_disposition for a source-bound justification. A narrower green selection did not check these cases.",
                     "open_public_failures",
                     source=identity["source_reference"],
                     public_failure_summary=summary,
-                    outstanding_public_checks=regressions.rerun_targets(groups, identity["source_reference"]),
+                    outstanding_public_checks=regressions.rerun_targets(groups, identity["source_reference"], self.audit_state()["tests"]),
                 )
             if groups and (passed := self._eligible_passing_test(actor, identity, tids)):
                 return passed
@@ -1865,9 +1869,9 @@ def worker_view(raw, actor, role, version, history, world, runtime):
     shown, meta = core.worker_view(raw, actor, role, version, history, world, runtime)
     if role == "worker":
         restrict_tools(shown["tools"], world, actor)
-        notices.present(world, actor, shown, meta, raw)
+        notices.present(world, actor, shown, meta, raw, runtime)
         stabilize(raw, shown, meta, actor)
-        focused = concrete_view(focus.offer(world, actor, shown), world, actor)
+        focused = None if meta.get("signing_window_offered") else concrete_view(focus.offer(world, actor, shown), world, actor)
         if focused:
             shown, marker = focused
             # The short authored-test view contains its own public sources, not the ordinary snapshot/messages.
