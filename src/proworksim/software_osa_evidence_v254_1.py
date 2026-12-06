@@ -16,11 +16,12 @@ def correct_roles(state):
             continue
         op = next(o for o in candidate["operations"] if o["operation"] == "VERIFY")
         task = op["task"]
+        package = state["organization_graph"]["work"][task]
         contract.update(
             producer=op["member"],
-            recipient=state["organization_graph"]["work"][task]["owner"],
+            recipient=package["owner"],
             work_package=task,
-            requirements=state["organization_graph"]["work"][task]["scope"],
+            requirements=package.get("requirement_refs", package["scope"]),
         )
 
 

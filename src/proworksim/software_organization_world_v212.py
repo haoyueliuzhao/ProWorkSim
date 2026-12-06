@@ -142,7 +142,7 @@ class SoftwareCollaborationWorld(old.SoftwareCollaborationWorld):
  def _action_complete_evidence(self,actor,project_id,task_id,requirements,test_sequence,reason):
   w=self._owned_leaf(actor,task_id);self._require_ready(actor,task_id)
   if w['authors']:self.org_reject('Preserve authored contribution through complete_work','evidence_cannot_erase_author')
-  if sorted(requirements)!=sorted(w['scope']):self.org_reject('Bind every frozen requirement of this package','evidence_scope_mismatch')
+  if sorted(requirements)!=sorted(w.get('requirement_refs',w['scope'])):self.org_reject('Bind every frozen requirement of this package','evidence_scope_mismatch')
   own=self.org_current_identity(actor);test=self._fresh_test(actor,own,[task_id],must_pass=True)
   if test['sequence']!=test_sequence:self.org_reject('Use actual latest same-version test sequence','evidence_test_reference')
   _,_,base_bundle=self._bundle(actor,baseline=True);baseline_hash=digest(json_bytes(base_bundle['files']));candidates=[p for p in self._software()['patches'].values() if all(p[k]==own[k] for k in ('files_sha256','entry_metadata_sha256'))]
@@ -195,7 +195,7 @@ class SoftwareCollaborationWorld(old.SoftwareCollaborationWorld):
    if c and c.get('kind')=='evidence':
     if not self._same_contents(actor,c['identity']):gaps.append('evidence_version_differs_from_final_tree_revalidate')
    elif c and c['author']!=actor and c['patch_id'] not in bundle['included_patch_ids']:gaps.append('integrate_partner_patch')
-   items.append({'task_id':tid,'scope':w['scope'],'owner':self._task(tid)['owner'],'reviewer':w['reviewer'],'work_epoch':self.epoch(tid),'completion':copy.deepcopy(c),'missing':gaps})
+   items.append({'task_id':tid,'scope':w['scope'],**({'requirement_refs':w['requirement_refs']} if 'requirement_refs' in w else {}),'owner':self._task(tid)['owner'],'reviewer':w['reviewer'],'work_epoch':self.epoch(tid),'completion':copy.deepcopy(c),'missing':gaps})
   return {'version':VERSION,'for_actor':actor,'packages':items,'package_chain_ready':all(not x['missing'] for x in items),'final_fix_test_submit_still_explicit':True,'no_automatic_effect':True}
  def _closing_steps(self,actor):
   value=substrate.SoftwareCollaborationWorld._closing_steps(self,actor);check=self._action_delivery_checklist(actor,PROJECT)

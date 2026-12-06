@@ -1,6 +1,6 @@
 """Compile an opening organization with two live members and an optional third resourced member."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from copy import deepcopy
 from jsonschema import Draft202012Validator
 from . import software_initial_organization_v266 as old
@@ -67,6 +67,75 @@ def schema(packet):
     )
 
 
+def proposal_schema(packet):
+    """The model chooses responsibilities. The controller supplies the signing identity."""
+    spec = schema(packet)
+    props = spec["properties"]
+    del props["final_signer"]
+    funding = props.pop("newcomer")
+    spec["required"] = list(props)
+    if packet.get("candidate_member", {}).get("eligible"):
+        props["newcomer"] = funding
+        spec["allOf"] = [
+            {
+                "if": {"properties": {"members": {"contains": {"const": C}}}},
+                "then": {"required": ["newcomer"]},
+                "else": {"not": {"required": ["newcomer"]}},
+            }
+        ]
+    else:
+        props["members"]["items"] = old.enum([A, B])
+    pack = props["packages"]["items"]
+    fields = pack["properties"]
+    refs = fields.pop("scope")
+    fields["requirement_refs"] = dict(
+        refs,
+        uniqueItems=True,
+        description="Public requirements this product addresses. Other packages may cite them.",
+    )
+    fields["accountable_for"] = dict(
+        refs,
+        minItems=0,
+        uniqueItems=True,
+        description="Requirements primarily owned here. Use [] for an auxiliary product.",
+    )
+    fields["recipient"] = old.enum(POOL)
+    pack["required"] = list(fields)
+    return spec
+
+
+def compile_proposal(packet, proposal):
+    if (
+        isinstance(proposal, dict)
+        and "newcomer" in proposal
+        and isinstance(proposal.get("members"), list)
+        and C not in proposal["members"]
+    ):
+        raise ValueError("newcomer: omit funding when member_003 is not joining")
+    Draft202012Validator(proposal_schema(packet)).validate(proposal)
+    plan = deepcopy(proposal)
+    plan["final_signer"] = A
+    plan.setdefault("newcomer", fixed(packet)["newcomer"])
+    plan["contract"] = "shared-requirements-v296"
+    for q in plan["packages"]:
+        q["scope"] = q.pop("accountable_for")
+    return _compile_validated(packet, plan, revised=True)
+
+
+def repair_hint(error):
+    if hasattr(error, "absolute_path"):
+        path = ".".join(map(str, error.absolute_path)) or "$"
+        if error.validator in {"minLength", "maxLength", "minItems", "maxItems"}:
+            return f"{path}: {error.validator}={error.validator_value}."
+        if error.validator == "not" and "newcomer" in error.instance:
+            return "newcomer: omit this contract for a two-member team."
+        if error.validator == "required":
+            missing = [k for k in error.validator_value if k not in error.instance]
+            return f"{path}: missing {missing}."
+        return f"{path}: violates {error.validator}."
+    return str(error).splitlines()[0][:900]
+
+
 def fixed(packet):
     return dict(
         members=[A, B],
@@ -93,14 +162,36 @@ def fixed(packet):
 
 
 def compile_plan(packet, offered):
+    if isinstance(offered, dict) and offered.get("contract") == "shared-requirements-v296":
+        wire = deepcopy(offered)
+        del wire["contract"]
+        if wire.pop("final_signer") != A:
+            raise ValueError("final_signer: controller identity mismatch")
+        if C not in wire["members"] and wire["newcomer"] == fixed(packet)["newcomer"]:
+            del wire["newcomer"]
+        for q in wire["packages"]:
+            q["accountable_for"] = q.pop("scope")
+        return compile_proposal(packet, wire)
     Draft202012Validator(schema(packet)).validate(offered)
-    p = deepcopy(offered)
+    return _compile_validated(packet, deepcopy(offered), revised=False)
+
+
+def _compile_validated(packet, p, *, revised):
     members = set(p["members"])
     if len(members) != len(p["members"]) or not {A, B} <= members:
         raise ValueError("Duplicate or unavailable opening members")
     obligations = [r["id"] for r in packet["obligations"]]
     packages = p["packages"]
     if Counter(k for v in packages for k in v["scope"]) != Counter(obligations):
+        if revised:
+            owners = defaultdict(list)
+            for q in packages:
+                for ref in q["scope"]:
+                    owners[ref].append(q["id"])
+            gaps = {ref: owners[ref] for ref in obligations if len(owners[ref]) != 1}
+            raise ValueError(
+                f"packages[].accountable_for: expected one primary package per requirement; current owners {gaps}"
+            )
         raise ValueError("Each obligation needs exactly one accountable package")
     ids = {v["id"] for v in packages}
     if len(ids) != len(packages):
@@ -136,6 +227,14 @@ def compile_plan(packet, offered):
         review = v["reviewer"]
         integ = v["integrator"]
         links = set()
+        if revised:
+            if not set(v["scope"]) <= set(v["requirement_refs"]):
+                raise ValueError(
+                    f"packages[{t}].requirement_refs: must include all accountable_for"
+                )
+            if v["recipient"] not in members:
+                raise ValueError(f"packages[{t}].recipient: choose an active recipient")
+            links.add(v["recipient"])
         if (
             owner not in members
             or any(x not in members | {"none"} for x in (review, integ))
@@ -147,6 +246,10 @@ def compile_plan(packet, offered):
             links.add(A)
         for s in v["support"]:
             if s["member"] not in members or s["member"] == owner:
+                if revised:
+                    raise ValueError(
+                        f"packages[{t}].support: {s['member']} must be active and different from {owner}"
+                    )
                 raise ValueError("Support must have a distinct live member")
             ops.append(native.op("ROLE", member=s["member"], task=t, role=s["role"]))
             links.add(s["member"])
@@ -203,7 +306,11 @@ def compile_plan(packet, offered):
                 "A new member needs executable work, a receiver, a funded turn and an exit condition"
             )
         if not 0 < contract["reserved_tokens"] <= packet["team_tokens"]:
-            raise ValueError("New member allowance unavailable")
+            raise ValueError(
+                "newcomer.reserved_tokens: outside available team budget"
+                if revised
+                else "New member allowance unavailable"
+            )
     elif contract["reserved_tokens"] or contract["recipient"] != "none":
         raise ValueError("Resource reservation without a new member")
     from .software_graph_execution_v230 import CALL_BOUND
@@ -243,8 +350,22 @@ def activate(w, rt, packet, offered):
         history = []
         w._workflow_decision = key
         try:
+
+            def bind_products():
+                if plan.get("contract"):
+                    for q in plan["packages"]:
+                        w.dynamic()["work"][q["id"]].update(
+                            requirement_refs=q["requirement_refs"],
+                            product_recipient=q["recipient"],
+                            expected_product=q["product"],
+                        )
+
+            if len(plan["packages"]) == 1:
+                bind_products()
             for op in ops:
                 native.execute(w, op, plan["reason"])
+                if op["operation"] == "SPLIT":
+                    bind_products()
                 w.control()["version"] += 1
                 history.append(dict(operation=op, graph=native.snapshot(w)))
             receipt = dict(

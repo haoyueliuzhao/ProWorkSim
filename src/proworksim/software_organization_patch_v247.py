@@ -51,6 +51,7 @@ def snapshot(w):
                 authors=list(v["authors"]),
                 scope=list(v["scope"]),
                 children=list(v["children"]),
+                **{k: v[k] for k in ("requirement_refs", "product_recipient", "expected_product") if k in v},
                 completed=w._completion_current(t),
                 **({"file_scope": list(v["file_scope"]), "related_task": v["related_task"]} if v.get("file_scope") else {}),
             )

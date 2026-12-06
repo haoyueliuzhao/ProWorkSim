@@ -301,12 +301,30 @@ def presentation(groups):
         counts=dict(counts),
         open_count=sum(g["count"] for g in unresolved),
         total_groups=len(groups),
-        groups=ordered[:4],
+        groups=[{k: v for k, v in g.items() if k != "node_sequences"} for g in ordered[:4]],
         other_groups=[
             {k: g[k] for k in ("id", "classification", "exception", "project_site", "count")}
             for g in ordered[4:]
         ],
         open_group_ids=[g["id"] for g in unresolved],
+    )
+
+
+def rerun_targets(groups, source):
+    """Bound a worker-facing batch to the tool's 16 targets; keep original receipts."""
+    names = []
+    for group in groups:
+        if group["disposition"] or group["classification"] == "also_on_baseline":
+            continue
+        for node, sequence in group["node_sequences"].items():
+            names.append(dict(node=node, last_failure=sequence, group=group["id"]))
+    if not names:
+        return None
+    return dict(
+        source_reference=source,
+        named_checks=names[:16],
+        remaining=len(names) - min(len(names), 16),
+        action="Use run_tests with the matching public frontend on this version. Inspect the named failure before editing. If an existing public receipt justifies a disposition, cite it on this version. A narrower green selection alone leaves other cases open.",
     )
 
 

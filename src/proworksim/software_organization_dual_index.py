@@ -280,7 +280,7 @@ def evaluate_fit(state, sig, choice):
     )
 
 
-def retrieve(cases, state, arm, repo):
+def retrieve(cases, state, arm, repo, *, all_families=False):
     if arm not in ("R0", "R2", "R3"):
         raise ValueError("Use frozen R1 for case baseline")
     if arm == "R0":
@@ -386,6 +386,6 @@ def retrieve(cases, state, arm, repo):
     for item in sorted(ranked, key=lambda h: (-h["score"], h["choice"])):
         if item["family"] not in {x["family"] for x in chosen}:
             chosen.append(item)
-        if len(chosen) == 2:
+        if not all_families and len(chosen) == 2:
             break
     return chosen

@@ -33,7 +33,7 @@ import run_managed_coding as managed
 
 DEST = ART / "decisions"
 ARMS = ("A", "B", "C", "D")
-OPEN = """You are the independent organization strategist before any worker acts. Read the public issue, public source evidence, obligations and resources. Provide an executable initial organization, covering each original obligation exactly once. Two workers are available now; a third may join for distinct work with an accountable recipient, funded turn and exit criterion. Identical workers have no assumed comparative skill. Keep or split scopes when appropriate. Coordination proposals may rely on a static import; must_wait requires a confirmed prerequisite. Verification concerns a specific accessible product and behavior. The final signer is member_001. State why the simpler alternative is appropriate or insufficient. Optional historical cards describe hypotheses and cannot authorize actions or prove benefit. Choose freely."""
+OPEN = """You are the independent organization strategist before any worker acts. Read the public issue, public source evidence, obligations and resources. Provide an executable initial organization, with one accountable package per requirement. requirement_refs may be shared. For a simple fix assign one owner and an optional reviewer on the same package. For separate work, the implementation owns the requirement; a second package may cite that same requirement with accountable_for=[] and deliver a distinct test or audit to a named recipient. Coordinate access to the actual candidate. A useful check exercises the public user entry and distinguishes the proposed repair from original behavior. Do not invent an expected result. Two workers are available now; a third may join for distinct work with an accountable recipient, funded turn and exit criterion. Identical workers have no assumed comparative skill. Keep or split scopes when appropriate. Coordination proposals may rely on a static import; must_wait requires a confirmed prerequisite. Verification concerns a specific accessible product and behavior. The controller binds member_001 as final signer. Omit newcomer unless member_003 actually joins. State why the simpler alternative is appropriate or insufficient. Optional historical cards describe hypotheses and cannot authorize actions or prove benefit. Choose freely."""
 GUIDE = "The public situation and legal operations are authoritative. Optional organization memories are past hypotheses. Apply them only if the current version, work, authority and resources support them. KEEP and explicit uncertainty are legitimate."
 
 
@@ -125,7 +125,7 @@ def add_memories(wire, cards):
 
 
 def opening_decision(packet, cards, ask):
-    schema = opening.schema(packet)
+    schema = opening.proposal_schema(packet)
     material = dict(public_state=packet, organization_experience=cards)
     phases = []
     err = None
@@ -134,24 +134,29 @@ def opening_decision(packet, cards, ask):
         wire["max_tokens"] = 4096
         body = ask(wire, phase)
         phases.append(phase)
+        previous = None
         try:
-            calls = body["choices"][0]["message"].get("tool_calls") or []
+            previous = body["choices"][0]["message"]
+            if not isinstance(previous, dict):
+                raise ValueError("Missing opening message")
+            calls = previous.get("tool_calls") or []
             if len(calls) != 1 or calls[0]["function"]["name"] != "submit_initial_graph":
                 raise ValueError("One complete opening required")
             proposed = json.loads(calls[0]["function"]["arguments"])
-            p, ops = opening.compile_plan(packet, proposed)
+            p, ops = opening.compile_proposal(packet, proposed)
             return dict(
                 status="model_valid", plan=p, operations=ops, phases=phases, repair_error=err
             )
-        except (ValueError, KeyError, TypeError, ValidationError) as e:
-            err = str(e).splitlines()[0][:350]
+        except (ValueError, KeyError, IndexError, TypeError, ValidationError) as e:
+            err = opening.repair_hint(e)
         material = dict(
-            original=material, previous=body["choices"][0]["message"], native_validation_error=err
+            original=material, previous=previous, native_validation_error=err
         )
+    plan, ops = opening.compile_plan(packet, opening.fixed(packet))
     return dict(
         status="controller_fallback",
-        plan=opening.fixed(packet),
-        operations=[],
+        plan=plan,
+        operations=ops,
         phases=phases,
         reason=err,
     )

@@ -169,6 +169,11 @@ def present(world, actor, shown, meta, raw=None):
                 **final["public_failure_summary"],
                 access="Project summary. Original report pages are readable by the tester.",
             )
+            if (
+                final.get("outstanding_public_checks")
+                and current["source_reference"] == final["source_reference"]
+            ):
+                packet["next_version_checks"] = final["outstanding_public_checks"]
             if final.get("next_public_check"):
                 packet["final_candidate_test_failures"]["next_check"] = final["next_public_check"]
         if (

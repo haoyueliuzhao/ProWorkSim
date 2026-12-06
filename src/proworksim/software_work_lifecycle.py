@@ -43,7 +43,7 @@ def summarize(world, *, history=False, viewer=None):
         t: dict(
             package=t,
             owner=world._task(t)["owner"],
-            requirements=list(r["scope"]),
+            requirements=list(r.get("requirement_refs", r["scope"])),
             epoch=world.epoch(t),
             state="PENDING",
             milestones={},
@@ -203,6 +203,31 @@ def summarize(world, *, history=False, viewer=None):
     return rows
 
 
+def patch_route(events, fixed, producer, receiver):
+    """A native integration can consume a published patch without a separate handoff."""
+    if fixed["actor_id"] != producer or producer == receiver:
+        return [], []
+    patch = fixed["patch_id"]
+    subsequent = events[fixed["sequence"] :]
+    handed = [
+        e
+        for e in subsequent
+        if e["kind"] == "handoff"
+        and e.get("patch_id") == patch
+        and e["actor_id"] == producer
+        and e.get("recipient") == receiver
+    ]
+    uses = [
+        e
+        for e in subsequent
+        if e["kind"].rsplit(":", 1)[-1] == "product_integrated"
+        and e.get("patch_id") == patch
+        and e["actor_id"] == receiver
+        and e.get("conflicts") == 0
+    ]
+    return handed, uses
+
+
 def archive_product(world, order, event_key):
     """Supplement explicit worker declarations with independently attributable native receipts."""
     data = world.audit_state()
@@ -211,6 +236,7 @@ def archive_product(world, order, event_key):
     order["receiver_knowledge_before"] = before
     order["counterfactual_gain"] = None
     order["native_products"] = []
+    order["existing_patch_routes"] = []
     order["addressed_findings"] = [
         dict(
             sequence=f["sequence"],
@@ -224,9 +250,24 @@ def archive_product(world, order, event_key):
         and f["sequence"] > order["after_sequence"]
         and f.get("task") in order["work_package_ids"]
     ]
+    events = world.state["software_events"]
+    for fixed in events[: order["after_sequence"]]:
+        if fixed["kind"] != "patch_fixed" or not set(fixed.get("task_ids", ())).intersection(
+            order["work_package_ids"]
+        ):
+            continue
+        handed, uses = patch_route(events, fixed, order["producer_id"], order["receiver_id"])
+        cutoff = (allocation.get("released_at") or {}).get("event", len(events) + 1)
+        routes = {
+            k: [e["sequence"] for e in rows if order["after_sequence"] < e["sequence"] < cutoff]
+            for k, rows in (("handoffs", handed), ("adoptions", uses))
+        }
+        if any(routes.values()):
+            order["existing_patch_routes"].append(
+                dict(patch=fixed["patch_id"], formed=fixed["sequence"], **routes)
+            )
     if order.get("administrative_change") or allocation["decision"]["product"]["kind"] != "code":
         return order
-    events = world.state["software_events"]
     for fixed in events[order["after_sequence"] :]:
         if (
             fixed["kind"] != "patch_fixed"
@@ -264,27 +305,17 @@ def archive_product(world, order, event_key):
             if t in fixed.get("task_ids", ())
         ):
             continue
-        handed = [
-            e
-            for e in events[fixed["sequence"] :]
-            if e["kind"] == "handoff"
-            and e.get("patch_id") == pid
-            and e["actor_id"] == order["producer_id"]
-            and e.get("recipient") == order["receiver_id"]
-        ]
-        uses = [
-            e
-            for e in events[(handed[0]["sequence"] if handed else len(events)) :]
-            if e["kind"].endswith(":product_integrated")
-            and e.get("patch_id") == pid
-            and e["actor_id"] == order["receiver_id"]
-            and not e["conflicts"]
-        ]
+        handed, uses = patch_route(events, fixed, order["producer_id"], order["receiver_id"])
         tests = [
             r["test_sequence"]
             for r in data["tests"].values()
             if r["execution_status"] == "PASSED"
-            and any(r["test_sequence"] > u["sequence"] and same_content(r, u) for u in uses)
+            and any(
+                r["test_sequence"] > u["sequence"]
+                and r.get("source_reference") == u["source_reference"]
+                and same_content(r, u)
+                for u in uses
+            )
             and any(
                 c.get("oracle_verified")
                 and c.get("public_input") == allocation["decision"]["product"]["verification_input"]
@@ -293,7 +324,8 @@ def archive_product(world, order, event_key):
                 in {
                     q
                     for t in order["work_package_ids"]
-                    for q in world.dynamic()["work"].get(t, {}).get("scope", [])
+                    for w in [world.dynamic()["work"].get(t, {})]
+                    for q in w.get("requirement_refs", w.get("scope", []))
                 }
                 for c in r["requirement_claims"]
             )

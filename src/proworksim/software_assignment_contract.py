@@ -268,7 +268,8 @@ def assignment_choices(w, actor):
                 continue
             sources[source_key(reference(e))].append(e["sequence"])
         for task in packages:
-            scope = w.dynamic()["work"][task]["scope"]
+            work = w.dynamic()["work"][task]
+            scope = work.get("requirement_refs", work["scope"])
             origin = j["decision"]["product"]["source"]
             scope = [origin] if origin in scope else list(scope)
             for version, seqs in sources.items():
@@ -1022,6 +1023,7 @@ class World(core.World):
         )
         if evidence["status"] == "open":
             from .software_public_probe_examples import usage_examples
+
             cache = self.__dict__.setdefault("_public_probe_examples", {})
             if goal["id"] not in cache:
                 files = self._bundle(actor, baseline=True)[2]["files"]
@@ -1079,11 +1081,16 @@ class World(core.World):
         proof = self.repair_verification(core.FINAL, view)
         if proof:
             view["repair_verification"] = repair.public_summary(proof)
-        comparison = repair.public_assessment(self.audit_state()["tests"].values(), view["tree_hash"])
+        comparison = repair.public_assessment(
+            self.audit_state()["tests"].values(), view["tree_hash"]
+        )
         if comparison:
             view["public_repair_evidence"] = comparison
-        groups = regressions.pending(self, core.FINAL, view)
+        groups = regressions.pending(self, core.FINAL, view, include_nodes=True)
         if groups:
+            targets = regressions.rerun_targets(groups, view["source_reference"])
+            if targets:
+                view["outstanding_public_checks"] = targets
             summary = regressions.presentation(groups)
             view["public_failure_summary"] = summary
             view["still_failing_public_cases"] = {
@@ -1124,7 +1131,7 @@ class World(core.World):
 
     def _fresh_test(self, actor, identity, tids, *, must_pass=False):
         if must_pass:
-            groups = regressions.pending(self, actor, identity)
+            groups = regressions.pending(self, actor, identity, include_nodes=True)
             summary = regressions.presentation(groups)
             if summary.get("open_count"):
                 self.org_reject(
@@ -1133,6 +1140,7 @@ class World(core.World):
                     "open_public_failures",
                     source=identity["source_reference"],
                     public_failure_summary=summary,
+                    outstanding_public_checks=regressions.rerun_targets(groups, identity["source_reference"]),
                 )
             if groups and (passed := self._eligible_passing_test(actor, identity, tids)):
                 return passed

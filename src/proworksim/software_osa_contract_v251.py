@@ -164,7 +164,7 @@ def public_state(world, runtime, evidence, arm):
         c["role_product"] = {
             "role": role_op["role"],
             "work_package": task,
-            "requirements": graph["work"][task]["scope"],
+            "requirements": graph["work"][task].get("requirement_refs", graph["work"][task]["scope"]),
             "fields": FIELDS[role_op["role"]],
             "producer": c["producer"],
             "recipient": c["consumer"],

@@ -274,6 +274,8 @@ def worker_view(packet, plan, who, version):
         ):
             if q[name] == who:
                 duties.append(role)
+        if q.get("recipient") == who and q["owner"] != who:
+            duties.append("receive product")
         if duties:
             packages.append(
                 dict(
@@ -281,6 +283,7 @@ def worker_view(packet, plan, who, version):
                     owner=q["owner"],
                     duties=duties,
                     scope=q["scope"],
+                    **({k: q[k] for k in ("requirement_refs", "recipient")} if "requirement_refs" in q else {}),
                     product=q["product"],
                     check=q["verify_behavior"],
                 )
