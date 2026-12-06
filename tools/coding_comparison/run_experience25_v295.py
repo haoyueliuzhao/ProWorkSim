@@ -31,12 +31,16 @@ def bind(fn, **changes):
     return clone_function(fn, {**fn.__globals__, **changes})
 
 
+INPUTS = DEST / "inputs"
+CAMPAIGN_ARGS = []
+
+
 def task(iid):
     return next(r for r in read(PLAN)["rows"] if r["instance_id"] == iid)
 
 
 def packet(row):
-    data = read(DEST / "inputs" / (row["instance_id"] + ".json"))
+    data = read(INPUTS / (row["instance_id"] + ".json"))
     if identity(data) != row["input_sha256"]:
         raise ValueError("Changed registered public input")
     return data
@@ -54,6 +58,12 @@ def observe(trail, pk, seed, arm):
 def worker(iid):
     p = read(PLAN)
     freeze_file(GEN / "blocks" / (iid + ".json"), dict(task=iid, cap=p["cash_ceiling"]))
+    extra = {}
+    if "frozen_case_bank" in p:
+        bank = read(ROOT / p["frozen_case_bank"])
+        if identity(bank) != p["frozen_case_identity"]:
+            raise ValueError("Effective experience bank differs from registered revision")
+        extra["cases"] = lambda: bank
     generate = bind(
         pilot.branch,
         V=V,
@@ -64,12 +74,13 @@ def worker(iid):
         eligible_opening=packet,
         opening_seed=bind(pilot.opening_seed, V=V),
         make_observer=observe,
+        **extra,
     )
     generate(iid, "OE")
 
 
 def invoke(cmd, iid, arm="OE"):
-    command, env = launch_spec([str(Path(__file__).resolve()), cmd, iid, arm])
+    command, env = launch_spec([str(Path(__file__).resolve()), *CAMPAIGN_ARGS, cmd, iid, arm])
     logs = GEN / "logs"
     logs.mkdir(exist_ok=True, parents=True)
     with (logs / (cmd + "-" + arm + "-" + iid + ".log")).open("ab") as stream:
@@ -156,7 +167,11 @@ def snapshot():
                 status=status,
                 scored=scored.exists(),
                 usage=totals.get(t, {}),
-                historical={k: prior[t]["endpoints"][k]["resolved"] for k in ("code", "delivery")},
+                historical=(
+                    prior[t]["current"]
+                    if "current" in prior[t]
+                    else {k: prior[t]["endpoints"][k]["resolved"] for k in ("code", "delivery")}
+                ),
                 current={k: ep.get(k, {}).get("resolved") for k in ("code", "delivery")},
                 receipt=str(scored.relative_to(ROOT)) if scored.exists() else None,
             )
@@ -277,7 +292,16 @@ def coordinate():
 
 
 if __name__ == "__main__":
-    cmd, *args = sys.argv[1:]
+    args = sys.argv[1:]
+    if args[:1] == ["--v297"]:
+        CAMPAIGN_ARGS = args[:1]
+        args = args[1:]
+        OLD = DEST
+        V = "osa-original25-online-v297"
+        DEST = ROOT / "artifacts" / V
+        PLAN = DEST / "protocol.json"
+        GEN = GEN.parent / V
+    cmd, *args = args
     if cmd == "go":
         coordinate()
     elif cmd == "worker":
