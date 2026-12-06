@@ -127,8 +127,8 @@ def snapshot():
     with sqlite3.connect(f"file:{ROOT / plan['ledger']}?mode=ro", uri=True) as db:
         totals = {}
         for t, status, cnt, tok, nano in db.execute(
-            "select task,status,count(*),sum(tokens),sum(amount) from calls where arm glob ? group by task,status",
-            (V + "-*",),
+            "select task,status,count(*),sum(tokens),sum(amount) from calls where arm in (?,?) group by task,status",
+            (V + "-OE", V + "-OE-opening"),
         ):
             totals.setdefault(t, {})[status] = dict(calls=cnt, tokens=tok, nano_yuan=nano)
             if status == "settled":

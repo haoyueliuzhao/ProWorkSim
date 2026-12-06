@@ -298,7 +298,46 @@ def summarize(eligible, excluded, errors):
 
 if __name__ == "__main__":
     cmd, *args = sys.argv[1:]
-    if cmd in ("go", "supplement"):
+    if cmd == "reconcile":
+        # Only close after both independent coordinators have released their producer locks.
+        with (
+            (GEN / "supplement.lock").open("a") as extra,
+            (GEN / "coordinator.lock").open("a") as primary,
+        ):
+            fcntl.flock(extra, fcntl.LOCK_EX)
+            fcntl.flock(primary, fcntl.LOCK_EX)
+            if (
+                not (DEST / "results.json").is_file()
+                or not (MAIN_PLAN.parent / "results.json").is_file()
+            ):
+                raise RuntimeError("Missing closed results; preserve pending state")
+            counts = panel.bind(
+                panel.snapshot,
+                V=MAIN,
+                PLAN=MAIN_PLAN,
+                GEN=SRC,
+                OLD=ROOT / "artifacts/osa-original25-online-v297",
+            )()
+            save(MAIN_PLAN.parent / "results.json", counts)
+            originals = read(GEN / "queue.json")
+            rest = read(GEN / "supplement-queue.json")
+            summarize(
+                [t for t in read(PLAN)["pilot"] if fault(t)],
+                {**originals["excluded"], **rest["excluded"]},
+                originals["errors"] + rest["errors"],
+            )
+            import report_online_v297 as report
+
+            name = ROOT / "docs/experiments/v299-original25-online.md"
+            panel.bind(
+                report.report,
+                DEST=MAIN_PLAN.parent,
+                GEN=SRC,
+                PRIOR=ROOT / "artifacts/osa-original25-online-v297",
+                REPORT=name,
+            )()
+            print("reconciled primary and independent attempts")
+    elif cmd in ("go", "supplement"):
         coordinate(supplement=cmd == "supplement")
     elif cmd == "prepare":
         prepare()
