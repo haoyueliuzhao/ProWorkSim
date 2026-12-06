@@ -122,6 +122,8 @@ def trajectory(folder, locked):
 
 def make_report():
     protocol = read(DEST / "protocol.json")
+    regrade = read(DEST / "pylint-rescore.json")
+    amendment = read(DEST / "final-triple-admission.json")
     with sqlite3.connect(f"file:{GEN / 'cash.sqlite'}?mode=ro", uri=True) as db:
         account = list(
             db.execute(
@@ -136,6 +138,20 @@ def make_report():
             ep = folder / "episode"
             progress = read(ep / "progress.json")
             grade = read(folder / "endpoints.json")
+            if task == regrade.get("task"):
+                updated = regrade["candidates"][arm]
+                original = grade["code"]
+                if (updated["patch"], updated["tree"], updated["original"]) != (
+                    original["patch"],
+                    original["tree"],
+                    original["resolved"],
+                ):
+                    raise ValueError("Supplementary score has a different candidate")
+                grade["code"] = {
+                    **original,
+                    "resolved": updated["resolved"],
+                    "receipt": updated["receipt"],
+                }
             lock = read(ep / "closure/lock.json")
             meter = [
                 r
@@ -166,6 +182,7 @@ def make_report():
                     logical_tokens=end.get("logical_tokens"),
                     actions=progress.get("opportunity"),
                     receipts=str(folder.relative_to(ROOT)),
+                    code_score_receipt=grade.get("code", {}).get("receipt"),
                     process=trajectory(folder, bool(lock)) if end else None,
                 )
             )
@@ -173,9 +190,12 @@ def make_report():
         rows=rows,
         spent_nano=sum(r[5] for r in account if r[2] == "settled"),
         pending_nano=sum(r[5] for r in account if r[2] == "pending"),
-        budget_nano=protocol["cash_ceiling"],
-        admission_stop=read(GEN / "stop.json"),
-        coordinator_finished=(GEN / "queue-ended.json").exists(),
+        budget_nano=amendment.get("cash_ceiling", protocol["cash_ceiling"]),
+        admission_stop=None if amendment else read(GEN / "stop.json"),
+        final_triple_admission=amendment or None,
+        coordinator_finished=(
+            GEN / ("final-triple-ended.json" if amendment else "queue-ended.json")
+        ).exists(),
     )
 
 
@@ -223,7 +243,7 @@ def publish(result):
     lines.extend(
         [
             "",
-            f"累计已结算 ¥{result['spent_nano'] / 1e9:.2f}，待结算预约 ¥{result['pending_nano'] / 1e9:.2f}，本批上限 ¥150。破折号表示尚无该项结论。",
+            f"累计已结算 ¥{result['spent_nano'] / 1e9:.2f}，待结算预约 ¥{result['pending_nano'] / 1e9:.2f}，本批上限 ¥{result['budget_nano'] / 1e9:.2f}。破折号表示尚无该项结论。",
         ]
     )
     stop = result["admission_stop"]
