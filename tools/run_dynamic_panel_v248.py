@@ -535,6 +535,15 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
             )
     except Exception as e:
         metaresult.update(error=repr(e), traceback=traceback.format_exc())
+        if rt is not None and getattr(rt.prepared.world, "completion_contract", None) == "candidate-finish-v300":
+            try:
+                M.native.close_runtime(rt)
+                rt = None
+                save(out / "candidate-lock.json", M.native.lock_fixed_candidates(
+                    prepared, out / "closure", sdk_closed=True))
+                metaresult["technical_stop_candidate_saved"] = True
+            except Exception as lock_error:
+                metaresult["technical_stop_candidate_error"] = repr(lock_error)
     finally:
         for fn in (
             ([lambda: M.native.close_runtime(rt)] if rt else [])

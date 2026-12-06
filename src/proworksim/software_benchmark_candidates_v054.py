@@ -203,30 +203,44 @@ def _select_last_submission_locked(prepared):
     metadata_sha = digest(json_bytes(bundle["entry_metadata"]))
     if delivery.get("entry_metadata_sha256", metadata_sha) != metadata_sha:
         raise ValueError("Last delivery entry metadata changed")
-    patches = [
-        patch for patch in facts["patches"].values()
-        if patch.get("author") == actor
-        and all(patch.get(key) == value for key, value in expected.items())
-        and patch.get("base_reference") == base_reference
-        and patch.get("entry_metadata_sha256") == metadata_sha
-    ]
-    if not patches:
-        raise ValueError("Last delivery lacks its exact fixed patch")
-    changes = changed_paths(baseline, bundle)
-    union = sorted(set().union(*changes.values()))
-    patch = copy.deepcopy(patches[-1])
-    if patch.get("changed_paths") != union or any(
-            patch.get(key) != value for key, value in changes.items()):
-        raise ValueError("Fixed patch omitted an addition, deletion or metadata change")
-    tests = [
-        event for event in world.state["software_events"]
-        if event.get("kind") == "test"
-        and event.get("sequence") == delivery["test_sequence"]
-        and event.get("actor_id") == actor and event.get("executed") is True
-        and all(event.get(key) == value for key, value in expected.items())
-    ]
-    if len(tests) != 1:
-        raise ValueError("Last delivery lacks its same-version executed public test")
+    if getattr(world, "completion_contract", None) == "candidate-finish-v300":
+        proof = world.protocol()
+        receipts = [e for e in world.state["software_events"] if e["sequence"] == proof.get("terminal_event")]
+        if (delivery.get("contract") != world.completion_contract or proof["terminal"] != "DELIVERED"
+                or len(receipts) != 1 or receipts[0].get("kind") != "submit"
+                or any(receipts[0].get(k) != v for k, v in delivery.items())
+                or proof["terminal_identity"] != world.org_current_identity(actor)
+                or proof["terminal_identity"]["source_reference"] != source):
+            raise ValueError("Finish is not bound to the signer's immutable final tree and action")
+        patch = None
+        tests = [e for e in world.state["software_events"] if e.get("kind") == "test"
+                 and e.get("executed") is True and e.get("actor_id") == actor
+                 and all(e.get(k) == v for k, v in expected.items())]
+    else:
+        patches = [
+            patch for patch in facts["patches"].values()
+            if patch.get("author") == actor
+            and all(patch.get(key) == value for key, value in expected.items())
+            and patch.get("base_reference") == base_reference
+            and patch.get("entry_metadata_sha256") == metadata_sha
+        ]
+        if not patches:
+            raise ValueError("Last delivery lacks its exact fixed patch")
+        changes = changed_paths(baseline, bundle)
+        union = sorted(set().union(*changes.values()))
+        patch = copy.deepcopy(patches[-1])
+        if patch.get("changed_paths") != union or any(
+                patch.get(key) != value for key, value in changes.items()):
+            raise ValueError("Fixed patch omitted an addition, deletion or metadata change")
+        tests = [
+            event for event in world.state["software_events"]
+            if event.get("kind") == "test"
+            and event.get("sequence") == delivery["test_sequence"]
+            and event.get("actor_id") == actor and event.get("executed") is True
+            and all(event.get(key) == value for key, value in expected.items())
+        ]
+        if len(tests) != 1:
+            raise ValueError("Last delivery lacks its same-version executed public test")
     policy = copy.deepcopy(facts["case"]["file_policy"])
     _tree(baseline, policy)
     manifest = _tree(bundle, policy)
@@ -244,8 +258,8 @@ def _select_last_submission_locked(prepared):
             "delivery": delivery, "fixed_patch": patch,
             "baseline_reference": base_reference, **expected,
             "entry_metadata_sha256": metadata_sha,
-            "public_test_sequence": tests[0]["sequence"],
-            "public_test_executed": True,
+            "public_test_sequence": tests[-1]["sequence"] if tests else None,
+            "public_test_executed": bool(tests),
             "public_test_pass_required_for_submission": False,
             "endpoint": "last_legal_submission",
             "current_working_tree_substitution": False,

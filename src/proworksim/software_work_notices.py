@@ -59,7 +59,7 @@ def closing_notice(packet, ready, actor, budget=None, members=(), allocation=Non
     """Derive advice solely from the same public readiness snapshot as the signing gate."""
     from . import software_delivery_steps as delivery
 
-    if not ready or ready.get("terminal"):
+    if not ready or ready.get("terminal") or ready.get("contract") == "candidate-finish-v300":
         return
     chain = ready.get("package_chain", {}).get("packages", [])
     ref = (ready.get("final_identity") or {}).get("source_reference")

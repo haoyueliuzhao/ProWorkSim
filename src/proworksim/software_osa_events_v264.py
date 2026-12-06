@@ -242,8 +242,9 @@ class Events:
                 )
             receipt = v.get("versioned_test") or {}
             findings = (receipt.get("public_failure_summary") or {}).get("groups", [])
-            actionable = [g for g in findings if g["classification"] != "also_on_baseline"]
-            if actionable and not receipt.get("on_baseline_content"):
+            actionable = [g for g in findings or [] if isinstance(g, dict) and g.get("classification")
+                          and g["classification"] != "also_on_baseline" and (g.get("node") or g.get("report_id"))]
+            if actionable and receipt.get("tree_hash") and receipt.get("test_sequence") and not receipt.get("on_baseline_content"):
                 primary = next((g for g in actionable if g.get("node")), actionable[0])
                 selection_only = not primary.get("node")
                 target = (
@@ -262,12 +263,12 @@ class Events:
                         [
                             (
                                 g["classification"],
-                                g["exception"],
-                                g["project_site"],
+                                g.get("exception"),
+                                g.get("project_site"),
                                 g.get("selection_receipt_marker"),
                             )
                             if selection_only
-                            else (g["classification"], g["exception"], g["project_site"])
+                            else (g["classification"], g.get("exception"), g.get("project_site"))
                             for g in actionable
                         ],
                     ],

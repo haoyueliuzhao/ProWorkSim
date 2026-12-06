@@ -270,7 +270,9 @@ def score_branch(iid, arm):
         return
     rec = read(base / "generation-status.json")
     if rec["status"] != "closed":
-        return
+        episode = base / "episode"
+        if not (episode / "result.json").exists() or not read(episode / "result.json").get("technical_stop_candidate_saved"):
+            return
     predictions = clone_function(export.predictions, {**vars(export), "GEN": GEN, "METHOD": arm})
     ids = predictions(iid, base, rec)
     endpoints = {}

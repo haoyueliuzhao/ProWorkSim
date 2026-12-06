@@ -363,7 +363,7 @@ class ResumedFeatureBenchActor(FeatureBenchActor):
         return self
 
 
-def branch(iid, arm):
+def branch(iid, arm, *, workflow_module=None):
     p = freeze()
     row = row_for(iid)
     root = GEN / arm / iid
@@ -437,6 +437,8 @@ def branch(iid, arm):
             trail = VersionTrail(root / "episode")
             trail.ada_candidates = []
             fn, _ = former.stream.runtime_generate(trail, team_tokens=limit)
+            if workflow_module is not None:
+                fn = clone_function(fn, {**fn.__globals__, "workflow": workflow_module})
             base = fn.__globals__["policy"]
 
             first_fork = True
