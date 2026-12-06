@@ -6,6 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 INTAKE = ROOT / "runs/benchmark-intake-20261130"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(INTAKE / "src/featurebench"))
 import docker
 import pandas as pd
