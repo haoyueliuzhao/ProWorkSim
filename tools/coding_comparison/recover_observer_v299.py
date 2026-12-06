@@ -3,6 +3,7 @@
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from collections import Counter
 from pathlib import Path
+from functools import lru_cache
 import fcntl
 import json
 import sqlite3
@@ -30,15 +31,45 @@ def fault(task):
     folder = SRC / "OE" / task
     if not (folder / "generation-status.json").is_file():
         return False
+    return bool(signature(task))
+
+
+@lru_cache(maxsize=None)
+def signature(task):
+    folder = SRC / "OE" / task
     status = read(folder / "generation-status.json")
     if status["status"] != "technical_unknown" or status.get("error") != "KeyError('node')":
-        return False
+        return None
     trace = read(folder / "episode/result.json").get("traceback", "")
-    return (
-        'software_osa_events_v264.py"' in trace
-        and 'target=primary["node"]' in trace
-        and trace.rstrip().endswith("KeyError: 'node'")
-    )
+    # Source excerpts are resolved lazily by linecache. The frozen worker's last frame
+    # and the actual archived receipt identify this exception even after a source edit.
+    frame = trace.rsplit('  File "', 1)[-1].splitlines()[0]
+    if frame != str(
+        ROOT / "src/proworksim/software_osa_events_v264.py"
+    ) + '", line 259, in observe' or not trace.rstrip().endswith("KeyError: 'node'"):
+        return None
+    last = None
+    with (folder / "episode/runtime/experience.jsonl").open() as stream:
+        for line in stream:
+            if '"tool_call"' in line:
+                e = json.loads(line)
+                if e["kind"] == "tool_call":
+                    last = e["payload"]
+    if not last or last.get("action") not in {"run_tests", "run_patch_review_tests"}:
+        return None
+    rec = (last["response"].get("result") or {}).get("versioned_test") or {}
+    items = [
+        g
+        for g in (rec.get("public_failure_summary") or {}).get("groups", [])
+        if g["classification"] != "also_on_baseline"
+    ]
+    if (
+        not items
+        or items[0].get("record_kind") != "incomplete_selection_receipt"
+        or "node" in items[0]
+    ):
+        return None
+    return "original_excerpt" if 'target=primary["node"]' in trace else "updated_excerpt"
 
 
 def prepare():
@@ -69,12 +100,12 @@ def funding(plan):
     return plan["cash_ceiling"] - amounts.total(), usage
 
 
-def coordinate():
+def coordinate(*, supplement=False):
     p = prepare()
     estimates = p["dispatch"]["estimated_nano"]
     with (
-        (GEN / "coordinator.lock").open("a") as lock,
-        ThreadPoolExecutor(8) as generators,
+        (GEN / ("supplement.lock" if supplement else "coordinator.lock")).open("a") as lock,
+        ThreadPoolExecutor(6 if supplement else 8) as generators,
         ThreadPoolExecutor(2) as scorers,
     ):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -85,16 +116,25 @@ def coordinate():
         errors = []
         while True:
             original_done = (MAIN_PLAN.parent / "results.json").is_file()
-            eligible = [t for t in p["pilot"] if fault(t)]
+            eligible = [
+                t
+                for t in p["pilot"]
+                if fault(t) and (not supplement or signature(t) == "updated_excerpt")
+            ]
             active = {
                 t for t in p["pilot"] if not (SRC / "OE" / t / "generation-status.json").is_file()
             }
             recoveries = {t for kind, t in jobs.values() if kind == "worker"}
+            other_active = {
+                d.name
+                for d in (GEN / "OE").glob("*")
+                if (d / "started.json").is_file() and not (d / "generation-status.json").is_file()
+            } - recoveries
             available, spent = funding(p)
             free = (
                 available
                 - sum(max(0, estimates[t] - spent[MAIN, t]) for t in active)
-                - sum(max(0, estimates[t] - spent[V, t]) for t in recoveries)
+                - sum(max(0, estimates[t] - spent[V, t]) for t in recoveries | other_active)
             )
             for t in eligible:
                 base = GEN / "OE" / t
@@ -114,7 +154,7 @@ def coordinate():
                 if (base / "started.json").exists():
                     excluded[t] = "prior_start_requires_reconciliation"
                     continue
-                if len(recoveries) >= 8:
+                if len(recoveries | other_active) >= 8 or (supplement and len(recoveries) >= 6):
                     break
                 if free < estimates[t]:
                     if original_done and not jobs:
@@ -125,7 +165,7 @@ def coordinate():
                 free -= estimates[t]
                 jobs[generators.submit(invoke, "worker", t)] = ("worker", t)
             save(
-                GEN / "queue.json",
+                GEN / ("supplement-queue.json" if supplement else "queue.json"),
                 dict(
                     eligible=eligible,
                     dispatched=sorted(dispatched),
@@ -151,7 +191,18 @@ def coordinate():
                         errors.append(dict(task=t, phase=kind, error=repr(exc)))
             else:
                 time.sleep(15)
-        summarize(eligible, excluded, errors)
+        if supplement:
+            # The original coordinator publishes its own cohort first.
+            with (GEN / "coordinator.lock").open("a") as previous:
+                fcntl.flock(previous, fcntl.LOCK_EX)
+                initial = read(GEN / "queue.json")
+                summarize(
+                    [t for t in p["pilot"] if fault(t)],
+                    {**initial["excluded"], **excluded},
+                    initial["errors"] + errors,
+                )
+        else:
+            summarize(eligible, excluded, errors)
 
 
 def summarize(eligible, excluded, errors):
@@ -247,8 +298,8 @@ def summarize(eligible, excluded, errors):
 
 if __name__ == "__main__":
     cmd, *args = sys.argv[1:]
-    if cmd == "go":
-        coordinate()
+    if cmd in ("go", "supplement"):
+        coordinate(supplement=cmd == "supplement")
     elif cmd == "prepare":
         prepare()
     else:
