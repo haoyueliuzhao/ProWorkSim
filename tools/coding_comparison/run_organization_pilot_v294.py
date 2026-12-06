@@ -363,15 +363,17 @@ class ResumedFeatureBenchActor(FeatureBenchActor):
         return self
 
 
-def branch(iid, arm, *, workflow_module=None):
+def branch(iid, arm, *, workflow_module=None, dynamic_override=None, experience=True, pair_source="OE",
+           replay_selected=False, block_group=None):
     p = freeze()
     row = row_for(iid)
     root = GEN / arm / iid
-    paired = arm in ("OE-KEEP", "OE-ADAPT")
-    cut = GEN / "OE" / iid / "episode/first-eligible"
+    paired = arm in (pair_source + "-KEEP", pair_source + "-ADAPT")
+    dynamic = arm != "K" if dynamic_override is None else dynamic_override
+    cut = GEN / pair_source / iid / "episode/first-eligible"
     if (arm not in ARMS and not paired) or iid not in p["pilot"]:
         raise ValueError("Outside pilot")
-    block = read(GEN / ("pair-blocks" if paired else "blocks") / (iid + ".json"))
+    block = read(GEN / ("pair-blocks" if paired else block_group or "blocks") / (iid + ".json"))
     root.mkdir(parents=True, exist_ok=True)
     with (root / "attempt.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -380,7 +382,7 @@ def branch(iid, arm, *, workflow_module=None):
         if (root / "started.json").exists():
             raise RuntimeError("Existing physical attempt requires reconciliation")
         pk = eligible_opening(row)
-        if digest(BANK) != p["experience_bank_sha256"]:
+        if experience and digest(BANK) != p["experience_bank_sha256"]:
             raise ValueError("Frozen experience library changed")
         save(
             root / "started.json",
@@ -399,9 +401,9 @@ def branch(iid, arm, *, workflow_module=None):
             status="technical_unknown",
         )
         try:
-            bank = cases()
+            bank = cases() if experience else []
             seed = (
-                read(GEN / "OE" / iid / "opening.json")
+                read(GEN / pair_source / iid / "opening.json")
                 if paired
                 else opening_seed(root, row, arm, pk, p, bank)
             )
@@ -417,6 +419,8 @@ def branch(iid, arm, *, workflow_module=None):
                 expected_state = read(
                     cut.parent / "decisions" / f"{boundary['step']:04d}" / "state.json"
                 )
+                if replay_selected:
+                    expected_state = read(cut / "resume-state.json")
                 if expected_state["project_graph"].get("completed_public_cases"):
                     public_receipts = expected_state["project_graph"]["completed_public_cases"]
                 else:
@@ -431,7 +435,7 @@ def branch(iid, arm, *, workflow_module=None):
                     ),
                 )
 
-            if arm == "K":
+            if not (root / "opening.json").exists():
                 save(root / "opening.json", seed)
             limit = TEAM - seed["tokens"]
             trail = VersionTrail(root / "episode")
@@ -468,12 +472,17 @@ def branch(iid, arm, *, workflow_module=None):
                     )
                     if not all(checks.values()):
                         raise RuntimeError("Restored decision facts, options or budget differ")
-                    if arm == "OE-KEEP":
+                    if arm == pair_source + "-KEEP":
                         decision = frozen_keep(state)
                         return decision, [dict(phase="preregistered_keep", reply=decision)]
+                    if replay_selected:
+                        decision = read(cut / "selected-proposal.json")
+                        if decision["choice"] not in state["candidates"]:
+                            raise ValueError("Selected candidate is not executable in the restored state")
+                        return decision, [dict(phase="frozen_parent_decision", reply=decision)]
                 try:
                     options = (
-                        cards(bank, "response", state, pk["repo"]) if arm == "OE" or paired else []
+                        cards(bank, "response", state, pk["repo"]) if experience and (arm == "OE" or paired) else []
                     )
                 except (ValueError, KeyError, TypeError, AttributeError) as exc:
                     former.stream.append(
@@ -501,7 +510,8 @@ def branch(iid, arm, *, workflow_module=None):
                 )
 
                 def send(wire, phase):
-                    wire = former.choice.add_memories(wire, shown)
+                    if experience:
+                        wire = former.choice.add_memories(wire, shown)
                     body = json.loads(wire["messages"][-1]["content"])
                     body["public_anomaly_candidates"] = trail.ada_candidates[-3:]
                     wire["messages"][-1]["content"] = json.dumps(
@@ -544,8 +554,8 @@ def branch(iid, arm, *, workflow_module=None):
                 row,
                 root / "episode",
                 meter,
-                dynamic=arm != "K",
-                mode="K" if arm == "K" else "O2",
+                dynamic=dynamic,
+                mode="O2" if dynamic else "K",
                 actor_type=(ResumedFeatureBenchActor if paired else FeatureBenchActor)
                 if row["benchmark"] == "FeatureBench"
                 else None,

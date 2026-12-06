@@ -7,6 +7,12 @@ from . import software_work_test_evidence as checks
 from . import software_public_regressions as regressions
 
 
+LOCAL_EDIT_NOTICE = (
+    "To edit a completed package you own, use reopen_work(task_id, reason). "
+    "Reopening is optional when you just want to finish the current integration tree."
+)
+
+
 def work_access(world, actor):
     closed = [
         tid
@@ -15,10 +21,7 @@ def work_access(world, actor):
     ]
     row = {"writable": world._editable_packages(actor), "completed_owned": closed}
     if closed:
-        row["to_add_or_change_a_check"] = (
-            "Use reopen_work(task_id, reason) on the relevant owned package first. Edit, run the check on the new version, "
-            "pin its patch and close the package again before submission."
-        )
+        row["to_add_or_change_a_check"] = LOCAL_EDIT_NOTICE
     return row
 
 

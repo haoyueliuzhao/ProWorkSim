@@ -23,8 +23,33 @@ GUIDE = (
     "or existing behavior; mark assumptions. Regression checks can pass on both versions. "
     "Use tests and partner review where informative. Open packages, tests, pinning and "
     "reviews do not block finishing. Only member_001 can end work using submit_integration({}). "
-    "Integrate desired peer changes before finishing; the exact current signer tree is graded."
+    "Integrate desired peer changes before finishing; the exact current signer tree is graded. "
+    "First derive what the user should observe from the public requirement, independently of your implementation. "
+    "Then choose entrypoint, inputs and a target, boundary or regression check. If an expectation is inferred, "
+    "state its basis. A baseline pass is legitimate for a regression. When the evidence supports the requested "
+    "behavior, prefer finishing now over an optional review, another search or repetition of the same check. "
+    "Continue if you can name an unresolved target failure, actual conflict or essential missing contribution. "
+    "When tests disagree with the requirement, inspect that discrepancy and weigh it against the remaining budget."
 )
+
+
+def public_check(receipt):
+    """Expose public observations and attributed claims separately; never infer expected behavior from exit status."""
+    observed = receipt.get("observed") or {}
+    control = (receipt.get("baseline_comparison") or {}).get("test_file_control") or {}
+    return dict(
+        worker_id=receipt.get("worker_id"),
+        test_sequence=receipt.get("test_sequence"),
+        source_reference=receipt.get("source_reference"),
+        execution_status=receipt.get("execution_status"),
+        selection=receipt.get("selection"),
+        returncode=observed.get("returncode"),
+        counts=observed.get("counts"),
+        failed_examples=(receipt.get("named_failures") or [])[:3],
+        claimed_requirements=(receipt.get("requirement_claims") or [])[:3],
+        semantic_status=receipt.get("semantic_status", "unknown"),
+        baseline_contrast=control.get("counts"),
+    )
 
 
 def declarations(rows):
@@ -60,13 +85,7 @@ class World(contract.World):
                 if p["author"] != actor and p["patch_id"] not in included
             ],
             open_packages=[k for k, v in self.dynamic()["work"].items() if not v["completion"]],
-            public_checks=[
-                {
-                    k: t.get(k)
-                    for k in ("worker_id", "test_sequence", "execution_status", "source_reference")
-                }
-                for t in tests
-            ],
+            public_checks=[public_check(t) for t in tests],
         )
 
     def _action_delivery_readiness(self, actor, project_id):
@@ -181,6 +200,30 @@ def worker_view(raw, actor, role, version, history, world, runtime):
         shown["messages"].append(
             dict(role="user", content="Current integration candidate: " + contract.compact(summary))
         )
+    else:
+        # Peer work is private until published. Only advise the author about their own tree.
+        summary = world.candidate_summary(actor)
+        ref = summary["source_reference"]
+        fixed = [
+            p["patch_id"]
+            for p in world._software()["patches"].values()
+            if p["author"] == actor and p["source_reference"] == ref
+        ]
+        if summary["changed_paths"]:
+            shown["messages"].append(
+                dict(
+                    role="user",
+                    content="Own contribution: "
+                    + contract.compact(
+                        dict(
+                            version=ref,
+                            changed_files=summary["changed_paths"][:12],
+                            published_current_version=fixed,
+                            next_step="If the signer needs these changes, publish this version with fix_patch and handoff_patch to the integrator. A private edit alone will not enter the candidate.",
+                        )
+                    ),
+                )
+            )
     meta.update(work_contract_revision=VERSION, shown_wire=identity(shown))
     return shown, meta
 

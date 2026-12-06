@@ -37,6 +37,11 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
     assert all(target[k] == row[k] for k in ("base_commit", "patch", "test_patch"))
     row.update({k: target[k] for k in ("FAIL_TO_PASS", "PASS_TO_PASS")})
     spec = make_test_spec(row)
+    if iid == "django__django-10554" and revision in {
+        "osa-lifecycle-v301", "osa-lifecycle-v301-subtest-display-r1"
+    }:
+        from django_subtest_display_v301 import configure
+        configure(spec)
     bounded_retest = (
         revision == generation == "osa-coverage-fail12-v1" and iid == "pylint-dev__pylint-4970"
     )

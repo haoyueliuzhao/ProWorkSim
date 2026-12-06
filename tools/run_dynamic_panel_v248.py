@@ -367,6 +367,8 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
                     p, trace = patch.assess(state,ask)
                     save(dest/"proposal.json",p)
                     save(dest/"assessment.json",trace)
+                    if paired is not None and hasattr(paired, "before_activation"):
+                        paired.before_activation(prepared, rt, facts, state, p, osa_tokens, patch)
                     rec=patch.apply(w,rt,state,p)
                     ex.current["graph"]=w.control()["version"]
                 except DecisionBudget as exc:
