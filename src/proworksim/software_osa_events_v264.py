@@ -244,23 +244,42 @@ class Events:
             findings = (receipt.get("public_failure_summary") or {}).get("groups", [])
             actionable = [g for g in findings if g["classification"] != "also_on_baseline"]
             if actionable and not receipt.get("on_baseline_content"):
-                primary = actionable[0]
+                primary = next((g for g in actionable if g.get("node")), actionable[0])
+                selection_only = not primary.get("node")
+                target = (
+                    dict(selection=receipt.get("selection"), report_id=primary.get("report_id"))
+                    if selection_only
+                    else dict(target=primary["node"])
+                )
                 typ = "regression" if primary["classification"] == "regression" else "verification"
                 observed = event(
                     typ,
                     [
-                        "observed-public-errors",
+                        "incomplete-public-selection"
+                        if selection_only
+                        else "observed-public-errors",
                         receipt["tree_hash"],
                         [
-                            (g["classification"], g["exception"], g["project_site"])
+                            (
+                                g["classification"],
+                                g["exception"],
+                                g["project_site"],
+                                g.get("selection_receipt_marker"),
+                            )
+                            if selection_only
+                            else (g["classification"], g["exception"], g["project_site"])
                             for g in actionable
                         ],
                     ],
-                    target=primary["node"],
+                    **target,
                     source=ref,
                     task=(work or {}).get("task"),
                     test_sequence=receipt["test_sequence"],
-                    reason="Public failures on changed code; inspect error groups and original-tree evidence.",
+                    reason=(
+                        "The public selection returned incomplete case evidence; inspect its report and selection."
+                        if selection_only
+                        else "Public failures on changed code; inspect error groups and original-tree evidence."
+                    ),
                 )
                 if observed:
                     self.last_progress = step

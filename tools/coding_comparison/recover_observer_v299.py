@@ -1,0 +1,275 @@
+"""One independently identified recovery per v299 episode interrupted at the selection observer."""
+
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from collections import Counter
+from pathlib import Path
+import fcntl
+import json
+import sqlite3
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import run_experience25_v295 as panel
+from prepare_experience25_v295 import ROOT, GEN as BASE, freeze_file, read, digest
+from organization_pilot_v294 import save
+from score_verified25 import score
+
+MAIN = "osa-original25-online-v299"
+V = MAIN + "-observer-r1"
+SRC = BASE.parent / MAIN
+GEN = BASE.parent / V
+DEST = ROOT / "artifacts" / V
+PLAN = DEST / "protocol.json"
+MAIN_PLAN = ROOT / "artifacts" / MAIN / "protocol.json"
+TASK = panel.bind(panel.task, PLAN=PLAN)
+invoke = panel.bind(panel.invoke, __file__=__file__, GEN=GEN, CAMPAIGN_ARGS=[])
+
+
+def fault(task):
+    folder = SRC / "OE" / task
+    if not (folder / "generation-status.json").is_file():
+        return False
+    status = read(folder / "generation-status.json")
+    if status["status"] != "technical_unknown" or status.get("error") != "KeyError('node')":
+        return False
+    trace = read(folder / "episode/result.json").get("traceback", "")
+    return (
+        'software_osa_events_v264.py"' in trace
+        and 'target=primary["node"]' in trace
+        and trace.rstrip().endswith("KeyError: 'node'")
+    )
+
+
+def prepare():
+    original = read(MAIN_PLAN)
+    GEN.mkdir(exist_ok=True, parents=True)
+    plan = dict(
+        original,
+        version=V,
+        parent=MAIN,
+        repair=digest(ROOT / "src/proworksim/software_osa_events_v264.py"),
+        authorization="One new attempt per exact missing-node failure only, same original task, team limits and shared cash ceiling. Preserve all original results. Recovery outcomes reported separately.",
+    )
+    freeze_file(PLAN, plan)
+    return plan
+
+
+def funding(plan):
+    amounts = Counter()
+    usage = Counter()
+    with sqlite3.connect(f"file:{ROOT / plan['ledger']}?mode=ro", uri=True) as db:
+        for t, arm, status, amount in db.execute(
+            "select task,arm,status,sum(amount) from calls where status in ('pending','settled') group by task,arm,status"
+        ):
+            amounts[status] += amount
+            for lane in (MAIN, V):
+                if arm in {lane + "-OE", lane + "-OE-opening"}:
+                    usage[lane, t] += amount
+    return plan["cash_ceiling"] - amounts.total(), usage
+
+
+def coordinate():
+    p = prepare()
+    estimates = p["dispatch"]["estimated_nano"]
+    with (
+        (GEN / "coordinator.lock").open("a") as lock,
+        ThreadPoolExecutor(8) as generators,
+        ThreadPoolExecutor(2) as scorers,
+    ):
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        dispatched = set()
+        graded = set()
+        excluded = {}
+        jobs = {}
+        errors = []
+        while True:
+            original_done = (MAIN_PLAN.parent / "results.json").is_file()
+            eligible = [t for t in p["pilot"] if fault(t)]
+            active = {
+                t for t in p["pilot"] if not (SRC / "OE" / t / "generation-status.json").is_file()
+            }
+            recoveries = {t for kind, t in jobs.values() if kind == "worker"}
+            available, spent = funding(p)
+            free = (
+                available
+                - sum(max(0, estimates[t] - spent[MAIN, t]) for t in active)
+                - sum(max(0, estimates[t] - spent[V, t]) for t in recoveries)
+            )
+            for t in eligible:
+                base = GEN / "OE" / t
+                result = base / "generation-status.json"
+                if result.is_file():
+                    dispatched.add(t)
+                    if (
+                        read(result)["status"] == "closed"
+                        and not (base / "endpoints.json").exists()
+                        and t not in graded
+                    ):
+                        graded.add(t)
+                        jobs[scorers.submit(invoke, "score", t)] = ("score", t)
+                    continue
+                if t in dispatched or t in excluded:
+                    continue
+                if (base / "started.json").exists():
+                    excluded[t] = "prior_start_requires_reconciliation"
+                    continue
+                if len(recoveries) >= 8:
+                    break
+                if free < estimates[t]:
+                    if original_done and not jobs:
+                        excluded[t] = "estimated_cost_exceeds_remaining_budget"
+                    continue
+                dispatched.add(t)
+                recoveries.add(t)
+                free -= estimates[t]
+                jobs[generators.submit(invoke, "worker", t)] = ("worker", t)
+            save(
+                GEN / "queue.json",
+                dict(
+                    eligible=eligible,
+                    dispatched=sorted(dispatched),
+                    excluded=excluded,
+                    errors=errors,
+                ),
+            )
+            if (
+                original_done
+                and not jobs
+                and all(t in dispatched or t in excluded for t in eligible)
+            ):
+                break
+            if jobs:
+                done, _ = wait(list(jobs), timeout=15, return_when=FIRST_COMPLETED)
+                for f in done:
+                    kind, t = jobs.pop(f)
+                    try:
+                        rc = f.result()
+                        if rc:
+                            errors.append(dict(task=t, phase=kind, code=rc))
+                    except Exception as exc:
+                        errors.append(dict(task=t, phase=kind, error=repr(exc)))
+            else:
+                time.sleep(15)
+        summarize(eligible, excluded, errors)
+
+
+def summarize(eligible, excluded, errors):
+    p = read(PLAN)
+    first = read(MAIN_PLAN.parent / "results.json")
+    left, _ = funding(p)
+    attempts = []
+    final = []
+    for row in first["rows"]:
+        t = row["task"]
+        base = GEN / "OE" / t
+        endpoints = read(base / "endpoints.json") if (base / "endpoints.json").is_file() else {}
+        current = dict(row["current"])
+        if t in eligible:
+            status = (
+                read(base / "generation-status.json")
+                if (base / "generation-status.json").exists()
+                else {}
+            )
+            current = {k: endpoints.get(k, {}).get("resolved") for k in current}
+            attempts.append(
+                dict(
+                    task=t,
+                    status=status.get("status", excluded.get(t, "unknown")),
+                    opening=read(base / "opening.json")["status"]
+                    if (base / "opening.json").is_file()
+                    else None,
+                    original=row["current"],
+                    recovery=current,
+                    receipt=str((base / "endpoints.json").relative_to(ROOT)) if endpoints else None,
+                )
+            )
+        final.append(
+            dict(
+                task=t,
+                source="independent_recovery" if t in eligible else "first_attempt",
+                current=current,
+                prior=row["historical"],
+            )
+        )
+    totals = {}
+    with sqlite3.connect(f"file:{ROOT / p['ledger']}?mode=ro", uri=True) as db:
+        for status, cnt, tok, cost in db.execute(
+            "select status,count(*),sum(tokens),sum(amount) from calls where arm in (?,?) group by status",
+            (V + "-OE", V + "-OE-opening"),
+        ):
+            totals[status] = dict(calls=cnt, tokens=tok, nano_yuan=cost)
+    save(
+        DEST / "results.json",
+        dict(
+            first=str((MAIN_PLAN.parent / "results.json").relative_to(ROOT)),
+            attempts=attempts,
+            final=final,
+            recovery_usage=totals,
+            remaining_nano=left,
+            errors=errors,
+        ),
+    )
+    counts = {k: Counter(r["current"][k] for r in final) for k in ("code", "delivery")}
+    paid = first["physical"].get("nano_yuan", 0) + totals.get("settled", {}).get("nano_yuan", 0)
+    tok = first["physical"].get("tokens", 0) + totals.get("settled", {}).get("tokens", 0)
+    lines = [
+        "# v299 观察器异常恢复与 25 题最终覆盖",
+        "",
+        "首轮使用相同题单。仅对测试选择回执导致观察器 KeyError 的中断题，使用修订版各独立运行一次。下列覆盖表每题只取一个结果，首轮确定的失败均保留。",
+        "",
+        "| 指标 | 首轮已确认通过 | 加入恢复后通过 | 加入恢复后失败 | 仍未定 |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for key, title in (("code", "官方代码"), ("delivery", "正确交付")):
+        n = counts[key]
+        lines.append(
+            f"| {title} | {first['endpoints'][key]['counts'].get('passed', 0)} | {n[True]}/25 | {n[False]} | {n[None]} |"
+        )
+    lines += [
+        "",
+        f"首轮与恢复合计 {tok:,} token、¥{paid / 1e9:.2f}，账本可用余额 ¥{left / 1e9:.2f}。恢复本身实付 ¥{totals.get('settled', {}).get('nano_yuan', 0) / 1e9:.2f}。",
+        "",
+        "| 独立恢复任务 | 状态 | 代码 | 交付 |",
+        "|---|---|---|---|",
+    ]
+    labels = {True: "通过", False: "失败", None: "未定"}
+    for a in attempts:
+        lines.append(
+            f"| {a['task']} | {a['status']} | {labels[a['recovery']['code']]} | {labels[a['recovery']['delivery']]} |"
+        )
+    lines += [
+        "",
+        "[首轮逐题结果](v299-original25-online.md) · [恢复回执和逐题数据](../../artifacts/osa-original25-online-v299-observer-r1/results.json)",
+    ]
+    (ROOT / "docs/experiments/v299-observer-recovery.md").write_text("\n".join(lines) + "\n")
+
+
+if __name__ == "__main__":
+    cmd, *args = sys.argv[1:]
+    if cmd == "go":
+        coordinate()
+    elif cmd == "prepare":
+        prepare()
+    else:
+        t = args[0]
+        if not fault(t):
+            raise ValueError("Outside the authorized observer incidents")
+        if cmd == "worker":
+            if digest(ROOT / "src/proworksim/software_osa_events_v264.py") != read(PLAN)["repair"]:
+                raise ValueError("Observer changed")
+            panel.bind(panel.worker, GEN=GEN, V=V, PLAN=PLAN, task=TASK)(t)
+        elif cmd == "score":
+            panel.bind(panel.grade, GEN=GEN, V=V, invoke=invoke)(t)
+        elif cmd in ("official", "official-r2"):
+            method = args[1]
+            retry = cmd == "official-r2"
+            if retry and t != "pylint-dev__pylint-4970":
+                raise ValueError("Outside Pylint scoring control")
+            rev = V + "-bounded-r2" if retry else V
+            if not (
+                ROOT / "runs/coding-baselines-25-20261130/scores" / rev / method / t / "score.json"
+            ).is_file():
+                score(t, method, rev, V, bounded_pylint_retry=retry, frozen_panel=PLAN)
+        else:
+            raise ValueError(cmd)
