@@ -52,3 +52,16 @@ Xarray 单人组已获准额外进行一次独立尝试。只重跑该题 S，�
 Xarray 动态组的评分同时涉及两种故障。原评分中的离线依赖安装确实报了 DNS 失败，测试随后也因候选代码保留合并冲突标记而无法导入。评分侧改用镜像内的构建依赖后，参考补丁通过，空补丁失败；同一预测补丁在 Git 日志中成功应用，但 pytest 收集时在 computation.py 第 1849 行因冲突标记报 SyntaxError。修订评分原件记录 resolved=false、infra_failure=false，而包装器仍因补丁状态字段返回未定。依据原件、补丁指纹、应用及导入回执，登记为经核对的代码失败，原未定端点保留。[正负控制与包装器结果](../../artifacts/osa-team-value-v303/xarray-offline-scorer.json) · [候选判定依据](../../artifacts/osa-team-value-v303/xarray-candidate-adjudication.json)
 
 mypy 的两支修订配对均已正常结束并取得确定的失败评分。负责人检查与伙伴检查分别新增 3,744,756 和 4,329,997 token。结合 SymPy 两支都通过，两处现场均未观察到分配验证职责改变最终通过结果；两处伙伴组都消耗了更多 token。正式结果仅取两个完整配对，mypy 早先的零调用未定单列。[mypy 官方评分和费用](../../artifacts/osa-verification-duty-v303-view-r1/reconciled-results.json)
+
+## 最终结算
+
+Xarray 的单人独立恢复经过 23 次调用，使用 1,003,548 token，实付 ¥0.77394832，主动提交并通过官方评分。原单人尝试因测试传输错误中断，保留其费用和未定身份。以下表格在一个计划位置使用这次获准的独立恢复，其余 11 个位置使用原生成候选；它是恢复后的面板，不能解释为所有条件无重试的首跑比较。
+
+| 基准及任务 | S 单人 | K 固定双人 | F 动态 OSA |
+|---|---|---|---|
+| Verified · Xarray | 通过（独立恢复） | 通过 | 未通过（冲突标记） |
+| Verified · Pytest | 通过 | 未通过 | 未通过 |
+| FeatureBench · Meson | 未通过 | 未通过 | 未通过 |
+| FeatureBench · Packaging | 未通过 | 未通过 | 未通过 |
+
+两个 Verified 任务上，单人、固定双人和动态团队分别通过 2/2、1/2、0/2；两个 FeatureBench 任务各组均为 0/2。所有通过候选均已主动提交。样本量小，每种基准分别解读。验证责任的两对续跑与整题实验分开统计。本轮合计实付 ¥53.59213240（包括中断调用），共享账本累计 ¥183.42597864，剩余 ¥116.57402136，在途预约为零。[全部判定、费用与中断原件索引](../../artifacts/osa-team-value-v303/final-comparison.json)
