@@ -1,5 +1,7 @@
 # v301 专项审计：O-Full 的三次交付失分发生在哪里？
 
+[全批结案审计：四组结果、成本与技术例外](v301-final-audit.md)
+
 2026 年 12 月 7 日。本报告限定于 O-Full 的 8 个预定主回合。逐题对齐最终补丁、官方用例、成员实际收到的工具菜单、模型答复、工具回执和 OSA 决定；预选重复与从中途保存点开始的两条续跑单列。此次只做离线审阅与矩阵计算，没有新增模型调用或重采。[逐题证据索引](../../artifacts/osa-lifecycle-v301/o-full-failure-evidence.json) · [完整面板](../../artifacts/osa-lifecycle-v301/results.json)
 
 ## 结论
