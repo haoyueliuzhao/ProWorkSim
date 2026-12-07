@@ -364,11 +364,11 @@ class ResumedFeatureBenchActor(FeatureBenchActor):
 
 
 def branch(iid, arm, *, workflow_module=None, dynamic_override=None, experience=True, pair_source="OE",
-           replay_selected=False, block_group=None, parent_generation=None):
+           replay_selected=False, block_group=None, parent_generation=None, verification_arms=()):
     p = freeze()
     row = row_for(iid)
     root = GEN / arm / iid
-    paired = arm in (pair_source + "-KEEP", pair_source + "-ADAPT")
+    paired = arm in (pair_source + "-KEEP", pair_source + "-ADAPT") or arm in verification_arms
     dynamic = arm != "K" if dynamic_override is None else dynamic_override
     parent_root = (parent_generation or GEN) / pair_source / iid
     cut = parent_root / "episode/first-eligible"
@@ -473,7 +473,7 @@ def branch(iid, arm, *, workflow_module=None, dynamic_override=None, experience=
                     )
                     if not all(checks.values()):
                         raise RuntimeError("Restored decision facts, options or budget differ")
-                    if arm == pair_source + "-KEEP":
+                    if arm == pair_source + "-KEEP" or arm in verification_arms:
                         decision = frozen_keep(state)
                         return decision, [dict(phase="preregistered_keep", reply=decision)]
                     if replay_selected:
@@ -628,7 +628,7 @@ def score(iid, arm):
     clone_function(score_branch, {**score_branch.__globals__, "GEN": GEN, "grade": grade})(iid, arm)
 
 
-def fb_score(iid, method):
+def fb_score(iid, method, revision=None):
     import os
 
     env = {
@@ -637,7 +637,7 @@ def fb_score(iid, method):
         if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV", "LD_LIBRARY_PATH")
     }
     return subprocess.run(
-        [str(FBPY), str(Path(__file__).with_name("grade_featurebench_v294.py")), iid, method],
+        [str(FBPY), str(Path(__file__).with_name("grade_featurebench_v294.py")), iid, method, *([revision] if revision else [])],
         env=env,
         cwd=ROOT,
     ).returncode

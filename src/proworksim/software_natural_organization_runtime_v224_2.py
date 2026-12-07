@@ -12,6 +12,7 @@ assert old in source
 source=source.replace(old,'Consensual arrangements do not require a prior edit or public test. Ordinary work and initial allocation continue naturally; a proposed change never implies consent.')
 explanation=validated.EXPLANATION.replace('which requires real edit/test progress and is used for later remaining-work adaptation','which is a consensual arrangement for unmodified work and does not require prior edits or tests')
 source=source.replace('def member_instruction(case,member):','CONTRACT += '+repr(explanation)+'\n\ndef member_instruction(case,member):')
+source=source.replace("organization_id != 'FREE2'", "organization_id not in ('FREE2', 'S1')")
 ns={'__name__':__name__+'_private','__package__':__package__,'__file__':__file__};exec(compile(source,__file__+':private','exec'),ns)
 CONTRACT=ns['CONTRACT'];build_team_owner=ns['build_team_owner'];member_wire_tools=ns['member_wire_tools']
 def build_runtime(owner,prepared,*args,**kwargs):

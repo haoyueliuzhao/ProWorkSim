@@ -91,7 +91,7 @@ def answer(state, key, action="CHANGE"):
     )
 
 
-def exercise(root, source=None, graph_control=None, scripted_action=None, *, execution_factory=None, recorded_response=None):
+def exercise(root, source=None, graph_control=None, scripted_action=None, *, execution_factory=None, recorded_response=None, organization_id="FREE2"):
     sys.path.insert(0, str(live.ROOT / "tests"))
     import test_role_baseline_world_v141 as fixture
 
@@ -108,7 +108,7 @@ def exercise(root, source=None, graph_control=None, scripted_action=None, *, exe
         HF_HUB_OFFLINE="1",
         OPENHANDS_SUPPRESS_BANNER="1",
     )
-    prepared, *_ = prep(root / "fixture")
+    prepared, *_ = prep(root / "fixture", organization_id)
     M = live.M
     M.natural.attach(prepared, ["behavior", "regression"], condition="G")
     deadline = M.DispatchDeadline(soft_seconds=240, hard_seconds=300)
@@ -182,7 +182,7 @@ def exercise(root, source=None, graph_control=None, scripted_action=None, *, exe
     )
     owner = M.native.build_team_owner(
         execution.post,
-        organization_id="FREE2",
+        organization_id=organization_id,
         slot_id="cpu",
         condition_id="control",
         folder=root / "ledger",

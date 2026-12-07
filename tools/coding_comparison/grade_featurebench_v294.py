@@ -15,8 +15,7 @@ from featurebench.harness import run_evaluation as evaluator
 from featurebench.harness.constants import DOCKER_USER, DOCKER_WORKDIR
 
 
-def score(iid, method):
-    version = "osa-task-evolution-v294"
+def score(iid, method, version="osa-task-evolution-v294"):
     p = json.loads((ROOT / "artifacts" / version / "protocol.json").read_text())
     row = next(r for r in p["rows"] if r["instance_id"] == iid and r["benchmark"] == "FeatureBench")
     raw = pq.read_table(

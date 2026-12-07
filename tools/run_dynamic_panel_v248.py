@@ -271,7 +271,7 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
         prepared = M.substrate.prepare_case(
             out / "actor/source-manifest.json",
             out / "prepared",
-            organization_id="FREE2",
+            organization_id=case.get("organization_id", "FREE2"),
             public_test_callback=actor.test,
             deadline=deadline,
             public_test_entry=actor.entry,
@@ -298,7 +298,7 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
         )
         owner = M.native.build_team_owner(
             ex.post,
-            organization_id="FREE2",
+            organization_id=case.get("organization_id", "FREE2"),
             slot_id=name,
             condition_id="v248-common-harness",
             folder=out / "model-ledger",

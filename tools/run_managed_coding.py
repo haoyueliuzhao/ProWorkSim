@@ -364,7 +364,8 @@ def generate(
         observer_type = opening_observer(observer_type, opening)
     observer = observer_type(Path(checkpoint) if checkpoint else None, "coverage", mode)
     result = run(
-        dict(index=task["index"], initial=2),
+        dict(index=task["index"], initial=1 if getattr(execution, "organization_id", None) == "S1" else 2,
+             organization_id=getattr(execution, "organization_id", "FREE2")),
         "K" if mode == "K" else "O-DYNAMIC" if dynamic else "O-FIXED",
         Path(output),
         fresh_task=task,

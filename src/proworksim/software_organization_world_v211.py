@@ -189,7 +189,7 @@ def attach(prepared,requirements):
  """Only a newly prepared FREE2 world. No existing experiment migration."""
  old=prepared.world
  old.state=old.store.load()
- if old.org_kind()!='FREE2' or old._software()['tasks'] or old._software()['patches'] or old.state['software_events']:raise ValueError('Fresh FREE2 substrate required')
+ if old.org_kind() not in ('S1','FREE2') or old._software()['tasks'] or old._software()['patches'] or old.state['software_events']:raise ValueError('Fresh S1 or FREE2 substrate required')
  if len(requirements)<2 or len(set(requirements))!=len(requirements):raise ValueError('Multiple frozen public requirement anchors required')
  session=old.session('member_001',PROJECT)
  created=session.call('create_task',request_key='v211-initial-root-create',task_id='work_root',description='Full unchanged public task; responsibility for all requirement anchors.')
