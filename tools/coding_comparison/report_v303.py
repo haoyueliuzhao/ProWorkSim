@@ -5,7 +5,12 @@ from pathlib import Path
 import sqlite3
 
 ROOT = Path(__file__).resolve().parents[2]
-GROUPS = {"osa-verification-duty-v303": "verification", "osa-team-value-v303": "teams"}
+GROUPS = {
+    "osa-verification-duty-v303": "verification",
+    "osa-team-value-v303": "teams",
+    "osa-verification-duty-v303-view-r1": "public-view recovery, no prior model calls",
+    "osa-team-value-v303-single-r1": "independent single-worker recovery",
+}
 
 
 def read(path):
