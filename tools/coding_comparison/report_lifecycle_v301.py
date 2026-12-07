@@ -274,7 +274,7 @@ def publish(j):
         rs = [r for r in j["rows"] if r["phase"] == phase]
         lines += [
             "",
-            f"{label}已启动 {sum(r['status'] != 'not_started' for r in rs)} 条，取得确定代码判定 {sum(type(r['code']) is bool for r in rs)} 条，单列统计。",
+            f"{label}已启动 {sum(r['status'] != 'not_started' for r in rs)} 条，正常结束 {sum(r['status']=='closed' for r in rs)} 条，技术中断 {sum(r['status']=='technical_unknown' for r in rs)} 条。有确定评分的已保存候选共 {sum(type(r['code']) is bool for r in rs)} 份。",
         ]
     lines += [
         "",
