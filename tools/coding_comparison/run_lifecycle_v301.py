@@ -129,8 +129,9 @@ def resume(parent, trail, cut):
         def resume(self, facts):
             actual = super().resume(facts)
             ctrl = sdk.read(self.checkpoint)[0]["control_state"]
-            for key, fields in ctrl["lifecycle_observer"].items():
-                sdk.apply(getattr(self, key), fields)
+            observers = ctrl["lifecycle_observer"]
+            sdk.apply(self.gate, observers["gate"])
+            self.progress.restore_checkpoint(observers["progress"])
             sdk.apply(self, ctrl["lifecycle_history"])
             sdk.apply(self.w, ctrl["lifecycle_world"])
             return actual

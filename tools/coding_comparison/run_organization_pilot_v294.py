@@ -364,13 +364,14 @@ class ResumedFeatureBenchActor(FeatureBenchActor):
 
 
 def branch(iid, arm, *, workflow_module=None, dynamic_override=None, experience=True, pair_source="OE",
-           replay_selected=False, block_group=None):
+           replay_selected=False, block_group=None, parent_generation=None):
     p = freeze()
     row = row_for(iid)
     root = GEN / arm / iid
     paired = arm in (pair_source + "-KEEP", pair_source + "-ADAPT")
     dynamic = arm != "K" if dynamic_override is None else dynamic_override
-    cut = GEN / pair_source / iid / "episode/first-eligible"
+    parent_root = (parent_generation or GEN) / pair_source / iid
+    cut = parent_root / "episode/first-eligible"
     if (arm not in ARMS and not paired) or iid not in p["pilot"]:
         raise ValueError("Outside pilot")
     block = read(GEN / ("pair-blocks" if paired else block_group or "blocks") / (iid + ".json"))
@@ -403,7 +404,7 @@ def branch(iid, arm, *, workflow_module=None, dynamic_override=None, experience=
         try:
             bank = cases() if experience else []
             seed = (
-                read(GEN / pair_source / iid / "opening.json")
+                read(parent_root / "opening.json")
                 if paired
                 else opening_seed(root, row, arm, pk, p, bank)
             )

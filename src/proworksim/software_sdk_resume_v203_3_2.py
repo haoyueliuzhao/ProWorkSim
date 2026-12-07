@@ -25,7 +25,14 @@ WORKER_FIELDS=('_observation_texts','_assistant_messages','meter','_sdk_events',
 PORT_FIELDS=('notes','todos','history','reads','latest','_requests')
 
 def encode(x):
-    if isinstance(x,set):return {'__set__':[encode(v) for v in sorted(x)]}
+    if isinstance(x, set):
+        try:
+            items = [encode(v) for v in sorted(x)]
+        except TypeError:
+            # Test receipts may combine versioned and unversioned identities.
+            # Both are serializable even when Python cannot order the tuples.
+            items = sorted((encode(v) for v in x), key=json_bytes)
+        return {"__set__": items}
     if isinstance(x,tuple):return {'__tuple__':[encode(v) for v in x]}
     if isinstance(x,dict):return {'__dict__':[[encode(k),encode(v)] for k,v in x.items()]}
     if isinstance(x,list):return [encode(v) for v in x]

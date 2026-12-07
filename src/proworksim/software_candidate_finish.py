@@ -98,7 +98,7 @@ class World(contract.World):
             gaps=[],
             next_actions=[],
             on_explicit_submission=["save_designated_tree_and_finish"],
-            contract=VERSION,
+            contract=self.completion_contract,
         )
         return out
 
@@ -124,7 +124,7 @@ class World(contract.World):
         value = dict(
             delivery_id="delivery-1",
             actor_id=actor,
-            contract=VERSION,
+            contract=self.completion_contract,
             **self.org_current_identity(actor),
             source_sha256=digest(json_bytes(bundle)),
             included_patch_ids=list(bundle["included_patch_ids"]),

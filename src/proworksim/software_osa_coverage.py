@@ -1,6 +1,7 @@
 """Public, prefix-only coverage observations for the OSA development comparison."""
 
 from collections import Counter, defaultdict
+from copy import deepcopy
 from . import software_organization_intent_v248_8 as current
 from . import software_organization_patch_v247 as controller
 
@@ -30,6 +31,14 @@ class Progress:
         self.last_edit = None
         self.last_test = None
         self.first_edit = None
+
+    def restore_checkpoint(self, fields):
+        # SDK checkpoints preserve mapping contents but omit their default factories.
+        state = deepcopy(fields)
+        state["counts"] = defaultdict(
+            Counter, {actor: Counter(values) for actor, values in state["counts"].items()}
+        )
+        vars(self).update(state)
 
     def observe(self, step, event):
         actor = event.get("worker_id")

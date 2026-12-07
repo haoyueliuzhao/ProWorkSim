@@ -63,7 +63,7 @@ class SoftwareCollaborationWorld(previous.SoftwareCollaborationWorld):
    if not w or w['children'] or w['completion']:self.org_reject('No unfinished leaf offered','dynamic_transfer_scope')
    if w['reviewer']==actor:self.org_reject('Reassign independent verification before accepting implementation','dynamic_verifier_owner_conflict')
   if tool=='send_message' and arguments['task_id']!='root_goal':
-   if not self._work_link(arguments['task_id'],actor,arguments['recipient']):self.org_reject('Open an actual work-bound collaboration edge first','dynamic_collaboration_required')
+   if not self._message_link(arguments['task_id'],actor,arguments['recipient']):self.org_reject('Open an actual work-bound collaboration edge first','dynamic_collaboration_required')
   if tool=='handoff_patch':
    patch=self._patch(arguments['patch_id']);tasks=list(patch['task_snapshots'])
    if not tasks or any(not self._work_link(tid,actor,arguments['to_member']) for tid in tasks):self.org_reject('Open work-bound collaboration before handing off its patch','dynamic_collaboration_required')
@@ -83,6 +83,8 @@ class SoftwareCollaborationWorld(previous.SoftwareCollaborationWorld):
    self._event_dynamic(actor,'work_performed',task_id=d['active_work'][actor],tool=tool,source_reference=self.org_current_identity(actor)['source_reference'])
   self._assert_responsibility()
   return result
+ def _message_link(self,tid,actor,peer):
+  return self._work_link(tid,actor,peer)
  def _work_link(self,tid,actor,peer):
   return [tid,actor,peer] in self.dynamic()['collaboration']
  def _require_patch_review_assignment(self,actor,patch):
