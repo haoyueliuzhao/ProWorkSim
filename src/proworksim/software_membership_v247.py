@@ -61,7 +61,8 @@ class World(FairWorld):
             spec["fixed_members"] != self.live_members()
             or spec["delivery_member"] != POOL[0]
             or not set(spec["fixed_members"]) <= set(POOL)
-            or len(spec["fixed_members"]) not in (2, 3)
+            or (spec["fixed_members"] != [POOL[0]] if spec["id"] == "S1"
+                else len(spec["fixed_members"]) not in (2, 3))
         ):
             raise ValueError("Inconsistent dynamic closing roster")
         return spec

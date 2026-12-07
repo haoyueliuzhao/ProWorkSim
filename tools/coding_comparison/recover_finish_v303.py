@@ -20,7 +20,10 @@ def recover(gen, iid, arm):
     end = old.read(ep / "boundary.json")
     if rec["status"] == "closed":
         return
-    if rec.get("error") not in (
+    roster_error = rec.get("error") == "ValueError('Inconsistent dynamic closing roster')"
+    if roster_error and arm != "S":
+        raise ValueError("Unexpected team roster")
+    if not roster_error and rec.get("error") not in (
         "ValueError('Last delivery lacks its same-version executed public test')",
         "ValueError('Last delivery lacks its exact fixed patch')",
     ):
@@ -50,4 +53,8 @@ def recover(gen, iid, arm):
 
 
 if __name__ == "__main__":
-    recover(GEN, *sys.argv[1:])
+    if sys.argv[1] == "single":
+        from run_team_value_v303 import GEN as team_gen
+        recover(team_gen, sys.argv[2], "S")
+    else:
+        recover(GEN, *sys.argv[1:])

@@ -42,6 +42,13 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
     }:
         from django_subtest_display_v301 import configure
         configure(spec)
+    if revision == "osa-v303-xarray-offline-grading":
+        if iid != "pydata__xarray-6461" or generation != "osa-team-value-v303" or method not in {"gold", "empty", "F"}:
+            raise ValueError("Unregistered offline scoring control")
+        install = "python -m pip install -e ."
+        if spec.eval_script_list.count(install) != 1:
+            raise ValueError("Official install command changed")
+        spec.eval_script_list[spec.eval_script_list.index(install)] = install + " --no-build-isolation --no-index"
     bounded_retest = (
         revision == generation == "osa-coverage-fail12-v1" and iid == "pylint-dev__pylint-4970"
     )
