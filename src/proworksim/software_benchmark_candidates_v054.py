@@ -203,7 +203,7 @@ def _select_last_submission_locked(prepared):
     metadata_sha = digest(json_bytes(bundle["entry_metadata"]))
     if delivery.get("entry_metadata_sha256", metadata_sha) != metadata_sha:
         raise ValueError("Last delivery entry metadata changed")
-    if getattr(world, "completion_contract", None) == "candidate-finish-v300":
+    if getattr(world, "completion_contract", None) in {"candidate-finish-v300", "candidate-finish-v302"}:
         proof = world.protocol()
         receipts = [e for e in world.state["software_events"] if e["sequence"] == proof.get("terminal_event")]
         if (delivery.get("contract") != world.completion_contract or proof["terminal"] != "DELIVERED"

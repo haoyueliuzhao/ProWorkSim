@@ -364,7 +364,7 @@ class ResumedFeatureBenchActor(FeatureBenchActor):
 
 
 def branch(iid, arm, *, workflow_module=None, dynamic_override=None, experience=True, pair_source="OE",
-           replay_selected=False, block_group=None, parent_generation=None, verification_arms=()):
+           replay_selected=False, block_group=None, parent_generation=None, verification_arms=(), restored_state=None):
     p = freeze()
     row = row_for(iid)
     root = GEN / arm / iid
@@ -422,6 +422,8 @@ def branch(iid, arm, *, workflow_module=None, dynamic_override=None, experience=
                 )
                 if replay_selected:
                     expected_state = read(cut / "resume-state.json")
+                if restored_state is not None:
+                    expected_state = restored_state
                 if expected_state["project_graph"].get("completed_public_cases"):
                     public_receipts = expected_state["project_graph"]["completed_public_cases"]
                 else:

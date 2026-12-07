@@ -266,6 +266,9 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
         admitted = True
         cfg = read_json(old.checked(task["configuration"]))
         actor = M.Actor(task, out / "actor", resume_test_calls=test_calls)
+        actor.organization_id = case.get("organization_id", "FREE2")
+        if actor.organization_id == "S1":
+            actor.dynamic_test_pool = False
         actor.start()
         deadline = M.DispatchDeadline(soft_seconds=21600, hard_seconds=23400)
         prepared = M.substrate.prepare_case(
@@ -537,7 +540,7 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
             )
     except Exception as e:
         metaresult.update(error=repr(e), traceback=traceback.format_exc())
-        if rt is not None and getattr(rt.prepared.world, "completion_contract", None) == "candidate-finish-v300":
+        if rt is not None and getattr(rt.prepared.world, "completion_contract", None) in {"candidate-finish-v300", "candidate-finish-v302"}:
             try:
                 M.native.close_runtime(rt)
                 rt = None
