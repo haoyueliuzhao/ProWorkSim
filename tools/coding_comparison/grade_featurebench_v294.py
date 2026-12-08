@@ -12,6 +12,7 @@ import docker
 import pandas as pd
 import pyarrow.parquet as pq
 from featurebench.harness import run_evaluation as evaluator
+import featurebench_offline_v305 as offline
 from featurebench.harness.constants import DOCKER_USER, DOCKER_WORKDIR
 
 
@@ -24,6 +25,7 @@ def score(iid, method, version="osa-task-evolution-v294"):
     ).to_pylist()
     if len(raw) != 1 or raw[0]["base_commit"] != row["source_commit"]:
         raise ValueError("FeatureBench revision mismatch")
+    test_profile = row.get("scoring_test_profile", row.get("local_test_profile"))
     item = pd.Series({**raw[0], "level": 1})
     root = ROOT / "runs/coding-baselines-25-20261130"
     dest = root / "scores" / version / method / iid / "transport-r2"
@@ -75,7 +77,7 @@ def score(iid, method, version="osa-task-evolution-v294"):
                 detach=True,
                 user=DOCKER_USER,
                 working_dir=DOCKER_WORKDIR,
-                environment=cfg.get("env_vars", {}),
+                environment={**cfg.get("env_vars", {}), **offline.environment(test_profile)},
                 network_mode="none",
                 cap_drop=["ALL"],
                 security_opt=["no-new-privileges:true"],
@@ -86,6 +88,7 @@ def score(iid, method, version="osa-task-evolution-v294"):
                 labels={"proworksim.experiment": version, "proworksim.slot": iid},
             )
             try:
+                offline.install(c, test_profile)
                 if cfg.get("env_exports"):
                     self._apply_env_exports(c, cfg["env_exports"])
                 return c

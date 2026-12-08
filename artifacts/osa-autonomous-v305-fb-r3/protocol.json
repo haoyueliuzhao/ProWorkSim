@@ -1,0 +1,104 @@
+{
+  "pilot": [
+    "fb-3e3031a9f575d7b1"
+  ],
+  "rows": [
+    {
+      "index": 8,
+      "instance_id": "fb-3e3031a9f575d7b1",
+      "original_task": "pypa__hatch.ff4b4040.test_config.38d2ef18.lv1",
+      "repo": "pypa/hatch",
+      "configuration": {
+        "path": "/data0/zhuxinrui/projects/ProWorkSim/runs/osa-featurebench-observation-v292/public-configs/8.json",
+        "sha256": "30be952978e512a25256e8af14f2a1f3e769eb9bed1c0388e70a8ab063d306be",
+        "bytes": 8163
+      },
+      "source_commit": "ff4b4040fe84c9a5911137791695380d976577dc",
+      "image": "sha256:f205cd379edfada5909f8bf7a1a9ce256efdd4d1132de0ef8802ef58c19f955a",
+      "manifest": "sha256:70c443280ebe701fe0b6ca24d22c139f3b5c92817a5c1c16c2fc5762b67a4fb1",
+      "gpu": false,
+      "phase": "middle",
+      "split": "holdout",
+      "requirements": [
+        {
+          "id": "scope_1",
+          "exact_public_quote": "## Task\n**Task Statement: Project Dependency Retrieval Restoration**\n\nRestore the two specified dependency interfaces: conversion of requirement strings into\n`Dependency` objects and retrieval of a project's core and optional dependencies from either\nstatic project metadata or dynamically prepared build metadata. General TOML validation, build\ntargets, publishing configuration, hooks, and configuration inheritance are outside this task.\n\n**NOTE**: \n- This test comes from the `hatch` library, and we have given you the content of this code repository under `/testbed/`, and you need to complete based on this code repository and supplement the files we specify. Remember, all your changes must be in this codebase, and changes that are not in this codebase will not be discovered and tested by us.\n- We've already installed all the environments and dependencies you need, you don't need to install any dependencies, just focus on writing the code!\n- **CRITICAL REQUIREMENT**: After completing the task, pytest will be used to test your implementation. **YOU MUST** match the exact interface shown in the **Interface Description** (I will give you this later)\n\nYou are forbidden to access the following URLs:\nblack_links:\n- https://github.com/pypa/hatch\n\nYour final deliverable should be code under the `/testbed/` directory, and after completing the codebase, we will evaluate your completion and it is important that you complete our tasks with integrity and precision.\n\nThe final structure is like below.\n```\n/testbed                   # all your work should be put into this codebase and match the specific dir structure\n├── dir1/\n│   ├── file1.py\n│   ├── ...\n├── dir2/\n```\n\n## Interface Descriptions\n\n### Clarification\nThe **Interface Description**  describes what the functions we are testing do and the input and output formats.\n\nfor example, you will get things like this:\n\nPath: `/testbed/src/hatch/utils/dep.py`\n```python\ndef get_complex_dependencies(dependencies: list[str]) -> dict[str, Dependency]:\n    \"\"\"\n    Convert a list of dependency strings into a dictionary mapping each dependency string to its corresponding Dependency object.\n    \n    This function takes a list of dependency specification strings (e.g., \"requests>=2.0.0\", \"numpy\") \n    and creates a dictionary where each string is mapped to a Dependency object that can be used \n    for more complex dependency operations and analysis.\n    \n    Parameters:\n        dependencies (list[str]): A list of dependency specification strings. Each string should \n            be a valid dependency specification that can be parsed by the Dependency class, \n            such as \"package_name>=1.0.0\" or \"package_name[extra]\".\n    \n    Returns:\n        dict[str, Dependency]: A dictionary where keys are the original dependency specification \n            strings and values are the corresponding Dependency objects created from those strings.\n    \n    Notes:\n        - The function preserves each distinct original dependency string as its dictionary key\n        - Values are parsed `Dependency` objects; parsing errors from invalid specifications propagate\n        - Repeated identical strings collapse to one dictionary entry, while distinct keys retain input order\n    \"\"\"\n    # <your code>\n...\n```\nThe value of Path declares the path under which the following interface should be implemented and you must generate the interface class/function given to you under the specified path. \n\nIn addition to the above path requirement, you may try to modify any file in codebase that you feel will help you accomplish our task. However, please note that you may cause our test to fail if you arbitrarily modify or delete some generic functions in existing files, so please be careful in completing your work.\n"
+        },
+        {
+          "id": "scope_2",
+          "exact_public_quote": "\nAll required environments and dependencies are already installed. Focus on the repository implementation and the specified interfaces; no dependency installation is needed.\n\nAnd note that there may be not only one **Interface Description**, you should match all **Interface Description {n}**\n\n### Interface Description 1\nBelow is **Interface Description 1**\n\nPath: `/testbed/src/hatch/utils/dep.py`\n```python\ndef get_complex_dependencies(dependencies: list[str]) -> dict[str, Dependency]:\n    \"\"\"\n    Convert a list of dependency strings into a dictionary mapping each dependency string to its corresponding Dependency object.\n    \n    This function takes a list of dependency specification strings (e.g., \"requests>=2.0.0\", \"numpy\") \n    and creates a dictionary where each string is mapped to a Dependency object that can be used \n    for more complex dependency operations and analysis.\n    \n    Parameters:\n        dependencies (list[str]): A list of dependency specification strings. Each string should \n            be a valid dependency specification that can be parsed by the Dependency class, \n            such as \"package_name>=1.0.0\" or \"package_name[extra]\".\n    \n    Returns:\n        dict[str, Dependency]: A dictionary where keys are the original dependency specification \n            strings and values are the corresponding Dependency objects created from those strings.\n    \n    Notes:\n        - The function preserves each distinct original dependency string as its dictionary key\n        - Values are parsed `Dependency` objects; parsing errors from invalid specifications propagate\n        - Repeated identical strings collapse to one dictionary entry, while distinct keys retain input order\n    \"\"\"\n    # <your code>\n```\n\n### Interface Description 2\nBelow is **Interface Description 2**\n\nPath: `/testbed/src/hatch/project/core.py`\n```python\nclass Project:\n\n    def get_dependencies(self) -> tuple[list[str], dict[str, list[str]]]:\n        \"\"\"\n        Get the project's dependencies and optional dependencies.\n        \n        This method retrieves both regular dependencies and optional dependencies (features) for the project.\n        It handles both static dependencies (defined directly in pyproject.toml) and dynamic dependencies\n        (computed by the build backend at build time).\n        \n        Returns:\n            tuple[list[str], dict[str, list[str]]]: A tuple containing:\n                - A list of dependency strings representing the project's core dependencies\n                - A dictionary mapping feature names to lists of dependency strings for optional dependencies\n        \n        Notes:\n            - If neither `dependencies` nor `optional-dependencies` is declared dynamic, both values\n              are read directly from project metadata; missing values default to `[]` and `{}`\n            - If either field is declared dynamic, both returned values come from the prepared build\n              metadata rather than mixing static data for one field with dynamic data for the other;\n              missing values in that metadata likewise default to `[]` and `{}`\n            - For dynamic dependencies, this method will prepare the build environment which may involve\n              creating/updating the environment and installing build dependencies\n            - The method works with both Hatchling (the default build backend) and other PEP 517 \n              compliant build backends\n        \"\"\"\n        # <your code>\n```\n\nRemember, **the interface template above is extremely important**. You must generate callable interfaces strictly according to the specified requirements, as this will directly determine whether you can pass our tests. If your implementation has incorrect naming or improper input/output formats, it may directly result in a 0% pass rate for this case.\n"
+        }
+      ],
+      "benchmark": "FeatureBench",
+      "exposure": "one",
+      "stratum": "feature",
+      "input_sha256": "1a3c1a97d5fa497522a62e5d633c235c13e20f80c7fd882e980594423aef37f4",
+      "local_test_profile": {
+        "kind": "offline_build_config",
+        "sha256": {
+          "hatchling-1.27.0-py3-none-any.whl": "d3a2f3567c4f926ea39849cdf924c7e99e6686c9c8e288ae1037c8fa2a5d937b",
+          "packaging-25.0-py3-none-any.whl": "29572ef2b1f17581046b3a2227d5c611fb25ec70ca1ba8554b24b0e69331a484",
+          "pathspec-0.12.1-py3-none-any.whl": "a0d503e138a4c123b27490a4f7beda6a01c6f288df0e4a8b79c7eb0dc7b4cc08",
+          "pluggy-1.6.0-py3-none-any.whl": "e920276dd6813095e9377c0bc5566d94c932c33b27a3e3945d8389c374dd4746",
+          "setuptools-80.9.0-py3-none-any.whl": "062d34222ad13e0cc312a4c02d73f059e86a4acbfbdea8f8f76b28c99f306922",
+          "tomli-2.3.0-py3-none-any.whl": "e95b1af3c5b07d9e643909b5abbec77cd9f1217e6d0bca72b0234736b9fb1f1b",
+          "trove_classifiers-2025.11.14.15-py3-none-any.whl": "d1dac259c1e908939862e3331177931c6df0a37af2c1a8debcc603d9115fcdd9",
+          "wheel-0.45.1-py3-none-any.whl": "708e7481cc80179af0e556bbf0cc00b8444c7321e2700b8d8580231d13017248"
+        }
+      },
+      "scoring_test_profile": {
+        "kind": "offline_build_config",
+        "sha256": {
+          "hatchling-1.27.0-py3-none-any.whl": "d3a2f3567c4f926ea39849cdf924c7e99e6686c9c8e288ae1037c8fa2a5d937b",
+          "packaging-25.0-py3-none-any.whl": "29572ef2b1f17581046b3a2227d5c611fb25ec70ca1ba8554b24b0e69331a484",
+          "pathspec-0.12.1-py3-none-any.whl": "a0d503e138a4c123b27490a4f7beda6a01c6f288df0e4a8b79c7eb0dc7b4cc08",
+          "pluggy-1.6.0-py3-none-any.whl": "e920276dd6813095e9377c0bc5566d94c932c33b27a3e3945d8389c374dd4746",
+          "setuptools-80.9.0-py3-none-any.whl": "062d34222ad13e0cc312a4c02d73f059e86a4acbfbdea8f8f76b28c99f306922",
+          "tomli-2.3.0-py3-none-any.whl": "e95b1af3c5b07d9e643909b5abbec77cd9f1217e6d0bca72b0234736b9fb1f1b",
+          "trove_classifiers-2025.11.14.15-py3-none-any.whl": "d1dac259c1e908939862e3331177931c6df0a37af2c1a8debcc603d9115fcdd9",
+          "wheel-0.45.1-py3-none-any.whl": "708e7481cc80179af0e556bbf0cc00b8444c7321e2700b8d8580231d13017248",
+          "editables-0.5-py3-none-any.whl": "61e5ffa82629e0d8bfe09bc44a07db3c1ab8ed1ce78a6980732870f19b5e7d4c",
+          "requests-2.32.5-py3-none-any.whl": "2462f94637a34fd532264295e186976db0f5d453d1cdd31473c85a6a161affb6",
+          "mergedeep-1.3.4-py3-none-any.whl": "70775750742b25c0d8f36c55aed03d24c3384d17c951b3175d898bd778ef0307",
+          "idna-3.21-py3-none-any.whl": "387ab0bbea1ee7a196ea5b24eb007bad0242cc3127fe96713939942bc9e720d7",
+          "six-1.17.0-py2.py3-none-any.whl": "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274",
+          "markupsafe-3.0.4-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl": "d1aca03ede943eb80ab3d63bb082c84b7aab85ea83bd0fd0c200260945fb49d9",
+          "watchdog-6.0.0-py3-none-manylinux2014_x86_64.whl": "20ffe5b202af80ab4266dcd3e91aae72bf2da48c0d33bdb15c66658e685e94e2",
+          "jinja2-3.1.6-py3-none-any.whl": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67",
+          "markdown-3.10.3-py3-none-any.whl": "fa6c92a00a4a3c98b22728c64a935ae1928250ae65058a6ded814d2cc29a4cea",
+          "platformdirs-4.12.4-py3-none-any.whl": "78bfb9db2a8471ed7eebe3c3c932da413911042994e699b384fbb4493fa872d7",
+          "certifi-2026.11.20-py3-none-any.whl": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f",
+          "mkdocs-1.6.1-py3-none-any.whl": "db91759624d1647f3f34aa0c3f327dd2601beae39a366d6e064c03468d35c20e",
+          "charset_normalizer-3.5.3-cp310-cp310-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl": "b6dad86d938104f9d43404029e5fc8392f82762d171933be4f192a6008bffa53",
+          "mkdocs_get_deps-0.2.2-py3-none-any.whl": "e7878cbeac04860b8b5e0ca31d3abad3df9411a75a32cde82f8e44b6c16ff650",
+          "python_dateutil-3.0.0-py2.py3-none-any.whl": "3c79630202e4152c6add678446984236efe4f57e84d8e892aab0637bab82e9fd",
+          "tzdata-2026.6-py2.py3-none-any.whl": "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec",
+          "click-8.3.1-py3-none-any.whl": "981153a64e25f12d547d3426c367a4857371575ee7ad18df2a6183ab0545b2a6",
+          "pyyaml_env_tag-1.1-py3-none-any.whl": "17109e1a528561e32f026364712fee1264bc2ea6715120891174ed1b980d2e04",
+          "pyyaml-6.0.4-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl": "88a089e6424a8a256321270620d5a4328ad5227fb2061b07d33f596894336914",
+          "ghp_import-2.1.0-py3-none-any.whl": "8337dd7b50877f163d4c0289bc1f1c7f127550241988d568c1db512c4324a619",
+          "urllib3-2.8.0-py3-none-any.whl": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3"
+        },
+        "extra_build_packages": true
+      }
+    }
+  ],
+  "arms": [
+    "S",
+    "K",
+    "F0"
+  ],
+  "ledger": "runs/coding-baselines-25-20261130/generation/osa-autonomous-v305/cash.sqlite",
+  "cash_ceiling": 200000000000,
+  "team_tokens": 5000000,
+  "reserve": 120000000000,
+  "experience": false,
+  "training": false,
+  "prompts": {
+    "opening": "You are the team's independent organization strategist. Read the public issue, source, test entry and available resources. Identify the engineering outcomes the user needs. Compare a simple single-owner path with work that can run independently and supply different information or usable code. Choose an economical organization. A second worker can independently trace a user entry, examine a competing explanation, check existing behavior, or implement a distinct component. Use a reviewer only when there is a distinct question to answer. Give each active member a concrete product, its recipient and an opportunity to act. Permit independent exploration before sharing hypotheses. Split by deliverable rather than file count. Account for every requirement exactly once; supporting packages may cite shared requirements. For each handoff, check that the upstream recipient equals the downstream owner, and identify the exact candidate or evidence they can access. Require waiting only for a confirmed dependency. Reserve time for adoption, integration and submission by member_001. Use only the executable roster and schema offered. Self-check the complete graph once; return the requested tool action.",
+    "midtask": "Before choosing, inspect the current project facts, work obligations, organization graph, remaining resources and actual products. Ask what engineering capability is missing and whether current owners can supply it. Consider new independent work even without an incident. A failed check alone does not justify more members. Compare keeping the arrangement with a feasible combination of D0 membership, D1 duty, D2 work ownership, D3 collaboration, D4 dependencies, D5 verification, D6 integration and D7 scheduled opportunity. Select only offered operations. Identify the additional product, how it will differ from existing work, who can use it and when the team can act on it. Allow independent hypotheses; keep communication open. Consider integration effort and remaining time. Reevaluate on concrete evidence. KEEP or abstain when change has no clear incremental value. Use the existing tool contract without extra reports.",
+    "worker": "At the start of your own work, use the public issue and repository to decide which behavior, technical explanation or implementation scope you can establish. For complementary work, form a check or hypothesis before adopting your partner's explanation. Share useful evidence early, with its candidate version and intended recipient. Communicate normally. Use the simplest sufficient path; no additional memo, review or approval is required."
+  },
+  "primary": "official resolved; compare F0-S and F0-K by benchmark",
+  "source_batch": "osa-autonomous-v305"
+}

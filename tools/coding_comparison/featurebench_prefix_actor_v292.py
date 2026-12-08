@@ -1,6 +1,7 @@
 """Bind an official masked FeatureBench tree to the existing native team workspace and public pytest callback."""
 
 import fcntl
+import featurebench_offline_v305 as offline
 import io
 import os
 import json
@@ -181,7 +182,7 @@ class FeatureBenchActor:
         stop = threading.Event()
         guard = None
         stopped = []
-        env = {"NVIDIA_VISIBLE_DEVICES": "void", "CUDA_VISIBLE_DEVICES": ""}
+        env = {"NVIDIA_VISIBLE_DEVICES": "void", "CUDA_VISIBLE_DEVICES": "", **offline.environment(self.row.get("local_test_profile"))}
         try:
             if route["device"] == "cuda":
                 # Lease headroom, independent of whether other processes use the device.
@@ -240,6 +241,7 @@ class FeatureBenchActor:
                 },
             )
             c.start()
+            offline.install(c, self.row.get("local_test_profile"))
             if devices:
 
                 def monitor():

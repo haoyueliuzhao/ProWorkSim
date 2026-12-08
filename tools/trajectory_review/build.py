@@ -227,6 +227,12 @@ def timeline(ep):
 def main():
     plan = load(ART / "protocol.json")
     q = {r["task"]: r for r in load(ART / "queue.json") or []}
+    sources = {}
+    for revised in sorted(ART.parent.glob(NAME + "-fb-r*")):
+        for iid in load(revised / "protocol.json").get("pilot", []):
+            sources[iid] = GEN.with_name(revised.name)
+            q.pop(iid, None)
+        q.update({r["task"]: r for r in load(revised / "queue.json") or []})
     data = []
     with sqlite3.connect(f"file:{ROOT / plan['ledger']}?mode=ro", uri=True) as db:
         db.execute("BEGIN")
@@ -235,7 +241,9 @@ def main():
             pk = load(ART / "inputs" / (iid + ".json"))
             runs = {}
             for arm in plan["arms"]:
-                folder = GEN / arm / iid
+                source = sources.get(iid, GEN)
+                slot = q.get(iid, {})
+                folder = source / arm / iid
                 ep = folder / "episode"
                 end = load(folder / "generation-status.json")
                 grade = load(folder / "endpoints.json")
@@ -243,7 +251,7 @@ def main():
                 ev = timeline(ep)
                 usage = db.execute(
                     "select count(*),coalesce(sum(tokens),0),coalesce(sum(amount),0) from calls where task=? and arm in (?,?) and status='settled'",
-                    (iid, NAME + "-" + arm, NAME + "-" + arm + "-opening"),
+                    (iid, source.name + "-" + arm, source.name + "-" + arm + "-opening"),
                 ).fetchone()
                 code = grade.get("code", {}).get("resolved")
                 status = (
@@ -258,9 +266,9 @@ def main():
                     else "执行中"
                     if (folder / "started.json").exists()
                     else "环境未准入"
-                    if q.get(iid, {}).get("controls") is False
+                    if slot.get("controls") is False
                     else "预算未准入"
-                    if q.get(iid, {}).get("status") == "not_admitted"
+                    if slot.get("status") == "not_admitted"
                     else "未启动"
                 )
                 graph = opening.get("graph") or {}

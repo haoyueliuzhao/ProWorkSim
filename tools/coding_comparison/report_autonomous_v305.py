@@ -79,8 +79,16 @@ def matrix(ep):
 
 def report():
     result = summarize(V, "no-history organization development panel")
+    slots = {(r["task"], r["arm"]): r for r in result["rows"]}
+    result["environment_revisions"] = {}
+    for revision in sorted((ROOT / "artifacts").glob(V + "-fb-r*")):
+        more = summarize(revision.name, "FeatureBench environment revision")
+        result["environment_revisions"][revision.name] = more["queue"]
+        for row in more["rows"]:
+            slots[row["task"], row["arm"]] = row
+    result["rows"] = list(slots.values())
     for r in result["rows"]:
-        ep = GEN / r["arm"] / r["task"] / "episode"
+        ep = ROOT / r["source"] / "episode"
         if r["arm"] != "F0":
             continue
         decisions = matrix(ep)
