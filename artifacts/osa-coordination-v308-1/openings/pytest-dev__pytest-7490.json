@@ -1,0 +1,77 @@
+{
+  "graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "implementation",
+        "owner": "member_001",
+        "product": "member_001 fixes the user-facing regression: a test that calls request.node.add_marker(pytest.mark.xfail(reason=...)) at runtime and then fails must be reported XFAIL (with reason), as in pytest 5.4.3, not FAILED as in 6.0.0rc1 — validated against the public snippet in the issue.",
+        "verify_behavior": "Owner: running the issue's test_foo.py with `-rsx` under /opt/miniconda3/envs/testbed/bin/python -m pytest yields `1 xfailed`, summary line `XFAIL test_foo.py::test_xfail_test  xfail`, exit code 0. No hidden tests; repro is the public snippet verbatim.",
+        "support": [],
+        "reviewer": "none",
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2"
+        ],
+        "requirement_refs": [
+          "R1",
+          "R2"
+        ],
+        "recipient": "member_001",
+        "scope": [
+          "R1",
+          "R2"
+        ]
+      },
+      {
+        "id": "public_check",
+        "owner": "member_002",
+        "product": "diagnosis: Compensating mechanism: does 6.0 evaluate the xfail decision from markers captured at setup time (e.g. FixtureRequest node kwarg / evaluate_xfail at call time) rather than re-reading node.iter_markers at teardown — i.e. is the dynamic marker visible to the item at report time but ignored by the xfail eval path, or never merged into the item's own_markers/keywords at all?",
+        "verify_behavior": "On the pristine 6.0.0rc1 tree (no owner edits), member_002 runs the public snippet with `--trace-config` off and a tiny conftest printing `item.own_markers`, `item.keywords` for 'xfail', and `item._store` xfail-eval inputs inside a `pytest_runtest_makereport` hookwrapper, recording which path disagrees. Exchange immediately with member_001 once the printout shows whether the xfail marker is missing from the item's markers or present-but-ignored by the eval call site; if the marker is present and the eval path is unchanged from 5.4.3, yield (owner should re-check diff vs 5.4.3 themselves) and stop after one report. Share any conflict (e.g. owner's fix touches FixtureRequest.add_marker while diagnosis points to Function runtime eval) at once.",
+        "support": [],
+        "reviewer": "none",
+        "integrator": "none",
+        "evidence": [
+          "R1",
+          "R2"
+        ],
+        "requirement_refs": [
+          "R1",
+          "R2"
+        ],
+        "recipient": "member_001",
+        "scope": []
+      }
+    ],
+    "relations": [],
+    "schedule": [
+      "member_002"
+    ],
+    "reason": "Common two-person initial assignments. Follow the latest active graph.",
+    "simpler_alternative": "No replanning during this experiment.",
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "contract": "shared-requirements-v296"
+  },
+  "fields": {
+    "mode": "diagnosis",
+    "owner_outcome": "member_001 fixes the user-facing regression: a test that calls request.node.add_marker(pytest.mark.xfail(reason=...)) at runtime and then fails must be reported XFAIL (with reason), as in pytest 5.4.3, not FAILED as in 6.0.0rc1 — validated against the public snippet in the issue.",
+    "acceptance": "Owner: running the issue's test_foo.py with `-rsx` under /opt/miniconda3/envs/testbed/bin/python -m pytest yields `1 xfailed`, summary line `XFAIL test_foo.py::test_xfail_test  xfail`, exit code 0. No hidden tests; repro is the public snippet verbatim.",
+    "distinct_question": "Compensating mechanism: does 6.0 evaluate the xfail decision from markers captured at setup time (e.g. FixtureRequest node kwarg / evaluate_xfail at call time) rather than re-reading node.iter_markers at teardown — i.e. is the dynamic marker visible to the item at report time but ignored by the xfail eval path, or never merged into the item's own_markers/keywords at all?",
+    "evidence_to_send": "On the pristine 6.0.0rc1 tree (no owner edits), member_002 runs the public snippet with `--trace-config` off and a tiny conftest printing `item.own_markers`, `item.keywords` for 'xfail', and `item._store` xfail-eval inputs inside a `pytest_runtest_makereport` hookwrapper, recording which path disagrees.",
+    "exchange_or_exit": "Exchange immediately with member_001 once the printout shows whether the xfail marker is missing from the item's markers or present-but-ignored by the eval call site; if the marker is present and the eval path is unchanged from 5.4.3, yield (owner should re-check diff vs 5.4.3 themselves) and stop after one report. Share any conflict (e.g. owner's fix touches FixtureRequest.add_marker while diagnosis points to Function runtime eval) at once."
+  },
+  "graph_hash": "04bf00ef1640374f4226d2c3e655296bb452086f8f97ba84ec5fc98de3b9b901",
+  "status": "reused_first_draft",
+  "tokens": 6810,
+  "nanoyuan": 0
+}
