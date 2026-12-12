@@ -54,13 +54,17 @@ def launch(dest, gen, p):
     records = []
     for iid in p["pilot"]:
         tools = defaultdict(set)
-        expected = read(dest / "openings" / (iid + ".json"))["graph_hash"]
+        opening = read(dest / "openings" / (iid + ".json"))
+        expected = opening["graph_hash"]
         for arm in p["arms"]:
             ep = gen / arm / iid / "episode"
             rec = read(ep / "opening-contract.json")
             if not rec:
                 raise ValueError(f"Workspace pending: {iid}/{arm}")
             assert rec["plan"] == expected
+            if opening["status"] == "reused_first_draft":
+                assert rec["opening"] == opening["status"]
+                assert rec["logical_tokens"] == opening["tokens"]
             first = {}
             for item in workers(ep, arm):
                 first.setdefault(item["actor"], item)
@@ -68,6 +72,23 @@ def launch(dest, gen, p):
                 raise ValueError(f"First request pending: {iid}/{arm}")
             for m, i in first.items():
                 tools[m].add(i["tools"])
+                messages = read(ROOT / i["request"])["payload"]["wire"]["messages"]
+                texts = [x["content"] for x in messages if isinstance(x.get("content"), str)]
+                # Entire fields only. Some text is inside an encoded JSON object.
+                i["opening_fields_matched"] = [
+                    k
+                    for k, v in opening["fields"].items()
+                    if k != "mode"
+                    and any(
+                        value in text
+                        for text in texts
+                        for value in (
+                            v,
+                            json.dumps(v, ensure_ascii=False)[1:-1],
+                            json.dumps(v)[1:-1],
+                        )
+                    )
+                ]
             records.append(dict(task=iid, arm=arm, opening=expected, first=first))
         assert all(len(s) == 1 for s in tools.values())
     (dest / "live-inputs.json").write_text(json.dumps(records, indent=2) + "\n")
@@ -159,6 +180,25 @@ def coordination(ep, arm, work):
     )
 
 
+def arm_counts(rows):
+    # An interrupted tree can have a diagnostic score, not a normal outcome.
+    closed = [r for r in rows if r["status"] == "closed"]
+    known = [r for r in closed if type(r["code"]) is bool and type(r["delivery"]) is bool]
+    return dict(
+        planned=len(rows),
+        closed=len(closed),
+        code=sum(r["code"] is True for r in closed),
+        delivery=sum(r["delivery"] is True for r in closed),
+        unknown=len(rows) - len(known),
+        generation_unknown=sum(r["status"] == "technical_unknown" for r in rows),
+        diagnostic_scores=sum(type(r.get("diagnostic_only", {}).get("code")) is bool for r in rows),
+        tokens_excluding_common=sum(r["new_tokens"] for r in rows),
+        decisions=Counter(
+            s["final"] for r in rows for s in r.get("coordination", {}).get("decisions", [])
+        ),
+    )
+
+
 def main(name, command):
     dest = ROOT / "artifacts" / name
     gen = ROOT / "runs/coding-baselines-25-20261130/generation" / name
@@ -172,6 +212,10 @@ def main(name, command):
             if not (dest / "queue.json").exists():
                 raise RuntimeError("No terminal queue record")
     data = summarize(name, "coordination")
+    if name != BASE:
+        parent = dest.with_name(BASE)
+        data["environment"] = read(parent / "controls.json")
+        data["control_source"] = str((parent / "controls.json").relative_to(ROOT))
     with sqlite3.connect((ROOT / p["ledger"]).as_uri() + "?mode=ro", uri=True) as db:
         db.row_factory = sqlite3.Row
         ledger = {
@@ -199,6 +243,9 @@ def main(name, command):
     events = FunctionType(audit_v307.events.__code__, {**vars(audit_v307), "wires": workers})
     for row in data["rows"]:
         if row["status"] != "closed":
+            if row["status"] == "technical_unknown":
+                row["diagnostic_only"] = dict(code=row["code"], delivery=row["delivery"])
+                row.update(code=None, delivery=None)
             continue
         root = ROOT / row["source"]
         ep = root / "episode"
@@ -224,15 +271,7 @@ def main(name, command):
     data["by_arm"] = {}
     for arm in p["arms"]:
         rr = [r for r in data["rows"] if r["arm"] == arm]
-        data["by_arm"][arm] = dict(
-            code=sum(r["code"] is True for r in rr),
-            delivery=sum(r["delivery"] is True for r in rr),
-            unknown=sum(r["code"] is None for r in rr),
-            tokens_excluding_common=sum(r["new_tokens"] for r in rr),
-            decisions=Counter(
-                s["final"] for r in rr for s in r.get("coordination", {}).get("decisions", [])
-            ),
-        )
+        data["by_arm"][arm] = arm_counts(rr)
     if data["complete"]:
         assert seen == set(ledger)
     target = (dest if data["complete"] else gen) / "results.json"
