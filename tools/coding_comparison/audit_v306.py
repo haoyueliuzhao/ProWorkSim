@@ -244,7 +244,9 @@ def main():
     ledgerpath = ROOT / read(ART.with_name("osa-role-full-v306") / "protocol.json")["ledger"]
     with sqlite3.connect(ledgerpath.as_uri() + "?mode=ro", uri=True) as db:
         db.row_factory = sqlite3.Row
-        ledger = {r["id"]: r for r in db.execute("select * from calls")}
+        ledger = {
+            r["id"]: r for r in db.execute("select * from calls where arm glob 'osa-role-*-v306-*'")
+        }
     seen = set()
     calls, events, sites, results = [], [], [], []
     for stage in ("window", "full"):
