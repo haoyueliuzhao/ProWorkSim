@@ -40,7 +40,9 @@ def summarize_live(final):
     result = summarize(V, "online mechanism replication")
     if final and not (DEST / "queue.json").exists():
         raise ValueError("Queue still open")
-    inspect = old.bind(ref.inspect_branch, P=plan)
+    if old.digest(ref.DEST / "protocol.json") != plan["original"]:
+        raise ValueError("Original behavior scope changed")
+    inspect = old.bind(ref.inspect_branch, P={**ref.P, **plan})
     windows = old.bind(effects.inspect, guarded_menu=replay)
     traces = []
     with sqlite3.connect(CASH.as_uri() + "?mode=ro", uri=True) as db:
@@ -82,12 +84,31 @@ def summarize_live(final):
         row["observed"] = effects.summarize(records)
         traces.extend(records)
         pairs[t]["live"] = row["delivery"]
-        end = old.read(ep.parent / "endpoints.json")
+        end = ref.read(ep.parent / "endpoints.json")
         row["empty"] = end.get("code", {}).get("empty")
         row["scorer_status"] = end.get("code", {}).get("status")
     result["audit_flags"] = errors
     result["paired_delivery"] = pairs
     result["mechanism"] = effects.summarize(traces)
+    # Preserve the historical main-workspace-only metric, alongside the complete
+    # test path that includes authenticated immutable patch views.
+    checks = [r["check"] for r in traces if "check" in r]
+    result["mechanism"]["verification"].update(
+        received_bound_target=sum(c["assigned_views"] > 0 for c in checks),
+        reviewed_patch=sum(bool(c["patch_review_receipts"]) for c in checks),
+        tested_assigned_version=sum(
+            bool(c["patch_review_receipts"] or c["matches_by_content"] or c["exact"])
+            for c in checks
+        ),
+    )
+    result["mechanism"]["dependency_edits"] = Counter(
+        o["operation"]
+        for row in result["rows"]
+        for d in row.get("decisions", [])
+        if d["applied"]
+        for o in d["operations"]
+        if o["dimension"] == "D4"
+    )
     rows = result["rows"]
     done = [r for r in rows if r["status"] == "closed"]
     charge = sum(old.read(ref.DEST / "openings" / (r["task"] + ".json"))["nanoyuan"] for r in done)
