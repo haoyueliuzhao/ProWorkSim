@@ -20,7 +20,7 @@ def pick(third):
     )
 
 
-def sdk(arm, third):
+def sdk(arm, third, after_control=None):
     touched = []
     strategy = m.Strategy(arm == m.DYNAMIC)
     stack = ORG.workflow(strategy, r.scope(TASKS[0]))
@@ -131,6 +131,8 @@ def sdk(arm, third):
             )
             obs.feedback(raw, rec, p)
             assert st["decision_key"] not in w.audit_state()["patch_journal"]
+        if after_control:
+            after_control(w, rt, strategy, raw)
         return dict(
             members=after["members"],
             version=after["version"],

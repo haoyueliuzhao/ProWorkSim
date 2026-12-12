@@ -111,8 +111,8 @@ def construct(packet, baseline, selection):
     return plan
 
 
-def legal_menu(state):
-    packet, products = shared.menu(state)
+def legal_menu(state, *, package_access=None):
+    packet, products = shared.menu(state, package_access=package_access)
     work = state["organization_graph"]["work"]
     removed = {}
     for key, c in list(packet["choices"].items()):

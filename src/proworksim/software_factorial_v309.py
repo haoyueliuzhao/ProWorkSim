@@ -94,7 +94,7 @@ def choice_data(state, key, gap, trigger):
     return d
 
 
-def menu(state):
+def menu(state, *, package_access=None):
     packet = native.packet(state)
     packet["project"]["trigger"] = state["project_graph"].get("trigger", {})
     packet["project"]["completed_public_cases"] = state["project_graph"].get(
@@ -124,7 +124,11 @@ def menu(state):
         target = state["project_graph"].get("candidate_validation") or {}
         # A verdict on an existing candidate needs actual access. A test design can
         # still be sent to the owner when the designer lacks the owner's tree.
-        if kind == "validation" and target.get("source_reference"):
+        if kind == "validation" and package_access is not None:
+            if any(package_access(state, op) not in {"same_tree", "granted_patch"}
+                   for op in ops if op["operation"] == "VERIFY"):
+                continue
+        elif kind == "validation" and target.get("source_reference"):
             path = packet["final_test_access_by_producer"].get(c["producer"]) or {}
             if not path.get("can_test_in_own_workspace") and target.get("patch_id") not in (
                 access.get("reviewable_patches") or []

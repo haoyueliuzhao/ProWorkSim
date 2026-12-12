@@ -141,7 +141,8 @@ class SoftwareCollaborationWorld(old.SoftwareCollaborationWorld):
   o.update(status='declined',decline_reason=reason);e=self._event_dynamic(actor,'joint_declined',**copy.deepcopy(o));return {'event_sequence':e['sequence'],'owner_unchanged':True}
  def _action_complete_evidence(self,actor,project_id,task_id,requirements,test_sequence,reason):
   w=self._owned_leaf(actor,task_id);self._require_ready(actor,task_id)
-  if w['authors']:self.org_reject('Preserve authored contribution through complete_work','evidence_cannot_erase_author')
+  if w['authors'] and not (hasattr(self,'restored_probe') and self.restored_probe(actor,task_id)):
+   self.org_reject('Preserve authored contribution through complete_work','evidence_cannot_erase_author')
   if sorted(requirements)!=sorted(w.get('requirement_refs',w['scope'])):self.org_reject('Bind every frozen requirement of this package','evidence_scope_mismatch')
   own=self.org_current_identity(actor);test=self._fresh_test(actor,own,[task_id],must_pass=True)
   if test['sequence']!=test_sequence:self.org_reject('Use actual latest same-version test sequence','evidence_test_reference')

@@ -84,7 +84,11 @@ def alternatives(w, rt, arm):
 
     for t, p in g["work"].items():
         owner = p["owner"]
-        if not open_leaf(t):
+        # A started but still unedited leaf can be released. Reversing the
+        # direction would create a new prerequisite, so keep its tighter rule.
+        releasable = (getattr(w, "allow_active_release", False) and not p["children"]
+                      and not p["authors"] and not p["completed"])
+        if not open_leaf(t) and not releasable:
             continue
         for upstream in p["dependencies"]:
             offer(
@@ -94,7 +98,7 @@ def alternatives(w, rt, arm):
                 "release an unnecessary prerequisite",
             )
             if (
-                open_leaf(upstream)
+                open_leaf(t) and open_leaf(upstream)
                 and not g["work"][upstream]["dependencies"]
                 and p["dependencies"] == [upstream]
             ):
