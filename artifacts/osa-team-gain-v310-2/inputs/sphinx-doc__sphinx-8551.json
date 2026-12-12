@@ -1,0 +1,313 @@
+{
+  "task": "sphinx-doc__sphinx-8551",
+  "repo": "sphinx-doc/sphinx",
+  "base_commit": "57ed10c68057c96491acbd3e62254ccfaf9e3861",
+  "base_tree": "6bb9cf818959745a55e3b88eb18e1404a5e1d2a2",
+  "issue": ":type: and :rtype: gives false ambiguous class lookup warnings\n**Describe the bug**\r\nThe implicit xrefs created by the info fields ``:type:`` and ``:rtype:`` seems to do lookup differently than explicit xref roles. For unqualified names it seems like they search for the name in every (sub)module instead of in the current module and then parent modules.\r\n\r\n**To Reproduce**\r\n```rst\r\n.. py:class:: mod.A\r\n.. py:class:: mod.submod.A\r\n\r\n.. py:function:: f()\r\n\r\n\t- :py:class:`mod.A`\r\n\t- :py:class:`mod.submod.A`\r\n\r\n\t:param mod.A a:\r\n\t:param mod.submod.A b:\r\n\t:rtype: mod.A\r\n\t:rtype: mod.submod.A\r\n\r\n.. py:currentmodule:: mod\r\n\r\n.. py:function:: f()\r\n\r\n\t- :py:class:`A`\r\n\t- :py:class:`mod.A`\r\n\t- :py:class:`mod.submod.A`\r\n\r\n\t:param A a:\r\n\t:param mod.A b:\r\n\t:param mod.submod.A c:\r\n\t:rtype: A\r\n\t:rtype: mod.A\r\n\t:rtype: mod.submod.A\r\n\r\n.. py:currentmodule:: mod.submod\r\n\r\n.. py:function:: f()\r\n\r\n\t- :py:class:`A`\r\n\t- :py:class:`mod.A`\r\n\t- :py:class:`mod.submod.A`\r\n\r\n\t:param A a: BUG: links to mod.A instead of mod.submod.A\r\n\t:param mod.A b:\r\n\t:param mod.submod.A c:\r\n\t:rtype: A\r\n\t:rtype: mod.A\r\n\t:rtype: mod.submod.A\r\n```\r\ngives the warnings\r\n```\r\nindex.rst:28: WARNING: more than one target found for cross-reference 'A': mod.A, mod.submod.A\r\nindex.rst:28: WARNING: more than one target found for cross-reference 'A': mod.A, mod.submod.A\r\nindex.rst:43: WARNING: more than one target found for cross-reference 'A': mod.A, mod.submod.A\r\nindex.rst:43: WARNING: more than one target found for cross-reference 'A': mod.A, mod.submod.A\r\n```\r\nwhich refer to the 4 unqualified type names ``A``.\r\nThe ``:param:`` annotated with ``BUG`` as well as the corresponding ``rtype`` gets resolved to ``mod.A``.\r\n\r\n**Expected behavior**\r\nNo warnings, and the two mentioned types should resolve to ``mod.submod.A``.\r\n\r\n**Environment info**\r\n- Sphinx version: tested both with v3.3 and with master\n",
+  "repository_roots": [
+    "tests",
+    "sphinx",
+    "doc",
+    ".github",
+    "utils",
+    ".circleci",
+    ".codecov.yml",
+    ".gitignore",
+    "AUTHORS",
+    "CHANGES",
+    "CHANGES.old",
+    "CODE_OF_CONDUCT",
+    "CONTRIBUTING.rst",
+    "EXAMPLES",
+    "LICENSE",
+    "MANIFEST.in",
+    "Makefile",
+    "README.rst",
+    "babel.cfg",
+    "bindep.txt"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "sphinx/environment/adapters/toctree.py",
+      "sha256": "03abd576ac6573a75a9464a843cd9da9e70d4ffeddd9707f1af63c3e8ff3d135",
+      "symbols": [
+        {
+          "name": "resolve",
+          "line": 50,
+          "declaration": "def resolve(self, docname: str, builder: \"Builder\", toctree: addnodes.toctree,"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "sphinx/application.py",
+      "sha256": "43bd48ed4f7a4a4e82349d99b9bb9de6252095cb69d300b7d438f23562975510",
+      "symbols": [
+        {
+          "name": "Sphinx",
+          "line": 129,
+          "declaration": "class Sphinx:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "sphinx/environment/adapters/indexentries.py",
+      "sha256": "eb16876968b29b08c1dda7b21709c07f95f85d57730d56d9bceb41329955cd9b",
+      "symbols": [
+        {
+          "name": "IndexEntries",
+          "line": 26,
+          "declaration": "class IndexEntries:"
+        },
+        {
+          "name": "__init__",
+          "line": 27,
+          "declaration": "def __init__(self, env: BuildEnvironment) -> None:"
+        },
+        {
+          "name": "create_index",
+          "line": 30,
+          "declaration": "def create_index(self, builder: Builder, group_entries: bool = True,"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "sphinx/environment/collectors/indexentries.py",
+      "sha256": "730b86157e9180b420556ea65c36e8c69ff0c80cb5523961788fbee87df34ae3",
+      "symbols": [
+        {
+          "name": "IndexEntriesCollector",
+          "line": 26,
+          "declaration": "class IndexEntriesCollector(EnvironmentCollector):"
+        },
+        {
+          "name": "setup",
+          "line": 56,
+          "declaration": "def setup(app: Sphinx) -> Dict[str, Any]:"
+        },
+        {
+          "name": "__init__",
+          "line": 29,
+          "declaration": "def __init__(self) -> None:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "tests/test_build_html.py",
+      "sha256": "ccc2a6f6364fd7dc4f3cb54c3e0c0394e0dae5fc37fdd642b65d18d046a02535",
+      "symbols": [
+        {
+          "name": "cached_etree_parse",
+          "line": 50,
+          "declaration": "def cached_etree_parse():"
+        },
+        {
+          "name": "flat_dict",
+          "line": 63,
+          "declaration": "def flat_dict(d):"
+        },
+        {
+          "name": "tail_check",
+          "line": 72,
+          "declaration": "def tail_check(check):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "tests/roots/test-ext-autodoc/target/__init__.py",
+      "sha256": "b03d8779c99d08dc82741cbb7a8f2a76638b749c7f70ab9ffece0524edf12992",
+      "symbols": [
+        {
+          "name": "function",
+          "line": 92,
+          "declaration": "def function(foo, *args, **kwds):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "sphinx/environment/adapters/toctree.py",
+      "target": "sphinx/util/typing.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "sphinx/environment/adapters/toctree.py",
+      "target": "sphinx/util/docutils.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "sphinx/environment/adapters/toctree.py",
+      "target": "tests/roots/test-ext-inheritance_diagram/example/sphinx.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "sphinx/application.py",
+      "target": "sphinx/io.py",
+      "line": 19,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "sphinx/application.py",
+      "target": "sphinx/util/typing.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "sphinx/application.py",
+      "target": "sphinx/util/docutils.py",
+      "line": 23,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "sphinx/environment/adapters/indexentries.py",
+      "target": "sphinx/util/typing.py",
+      "line": 14,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "sphinx/environment/adapters/indexentries.py",
+      "target": "sphinx/domains/index.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "sphinx/environment/adapters/indexentries.py",
+      "target": "sphinx/errors.py",
+      "line": 19,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "sphinx/environment/collectors/indexentries.py",
+      "target": "sphinx/util/typing.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "sphinx/environment/collectors/indexentries.py",
+      "target": "sphinx/util/docutils.py",
+      "line": 14,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "sphinx/environment/collectors/indexentries.py",
+      "target": "tests/roots/test-ext-inheritance_diagram/example/sphinx.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "tests/test_build_html.py",
+      "target": "sphinx/errors.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "tests/test_build_html.py",
+      "target": "sphinx/testing/util.py",
+      "line": 22,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E15",
+      "source": "tests/test_build_html.py",
+      "target": "sphinx/util/inventory.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E16",
+      "source": "tests/roots/test-ext-autodoc/target/__init__.py",
+      "target": "sphinx/io.py",
+      "line": 2,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": ":type: and :rtype: gives false ambiguous class lookup warnings"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "No warnings, and the two mentioned types should resolve to ``mod.submod.A``."
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": false,
+    "conditions": "Two workers start; a third can join later."
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}
