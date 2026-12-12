@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adaptation_campaign import ROOT, identity, save
+from receipt_join_v310_2 import join_progress as finish_case_stream
 from proworksim import software_stream_retention_v276 as retention
 from proworksim.software_fixed_organization_clone_v131 import clone_function
 import run_managed_coding as managed
@@ -102,7 +103,7 @@ class ChannelLog:
         self.original.flush()
 
 
-def actor_types(command_seconds=None):
+def actor_types(command_seconds=None, *, join_progress=finish_case_stream):
     g = managed.Actor.start.__globals__
 
     def contract(config):
@@ -200,6 +201,12 @@ def actor_types(command_seconds=None):
             self._cases = []
             result = super().test(files=files, entry_metadata=entry_metadata, request=request)
             receipt = result["test_evidence"]["retained_journal"]["live_case_stream"]
+            if join_progress is not None and receipt["records"] > len(self._cases):
+                try:
+                    join_progress(self, receipt, request["hard_deadline_monotonic"])
+                except Exception as exc:
+                    self.fatal_transport = {"type": type(exc).__name__, "message": str(exc)}
+                    raise
             if receipt["head"] != self._head or receipt["records"] != len(self._cases):
                 raise ValueError("Completed command and live receipt chain disagree")
             proof = dict(
