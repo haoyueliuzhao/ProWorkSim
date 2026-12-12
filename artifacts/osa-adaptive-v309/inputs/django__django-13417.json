@@ -1,0 +1,292 @@
+{
+  "task": "django__django-13417",
+  "repo": "django/django",
+  "base_commit": "71ae1ab0123582cc5bfe0f7d5f4cc19a9412f396",
+  "base_tree": "87442b64d154c1a3caf78ad00ce059cd987dee65",
+  "issue": "QuerySet.ordered property is incorrect for GROUP BY queries on models with Meta.ordering.\nDescription\n\t\nUsing the annotate function on a queryset doesn't keep the default ordering set in model's meta class.\nA property should say whether the queryset will be ordered or not. I wanted to use the qs.ordered property for this but it seems to stay truthy, even if the resulting SQL query will not have an ORDER BY clause.\nExample: \nqs = Foo.objects.all()\n​\n# SQL => 'SELECT \"foo_foo\".\"uuid\", \"foo_foo\".\"name\" FROM \"foo_foo\" ORDER BY \"foo_foo\".\"name\" ASC'\n​\nqs.ordered # => True\nqs.query.default_ordering # => True\n​\n############################################\n​\nqs2 = Foo.objects.annotate(Count(\"pk\")).all()\n​\n# SQL => 'SELECT \"foo_foo\".\"uuid\", \"foo_foo\".\"name\", COUNT(\"foo_foo\".\"uuid\") AS \"pk__count\" FROM \"foo_foo\" GROUP BY \"foo_foo\".\"uuid\"'\n​\nqs2.ordered # => True\nqs2.query.default_ordering # => True\nIf it can help : I'm using PostgreSQL\n",
+  "repository_roots": [
+    "django",
+    "tests",
+    "docs",
+    "js_tests",
+    "extras",
+    ".github",
+    "scripts",
+    ".tx",
+    ".editorconfig",
+    ".eslintignore",
+    ".eslintrc",
+    ".gitattributes",
+    ".gitignore",
+    ".hgignore",
+    "AUTHORS",
+    "CONTRIBUTING.rst",
+    "Gruntfile.js",
+    "INSTALL",
+    "LICENSE",
+    "LICENSE.python"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "django/db/models/query.py",
+      "sha256": "971d2567c6b970e3f33f607c7e2db69d33a2d83a2dc1f8a8adefdfc67cfa1a44",
+      "symbols": [
+        {
+          "name": "QuerySet",
+          "line": 184,
+          "declaration": "class QuerySet:"
+        },
+        {
+          "name": "query",
+          "line": 204,
+          "declaration": "def query(self):"
+        },
+        {
+          "name": "query",
+          "line": 212,
+          "declaration": "def query(self, value):"
+        },
+        {
+          "name": "annotate",
+          "line": 1073,
+          "declaration": "def annotate(self, *args, **kwargs):"
+        },
+        {
+          "name": "using",
+          "line": 1207,
+          "declaration": "def using(self, alias):"
+        },
+        {
+          "name": "ordered",
+          "line": 1218,
+          "declaration": "def ordered(self):"
+        },
+        {
+          "name": "using",
+          "line": 1516,
+          "declaration": "def using(self, alias):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "django/contrib/gis/db/models/functions.py",
+      "sha256": "20155ad24e75afeb84dc7b52a91ba8a81b8c521ba02cb7e7d19bbb0787de4d2a",
+      "symbols": [
+        {
+          "name": "GeoFuncMixin",
+          "line": 18,
+          "declaration": "class GeoFuncMixin:"
+        },
+        {
+          "name": "GeoFunc",
+          "line": 88,
+          "declaration": "class GeoFunc(GeoFuncMixin, Func):"
+        },
+        {
+          "name": "GeomOutputGeoFunc",
+          "line": 92,
+          "declaration": "class GeomOutputGeoFunc(GeoFunc):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "django/db/models/aggregates.py",
+      "sha256": "73a26717515f235fa1f74cd7d3e4ecda5a43c2c979ada368382f5217f2dfbe41",
+      "symbols": [
+        {
+          "name": "Count",
+          "line": 105,
+          "declaration": "class Count(Aggregate):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "django/db/models/functions/__init__.py",
+      "sha256": "7b78726b08e91df7e166da2b0ad391108fb49974a79535c6ac2b598b00f5ea0f",
+      "symbols": [],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "tests/queryset_pickle/models.py",
+      "sha256": "502daa14711d81dba5bb423541fd9c5ddb2cdfd4a19dee1706bcdc3e615e2598",
+      "symbols": [
+        {
+          "name": "Meta",
+          "line": 64,
+          "declaration": "class Meta:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "tests/admin_ordering/models.py",
+      "sha256": "10344383bbac4fb3d4973b96125177f12d4c096c02a51d52885859bbf1009c9a",
+      "symbols": [
+        {
+          "name": "Meta",
+          "line": 10,
+          "declaration": "class Meta:"
+        },
+        {
+          "name": "Meta",
+          "line": 20,
+          "declaration": "class Meta:"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "django/db/models/query.py",
+      "target": "django/contrib/gis/geos/collections.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "django/db/models/query.py",
+      "target": "django/db/models/constants.py",
+      "line": 20,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "django/db/models/query.py",
+      "target": "django/db/models/deletion.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "django/contrib/gis/db/models/functions.py",
+      "target": "django/contrib/gis/db/models/fields.py",
+      "line": 3,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "django/contrib/gis/db/models/functions.py",
+      "target": "django/core/exceptions.py",
+      "line": 6,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "django/contrib/gis/db/models/functions.py",
+      "target": "django/utils/functional.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "django/db/models/aggregates.py",
+      "target": "django/core/exceptions.py",
+      "line": 4,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "django/db/models/aggregates.py",
+      "target": "django/db/models/expressions.py",
+      "line": 5,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "django/db/models/aggregates.py",
+      "target": "django/db/models/functions/mixins.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "django/db/models/functions/__init__.py",
+      "target": "django/db/models/functions/comparison.py",
+      "line": 1,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "django/db/models/functions/__init__.py",
+      "target": "django/db/models/functions/datetime.py",
+      "line": 2,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "django/db/models/functions/__init__.py",
+      "target": "django/db/models/functions/math.py",
+      "line": 9,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "tests/runtests.py",
+    "--noinput",
+    "--parallel",
+    "1"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "QuerySet.ordered property is incorrect for GROUP BY queries on models with Meta.ordering."
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "A property should say whether the queryset will be ordered or not. I wanted to use the qs.ordered property for this but it seems to stay truthy, even if the resulting SQL query will not have an ORDER BY clause."
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": false,
+    "conditions": "Two workers start; a third can join later."
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

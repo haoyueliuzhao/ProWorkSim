@@ -1,0 +1,350 @@
+{
+  "task": "pydata__xarray-3095",
+  "repo": "pydata/xarray",
+  "base_commit": "1757dffac2fa493d7b9a074b84cf8c830a706688",
+  "base_tree": "365476022a400612fa9da253ba6f8d0bfe41baef",
+  "issue": "REGRESSION: copy(deep=True) casts unicode indices to object\nDataset.copy(deep=True) and DataArray.copy (deep=True/False) accidentally cast IndexVariable's with dtype='<U*' to object. Same applies to copy.copy() and copy.deepcopy().\r\n\r\nThis is a regression in xarray >= 0.12.2. xarray 0.12.1 and earlier are unaffected.\r\n\r\n```\r\n\r\nIn [1]: ds = xarray.Dataset(\r\n   ...:     coords={'x': ['foo'], 'y': ('x', ['bar'])},\r\n   ...:     data_vars={'z': ('x', ['baz'])})                                                              \r\n\r\nIn [2]: ds                                                                                                                                                                                                                     \r\nOut[2]: \r\n<xarray.Dataset>\r\nDimensions:  (x: 1)\r\nCoordinates:\r\n  * x        (x) <U3 'foo'\r\n    y        (x) <U3 'bar'\r\nData variables:\r\n    z        (x) <U3 'baz'\r\n\r\nIn [3]: ds.copy()                                                                                                                                                                                                              \r\nOut[3]: \r\n<xarray.Dataset>\r\nDimensions:  (x: 1)\r\nCoordinates:\r\n  * x        (x) <U3 'foo'\r\n    y        (x) <U3 'bar'\r\nData variables:\r\n    z        (x) <U3 'baz'\r\n\r\nIn [4]: ds.copy(deep=True)                                                                                                                                                                                                     \r\nOut[4]: \r\n<xarray.Dataset>\r\nDimensions:  (x: 1)\r\nCoordinates:\r\n  * x        (x) object 'foo'\r\n    y        (x) <U3 'bar'\r\nData variables:\r\n    z        (x) <U3 'baz'\r\n\r\nIn [5]: ds.z                                                                                                                                                                                                                   \r\nOut[5]: \r\n<xarray.DataArray 'z' (x: 1)>\r\narray(['baz'], dtype='<U3')\r\nCoordinates:\r\n  * x        (x) <U3 'foo'\r\n    y        (x) <U3 'bar'\r\n\r\nIn [6]: ds.z.copy()                                                                                                                                                                                                            \r\nOut[6]: \r\n<xarray.DataArray 'z' (x: 1)>\r\narray(['baz'], dtype='<U3')\r\nCoordinates:\r\n  * x        (x) object 'foo'\r\n    y        (x) <U3 'bar'\r\n\r\nIn [7]: ds.z.copy(deep=True)                                                                                                                                                                                                   \r\nOut[7]: \r\n<xarray.DataArray 'z' (x: 1)>\r\narray(['baz'], dtype='<U3')\r\nCoordinates:\r\n  * x        (x) object 'foo'\r\n    y        (x) <U3 'bar'\r\n```\n",
+  "repository_roots": [
+    "xarray",
+    "doc",
+    "asv_bench",
+    "ci",
+    "licenses",
+    ".github",
+    "examples",
+    "properties",
+    ".codecov.yml",
+    ".coveragerc",
+    ".gitattributes",
+    ".gitignore",
+    ".landscape.yml",
+    ".pep8speaks.yml",
+    "CODE_OF_CONDUCT.md",
+    "HOW_TO_RELEASE",
+    "LICENSE",
+    "MANIFEST.in",
+    "README.rst",
+    "azure-pipelines.yml"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "xarray/core/dataset.py",
+      "sha256": "878d68d031b88d53cfc37e513c3b7cf4ac98b9573ab525a60eba9682f74b2089",
+      "symbols": [
+        {
+          "name": "Dataset",
+          "line": 324,
+          "declaration": "class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):"
+        },
+        {
+          "name": "variables",
+          "line": 304,
+          "declaration": "def variables(self) -> Mapping[Hashable, Variable]:"
+        },
+        {
+          "name": "variables",
+          "line": 463,
+          "declaration": "def variables(self) -> Mapping[Hashable, Variable]:"
+        },
+        {
+          "name": "copy",
+          "line": 842,
+          "declaration": "def copy(self, deep: bool = False, data: Mapping = None) -> 'Dataset':"
+        },
+        {
+          "name": "coords",
+          "line": 1207,
+          "declaration": "def coords(self) -> DatasetCoordinates:"
+        },
+        {
+          "name": "data_vars",
+          "line": 1214,
+          "declaration": "def data_vars(self) -> DataVariables:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "xarray/core/dataarray.py",
+      "sha256": "40e180d89ffeb6bcd41a956a7d9577051e0bb102ddcb72b045d8d799da5ef956",
+      "symbols": [
+        {
+          "name": "DataArray",
+          "line": 144,
+          "declaration": "class DataArray(AbstractArray, DataWithCoords):"
+        },
+        {
+          "name": "dtype",
+          "line": 456,
+          "declaration": "def dtype(self) -> np.dtype:"
+        },
+        {
+          "name": "coords",
+          "line": 632,
+          "declaration": "def coords(self) -> DataArrayCoordinates:"
+        },
+        {
+          "name": "copy",
+          "line": 777,
+          "declaration": "def copy("
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "xarray/core/variable.py",
+      "sha256": "c3061ed6832cc78197118c32e6cb647cb11a237afa3fe670d7f00eab70ca3f44",
+      "symbols": [
+        {
+          "name": "IndexVariable",
+          "line": 1834,
+          "declaration": "class IndexVariable(Variable):"
+        },
+        {
+          "name": "dtype",
+          "line": 271,
+          "declaration": "def dtype(self):"
+        },
+        {
+          "name": "copy",
+          "line": 743,
+          "declaration": "def copy(self, deep=True, data=None):"
+        },
+        {
+          "name": "copy",
+          "line": 1920,
+          "declaration": "def copy(self, deep=True, data=None):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "xarray/core/coordinates.py",
+      "sha256": "f7e75c91789bac223d6d236520be2be5f56aad2c394bd745bdeca56a13896bf0",
+      "symbols": [
+        {
+          "name": "variables",
+          "line": 35,
+          "declaration": "def variables(self):"
+        },
+        {
+          "name": "variables",
+          "line": 171,
+          "declaration": "def variables(self):"
+        },
+        {
+          "name": "variables",
+          "line": 246,
+          "declaration": "def variables(self):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "xarray/tests/test_accessor_str.py",
+      "sha256": "611c8bd0d9d22dc959a49d172c9de9dc35116f7bbf1162a28e7c3130717819df",
+      "symbols": [
+        {
+          "name": "dtype",
+          "line": 51,
+          "declaration": "def dtype(request):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "xarray/tests/test_dataarray.py",
+      "sha256": "00dc94791c697d26f78d0e91e1fe8925a04429d35e8f385c38587598c639aea7",
+      "symbols": [
+        {
+          "name": "TestDataArray",
+          "line": 26,
+          "declaration": "class TestDataArray:"
+        },
+        {
+          "name": "da",
+          "line": 3660,
+          "declaration": "def da(request):"
+        },
+        {
+          "name": "da_dask",
+          "line": 3683,
+          "declaration": "def da_dask(seed=123):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "xarray/core/dataset.py",
+      "target": "xarray/coding/cftimeindex.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "xarray/core/dataset.py",
+      "target": "xarray/core/alignment.py",
+      "line": 20,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "xarray/core/dataset.py",
+      "target": "xarray/core/coordinates.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "xarray/core/dataarray.py",
+      "target": "xarray/plot/plot.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "xarray/core/dataarray.py",
+      "target": "xarray/core/accessor_dt.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "xarray/core/dataarray.py",
+      "target": "xarray/core/accessor_str.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "xarray/core/variable.py",
+      "target": "xarray/core/options.py",
+      "line": 18,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "xarray/core/variable.py",
+      "target": "xarray/core/pycompat.py",
+      "line": 19,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "xarray/core/variable.py",
+      "target": "xarray/core/dataarray.py",
+      "line": 70,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "xarray/core/coordinates.py",
+      "target": "xarray/core/merge.py",
+      "line": 9,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "xarray/core/coordinates.py",
+      "target": "xarray/core/variable.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "xarray/core/coordinates.py",
+      "target": "xarray/core/dataarray.py",
+      "line": 15,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "xarray/tests/test_dataarray.py",
+      "target": "xarray/coding/times.py",
+      "line": 15,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "xarray/tests/test_dataarray.py",
+      "target": "xarray/convert.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E15",
+      "source": "xarray/tests/test_dataarray.py",
+      "target": "xarray/core/common.py",
+      "line": 18,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "REGRESSION: copy(deep=True) casts unicode indices to object"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "Dataset.copy(deep=True) and DataArray.copy (deep=True/False) accidentally cast IndexVariable's with dtype='<U*' to object. Same applies to copy.copy() and copy.deepcopy()."
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": false,
+    "conditions": "Two workers start; a third can join later."
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}
