@@ -1,0 +1,80 @@
+{
+  "members": [
+    "member_001",
+    "member_002"
+  ],
+  "packages": [
+    {
+      "id": "pkg_unit_repro",
+      "owner": "member_002",
+      "product": "A runnable pytest reproduction derived from the issue (Foo/Bar multiple-inheritance class marks) plus a pinpointed root cause: which code path in src/_pytest/mark/structures.py obtains class marks (iter_markers / get_unpacked_marks / store_mark / MarkDecorator.__call__ on classes) and why only the MRO-first class's pytestmark survives. Deliverable: a failing test file (e.g. testing/test_mark.py::test_class_marks_merge_mro) together with the named function/line where the base-class marks are dropped.",
+      "verify_behavior": "Run the new reproduction test under the test entry (/opt/miniconda3/envs/testbed/bin/python -m pytest testing/test_mark.py -k mro) before the fix: it must fail showing test_dings lacking either 'foo' or 'bar'; report the failing assertion and the function responsible.",
+      "support": [
+        {
+          "member": "member_001",
+          "role": "independent_test_designer"
+        }
+      ],
+      "reviewer": "member_001",
+      "integrator": "none",
+      "evidence": [
+        "E1",
+        "E2"
+      ],
+      "requirement_refs": [
+        "R2"
+      ],
+      "recipient": "member_001",
+      "scope": [
+        "R2"
+      ]
+    },
+    {
+      "id": "pkg_fix",
+      "owner": "member_001",
+      "product": "The source fix: change class-mark collection in src/_pytest/mark/structures.py so that marks are gathered from all classes in the MRO (merging, not overriding), e.g. iterating reversed(cls.__mro__) / accumulating get_unpacked_marks across base classes with sane dedup of same-name marks by MRO order, without breaking direct test-function marks or existing mark tests. Plus a changelog entry changelog/10356.bugfix.rst. Integrates member_002's reproduction and keeps it passing.",
+      "verify_behavior": "/opt/miniconda3/envs/testbed/bin/python -m pytest testing/test_mark.py (full module) plus the reproduction test must pass; confirm marks from both Foo and Bar are present on the inherited test and existing inheritance/keyword-mark behavior still passes.",
+      "support": [
+        {
+          "member": "member_002",
+          "role": "regression_auditor"
+        }
+      ],
+      "reviewer": "member_002",
+      "integrator": "member_001",
+      "evidence": [
+        "E3",
+        "E9"
+      ],
+      "requirement_refs": [
+        "R1",
+        "R2"
+      ],
+      "recipient": "member_001",
+      "scope": [
+        "R1"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "upstream": "pkg_unit_repro",
+      "downstream": "pkg_fix",
+      "kind": "handoff_before_implementation",
+      "evidence": "R2"
+    }
+  ],
+  "schedule": [
+    "member_002",
+    "member_001"
+  ],
+  "contract": "initial-products-v298",
+  "final_signer": "member_001",
+  "reason": "Activate the selected initial work packages.",
+  "newcomer": {
+    "distinct_work": "",
+    "recipient": "none",
+    "exit_condition": "",
+    "reserved_tokens": 0
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "members": [
+    "member_001",
+    "member_002"
+  ],
+  "packages": [
+    {
+      "id": "P1_impl",
+      "owner": "member_002",
+      "product": "Code fix in astropy/io/ascii/html.py so HTML.write honors the `formats` dict passed to Table.write/write() (apply per-column formatters to cell values before emitting <td>, matching csv/rst semantics, including callables like lambda x: f'{x:.2e}'). Plus a regression test added to astropy/io/ascii/tests/test_write.py reproducing the issue's a/b table and asserting formatted cells. Deliver diff + test name + local run output.",
+      "verify_behavior": "Run the issue snippet via ascii write(format='html', formats={'a': ...}) and confirm cells show '1.24e-24'/'3.23e-15'; run the new test in astropy/io/ascii/tests/test_write.py and existing HTML test subsets via test_entry python -m pytest; confirm default (no formats) HTML output unchanged.",
+      "support": [
+        {
+          "member": "member_001",
+          "role": "independent_test_designer"
+        }
+      ],
+      "reviewer": "member_001",
+      "integrator": "member_001",
+      "evidence": [
+        "F6",
+        "F3",
+        "F4",
+        "F2"
+      ],
+      "requirement_refs": [
+        "R1"
+      ],
+      "recipient": "member_001",
+      "scope": [
+        "R1"
+      ]
+    },
+    {
+      "id": "P2_verify_integrate",
+      "owner": "member_001",
+      "product": "Independent reproduction and acceptance-test design: reproduce the bug from the public issue (HTML vs csv/rst divergence), pin the root cause (formats not applied in HTML writer), and author independent acceptance checks: formats on multiple columns, mixed int/float, default formatting preserved, callable formats, and parity with ascii.rst. Then review member_002's candidate patch, run the acceptance checks and regression suite via test_entry, adopt, integrate, and submit final answer.",
+      "verify_behavior": "Bug reproduction matches issue before fix; after applying P1 patch all acceptance checks pass and previously-passing HTML/ascii tests remain green; final run of python -m pytest on touched test files is clean.",
+      "support": [
+        {
+          "member": "member_002",
+          "role": "handoff"
+        }
+      ],
+      "reviewer": "member_002",
+      "integrator": "member_001",
+      "evidence": [
+        "F6",
+        "F3",
+        "F5",
+        "R2",
+        "R1"
+      ],
+      "requirement_refs": [
+        "R1",
+        "R2"
+      ],
+      "recipient": "member_001",
+      "scope": [
+        "R2"
+      ]
+    },
+    {
+      "id": "P3_challenge_aux",
+      "owner": "member_002",
+      "product": "Auxiliary requirement challenge: confirm R1/R2 are the same defect boundary and that no separate obligation is missed (e.g., that other ascii writers already honor formats, so the fix is HTML-local). Cite csv/rst behavior from the issue and the ASCII test layout in F6. Non-blocking note to member_001.",
+      "verify_behavior": "State explicitly which requirement R2 is satisfied by the HTML-local fix and list evidence that csv/rst writers already respect formats, so no extra code path needs change.",
+      "support": [],
+      "reviewer": "none",
+      "integrator": "none",
+      "evidence": [
+        "F6",
+        "R2"
+      ],
+      "requirement_refs": [
+        "R1",
+        "R2"
+      ],
+      "recipient": "member_001",
+      "scope": []
+    }
+  ],
+  "relations": [
+    {
+      "upstream": "P1_impl",
+      "downstream": "P2_verify_integrate",
+      "kind": "handoff_before_verification",
+      "evidence": "R1"
+    },
+    {
+      "upstream": "P2_verify_integrate",
+      "downstream": "P1_impl",
+      "kind": "static_reference",
+      "evidence": "R2"
+    },
+    {
+      "upstream": "P3_challenge_aux",
+      "downstream": "P2_verify_integrate",
+      "kind": "coordinate",
+      "evidence": "R2"
+    }
+  ],
+  "schedule": [
+    "member_001",
+    "member_002"
+  ],
+  "contract": "initial-products-v298",
+  "final_signer": "member_001",
+  "reason": "Activate the selected initial work packages.",
+  "newcomer": {
+    "distinct_work": "",
+    "recipient": "none",
+    "exit_condition": "",
+    "reserved_tokens": 0
+  }
+}
