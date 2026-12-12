@@ -50,6 +50,14 @@ def workers(ep, arm):
     return sorted(out, key=lambda x: x["time"])
 
 
+def contains_field(text, value):
+    """An observation may embed a string in serialized JSON, including escaped quotes."""
+    return bool(value) and any(
+        form in text
+        for form in (value, json.dumps(value, ensure_ascii=False)[1:-1], json.dumps(value)[1:-1])
+    )
+
+
 def launch(dest, gen, p):
     records = []
     for iid in p["pilot"]:
@@ -78,16 +86,7 @@ def launch(dest, gen, p):
                 i["opening_fields_matched"] = [
                     k
                     for k, v in opening["fields"].items()
-                    if k != "mode"
-                    and any(
-                        value in text
-                        for text in texts
-                        for value in (
-                            v,
-                            json.dumps(v, ensure_ascii=False)[1:-1],
-                            json.dumps(v)[1:-1],
-                        )
-                    )
+                    if k != "mode" and any(contains_field(text, v) for text in texts)
                 ]
             records.append(dict(task=iid, arm=arm, opening=expected, first=first))
         assert all(len(s) == 1 for s in tools.values())
@@ -146,7 +145,10 @@ def coordination(ep, arm, work):
         presented = [
             s
             for m, txt, s in visible.values()
-            if m == actor and action and any(action in t and key in t for t in txt)
+            if m == actor
+            and s is not None
+            and s > z["opportunity"]
+            and any(key in t and contains_field(t, action) for t in txt)
         ]
         ids = by_key.get(key, [])
         named = [i for i in ids if re.search(r"\b" + i + r"\b", json.dumps(proposal))]
