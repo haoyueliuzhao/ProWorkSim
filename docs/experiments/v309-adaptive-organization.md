@@ -96,3 +96,19 @@ v311 等无经验条件出现正向证据后再启用。将成功与失败组织
 运行目录为 runs/coding-baselines-25-20261130/generation/osa-adaptive-v309。每个回合的 episode/fit.jsonl 记录潜在失配，graph-history.jsonl 与 graph-objects 记录三图，decisions 记录输入、提案和执行回执，verification.jsonl 保存版本化验证摘要。原始轨迹保留在本机。若需暂停，在本批运行目录写入 PAUSE 标记会阻止新请求预约和后续派发，已开始的调用允许返回。受控停止产生的工作树不一定能原地续接。
 
 只读复算可执行 `python3 tools/coding_comparison/audit_adaptive_v309.py`，写入运行目录 audit.json。结案审计服务等待队列完成后用 after-queue 模式生成带事件时间线的 artifacts/osa-adaptive-v309/audit.json。只有在已完成评分并复核技术未知后才报告最终效果。
+
+## 7. 12 月 12 日 21:30 队列结束时的结果
+
+18 个回合已结束，15 个取得明确评分。表中通过数同时适用于代码和正确交付。每组的分母均为 6，未定项保留。开局费用按第 5 节计入各组。
+
+| 条件 | 确认通过 | 确认未通过 | 评分未定 | 平均万 token | 费用（元） |
+|---|---:|---:|---:|---:|---:|
+| K | 4 | 1 | 1 | 332.98 | 17.06 |
+| OSA-Initial | 4 | 1 | 1 | 344.02 | 18.82 |
+| OSA-Dynamic | 3 | 2 | 1 | 312.33 | 26.99 |
+
+Django、Pytest、scikit-learn 三组都通过，Astropy 三组都未通过。Xarray 仅动态组未通过。Sphinx 三份候选均正式提交，但各自新增的测试文件与官方验收补丁新增文件同名，评分日志均显示文件已存在，随后未收集到测试。原候选保留。队列中的 scored 仅表示评分流程已返回，结论以端点评分记录为准。
+
+动态组实际激活 79 次变换，另有 50 次维持、1 次因预算未评估。调整次数不代表新增贡献。当前结果尚未显示动态组有通过率优势，仍需审查重复调整和成果采用。共享开局去重后本批实付 62.83123256 元，累计已用 258.42027232 元，在途预约为零。
+
+[逐题审计记录](../../artifacts/osa-adaptive-v309/audit.json) · [队列记录](../../artifacts/osa-adaptive-v309/queue.json)
