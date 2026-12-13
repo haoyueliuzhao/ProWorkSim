@@ -37,3 +37,11 @@
 共享账本原累计 ¥560.92295752，本批可用额调整为 ¥200，累计上限 ¥760.92295752。前缀只付一次，方法间比较分别带入同一前缀的逻辑消耗。每道完整四组按 ¥10 估计准入，所有调用另受逐笔现金限制，最多同时运行 24 个隔离分支。模型为 DeepSeek Flash 非思考。仅用项目已有 Docker 及直连 API，无 GPU 和共享系统变更。
 
 [开局及预算冻结协议](../../artifacts/osa-complement-v314/protocol.json) · [状态投影](../../src/proworksim/software_organization_context_v313.py) · [运行入口](../../tools/coding_comparison/run_windows_v314.py)
+
+## 4. 公共前缀和续跑之间的说明修订
+
+前缀中保留了 Harness 的 500 万总上限字段，同时执行器按本次 150 万窗口计量，成员的即时可用额还会扣除留给收尾等后续行动的额度。两个字段容易混淆。因此在所有续跑启动之前，为四组及两条独立控制统一标明平台上限、150 万实验额度、当次可用额与后续保留额的关系。未调整实际执行额度、工具和时间，也未重采前缀。前四步的显示差异对同题四组相同，可能影响前缀期间的行为。
+
+配置见[公共前缀运行器](../../tools/coding_comparison/run_windows_v314.py)与[续跑入口](../../tools/coding_comparison/resume_windows_v314.py)。[离线汇总](../../tools/coding_comparison/audit_windows_v314.py)逐条核对来源、开局哈希、两项处理因素、消息呈现、重复测试、正式纳入和末版测试。对完成的分支记录公开动作，不把模型对自身贡献的表述直接判定为有效新增。两个额外运行的组织变换是外部规定的工程控制，不能视为模型自选的组织策略。
+
+只读进度命令为 `python3 tools/run_offline_scorer_v096.py tools/coding_comparison/audit_windows_v314.py`。队列结束后加 `final` 导出逐题材料。底层运行器的 arm 字段 K 表示关闭中途自动改组，实际实验条件以分支路径、condition 和发出的请求为准。
