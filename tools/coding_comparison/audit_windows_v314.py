@@ -30,6 +30,15 @@ def inspect(row, folder):
         row["prescribed"] = contract
     fork = read(ep / "fork.json")
     if fork:
+        assert fork["proof"]["prefix_tokens"] == row["logical_tokens"] - row["provider"].get(
+            "tokens", 0
+        )
+        assert fork["proof"]["prefix_recharged"] is False
+        row["restored_graph"] = old.identity(fork["graph"])
+        assert (
+            row["restored_graph"]
+            == read(GEN / base.PREFIX / row["task"] / "episode/boundary-v314.json")["graph_hash"]
+        )
         row["restored"] = fork["proof"]["checkpoint_identity"]
         assert row["restored"] == row["manifest"]
     if row["arm"] in ARMS and row["status"] == "closed":
@@ -65,6 +74,12 @@ def inspect(row, folder):
                 and "implement" in p["duties"]
             ):
                 flags["contradiction"] += 1
+    if row["arm"] in ARMS and row["status"] == "closed":
+        if not signatures or any(len(v) > 1 for v in signatures.values()):
+            flags["system_changed_or_missing"] += 1
+    if contract and "receipt" in contract:
+        actor = contract["producer"]
+        row["control_acted"] = any(q["member"] == actor and q["ok"] for q in row["actions"])
     row["system_versions"] = {k: len(v) for k, v in signatures.items()}
     row["flags"] = flags
     row["profile"] = dict(
@@ -79,6 +94,23 @@ def inspect(row, folder):
         row["final_version_tests"] = [
             e["at"] for e in checks if e.get("source") and e["source"] == row["final_source"]
         ]
+    selections = defaultdict(set)
+    paths = defaultdict(set)
+    for event in trace:
+        if "passed" in event:
+            selections[event["who"]].add(old.identity(event["selection"]))
+        if event.get("path"):
+            paths[event["who"]].add(event["path"])
+    row["staff_comparison"] = dict(
+        peer_only_selections=len(selections["member_002"] - selections[ctx.SIGNER]),
+        shared_selections=len(selections["member_002"] & selections[ctx.SIGNER]),
+        overlapping_edits=sorted(paths["member_002"] & paths[ctx.SIGNER]),
+        peer_messages_with_later_owner_work=[
+            x["step"]
+            for x in row["claims"]
+            if x["recipient"] == ctx.SIGNER and x["presented"] and x["later_actions_to_review"]
+        ],
+    )
     row["review"] = dict(
         independent_new_finding=None,
         complementary_perspective=None,
@@ -156,6 +188,49 @@ def audit(final=False):
             "physical"
         ].get("pending"):
             raise RuntimeError("queue active or incomplete")
+        by = {(r["task"], r["arm"]): r for r in result["rows"]}
+        paired = {}
+        for i in TASKS:
+            g = [by[i, a] for a in ARMS]
+            if not all(
+                r.get("status") == "closed" and r.get("profile") and not r.get("flags") for r in g
+            ):
+                continue
+            assert len({r["restored"] for r in g}) == 1
+            paired[i] = {}
+            for metric, fn in {
+                "logical_tokens": lambda r: r["logical_tokens"],
+                "submitted": lambda r: r["profile"]["submitted"],
+                "signed_peer_product": lambda r: r["profile"]["signed_peer_product"],
+                "peer_only_selection": lambda r: bool(
+                    r["staff_comparison"]["peer_only_selections"]
+                ),
+                "final_test": lambda r: bool(r.get("final_version_tests")),
+                "repeat_checks": lambda r: r["exact_repeats"],
+            }.items():
+                a, b, c, d = map(fn, g)
+                paired[i][metric] = dict(
+                    prompt=((b - a) + (d - c)) / 2,
+                    view=((c - a) + (d - b)) / 2,
+                    interaction=d - b - c + a,
+                    joint=d - a,
+                )
+        result["paired_complete_tasks"] = paired
+        result["effects"] = (
+            {
+                k: {
+                    f: sum(t[k][f] for t in paired.values()) / len(paired)
+                    for f in next(iter(paired.values()))[k]
+                }
+                for k in next(iter(paired.values()))
+            }
+            if paired
+            else {}
+        )
+        result["logical_costs"] = {
+            a: result["groups"][a]["paid_yuan"] + result["groups"][base.PREFIX]["paid_yuan"]
+            for a in ARMS
+        }
         old.save(DEST / "audit.json", result)
     print(
         json.dumps({k: v for k, v in result.items() if k != "rows"}, ensure_ascii=False, indent=1)

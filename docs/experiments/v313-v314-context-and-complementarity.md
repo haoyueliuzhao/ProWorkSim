@@ -45,3 +45,15 @@
 配置见[公共前缀运行器](../../tools/coding_comparison/run_windows_v314.py)与[续跑入口](../../tools/coding_comparison/resume_windows_v314.py)。[离线汇总](../../tools/coding_comparison/audit_windows_v314.py)逐条核对来源、开局哈希、两项处理因素、消息呈现、重复测试、正式纳入和末版测试。对完成的分支记录公开动作，不把模型对自身贡献的表述直接判定为有效新增。两个额外运行的组织变换是外部规定的工程控制，不能视为模型自选的组织策略。
 
 只读进度命令为 `python3 tools/run_offline_scorer_v096.py tools/coding_comparison/audit_windows_v314.py`。队列结束后加 `final` 导出逐题材料。底层运行器的 arm 字段 K 表示关闭中途自动改组，实际实验条件以分支路径、condition 和发出的请求为准。
+
+## 5. 首轮在线接线结果
+
+12 道题均在第 4 次真实行动机会后保存。公共阶段共 48 次已结算模型请求，物理用量 818,885 token，约 ¥1.35。保存点的真实世界、私有 SDK 会话和文件保留在项目运行目录。仓库发布每题身份、预算及原件摘要，不复制私有会话。
+
+[续跑版本与 12 个保存点](../../artifacts/osa-complement-v314/continuation.json) · [首批完整四组请求](../../artifacts/osa-complement-v314/first-live-check.json)
+
+首批有完整四组请求的三题是 Xarray-6599、SymPy-14248、Pylint-7080。同一题四组都指向同一份 SDK 保存点，继承用量、首个行动者和当前组织视图相同。恢复记录未重新计收公共前缀。A/C 的系统提示哈希相同，B/D 的系统提示哈希相同，只有 C/D 包含独立证据视图。预算说明均显示 150 万窗口。这是接线检查，不能据此推断最终提交、互补性或正确率。增员、责任转交由队列在四组之后单列执行。
+
+队列结束后安排只读汇总。按同题四组完整、处理因素校验通过的记录，分别报告角色提示的平均差、证据视图的平均差、交互项 D−B−C+A 与联合差 D−A。单独保留全部未定项和计划分母。窗口内最终版本测试指向锁定对象的精确版本，仍须审查测试内容。不同选择、消息呈现、显式合入只作过程指标，真正的新增贡献需要根据伙伴此前可见信息和后续行为审阅。官方通过率不在本轮定义内。
+
+复核入口为 [v313 检查脚本](../../tools/coding_comparison/check_context_v313.py) 与 [逐现场重放](../../tools/coding_comparison/replay_organization_v313.py)。历史运行与本批原件均不通过实验输入相互回流。
