@@ -1,0 +1,377 @@
+{
+  "task": "scikit-learn__scikit-learn-10908",
+  "repo": "scikit-learn/scikit-learn",
+  "base_commit": "67d06b18c68ee4452768f8a1e868565dd4354abf",
+  "base_tree": "d7e9da7c13c10167281372f397c7313c52c46077",
+  "issue": "CountVectorizer's get_feature_names raise not NotFittedError when the vocabulary parameter is provided\nIf you initialize a `CounterVectorizer` and try to perform a transformation without training you will get a `NotFittedError` exception.\r\n\r\n```python\r\nIn [1]: from sklearn.feature_extraction.text import CountVectorizer\r\nIn [2]: vectorizer = CountVectorizer()\r\nIn [3]: corpus = [\r\n    ...:     'This is the first document.',\r\n    ...:     'This is the second second document.',\r\n    ...:     'And the third one.',\r\n    ...:     'Is this the first document?',\r\n    ...: ]\r\n\r\nIn [4]: vectorizer.transform(corpus)\r\nNotFittedError: CountVectorizer - Vocabulary wasn't fitted.\r\n```\r\nOn the other hand if you provide the `vocabulary` at the initialization of the vectorizer you could transform a corpus without a prior training, right?\r\n\r\n```python\r\nIn [1]: from sklearn.feature_extraction.text import CountVectorizer\r\n\r\nIn [2]: vectorizer = CountVectorizer()\r\n\r\nIn [3]: corpus = [\r\n    ...:     'This is the first document.',\r\n    ...:     'This is the second second document.',\r\n    ...:     'And the third one.',\r\n    ...:     'Is this the first document?',\r\n    ...: ]\r\n\r\nIn [4]: vocabulary = ['and', 'document', 'first', 'is', 'one', 'second', 'the', 'third', 'this']\r\n\r\nIn [5]: vectorizer = CountVectorizer(vocabulary=vocabulary)\r\n\r\nIn [6]: hasattr(vectorizer, \"vocabulary_\")\r\nOut[6]: False\r\n\r\nIn [7]: vectorizer.get_feature_names()\r\nNotFittedError: CountVectorizer - Vocabulary wasn't fitted.\r\n\r\nIn [8]: vectorizer.transform(corpus)\r\nOut[8]:\r\n<4x9 sparse matrix of type '<class 'numpy.int64'>'\r\n        with 19 stored elements in Compressed Sparse Row format>\r\n\r\nIn [9]: hasattr(vectorizer, \"vocabulary_\")\r\nOut[9]: True\r\n```\r\n\r\nThe `CountVectorizer`'s `transform` calls `_validate_vocabulary` method which sets the `vocabulary_` instance variable.\r\n\r\nIn the same manner I believe that the `get_feature_names` method should not raise `NotFittedError` if the vocabulary parameter is provided but the vectorizer has not been trained.\r\n\n",
+  "repository_roots": [
+    "sklearn",
+    "examples",
+    "doc",
+    "benchmarks",
+    "build_tools",
+    ".circleci",
+    ".codecov.yml",
+    ".coveragerc",
+    ".gitattributes",
+    ".gitignore",
+    ".landscape.yml",
+    ".mailmap",
+    ".travis.yml",
+    "AUTHORS.rst",
+    "CONTRIBUTING.md",
+    "COPYING",
+    "ISSUE_TEMPLATE.md",
+    "MANIFEST.in",
+    "Makefile",
+    "PULL_REQUEST_TEMPLATE.md"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "sklearn/feature_extraction/text.py",
+      "sha256": "571ace969ad97db0c6651e7747359e7cc3c6e99c5d0b32924425ba6986e2c1a1",
+      "symbols": [
+        {
+          "name": "CountVectorizer",
+          "line": 559,
+          "declaration": "class CountVectorizer(BaseEstimator, VectorizerMixin):"
+        },
+        {
+          "name": "_validate_vocabulary",
+          "line": 273,
+          "declaration": "def _validate_vocabulary(self):"
+        },
+        {
+          "name": "transform",
+          "line": 514,
+          "declaration": "def transform(self, X):"
+        },
+        {
+          "name": "transform",
+          "line": 932,
+          "declaration": "def transform(self, raw_documents):"
+        },
+        {
+          "name": "get_feature_names",
+          "line": 994,
+          "declaration": "def get_feature_names(self):"
+        },
+        {
+          "name": "transform",
+          "line": 1109,
+          "declaration": "def transform(self, X, copy=True):"
+        },
+        {
+          "name": "transform",
+          "line": 1427,
+          "declaration": "def transform(self, raw_documents, copy=True):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "sklearn/feature_extraction/dict_vectorizer.py",
+      "sha256": "c9e65db1afd8bd342e481ded1f9a0caf74f2caab0abe2d35a7d4fed0a2a5d4d3",
+      "symbols": [
+        {
+          "name": "transform",
+          "line": 274,
+          "declaration": "def transform(self, X):"
+        },
+        {
+          "name": "get_feature_names",
+          "line": 312,
+          "declaration": "def get_feature_names(self):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "sklearn/pipeline.py",
+      "sha256": "fe28a439f2822c6ec66a7271cbd6bbd77412c803f0d5f3584f08f042cfb761dc",
+      "symbols": [
+        {
+          "name": "transform",
+          "line": 408,
+          "declaration": "def transform(self):"
+        },
+        {
+          "name": "get_feature_names",
+          "line": 685,
+          "declaration": "def get_feature_names(self):"
+        },
+        {
+          "name": "transform",
+          "line": 761,
+          "declaration": "def transform(self, X):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "sklearn/preprocessing/data.py",
+      "sha256": "d75c6214ed8dd22bd11b2f7208e8b4e981c0a8ebf48eb1a1fe0a6cfe52142d9f",
+      "symbols": [
+        {
+          "name": "transform",
+          "line": 366,
+          "declaration": "def transform(self, X):"
+        },
+        {
+          "name": "transform",
+          "line": 670,
+          "declaration": "def transform(self, X, y='deprecated', copy=None):"
+        },
+        {
+          "name": "transform",
+          "line": 859,
+          "declaration": "def transform(self, X):"
+        },
+        {
+          "name": "transform",
+          "line": 1073,
+          "declaration": "def transform(self, X):"
+        },
+        {
+          "name": "get_feature_names",
+          "line": 1289,
+          "declaration": "def get_feature_names(self, input_features=None):"
+        },
+        {
+          "name": "transform",
+          "line": 1341,
+          "declaration": "def transform(self, X):"
+        },
+        {
+          "name": "transform",
+          "line": 1545,
+          "declaration": "def transform(self, X, y='deprecated', copy=None):"
+        },
+        {
+          "name": "transform",
+          "line": 1670,
+          "declaration": "def transform(self, X, y='deprecated', copy=None):"
+        },
+        {
+          "name": "transform",
+          "line": 1724,
+          "declaration": "def transform(self, K, y='deprecated', copy=True):"
+        },
+        {
+          "name": "transform",
+          "line": 2102,
+          "declaration": "def transform(self, X):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "sklearn/decomposition/tests/test_sparse_pca.py",
+      "sha256": "5a47e508220ae3b4519a0bc7fe53e1f1924b0632320d97ac9041bdba9e1269f8",
+      "symbols": [
+        {
+          "name": "generate_toy_data",
+          "line": 21,
+          "declaration": "def generate_toy_data(n_components, n_samples, image_size, random_state=None):"
+        },
+        {
+          "name": "test_correct_shapes",
+          "line": 46,
+          "declaration": "def test_correct_shapes():"
+        },
+        {
+          "name": "test_fit_transform",
+          "line": 60,
+          "declaration": "def test_fit_transform():"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "sklearn/feature_extraction/tests/test_dict_vectorizer.py",
+      "sha256": "e8c8d4ec5fedc1dfb392d9d9cd92d4d178559403b3aaf454a658ab6fc03356f5",
+      "symbols": [
+        {
+          "name": "test_dictvectorizer",
+          "line": 17,
+          "declaration": "def test_dictvectorizer():"
+        },
+        {
+          "name": "test_feature_selection",
+          "line": 47,
+          "declaration": "def test_feature_selection():"
+        },
+        {
+          "name": "test_one_of_k",
+          "line": 64,
+          "declaration": "def test_one_of_k():"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "sklearn/feature_extraction/text.py",
+      "target": "sklearn/feature_extraction/stop_words.py",
+      "line": 31,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "sklearn/feature_extraction/text.py",
+      "target": "sklearn/utils/validation.py",
+      "line": 32,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "sklearn/feature_extraction/text.py",
+      "target": "sklearn/utils/fixes.py",
+      "line": 33,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "sklearn/pipeline.py",
+      "target": "sklearn/utils/metaestimators.py",
+      "line": 20,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "sklearn/pipeline.py",
+      "target": "sklearn/utils/validation.py",
+      "line": 22,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "sklearn/pipeline.py",
+      "target": "sklearn/utils/metaestimators.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "sklearn/preprocessing/data.py",
+      "target": "sklearn/externals/six.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "sklearn/preprocessing/data.py",
+      "target": "sklearn/utils/extmath.py",
+      "line": 26,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "sklearn/preprocessing/data.py",
+      "target": "sklearn/utils/extmath.py",
+      "line": 27,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "sklearn/decomposition/tests/test_sparse_pca.py",
+      "target": "sklearn/utils/testing.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "sklearn/decomposition/tests/test_sparse_pca.py",
+      "target": "sklearn/utils/testing.py",
+      "line": 9,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "sklearn/decomposition/tests/test_sparse_pca.py",
+      "target": "sklearn/utils/testing.py",
+      "line": 10,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "sklearn/feature_extraction/tests/test_dict_vectorizer.py",
+      "target": "sklearn/utils/random.py",
+      "line": 5,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "sklearn/feature_extraction/tests/test_dict_vectorizer.py",
+      "target": "sklearn/utils/testing.py",
+      "line": 10,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "CountVectorizer's get_feature_names raise not NotFittedError when the vocabulary parameter is provided"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "If you initialize a `CounterVectorizer` and try to perform a transformation without training you will get a `NotFittedError` exception."
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": false,
+    "conditions": "Two workers start; a third can join later."
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

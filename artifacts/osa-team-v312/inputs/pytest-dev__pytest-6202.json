@@ -1,0 +1,334 @@
+{
+  "task": "pytest-dev__pytest-6202",
+  "repo": "pytest-dev/pytest",
+  "base_commit": "3a668ea6ff24b0c8f00498c3144c63bac561d925",
+  "base_tree": "29bb98d715e0d2b26ce1c177a7436dd9ddcd872b",
+  "issue": "'.['  replaced with '[' in the headline shown of the test report\n```\r\nbug.py F                                                                 [100%]\r\n\r\n=================================== FAILURES ===================================\r\n_________________________________ test_boo[.[] _________________________________\r\n\r\na = '..['\r\n\r\n    @pytest.mark.parametrize(\"a\",[\"..[\"])\r\n    def test_boo(a):\r\n>       assert 0\r\nE       assert 0\r\n\r\nbug.py:6: AssertionError\r\n============================== 1 failed in 0.06s ===============================\r\n```\r\n\r\nThe `\"test_boo[..[]\"` replaced with `\"test_boo[.[]\"` in the headline shown with long report output.\r\n\r\n**The same problem also causing the vscode-python test discovery error.**\r\n\r\n## What causing the problem\r\n\r\nI trace back the source code.\r\n\r\n[https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/reports.py#L129-L149](https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/reports.py#L129-L149)\r\n\r\nThe headline comes from line 148.\r\n\r\n[https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/nodes.py#L432-L441](https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/nodes.py#L432-L441)\r\n\r\n`location` comes from line 437 `location = self.reportinfo()`\r\n\r\n[https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/python.py#L294-L308](https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/python.py#L294-L308)\r\n\r\nThe headline comes from line 306 `modpath = self.getmodpath() `\r\n\r\n[https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/python.py#L274-L292](https://github.com/pytest-dev/pytest/blob/92d6a0500b9f528a9adcd6bbcda46ebf9b6baf03/src/_pytest/python.py#L274-L292)\r\n\r\nThis line of code `return s.replace(\".[\", \"[\")` causes the problem. We should replace it with `return s`. After changing this, run `tox -e linting,py37`, pass all the tests and resolve this issue. But I can't find this line of code for what purpose.\n",
+  "repository_roots": [
+    "doc",
+    "testing",
+    "src",
+    "scripts",
+    ".github",
+    "bench",
+    "extra",
+    "changelog",
+    ".coveragerc",
+    ".gitattributes",
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    ".travis.yml",
+    "AUTHORS",
+    "CHANGELOG.rst",
+    "CITATION",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.rst",
+    "HOWTORELEASE.rst",
+    "LICENSE"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "src/_pytest/python.py",
+      "sha256": "b8a0bbaaf34ba369dbd989f138102a4e415bfa9e3a68f53faff840532f71f54e",
+      "symbols": [
+        {
+          "name": "getmodpath",
+          "line": 271,
+          "declaration": "def getmodpath(self, stopatmodule=True, includemodule=False):"
+        },
+        {
+          "name": "reportinfo",
+          "line": 291,
+          "declaration": "def reportinfo(self):"
+        },
+        {
+          "name": "parametrize",
+          "line": 918,
+          "declaration": "def parametrize(self, argnames, argvalues, indirect=False, ids=None, scope=None):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "src/_pytest/nodes.py",
+      "sha256": "8713f061b10833cb2586d9897558c5ccb441b72c66237788ea9e7e5a192f8896",
+      "symbols": [
+        {
+          "name": "reportinfo",
+          "line": 429,
+          "declaration": "def reportinfo(self):"
+        },
+        {
+          "name": "location",
+          "line": 433,
+          "declaration": "def location(self):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "src/_pytest/reports.py",
+      "sha256": "94c61c2b7ad590f419a23fafb05c580c0baf44348d0dd3eb560f6939bf26aea0",
+      "symbols": [
+        {
+          "name": "location",
+          "line": 312,
+          "declaration": "def location(self):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "src/_pytest/doctest.py",
+      "sha256": "ab3b5e7b06f88196e49936321287fb53f5f438d26fb3687c0e652acf020b52ff",
+      "symbols": [
+        {
+          "name": "reportinfo",
+          "line": 274,
+          "declaration": "def reportinfo(self):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "testing/test_collection.py",
+      "sha256": "8418b6200292d1df6a26eba7be1f9f7bb96f091f24997210ea3a509b13135aaa",
+      "symbols": [
+        {
+          "name": "TestCollector",
+          "line": 14,
+          "declaration": "class TestCollector:"
+        },
+        {
+          "name": "TestCollectFS",
+          "line": 104,
+          "declaration": "class TestCollectFS:"
+        },
+        {
+          "name": "TestCollectPluginHookRelay",
+          "line": 241,
+          "declaration": "class TestCollectPluginHookRelay:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "testing/test_junitxml.py",
+      "sha256": "7d588701f19970874b66daf25dcde9eea67ac7d6ffc9912fcffb778356cadd16",
+      "symbols": [
+        {
+          "name": "schema",
+          "line": 16,
+          "declaration": "def schema():"
+        },
+        {
+          "name": "run_and_parse",
+          "line": 24,
+          "declaration": "def run_and_parse(testdir, schema):"
+        },
+        {
+          "name": "assert_attr",
+          "line": 47,
+          "declaration": "def assert_attr(node, **kwargs):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "src/_pytest/python.py",
+      "target": "src/_pytest/compat.py",
+      "line": 19,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "src/_pytest/python.py",
+      "target": "src/_pytest/compat.py",
+      "line": 20,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "src/_pytest/python.py",
+      "target": "src/_pytest/compat.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "src/_pytest/nodes.py",
+      "target": "src/_pytest/compat.py",
+      "line": 14,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "src/_pytest/nodes.py",
+      "target": "src/_pytest/mark/structures.py",
+      "line": 15,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "src/_pytest/nodes.py",
+      "target": "src/_pytest/mark/structures.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "src/_pytest/reports.py",
+      "target": "src/_pytest/_code/code.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "src/_pytest/reports.py",
+      "target": "src/_pytest/_code/code.py",
+      "line": 9,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "src/_pytest/reports.py",
+      "target": "src/_pytest/_code/code.py",
+      "line": 10,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "src/_pytest/doctest.py",
+      "target": "src/_pytest/_code/code.py",
+      "line": 10,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "src/_pytest/doctest.py",
+      "target": "src/_pytest/_code/code.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "src/_pytest/doctest.py",
+      "target": "src/_pytest/_code/code.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "testing/test_collection.py",
+      "target": "src/_pytest/main.py",
+      "line": 9,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "testing/test_collection.py",
+      "target": "src/_pytest/main.py",
+      "line": 10,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E15",
+      "source": "testing/test_collection.py",
+      "target": "src/_pytest/main.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E16",
+      "source": "testing/test_junitxml.py",
+      "target": "src/_pytest/pathlib.py",
+      "line": 4,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E17",
+      "source": "testing/test_junitxml.py",
+      "target": "src/_pytest/junitxml.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E18",
+      "source": "testing/test_junitxml.py",
+      "target": "src/_pytest/reports.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "'.['  replaced with '[' in the headline shown of the test report"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "The `\"test_boo[..[]\"` replaced with `\"test_boo[.[]\"` in the headline shown with long report output."
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": false,
+    "conditions": "Two workers start; a third can join later."
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}
