@@ -52,3 +52,9 @@
 只读进度通过 `python3 tools/coding_comparison/audit_team_v315.py` 获取。脚本的 follow 模式等待本批队列释放锁，核对规划费用仅结算一次后，独立写出 full-outcomes.json。正确率应在完整评分后解读，未完成项不折算成失败。
 
 中途决策格式问题的完整分析见[逐现场格式审查](v315-decision-format-audit.md)。
+
+## 队列结束记录
+
+原始 v315 共 48 个回合，46 个正式评分，K 的 Xarray-6721 和 D 的 Sphinx-9461 因 HTTP 522 中断，保留为技术未知。S、K、I、D 确认正确交付分别为 7、6、6、6 题，计划每组 12 题，K 与 D 各有 1 题未定。D 与 I 的 11 个有效配对中，D 新增正确交付 2 题、减少 2 题，7 题相同。账本结算 ¥112.74920024，在途预约为零，可用余额 ¥107.25079976。中断请求缺少供应商用量，费用为账本口径。
+
+[逐题结果](../../artifacts/osa-team-v315/full-outcomes.json) · [原始队列](../../artifacts/osa-team-v315/queue.json) · [后续 v315.2 决策接口修订及离线验收](v315-2-decision-repair.md)。本节成绩全部来自原配置。
