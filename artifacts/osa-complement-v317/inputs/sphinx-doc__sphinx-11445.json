@@ -1,0 +1,254 @@
+{
+  "task": "sphinx-doc__sphinx-11445",
+  "repo": "sphinx-doc/sphinx",
+  "base_commit": "71db08c05197545944949d5aa76cd340e7143627",
+  "base_tree": "4b69cc55c12a22a37ccc4a8780a32b3824157e4d",
+  "issue": "Using rst_prolog removes top level headings containing a domain directive\n### Describe the bug\r\n\r\nIf `rst_prolog` is set, then any documents that contain a domain directive as the first heading (eg `:mod:`) do not render the heading correctly or include the heading in the toctree.\r\n\r\nIn the example below, if the heading of `docs/mypackage.rst` were `mypackage2` instead of `:mod:mypackage2` then the heading displays correctly.\r\nSimilarly, if you do not set `rst_prolog` then the heading will display correctly.\r\n\r\nThis appears to have been broken for some time because I can reproduce it in v4.0.0 of Sphinx\r\n\r\n### How to Reproduce\r\n\r\n```bash\r\n$ sphinx-quickstart --no-sep --project mypackage --author me -v 0.1.0 --release 0.1.0 --language en docs\r\n$ echo -e 'Welcome\\n=======\\n\\n.. toctree::\\n\\n   mypackage\\n' > docs/index.rst\r\n$ echo -e ':mod:`mypackage2`\\n=================\\n\\nContent\\n\\nSubheading\\n----------\\n' > docs/mypackage.rst\r\n$ echo -e 'rst_prolog = \"\"\"\\n.. |psf| replace:: Python Software Foundation\\n\"\"\"\\n' >> docs/conf.py\r\n$ sphinx-build -b html . _build\r\n$ grep 'mypackage2' docs/_build/index.html\r\n```\r\n\r\n`docs/index.rst`:\r\n\r\n```rst\r\nWelcome\r\n=======\r\n\r\n.. toctree::\r\n\r\n   mypackage\r\n```\r\n\r\n`docs/mypackage.rst`:\r\n\r\n```rst\r\n:mod:`mypackage2`\r\n=================\r\n\r\nContent\r\n\r\nSubheading\r\n----------\r\n```\r\n\r\n### Environment Information\r\n\r\n```text\r\nPlatform:              linux; (Linux-6.3.2-arch1-1-x86_64-with-glibc2.37)\r\nPython version:        3.11.3 (main, Apr  5 2023, 15:52:25) [GCC 12.2.1 20230201])\r\nPython implementation: CPython\r\nSphinx version:        7.1.0+/d3c91f951\r\nDocutils version:      0.20.1\r\nJinja2 version:        3.1.2\r\nPygments version:      2.15.1\r\n```\r\n\r\n\r\n### Sphinx extensions\r\n\r\n```python\r\n[]\r\n```\r\n\r\n\r\n### Additional context\r\n\r\n_No response_\n",
+  "repository_roots": [
+    "tests",
+    "sphinx",
+    "doc",
+    ".github",
+    "utils",
+    ".codecov.yml",
+    ".flake8",
+    ".git-blame-ignore-revs",
+    ".gitignore",
+    ".readthedocs.yml",
+    "AUTHORS",
+    "CHANGES",
+    "CODE_OF_CONDUCT",
+    "CONTRIBUTING.rst",
+    "EXAMPLES",
+    "LICENSE",
+    "Makefile",
+    "README.rst",
+    "bindep.txt",
+    "karma.conf.js"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "sphinx/application.py",
+      "sha256": "bf096ccad035d349797f9a9c69c9d543da5a4cd50341249c85cb4596c0529ef9",
+      "symbols": [
+        {
+          "name": "Sphinx",
+          "line": 123,
+          "declaration": "class Sphinx:"
+        },
+        {
+          "name": "build",
+          "line": 343,
+          "declaration": "def build(self, force_all: bool = False, filenames: list[str] | None = None) -> None:"
+        },
+        {
+          "name": "render",
+          "line": 1347,
+          "declaration": "def render(self, template: str, context: dict) -> None:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "sphinx/builders/gettext.py",
+      "sha256": "09ad11ba05ada6bd775927c45212a3bfbfabf4a867e25a688a4c0bb0fa6fee8d",
+      "symbols": [
+        {
+          "name": "render",
+          "line": 100,
+          "declaration": "def render(self, filename: str, context: dict[str, Any]) -> str:"
+        },
+        {
+          "name": "build",
+          "line": 256,
+          "declaration": "def build("
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "sphinx/domains/__init__.py",
+      "sha256": "aaef1945163180da31c56997d9a8c09dddeb1ee8700e6fb428ebeac7c8243ee3",
+      "symbols": [
+        {
+          "name": "directive",
+          "line": 272,
+          "declaration": "def directive(self, name: str) -> Callable | None:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "sphinx/domains/c.py",
+      "sha256": "3ab3cf752d4d3994a04c05cee93fc42c5bee6b67b383b8151a79f374347ddd80",
+      "symbols": [
+        {
+          "name": "language",
+          "line": 2191,
+          "declaration": "def language(self) -> str:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "tests/roots/test-domain-c-intersphinx/conf.py",
+      "sha256": "22443d4eb3026d44b77497161f8f6789a1555d0af2ff85ee9da069e1d2f1656d",
+      "symbols": [],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "tests/roots/test-domain-cpp-intersphinx/conf.py",
+      "sha256": "22443d4eb3026d44b77497161f8f6789a1555d0af2ff85ee9da069e1d2f1656d",
+      "symbols": [],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "sphinx/application.py",
+      "target": "sphinx/io.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "sphinx/application.py",
+      "target": "sphinx/util/typing.py",
+      "line": 14,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "sphinx/application.py",
+      "target": "sphinx/util/docutils.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "sphinx/builders/gettext.py",
+      "target": "sphinx/util/typing.py",
+      "line": 10,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "sphinx/builders/gettext.py",
+      "target": "sphinx/util/docutils.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "sphinx/builders/gettext.py",
+      "target": "tests/roots/test-ext-inheritance_diagram/example/sphinx.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "sphinx/domains/__init__.py",
+      "target": "sphinx/util/typing.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "sphinx/domains/__init__.py",
+      "target": "sphinx/util/docutils.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "sphinx/domains/__init__.py",
+      "target": "sphinx/addnodes.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "sphinx/domains/c.py",
+      "target": "sphinx/util/typing.py",
+      "line": 6,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "sphinx/domains/c.py",
+      "target": "sphinx/util/docutils.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "sphinx/domains/c.py",
+      "target": "tests/roots/test-ext-inheritance_diagram/example/sphinx.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "Using rst_prolog removes top level headings containing a domain directive"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "If `rst_prolog` is set, then any documents that contain a domain directive as the first heading (eg `:mod:`) do not render the heading correctly or include the heading in the toctree."
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": false,
+    "conditions": "Two workers start; a third can join later."
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

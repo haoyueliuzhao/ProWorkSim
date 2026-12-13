@@ -1,0 +1,228 @@
+{
+  "task": "pytest-dev__pytest-5787",
+  "repo": "pytest-dev/pytest",
+  "base_commit": "955e54221008aba577ecbaefa15679f6777d3bf8",
+  "base_tree": "c34eb7a31b790f8533ad61e6708285a1784b7d0e",
+  "issue": "exception serialization should include chained exceptions\ngiven some simple tests:\r\n```\r\ndef test_chained_exception_with_from():\r\n    try:\r\n        try:\r\n            raise ValueError(11)\r\n        except Exception as e1:\r\n            raise ValueError(12) from e1\r\n    except Exception as e2:\r\n        raise ValueError(13) from e2\r\n\r\n\r\ndef test_chained_exception_without_from():\r\n    try:\r\n        try:\r\n            raise ValueError(21)\r\n        except Exception:\r\n            raise ValueError(22)\r\n    except Exception:\r\n        raise ValueError(23)\r\n```\r\nwhen run without xdist it displays whole exception trace nicely :\r\n```\r\n================ FAILURES ==========================\r\n__________________________ test_chained_exception_with_from _______________________\r\n\r\n    def test_chained_exception_with_from():\r\n        try:\r\n            try:\r\n>               raise ValueError(11)\r\nE               ValueError: 11\r\n\r\nbasic/test_basic.py:80: ValueError\r\n\r\nThe above exception was the direct cause of the following exception:\r\n\r\n    def test_chained_exception_with_from():\r\n        try:\r\n            try:\r\n                raise ValueError(11)\r\n            except Exception as e1:\r\n>               raise ValueError(12) from e1\r\nE               ValueError: 12\r\n\r\nbasic/test_basic.py:82: ValueError\r\n\r\nThe above exception was the direct cause of the following exception:\r\n\r\n    def test_chained_exception_with_from():\r\n        try:\r\n            try:\r\n                raise ValueError(11)\r\n            except Exception as e1:\r\n                raise ValueError(12) from e1\r\n        except Exception as e2:\r\n>           raise ValueError(13) from e2\r\nE           ValueError: 13\r\n\r\nbasic/test_basic.py:84: ValueError\r\n\r\n\r\n_____________________ test_chained_exception_without_from ____________________________\r\n\r\n    def test_chained_exception_without_from():\r\n        try:\r\n            try:\r\n>               raise ValueError(21)\r\nE               ValueError: 21\r\n\r\nbasic/test_basic.py:90: ValueError\r\n\r\nDuring handling of the above exception, another exception occurred:\r\n\r\n    def test_chained_exception_without_from():\r\n        try:\r\n            try:\r\n                raise ValueError(21)\r\n            except Exception:\r\n>               raise ValueError(22)\r\nE               ValueError: 22\r\n\r\nbasic/test_basic.py:92: ValueError\r\n\r\nDuring handling of the above exception, another exception occurred:\r\n\r\n    def test_chained_exception_without_from():\r\n        try:\r\n            try:\r\n                raise ValueError(21)\r\n            except Exception:\r\n                raise ValueError(22)\r\n        except Exception:\r\n>           raise ValueError(23)\r\nE           ValueError: 23\r\n\r\nbasic/test_basic.py:94: ValueError\r\n\r\n```\r\n\r\nbut when run with xdist (`-n auto`), it just displays the last one:\r\n```\r\n============ FAILURES ================\r\n_____________ test_chained_exception_with_from _______________________________\r\n[gw0] linux -- Python 3.6.7 /home/mulawa/developement/omcp/has/test/py/.tox/sct/bin/python3.6\r\n\r\n    def test_chained_exception_with_from():\r\n        try:\r\n            try:\r\n                raise ValueError(11)\r\n            except Exception as e1:\r\n                raise ValueError(12) from e1\r\n        except Exception as e2:\r\n>           raise ValueError(13) from e2\r\nE           ValueError: 13\r\n\r\nbasic/test_basic.py:84: ValueError\r\n\r\n____________ test_chained_exception_without_from ____________\r\n[gw1] linux -- Python 3.6.7 /home/mulawa/developement/omcp/has/test/py/.tox/sct/bin/python3.6\r\n\r\n    def test_chained_exception_without_from():\r\n        try:\r\n            try:\r\n                raise ValueError(21)\r\n            except Exception:\r\n                raise ValueError(22)\r\n        except Exception:\r\n>           raise ValueError(23)\r\nE           ValueError: 23\r\n\r\nbasic/test_basic.py:94: ValueError\r\n\r\n```\r\n\r\nmy setup:\r\n```\r\npytest           4.0.2       \r\npytest-xdist     1.25.0\r\n```\n",
+  "repository_roots": [
+    "doc",
+    "testing",
+    "src",
+    "scripts",
+    ".github",
+    "bench",
+    "changelog",
+    "extra",
+    ".coveragerc",
+    ".gitattributes",
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    ".travis.yml",
+    "AUTHORS",
+    "CHANGELOG.rst",
+    "CITATION",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.rst",
+    "HOWTORELEASE.rst",
+    "LICENSE"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "src/_pytest/config/exceptions.py",
+      "sha256": "155f5cf60a2438f1fdae03c965541b4ebb4c9eeba844c2d1cdcc7da7bce9bbb7",
+      "symbols": [
+        {
+          "name": "UsageError",
+          "line": 1,
+          "declaration": "class UsageError(Exception):"
+        },
+        {
+          "name": "PrintHelp",
+          "line": 5,
+          "declaration": "class PrintHelp(Exception):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "src/_pytest/python.py",
+      "sha256": "ea5d41c51e43d730ac37b5321be7aae52c17d03559e3a897077697ba91498517",
+      "symbols": [
+        {
+          "name": "setup",
+          "line": 559,
+          "declaration": "def setup(self):"
+        },
+        {
+          "name": "setup",
+          "line": 786,
+          "declaration": "def setup(self):"
+        },
+        {
+          "name": "setup",
+          "line": 1425,
+          "declaration": "def setup(self):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "doc/en/example/multipython.py",
+      "sha256": "f73d4e49b0bd0e04064fda1ac3277346f69f36f188c824374a23ef5b9163b6c7",
+      "symbols": [
+        {
+          "name": "Python",
+          "line": 25,
+          "declaration": "class Python:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "src/_pytest/warning_types.py",
+      "sha256": "2f603ca40f08ba86fae4e59fb818ba4aa6ae5e2447594be3ed87a116c4bbb997",
+      "symbols": [
+        {
+          "name": "simple",
+          "line": 75,
+          "declaration": "def simple(cls, apiname):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "testing/code/test_excinfo.py",
+      "sha256": "9c9304fdf17ca2546b3f6e50410a9513d111f688a2ade1c3e98ec8364b3b8e14",
+      "symbols": [
+        {
+          "name": "limited_recursion_depth",
+          "line": 27,
+          "declaration": "def limited_recursion_depth():"
+        },
+        {
+          "name": "TWMock",
+          "line": 34,
+          "declaration": "class TWMock:"
+        },
+        {
+          "name": "test_excinfo_simple",
+          "line": 61,
+          "declaration": "def test_excinfo_simple() -> None:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "testing/example_scripts/collect/package_infinite_recursion/tests/test_basic.py",
+      "sha256": "5a3ce0a07d5615aefdc1cf00ecee9432e25fa2890b7e072250d70231b2870104",
+      "symbols": [
+        {
+          "name": "test",
+          "line": 1,
+          "declaration": "def test():"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "src/_pytest/python.py",
+      "target": "src/_pytest/compat.py",
+      "line": 19,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "src/_pytest/python.py",
+      "target": "src/_pytest/compat.py",
+      "line": 20,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "src/_pytest/python.py",
+      "target": "src/_pytest/compat.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "testing/code/test_excinfo.py",
+      "target": "src/_pytest/_code/code.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "testing/code/test_excinfo.py",
+      "target": "src/_pytest/_code/code.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "testing/code/test_excinfo.py",
+      "target": "src/_pytest/_code/code.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "exception serialization should include chained exceptions"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "def test_chained_exception_with_from():"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": false,
+    "conditions": "Two workers start; a third can join later."
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

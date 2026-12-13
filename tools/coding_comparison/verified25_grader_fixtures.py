@@ -9,6 +9,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 
 def options(iid):
+    if iid == "psf__requests-2931":
+        from proworksim import software_benchmark_requests_offline_v066 as fix
+        return dict(cap_add=fix.capabilities(fix.PROFILES[iid]), environment=fix.fixture_environment(fix.PROFILES[iid], {}))
     if iid == "psf__requests-2317":
         from proworksim import software_benchmark_requests_offline_v066 as fix
         from proworksim import software_benchmark_environment_passive_v203_2_1_r3 as ca
@@ -50,7 +53,7 @@ def install(c, iid):
                 "/tmp/" + adapter.WHEEL.name,
             ]
         )
-    elif iid == "psf__requests-2317":
+    elif iid in {"psf__requests-2317","psf__requests-2931"}:
         from proworksim import software_benchmark_environment_passive_v203_2_1_r3 as ca
 
         execute(["mkdir", "-p", fix.FIXTURES])
@@ -64,7 +67,7 @@ def install(c, iid):
                 "--no-index",
                 "--find-links=" + fix.FIXTURES + "/wheels",
                 *fix.COMMON,
-                "httpbin==0.7.0",
+                "httpbin==0.4.0" if iid == "psf__requests-2931" else "httpbin==0.7.0",
                 "pytest-httpbin==0.0.7",
             ]
         )
@@ -75,6 +78,14 @@ def install(c, iid):
                 "import pathlib,shutil,pytest_httpbin; d=pathlib.Path(pytest_httpbin.__file__).parent/'certs'; [shutil.copyfile('/opt/proworksim-test-fixtures/certs/'+n,d/n) for n in ('cert.pem','key.pem','cacert.pem')]",
             ]
         )
+        if iid == "psf__requests-2931":
+            import os, json
+            host = {k: os.stat("/proc/self/ns/" + k).st_ino for k in fix.NAMESPACES}
+            guest = json.loads(execute([fix.PYTHON, "-c",
+                "import os,json; print(json.dumps({k:os.stat('/proc/self/ns/'+k).st_ino for k in ('net','mnt','pid','ipc')}))"]))
+            fix.namespace_evidence(guest, host)
+            execute([fix.PYTHON, "-c", fix.NETWORK])
+            return
         execute([fix.PYTHON, "-c", fix.NETWORK])
         execute(
             [

@@ -1,0 +1,366 @@
+{
+  "task": "django__django-11066",
+  "repo": "django/django",
+  "base_commit": "4b45b6c8e4d7c9701a332e80d3b1c84209dc36e2",
+  "base_tree": "cee3d472af59887df2997a5d51deaa1d7e0f718f",
+  "issue": "RenameContentType._rename() doesn't save the content type on the correct database\nDescription\n\t\nThe commit in question:\n​https://github.com/django/django/commit/f179113e6cbc8ba0a8d4e87e1d4410fb61d63e75\nThe specific lines in question:\n​https://github.com/django/django/blob/586a9dc4295357de1f5ad0590ad34bf2bc008f79/django/contrib/contenttypes/management/__init__.py#L27\nwith transaction.atomic(using=db): \n\tcontent_type.save(update_fields={'model'})\nThe issue:\nFor some background, we run a dynamic database router and have no \"real\" databases configured in the settings file, just a default sqlite3 backend which is never actually generated or used. We forked the migrate.py management command and modified it to accept a dictionary containing database connection parameters as the --database argument. \nThe dynamic database router is based on, and very similar to this: ​https://github.com/ambitioninc/django-dynamic-db-router/blob/master/dynamic_db_router/router.py\nThis has worked beautifully for all migrations up until this point.\nThe issue we're running into is that when attempting to run a migration which contains a call to migrations.RenameModel, and while specifying the database parameters to the migrate command, the migration fails with an OperationalError, stating that no such table: django_content_types exists.\nAfter having exhaustively stepped through the traceback, it appears that even though the content_type.save call is wrapped in the with transaction.atomic(using=db) context manager, the actual database operation is being attempted on the default database (which in our case does not exist) rather than the database specified via schema_editor.connection.alias (on line 15 of the same file) and thus fails loudly.\nSo, I believe that:\ncontent_type.save(update_fields={'model'})\nshould be\ncontent_type.save(using=db, update_fields={'model'})\n",
+  "repository_roots": [
+    "django",
+    "tests",
+    "docs",
+    "js_tests",
+    "extras",
+    "scripts",
+    ".tx",
+    ".editorconfig",
+    ".eslintignore",
+    ".eslintrc",
+    ".gitattributes",
+    ".gitignore",
+    ".hgignore",
+    "AUTHORS",
+    "CONTRIBUTING.rst",
+    "Gruntfile.js",
+    "INSTALL",
+    "LICENSE",
+    "LICENSE.python",
+    "MANIFEST.in"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "django/contrib/contenttypes/management/__init__.py",
+      "sha256": "28a7f8616baebd400e7f99765e7e7310847858703cbca439479a5a55f6003de3",
+      "symbols": [
+        {
+          "name": "RenameContentType",
+          "line": 6,
+          "declaration": "class RenameContentType(migrations.RunPython):"
+        },
+        {
+          "name": "__init__",
+          "line": 7,
+          "declaration": "def __init__(self, app_label, old_model, new_model):"
+        },
+        {
+          "name": "_rename",
+          "line": 13,
+          "declaration": "def _rename(self, apps, schema_editor, old_model, new_model):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "django/db/migrations/operations/models.py",
+      "sha256": "78deb3bd5d2b492021625d219d8c9e5745209614932d0b67eacd37dcd4cc7af7",
+      "symbols": [
+        {
+          "name": "RenameModel",
+          "line": 277,
+          "declaration": "class RenameModel(ModelOperation):"
+        },
+        {
+          "name": "__init__",
+          "line": 24,
+          "declaration": "def __init__(self, name):"
+        },
+        {
+          "name": "__init__",
+          "line": 46,
+          "declaration": "def __init__(self, name, fields, options=None, bases=None, managers=None):"
+        },
+        {
+          "name": "__init__",
+          "line": 280,
+          "declaration": "def __init__(self, old_name, new_name):"
+        },
+        {
+          "name": "__init__",
+          "line": 434,
+          "declaration": "def __init__(self, name, table):"
+        },
+        {
+          "name": "__init__",
+          "line": 496,
+          "declaration": "def __init__(self, name, option_value):"
+        },
+        {
+          "name": "__init__",
+          "line": 556,
+          "declaration": "def __init__(self, name, unique_together):"
+        },
+        {
+          "name": "__init__",
+          "line": 567,
+          "declaration": "def __init__(self, name, index_together):"
+        },
+        {
+          "name": "__init__",
+          "line": 576,
+          "declaration": "def __init__(self, name, order_with_respect_to):"
+        },
+        {
+          "name": "__init__",
+          "line": 652,
+          "declaration": "def __init__(self, name, options):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "django/contrib/sessions/backends/db.py",
+      "sha256": "cf386fd2743838815ec8cd905eb2141b6ea5fc8268b1a80a686388d8d7199f3e",
+      "symbols": [
+        {
+          "name": "__init__",
+          "line": 16,
+          "declaration": "def __init__(self, session_key=None):"
+        },
+        {
+          "name": "model",
+          "line": 27,
+          "declaration": "def model(self):"
+        },
+        {
+          "name": "exists",
+          "line": 46,
+          "declaration": "def exists(self, session_key):"
+        },
+        {
+          "name": "save",
+          "line": 74,
+          "declaration": "def save(self, must_create=False):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "django/db/utils.py",
+      "sha256": "da188e077145fabd969c1d30d28a68bfe592ff1ef98fd406b4bf226811f7ade0",
+      "symbols": [
+        {
+          "name": "OperationalError",
+          "line": 31,
+          "declaration": "class OperationalError(DatabaseError):"
+        },
+        {
+          "name": "__init__",
+          "line": 57,
+          "declaration": "def __init__(self, wrapper):"
+        },
+        {
+          "name": "__init__",
+          "line": 136,
+          "declaration": "def __init__(self, databases=None):"
+        },
+        {
+          "name": "databases",
+          "line": 145,
+          "declaration": "def databases(self):"
+        },
+        {
+          "name": "__init__",
+          "line": 228,
+          "declaration": "def __init__(self, routers=None):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "tests/admin_scripts/tests.py",
+      "sha256": "1dbb951c18955dc7dd30efc5b201f822ff8678e665eff4146b831b6fececbf33",
+      "symbols": [
+        {
+          "name": "AdminScriptTestCase",
+          "line": 41,
+          "declaration": "class AdminScriptTestCase(SimpleTestCase):"
+        },
+        {
+          "name": "DjangoAdminNoSettings",
+          "line": 175,
+          "declaration": "class DjangoAdminNoSettings(AdminScriptTestCase):"
+        },
+        {
+          "name": "DjangoAdminDefaultSettings",
+          "line": 210,
+          "declaration": "class DjangoAdminDefaultSettings(AdminScriptTestCase):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "tests/contenttypes_tests/operations_migrations/0002_rename_foo.py",
+      "sha256": "f9079544348003cbef054147de1b10898312d74ced48ee766b068ffe14b6c7e8",
+      "symbols": [
+        {
+          "name": "assert_foo_contenttype_not_cached",
+          "line": 4,
+          "declaration": "def assert_foo_contenttype_not_cached(apps, schema_editor):"
+        },
+        {
+          "name": "Migration",
+          "line": 20,
+          "declaration": "class Migration(migrations.Migration):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "django/contrib/contenttypes/management/__init__.py",
+      "target": "django/db/utils.py",
+      "line": 3,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "django/db/migrations/operations/models.py",
+      "target": "django/db/migrations/operations/base.py",
+      "line": 2,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "django/db/migrations/operations/models.py",
+      "target": "django/db/migrations/state.py",
+      "line": 3,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "django/db/migrations/operations/models.py",
+      "target": "django/db/models/options.py",
+      "line": 4,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "django/contrib/sessions/backends/db.py",
+      "target": "django/contrib/sessions/backends/base.py",
+      "line": 3,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "django/contrib/sessions/backends/db.py",
+      "target": "django/core/exceptions.py",
+      "line": 6,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "django/contrib/sessions/backends/db.py",
+      "target": "django/utils/functional.py",
+      "line": 9,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "django/db/utils.py",
+      "target": "django/core/exceptions.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "django/db/utils.py",
+      "target": "django/utils/functional.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "django/db/utils.py",
+      "target": "django/utils/module_loading.py",
+      "line": 9,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "tests/admin_scripts/tests.py",
+      "target": "django/template/backends/django.py",
+      "line": 18,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "tests/admin_scripts/tests.py",
+      "target": "django/core/management/commands/loaddata.py",
+      "line": 23,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "tests/admin_scripts/tests.py",
+      "target": "django/core/management/commands/runserver.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "tests/runtests.py",
+    "--noinput",
+    "--parallel",
+    "1"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "RenameContentType._rename() doesn't save the content type on the correct database"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "For some background, we run a dynamic database router and have no \"real\" databases configured in the settings file, just a default sqlite3 backend which is never actually generated or used. We forked the migrate.py management command and modified it to accept a dictionary containing database connection parameters as the --database argument."
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": false,
+    "conditions": "Two workers start; a third can join later."
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

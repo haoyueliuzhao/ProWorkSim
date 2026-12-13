@@ -1,0 +1,287 @@
+{
+  "task": "scikit-learn__scikit-learn-12585",
+  "repo": "scikit-learn/scikit-learn",
+  "base_commit": "bfc4a566423e036fbdc9fb02765fd893e4860c85",
+  "base_tree": "cd8e75adeb566afebbe7d6f1e3db1dba92d14a4c",
+  "issue": "clone fails for parameters that are estimator types\n#### Description\r\n\r\n`clone` fails when one or more instance parameters are estimator types (i.e. not instances, but classes). \r\n\r\nI know this is a somewhat unusual use case, but I'm working on a project that provides wrappers for sklearn estimators (https://github.com/phausamann/sklearn-xarray) and I'd like to store the wrapped estimators as their classes - not their instances - as a parameter inside of a wrapper that behaves like an estimator itself. \r\n\r\n#### Steps/Code to Reproduce\r\n\r\n    from sklearn.preprocessing import StandardScaler\r\n    from sklearn.base import clone\r\n    clone(StandardScaler(with_mean=StandardScaler))\r\n\r\n#### Expected Results\r\n\r\nNo error.\r\n\r\n#### Actual Results\r\n```\r\nTraceback (most recent call last):\r\n...\r\n  File \"...\\lib\\site-packages\\sklearn\\base.py\", line 62, in clone\r\n    new_object_params[name] = clone(param, safe=False)\r\n  File \"...\\lib\\site-packages\\sklearn\\base.py\", line 60, in clone\r\n    new_object_params = estimator.get_params(deep=False)\r\nTypeError: get_params() missing 1 required positional argument: 'self'\r\n```\r\n\r\n#### Possible fix\r\n\r\nChange `base.py`, line 51 to: \r\n\r\n    elif not hasattr(estimator, 'get_params') or isinstance(estimator, type):\r\n\r\nI'm not sure whether this might break stuff in other places, however. I'd happily submit a PR if this change is desired.\r\n\r\n#### Versions\r\n\r\n    sklearn: 0.20.0\r\n\r\n\n",
+  "repository_roots": [
+    "sklearn",
+    "examples",
+    "doc",
+    "benchmarks",
+    "build_tools",
+    ".circleci",
+    ".codecov.yml",
+    ".coveragerc",
+    ".gitattributes",
+    ".gitignore",
+    ".landscape.yml",
+    ".mailmap",
+    ".travis.yml",
+    "CONTRIBUTING.md",
+    "COPYING",
+    "ISSUE_TEMPLATE.md",
+    "MANIFEST.in",
+    "Makefile",
+    "PULL_REQUEST_TEMPLATE.md",
+    "README.rst"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "sklearn/preprocessing/data.py",
+      "sha256": "cdc72fb370412c4d1345426c1a7c47caaa737e70c3f7cecd56408168a4742ec6",
+      "symbols": [
+        {
+          "name": "StandardScaler",
+          "line": 480,
+          "declaration": "class StandardScaler(BaseEstimator, TransformerMixin):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "sklearn/base.py",
+      "sha256": "9e536148719a2ffcb0738933aafd4bcde351099797af287beb93238d6881434b",
+      "symbols": [
+        {
+          "name": "clone",
+          "line": 30,
+          "declaration": "def clone(estimator, safe=True):"
+        },
+        {
+          "name": "get_params",
+          "line": 166,
+          "declaration": "def get_params(self, deep=True):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "examples/svm/plot_rbf_parameters.py",
+      "sha256": "617beff0b044500d08cbac9d551bb88f38f5578041026a80d53fbbff0e9c069a",
+      "symbols": [
+        {
+          "name": "MidpointNormalize",
+          "line": 88,
+          "declaration": "class MidpointNormalize(Normalize):"
+        },
+        {
+          "name": "__init__",
+          "line": 90,
+          "declaration": "def __init__(self, vmin=None, vmax=None, midpoint=None, clip=False):"
+        },
+        {
+          "name": "__call__",
+          "line": 94,
+          "declaration": "def __call__(self, value, clip=None):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "sklearn/compose/_column_transformer.py",
+      "sha256": "eeeb0400363f5ee4bd774d399b2c1c7616644df5dff3e1513ed1b44820fa2510",
+      "symbols": [
+        {
+          "name": "get_params",
+          "line": 186,
+          "declaration": "def get_params(self, deep=True):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "sklearn/tests/test_metaestimators.py",
+      "sha256": "e313a64dd2fdf8f752149db112ee553dd0d9da705c3b5894430ac5241563fe8a",
+      "symbols": [
+        {
+          "name": "wrapper",
+          "line": 55,
+          "declaration": "def wrapper(obj):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "sklearn/tests/test_docstring_parameters.py",
+      "sha256": "60a23b001eb896eb872e9ad28fce7e6a6f351559a0f3bf59f7ba24b0467a79cd",
+      "symbols": [
+        {
+          "name": "test_docstring_parameters",
+          "line": 52,
+          "declaration": "def test_docstring_parameters():"
+        },
+        {
+          "name": "test_tabs",
+          "line": 132,
+          "declaration": "def test_tabs():"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "sklearn/preprocessing/data.py",
+      "target": "sklearn/externals/joblib/externals/loky/backend/utils.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "sklearn/preprocessing/data.py",
+      "target": "sklearn/utils/extmath.py",
+      "line": 25,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "sklearn/preprocessing/data.py",
+      "target": "sklearn/utils/extmath.py",
+      "line": 26,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "sklearn/base.py",
+      "target": "sklearn/utils/fixes.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "sklearn/base.py",
+      "target": "sklearn/utils/validation.py",
+      "line": 428,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "sklearn/compose/_column_transformer.py",
+      "target": "sklearn/externals/joblib/externals/loky/backend/utils.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "sklearn/compose/_column_transformer.py",
+      "target": "sklearn/pipeline.py",
+      "line": 19,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "sklearn/compose/_column_transformer.py",
+      "target": "sklearn/externals/joblib/externals/loky/backend/utils.py",
+      "line": 21,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "sklearn/tests/test_metaestimators.py",
+      "target": "sklearn/base.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "sklearn/tests/test_metaestimators.py",
+      "target": "sklearn/externals/six.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "sklearn/tests/test_metaestimators.py",
+      "target": "sklearn/utils/testing.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "sklearn/tests/test_docstring_parameters.py",
+      "target": "sklearn/base.py",
+      "line": 14,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "sklearn/tests/test_docstring_parameters.py",
+      "target": "sklearn/utils/testing.py",
+      "line": 16,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "sklearn/tests/test_docstring_parameters.py",
+      "target": "sklearn/utils/testing.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "clone fails for parameters that are estimator types"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "`clone` fails when one or more instance parameters are estimator types (i.e. not instances, but classes)."
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": false,
+    "conditions": "Two workers start; a third can join later."
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

@@ -1,0 +1,291 @@
+{
+  "task": "django__django-10097",
+  "repo": "django/django",
+  "base_commit": "b9cf764be62e77b4777b3a75ec256f6209a57671",
+  "base_tree": "d4eb2e5cc340316fa277528044ee35d1ac473dc5",
+  "issue": "Make URLValidator reject invalid characters in the username and password\nDescription\n\t \n\t\t(last modified by Tim Bell)\n\t \nSince #20003, core.validators.URLValidator accepts URLs with usernames and passwords. RFC 1738 section 3.1 requires \"Within the user and password field, any \":\", \"@\", or \"/\" must be encoded\"; however, those characters are currently accepted without being %-encoded. That allows certain invalid URLs to pass validation incorrectly. (The issue originates in Diego Perini's ​gist, from which the implementation in #20003 was derived.)\nAn example URL that should be invalid is http://foo/bar@example.com; furthermore, many of the test cases in tests/validators/invalid_urls.txt would be rendered valid under the current implementation by appending a query string of the form ?m=foo@example.com to them.\nI note Tim Graham's concern about adding complexity to the validation regex. However, I take the opposite position to Danilo Bargen about invalid URL edge cases: it's not fine if invalid URLs (even so-called \"edge cases\") are accepted when the regex could be fixed simply to reject them correctly. I also note that a URL of the form above was encountered in a production setting, so that this is a genuine use case, not merely an academic exercise.\nPull request: ​https://github.com/django/django/pull/10097\nMake URLValidator reject invalid characters in the username and password\nDescription\n\t \n\t\t(last modified by Tim Bell)\n\t \nSince #20003, core.validators.URLValidator accepts URLs with usernames and passwords. RFC 1738 section 3.1 requires \"Within the user and password field, any \":\", \"@\", or \"/\" must be encoded\"; however, those characters are currently accepted without being %-encoded. That allows certain invalid URLs to pass validation incorrectly. (The issue originates in Diego Perini's ​gist, from which the implementation in #20003 was derived.)\nAn example URL that should be invalid is http://foo/bar@example.com; furthermore, many of the test cases in tests/validators/invalid_urls.txt would be rendered valid under the current implementation by appending a query string of the form ?m=foo@example.com to them.\nI note Tim Graham's concern about adding complexity to the validation regex. However, I take the opposite position to Danilo Bargen about invalid URL edge cases: it's not fine if invalid URLs (even so-called \"edge cases\") are accepted when the regex could be fixed simply to reject them correctly. I also note that a URL of the form above was encountered in a production setting, so that this is a genuine use case, not merely an academic exercise.\nPull request: ​https://github.com/django/django/pull/10097\n",
+  "repository_roots": [
+    "django",
+    "tests",
+    "docs",
+    "js_tests",
+    "extras",
+    "scripts",
+    ".tx",
+    ".editorconfig",
+    ".eslintignore",
+    ".eslintrc",
+    ".gitattributes",
+    ".gitignore",
+    ".hgignore",
+    "AUTHORS",
+    "CONTRIBUTING.rst",
+    "Gruntfile.js",
+    "INSTALL",
+    "LICENSE",
+    "LICENSE.python",
+    "MANIFEST.in"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "django/core/validators.py",
+      "sha256": "a67fc0a23a7f493cb5713b5686eb789b51cf104a88e5ccc31056478ae89adea4",
+      "symbols": [
+        {
+          "name": "URLValidator",
+          "line": 74,
+          "declaration": "class URLValidator(RegexValidator):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "django/contrib/auth/password_validation.py",
+      "sha256": "15a6ad29a7ebc8e8219d6f0c5913741bb6dd1cf802994162752989377c5a10bf",
+      "symbols": [
+        {
+          "name": "get_default_password_validators",
+          "line": 18,
+          "declaration": "def get_default_password_validators():"
+        },
+        {
+          "name": "get_password_validators",
+          "line": 22,
+          "declaration": "def get_password_validators(validator_config):"
+        },
+        {
+          "name": "validate_password",
+          "line": 35,
+          "declaration": "def validate_password(password, user=None, password_validators=None):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "django/db/models/fields/__init__.py",
+      "sha256": "0cb17b964dde645db0b03c241695e12c452e28485769f5117f6efba86b14935f",
+      "symbols": [
+        {
+          "name": "validators",
+          "line": 570,
+          "declaration": "def validators(self):"
+        },
+        {
+          "name": "validators",
+          "line": 1528,
+          "declaration": "def validators(self):"
+        },
+        {
+          "name": "validators",
+          "line": 1787,
+          "declaration": "def validators(self):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "django/contrib/auth/migrations/0007_alter_validators_add_error_messages.py",
+      "sha256": "25e2699bf8f2bb609b05c930e3126dd039704384838367f21ea76e44b6751c52",
+      "symbols": [
+        {
+          "name": "Migration",
+          "line": 5,
+          "declaration": "class Migration(migrations.Migration):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "tests/auth_tests/test_validators.py",
+      "sha256": "2e4c511a45bddab54aec9e6225b7abc4b539be61c79da766c6e8a30f980c6146",
+      "symbols": [
+        {
+          "name": "username",
+          "line": 159,
+          "declaration": "def username(self):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "tests/invalid_models_tests/test_custom_fields.py",
+      "sha256": "d62fe891926fff67051d3c6c28ab81336b78c5989d187668d7a71e267bcba6a8",
+      "symbols": [
+        {
+          "name": "CustomFieldTest",
+          "line": 7,
+          "declaration": "class CustomFieldTest(SimpleTestCase):"
+        },
+        {
+          "name": "test_none_column",
+          "line": 9,
+          "declaration": "def test_none_column(self):"
+        },
+        {
+          "name": "NoColumnField",
+          "line": 10,
+          "declaration": "class NoColumnField(models.AutoField):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "django/core/validators.py",
+      "target": "django/core/exceptions.py",
+      "line": 6,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "django/core/validators.py",
+      "target": "django/utils/deconstruct.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "django/core/validators.py",
+      "target": "django/utils/functional.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "django/contrib/auth/password_validation.py",
+      "target": "django/core/exceptions.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "django/contrib/auth/password_validation.py",
+      "target": "django/utils/functional.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "django/contrib/auth/password_validation.py",
+      "target": "django/utils/html.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "django/db/models/fields/__init__.py",
+      "target": "django/template/backends/django.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "django/db/models/fields/__init__.py",
+      "target": "django/core/exceptions.py",
+      "line": 18,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "django/db/models/fields/__init__.py",
+      "target": "django/db/models/constants.py",
+      "line": 20,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "tests/auth_tests/test_validators.py",
+      "target": "django/contrib/auth/models.py",
+      "line": 4,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "tests/auth_tests/test_validators.py",
+      "target": "django/contrib/auth/password_validation.py",
+      "line": 5,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "tests/auth_tests/test_validators.py",
+      "target": "django/core/exceptions.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "tests/invalid_models_tests/test_custom_fields.py",
+      "target": "django/test/utils.py",
+      "line": 3,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "tests/runtests.py",
+    "--noinput",
+    "--parallel",
+    "1"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "Make URLValidator reject invalid characters in the username and password"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "Since #20003, core.validators.URLValidator accepts URLs with usernames and passwords. RFC 1738 section 3.1 requires \"Within the user and password field, any \":\", \"@\", or \"/\" must be encoded\"; however, those characters are currently accepted without being %-encoded. That allows certain invalid URLs to pass validation incorrectly. (The issue originates in Diego Perini's ​gist, from which the implementation in #20003 was derived.)"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": false,
+    "conditions": "Two workers start; a third can join later."
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

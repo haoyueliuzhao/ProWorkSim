@@ -90,6 +90,9 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
             (RUN / "generation" / generation / method / iid / "prediction.json").read_text()
         )
     )
+    use_fixture = (revision != "r1" and iid in {"psf__requests-2317", "pylint-dev__pylint-4661"}) or (
+        revision == generation == "osa-complement-v317" and iid == "psf__requests-2931"
+    )
     client = docker.DockerClient(base_url=socket, timeout=1800)
     owned = []
 
@@ -110,12 +113,12 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
                 mem_limit="8g",
                 pids_limit=512,
             )
-            if revision != "r1" and iid in {"psf__requests-2317", "pylint-dev__pylint-4661"}:
+            if use_fixture:
                 from verified25_grader_fixtures import options
 
                 kw.update(options(iid))
             c = client.containers.create(**kw)
-            if revision != "r1" and iid in {"psf__requests-2317", "pylint-dev__pylint-4661"}:
+            if use_fixture:
                 from verified25_grader_fixtures import install
 
                 start = c.start
