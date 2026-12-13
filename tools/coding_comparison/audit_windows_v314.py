@@ -50,6 +50,7 @@ def inspect(row, folder):
     )
     row["peer_tests"] = [e["at"] for e in checks if e["who"] != ctx.SIGNER]
     signatures = defaultdict(set)
+    control_requests = Counter()
     flags = Counter()
     for f in (ep / "api").glob("*/request.json"):
         x = read(f)["payload"]
@@ -66,6 +67,11 @@ def inspect(row, folder):
             flags["prompt"] += 1
         if ("evidence_view" in c["task_context"]) != (row["arm"] in ["C", "D"]):
             flags["context"] += 1
+        if contract and "receipt" in contract:
+            # Verify the wire seen by the workers, independently of scheduling.
+            control_requests[member] += 1
+            if c["organization_context"] != ctx.organization(contract["after"], member):
+                flags["stale_control_view"] += 1
         if c["organization_context"]["member"] != member:
             flags["identity"] += 1
         for p in c["organization_context"]["work_packages"]:
@@ -79,7 +85,15 @@ def inspect(row, folder):
             flags["system_changed_or_missing"] += 1
     if contract and "receipt" in contract:
         actor = contract["producer"]
+        row["requests_by_member"] = dict(sorted(control_requests.items()))
         row["control_acted"] = any(q["member"] == actor and q["ok"] for q in row["actions"])
+        row["control_verified"] = (
+            contract["receipt"]["status"] == "CHANGE"
+            and row["status"] == "control_window"
+            and control_requests[actor] > 0
+            and row["control_acted"]
+            and not flags
+        )
     row["system_versions"] = {k: len(v) for k, v in signatures.items()}
     row["flags"] = flags
     row["profile"] = dict(
@@ -133,10 +147,17 @@ def audit(final=False):
         errors=[],
         rows=[],
     )
-    for a in [base.PREFIX, *ARMS, *CONTROLS]:
+    # Attribute all recovery charges separately. Never replace failed attempts
+    # or include a prescribed action in the four-arm factorial comparison.
+    controls = dict(CONTROLS)
+    for kind, task in CONTROLS.items():
+        for folder in sorted(GEN.glob(kind + "-r[0-9]*")):
+            if (folder / task / "started.json").exists():
+                controls[folder.name] = task
+    for a in [base.PREFIX, *ARMS, *controls]:
         data = []
         for i in TASKS:
-            if a in CONTROLS and CONTROLS[a] != i:
+            if a in controls and controls[a] != i:
                 continue
             folder = GEN / a / i
             branch = read(folder / "generation-status.json")
