@@ -179,6 +179,18 @@ def audit(stage, final):
                 data["errors"].append([task, arm, row["flags"]])
             if row["status"] != "closed":
                 continue
+            # Compare the installed duties with the plan before considering the outcome.
+            contract = read(ep / "opening-contract.json")
+            installed = contract.get("receipt", {}).get("after", {})
+            planned = initial.get("graph") or {}
+            owners = {
+                k: v["owner"] for k, v in installed.get("work", {}).items() if not v["children"]
+            }
+            row["opening_owners"] = owners
+            if arm != "S" and owners != {v["id"]: v["owner"] for v in planned["packages"]}:
+                data["errors"].append([task, arm, "opening owner mismatch"])
+            if arm == "S" and set(row["first"]) != {"member_001"}:
+                data["errors"].append([task, arm, "single roster mismatch"])
             row["products"] = effects.products(row)
             row["messages"] = list(evidence(row, ep))
             row["changes"] = decisions(row, ep)
@@ -189,6 +201,38 @@ def audit(stage, final):
             row["peer_test_steps"] = [
                 e["at"] for e in row["timeline"] if "passed" in e and e["who"] != "member_001"
             ]
+            row["official_sources"] = {
+                k: {
+                    field: v.get(field)
+                    for field in ("source_reference", "tree", "patch", "resolved", "receipt")
+                }
+                for k, v in read(ep.parent / "endpoints.json").items()
+                if k in {"code", "delivery"} and isinstance(v, dict)
+            }
+            row["opening_products"] = []
+            for job in planned.get("packages", []):
+                actor = job["owner"]
+                row["opening_products"].append(
+                    dict(
+                        package=job["id"],
+                        producer=actor,
+                        recipient=job.get("recipient"),
+                        expected=job["product"],
+                        assigned=owners.get(job["id"]) == actor,
+                        pre_reassignment_steps=[
+                            x["at"]
+                            for x in row["timeline"]
+                            if x["who"] == actor
+                            and x["at"]
+                            <= next((d["step"] for d in row["changes"] if d["L0"]), float("inf"))
+                        ],
+                        signed_patches_by_actor=[
+                            q["patch"] for q in row["products"]["adopted"] if q["author"] == actor
+                        ],
+                        L2=None,
+                        L3=None,
+                    )
+                )
             # Offline evidence for later review, never loaded by a planning or worker request.
             cases.append(
                 dict(
@@ -198,6 +242,9 @@ def audit(stage, final):
                     graph=initial.get("graph"),
                     opening=initial["status"],
                     adjustments=row["changes"],
+                    opening_products=row["opening_products"],
+                    evidence_steps=[m["step"] for m in row["messages"]],
+                    final_test_steps=row["final_test_steps"],
                     expected=[
                         q["product"] for q in (initial.get("graph") or {}).get("packages", [])
                     ],
