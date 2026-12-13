@@ -24,6 +24,7 @@ from final_audit_v308 import chronology
 from audit_team_v311 import evidence
 from audit_effects_v310 import products
 from check_v316 import receipts
+from final_review_v317 import OUT, resolved_pair
 
 
 def read_if(p):
@@ -130,6 +131,7 @@ def branch(task, arm, point):
 
 
 def audit():
+    revision = read_if(OUT / "rename-rescore.json")
     data = {}
     for task in TASKS:
         p = GEN / PREFIX / task
@@ -165,7 +167,15 @@ def audit():
         point = old.read(ep / "boundary-v314.json")
         for a in ARMS:
             try:
-                record["arms"][a] = branch(task, a, point)
+                item = branch(task, a, point)
+                if revision and task == revision["instance"] and item["status"] == "closed":
+                    folder = GEN / a / task
+                    item["raw_code"], item["raw_delivery"] = item["code"], item["delivery"]
+                    item["code"], item["delivery"] = resolved_pair(
+                        task, a, folder, old.read(folder / "endpoints.json"), revision
+                    )
+                    item["score_revision"] = revision["revision"]
+                record["arms"][a] = item
             except Exception as exc:
                 record["arms"][a] = dict(status="audit_error", detail=repr(exc))
     paired = [
@@ -209,7 +219,7 @@ def audit():
         outcomes=outcome,
     )
     # Store reviewable per-message excerpts locally, separate from the public counts.
-    old.save(GEN / "mechanism-review.json", result)
+    old.save(GEN / ("mechanism-review-r1.json" if revision else "mechanism-review.json"), result)
     print(
         json.dumps(
             dict(
