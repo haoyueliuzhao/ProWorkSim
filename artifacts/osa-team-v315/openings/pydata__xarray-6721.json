@@ -1,0 +1,83 @@
+{
+  "task": "pydata__xarray-6721",
+  "status": "valid",
+  "selection": {
+    "duty": "parallel_implementation",
+    "scope": "R2",
+    "first": "member_001",
+    "third": "none",
+    "audit_reason": {
+      "comparison_to_leave_alone": "Leaving assignments untouched gives no owner for R2 (chunks should be resolved from encoding metadata rather than triggering array materialization), so metadata-access loading behavior stays unaddressed; both workers idle on R2.",
+      "missing_coverage": "R2 has no incumbent owner. R1 (no full-array load on Dataset.chunks for lazy zarr datasets) is naturally 001's since 001 integrates and signs; R2 is a separable change (metadata-derived chunk reporting) that 002 can own end to end.",
+      "capacity_access_time": "Two members, large budget, no third reserve spent; each requirement is bounded to a single access path, so 002 has capacity and access for R2 while 001 handles R1 and integration.",
+      "overlap_and_increment": "Pair scope risk is overlap if both touch the same access path. Assigning exactly one requirement per worker yields distinct incremental product: one path stops materializing data, the other reports chunks from metadata. Integration cost is one merge point owned by 001.",
+      "third_member": "Not added: no distinct third usable product beyond R2; a requirement challenger would duplicate 002's scope and a regression auditor is covered by 001's sign-off.",
+      "exit_condition": "Both P1 (no loading on metadata access for lazy dataset) and P2 (chunk info preserved for chunked arrays) observable; revise split if R1 and R2 turn out to be inseparable in one code path."
+    }
+  },
+  "errors": [],
+  "graph": {
+    "members": [
+      "member_001",
+      "member_002"
+    ],
+    "packages": [
+      {
+        "id": "implementation",
+        "owner": "member_001",
+        "product": "implementation: own the complementary change and integrate the partner patch",
+        "verify_behavior": "Assess the integrated version and decide on final delivery.",
+        "support": [],
+        "reviewer": "none",
+        "integrator": "none",
+        "evidence": [
+          "R1"
+        ],
+        "requirement_refs": [
+          "R1"
+        ],
+        "recipient": "member_001",
+        "scope": [
+          "R1"
+        ]
+      },
+      {
+        "id": "partner_implementation",
+        "owner": "member_002",
+        "product": "implementation: own the assigned repair and deliver a versioned patch to member_001",
+        "verify_behavior": "Check the assigned behavior and hand off the patch for integration.",
+        "support": [],
+        "reviewer": "none",
+        "integrator": "none",
+        "evidence": [
+          "R2"
+        ],
+        "requirement_refs": [
+          "R2"
+        ],
+        "recipient": "member_001",
+        "scope": [
+          "R2"
+        ]
+      }
+    ],
+    "relations": [],
+    "schedule": [
+      "member_001"
+    ],
+    "reason": "Initial staffing and product ownership",
+    "simpler_alternative": "Fixed pair with a single implementation owner.",
+    "final_signer": "member_001",
+    "newcomer": {
+      "distinct_work": "",
+      "recipient": "none",
+      "exit_condition": "",
+      "reserved_tokens": 0
+    },
+    "contract": "shared-requirements-v296"
+  },
+  "graph_hash": "d0db8a0475bfd0b10efc2248fd1c2f18ef55fed7e1926ddc9b2df582dd06ab6f",
+  "tokens": 6148,
+  "nanoyuan": 13836480,
+  "input_hash": "bdfa29cd84d5fdffe1cdd4a1a86d8dca4dff88e6596c2c961c0d7ecb0bb58cd2"
+}
