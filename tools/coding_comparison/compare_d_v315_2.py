@@ -82,7 +82,21 @@ def inspect(task, version, bills):
         k = (step, "repair" in u)
         assert k not in api
         api[k] = dict(
-            tokens=charges[rid]["tokens"], cost=charges[rid]["amount"], request=f.parent.name
+            tokens=charges[rid]["tokens"],
+            cost=charges[rid]["amount"],
+            request=f.parent.name,
+            public_context=sha256(
+                json.dumps(
+                    {k: v for k, v in u.items() if k != "resources"}, sort_keys=True
+                ).encode()
+            ).hexdigest(),
+            resources=u.get("resources"),
+            menu=sha256(
+                json.dumps(
+                    {k: spec["properties"][k]["enum"] for k in ("choice", "review", "gap")},
+                    sort_keys=True,
+                ).encode()
+            ).hexdigest(),
         )
     decisions = []
     for f in sorted((ep / "decisions").glob("*/decision.json")):
@@ -160,6 +174,74 @@ def summarize(rows):
     )
 
 
+def matches(older, newer):
+    # Only compare inputs when ALL public packet fields match, apart from the
+    # explicit resource record. Never infer the same situation from a step alone.
+    seen = {
+        (d["initial"]["public_context"], d["initial"]["menu"]): d
+        for d in older["decisions"]
+        if d["initial"]
+    }
+    pairs = []
+    for other in newer["decisions"]:
+        first = other["initial"]
+        if not first:
+            continue
+        prior = seen.get((first["public_context"], first["menu"]))
+        if prior:
+            pairs.append(
+                dict(
+                    old_step=prior["step"],
+                    new_step=other["step"],
+                    old_status=prior["status"],
+                    new_status=other["status"],
+                    old_resources=prior["initial"]["resources"],
+                    new_resources=first["resources"],
+                )
+            )
+    return pairs
+
+
+def probe_results(tasks):
+    raw = read(OUT / "matched-probe.json")
+    recovery = read(OUT / "matched-recovery.json")
+    assert [x for x in raw["rows"] if x["status"] == "technical_unknown"] == [recovery["original"]]
+    replacement = recovery["independent"]
+    assert replacement["status"] == "received"
+    assert all(
+        replacement[k] == recovery["original"][k]
+        for k in ("task", "step", "prior_error", "prior_final")
+    )
+    cases = [r for r in raw["rows"] if r["status"] == "received"] + [replacement]
+    assert len(set((r["task"], r["step"]) for r in cases)) == len(cases) == 76
+
+    def aggregate(rows):
+        subset = [r for r in rows if r["prior_final"] == "invalid_decision"]
+        return dict(
+            n=len(rows),
+            prior_first_ok=sum(not r["prior_error"] for r in rows),
+            fresh_first_ok=sum(not r["error"] for r in rows),
+            lost=sum(not r["prior_error"] and bool(r["error"]) for r in rows),
+            gained=sum(bool(r["prior_error"]) and not r["error"] for r in rows),
+            among_invalid=Counter(
+                "invalid"
+                if not r["action"]
+                else r["action"]["choice"]
+                if r["action"]["choice"] in ("KEEP", "ABSTAIN")
+                else "offered_change"
+                for r in subset
+            ),
+        )
+
+    return dict(
+        without_522=aggregate(cases[:-1]),
+        including_separate_replacement=aggregate(cases),
+        per_task={t: aggregate([r for r in cases if r["task"] == t]) for t in tasks},
+        physical_tokens=raw["tokens"] + replacement["usage"]["settled"]["tokens"],
+        physical_nanoyuan=raw["nanoyuan"] + replacement["usage"]["settled"]["nanoyuan"],
+    )
+
+
 def main():
     protocol = read(OUT / "protocol.json")
     with sqlite3.connect((ROOT / protocol["ledger"]).as_uri() + "?mode=ro", uri=True) as db:
@@ -180,6 +262,8 @@ def main():
     totals = {v: summarize([paired[t][v] for t in protocol["paired"]]) for v in (OLD, NEW)}
     physical = summarize([paired[t][NEW] for t in ready])
     result = dict(
+        same_public_context={t: matches(paired[t][OLD], paired[t][NEW]) for t in ready},
+        matched_probes=probe_results(protocol["paired"]),
         primary=protocol["paired"],
         recovery=protocol["separate_recovery"],
         primary_totals=totals,
