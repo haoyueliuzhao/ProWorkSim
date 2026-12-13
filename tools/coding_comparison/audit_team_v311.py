@@ -103,15 +103,23 @@ def decisions(row, ep):
 def evidence(row, ep):
     """Pin sender statements to their request/result records, never infer truth from prose."""
     calls = {}
+    row["malformed_message_attempts"] = []
     for e in stream(ep / "runtime/experience.jsonl"):
         if e["kind"] != "model_response":
             continue
         p = e["payload"]
         for c in p["response"]["choices"][0]["message"].get("tool_calls") or []:
             if c["function"]["name"] == "send_message":
-                calls[int(p["opportunity_id"].split("-")[-1])] = json.loads(
-                    c["function"]["arguments"]
-                )
+                step = int(p["opportunity_id"].split("-")[-1])
+                try:
+                    args = json.loads(c["function"]["arguments"])
+                except json.JSONDecodeError as exc:
+                    row["malformed_message_attempts"].append(
+                        dict(step=step, sequence=e["sequence"], reason=str(exc))
+                    )
+                    continue
+                if isinstance(args, dict) and isinstance(args.get("body"), str):
+                    calls[step, previous.signature(args["body"])] = args["body"]
     timeline = row["timeline"]
     for e in timeline:
         if e["tool"] != "send_message":
@@ -126,7 +134,7 @@ def evidence(row, ep):
             presented=delivered,
             source_sequence=e["seq"],
             message_hash=e["body_sha256"],
-            statement=calls.get(n, {}).get("body"),
+            statement=calls[n, e["body_sha256"]],
             status="unverified_statement",
             prior_receipts_to_review=[(t["at"], t["source"], t["passed"]) for t in tests[-3:]],
             later_actions_to_review=[
