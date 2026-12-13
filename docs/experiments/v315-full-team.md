@@ -50,3 +50,5 @@
 单列了[下一版候选接口](../../src/proworksim/software_decision_fields_v315_1.py)，仅允许选择合法动作、组织问题类别和重评条件三项枚举。取消在同一工具参数中生成自由说明，交换条件是不能再从该通道取得详细自述理由。策略仍能看到原有的公开事实和合法选项。通过[八项合成控制](../../artifacts/osa-team-v315/offline-decision-interface.json)，包括在真实菜单上编译变更、维持和暂缓、拒绝无效文本、额外键、重复键、虚构选项及缺字段或截断。测试只采用合成答复，没有恢复或替换 v315 的任何决定，尚未证明能减少在线错误。
 
 只读进度通过 `python3 tools/coding_comparison/audit_team_v315.py` 获取。脚本的 follow 模式等待本批队列释放锁，核对规划费用仅结算一次后，独立写出 full-outcomes.json。正确率应在完整评分后解读，未完成项不折算成失败。
+
+中途决策格式问题的完整分析见[逐现场格式审查](v315-decision-format-audit.md)。
