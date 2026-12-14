@@ -15,6 +15,7 @@ from fetch_local_v318 import WORK, MODELS, ROOT as ROOT
 WEIGHTS = WORK
 SUMMARY_EVENTS = 48
 VERSION = "local-v318"
+REPLICA = None
 WINDOW = 65536
 OUTPUT = 8192
 INPUT = WINDOW - OUTPUT
@@ -81,7 +82,8 @@ def request(key, path, data=None):
     if path not in ("/v1/models", "/v1/chat/completions", "/tokenize"):
         raise ValueError(path)
     c = Connection("localhost", timeout=900)
-    c.endpoint = WORK / ("runtime-" + key) / "inference.sock"
+    suffix = "" if REPLICA is None else f"-{REPLICA}"
+    c.endpoint = WORK / ("runtime-" + key + suffix) / "inference.sock"
     try:
         c.request(
             "POST" if data is not None else "GET",
@@ -167,7 +169,7 @@ class Meter:
         self.admit(slot, self.limit)
 
     def call(self, wire, role, member, folder, estimate_n):
-        if VERSION == "local-v319" and (WORK / "generation/PAUSE").exists():
+        if VERSION in {"local-v319", "local-v320"} and (WORK / "generation/PAUSE").exists():
             raise RuntimeError("user_pause_before_local_dispatch")
         key = role_model(self.group, role)
         payload = translate(key, wire)
@@ -185,12 +187,26 @@ class Meter:
             revision=MODELS[key]["revision"],
             started=t,
             estimated_input=estimate_n,
+            replica=REPLICA,
         )
         dump(d / "request.json", dict(**entry, payload=dict(wire=payload, member_id=member)))
         dump(d / "http_request.raw", payload)
         body = request(key, "/v1/chat/completions", payload)
         dump(d / "http_response.raw", body)
         used = normalized(body)
+        if VERSION == "local-v320":
+            choice = body["choices"][0]
+            calls = choice["message"].get("tool_calls") or []
+            if any(c.get("function", {}).get("name") == "submit_integration" for c in calls):
+                entry["submission"] = (
+                    "empty"
+                    if (
+                        len(calls) == 1
+                        and choice["finish_reason"] == "tool_calls"
+                        and calls[0]["function"]["arguments"].strip() == "{}"
+                    )
+                    else "invalid"
+                )
         self.tokens += used["total_tokens"]
         self.calls.append(dict(**entry, **used, seconds=time.time() - t, finished=time.time()))
         dump(self.folder / "local-calls.json", self.calls)
@@ -201,6 +217,10 @@ class Meter:
             or used["reasoning_tokens"]
         ):
             raise ValueError("Local response contract mismatch: " + str(self.calls[-1]))
+        if VERSION == "local-v320":
+            from local_tools_v320 import require_complete_submission
+
+            require_complete_submission(body["choices"][0])
         msg = body["choices"][0]["message"]
         if msg.get("reasoning_content") or msg.get("reasoning"):
             raise ValueError("Unexpected thinking")

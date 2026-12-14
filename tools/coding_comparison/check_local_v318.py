@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import local_inference_v318 as local
 
 
-def test(key):
+def test(key, *, submit=False):
     local.configure(key)
     import run_team_v315 as base
     from proworksim import software_team_v316 as team
@@ -44,13 +44,32 @@ def test(key):
             out = rt.step()
             assert out.get("response", {}).get("ok"), str(out)[:300]
         assert len(result) == 4 and len({x["member"] for x in result}) == 2
+        if submit:
+            for _ in range(2):
+                rt.select_next()
+                step = rt.step()
+                assert step.get("response", {}).get("ok"), str(step)[:250]
+                if w.protocol().get("terminal"):
+                    break
+            assert w.protocol().get("terminal") == "DELIVERED"
         return result
 
     def respond(member, payload):
         wire = payload["wire"]
         assert wire["model"] == local.model(key) and wire["max_tokens"] == local.OUTPUT
         n = local.estimate(key, wire)
-        result.append(dict(member=member, tokens=n))
+        name = (
+            "submit_integration"
+            if submit and len(result) >= 4 and member == "member_001"
+            else "list_files"
+        )
+        if submit:
+            selected = {
+                x["function"]["name"]: x["function"] for x in local.translate(key, wire)["tools"]
+            }
+            if name == "submit_integration":
+                assert selected[name]["strict"] is True
+        result.append(dict(member=member, tokens=n, tool=name))
         uid = uuid.uuid4().hex
         return dict(
             id=uid,
@@ -68,7 +87,7 @@ def test(key):
                             dict(
                                 id=uid,
                                 type="function",
-                                function=dict(name="list_files", arguments="{}"),
+                                function=dict(name=name, arguments="{}"),
                             )
                         ],
                     ),
@@ -106,6 +125,7 @@ def test(key):
             window=local.WINDOW,
             output=local.OUTPUT,
             calls=result,
+            submission_checked=submit,
         ),
     )
     print(result)

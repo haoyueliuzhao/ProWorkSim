@@ -49,7 +49,7 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
         if spec.eval_script_list.count(install) != 1:
             raise ValueError("Official install command changed")
         spec.eval_script_list[spec.eval_script_list.index(install)] = install + " --no-build-isolation --no-index"
-    if revision in {"osa-local-v318", "osa-local-v318-offline-r2", "osa-local-v319"} and iid in {
+    if revision in {"osa-local-v318", "osa-local-v318-offline-r2", "osa-local-v319", "osa-local-v320"} and iid in {
         "pydata__xarray-6599", "pydata__xarray-6721"
     }:
         install_cmd = "python -m pip install -e ."
@@ -148,7 +148,7 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
             reason = "empty_candidate"
         else:
             evaluate = run_instance
-            if revision in {"osa-local-v318", "osa-local-v318-offline-r2", "osa-local-v319"}:
+            if revision in {"osa-local-v318", "osa-local-v318-offline-r2", "osa-local-v319", "osa-local-v320"}:
                 from score_transport_local_v318 import with_readable_inputs
 
                 evaluate = with_readable_inputs(run_instance)

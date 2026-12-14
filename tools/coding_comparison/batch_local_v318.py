@@ -9,14 +9,24 @@ import shutil
 import subprocess
 import time
 import sys
+from contextlib import ExitStack
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "v319" if __name__ == "__main__" and sys.argv[1:] == ["v319"] else "v318"
+VERSION = "v318"
+if __name__ == "__main__" and sys.argv[1:]:
+    if sys.argv[1:] not in (["v319"], ["v320"]):
+        raise SystemExit("Unknown batch")
+    VERSION = sys.argv[1]
 GEN = ROOT / ("runs/coding-baselines-25-20261130/generation/osa-local-" + VERSION)
 ART = ROOT / ("artifacts/local-" + VERSION)
 P = json.loads((ART / "protocol.json").read_bytes())
 PAUSE = GEN / "PAUSE"
-SERVICES = ["proworksim-" + VERSION + "-" + m + ".service" for m in "gq"]
+REPLICAS = P.get("replicas_per_model", 1)
+SERVICES = [
+    f"proworksim-{VERSION}-{m}{i if REPLICAS > 1 else ''}.service"
+    for m in "gq"
+    for i in range(REPLICAS)
+]
 RUNNER = Path(__file__).with_name("run_local_" + VERSION + ".py")
 
 
@@ -86,19 +96,25 @@ def grade(i, g):
 
 def dispatch():
     (GEN / "scratch").mkdir(exist_ok=True)
-    with (
-        ThreadPoolExecutor(4) as granite,
-        ThreadPoolExecutor(4) as qwen,
-        ThreadPoolExecutor(2) as graders,
-    ):
+    with ExitStack() as stack:
+        pools = {
+            (model, replica): stack.enter_context(
+                ThreadPoolExecutor(P.get("workers_per_replica", 4))
+            )
+            for model in "GQ"
+            for replica in range(REPLICAS)
+        }
+        graders = stack.enter_context(ThreadPoolExecutor(P.get("graders", 2)))
         for n, arms in enumerate(P["stages"]):
-            # At each transition, admit the first complete pair before scaling up.
-            # Single-worker canaries already dispatched may proceed concurrently.
             pending = []
             failed = []
-            for tasks in [P["pilot"]] if n == 0 else [P["pilot"][:1], P["pilot"][1:]]:
+            # Every new stage starts a two-task pilot on the two replica pairs.
+            # Other tasks are independent and start as individual slots free up.
+            for tasks in [P["pilot"]] if n == 0 else [P["pilot"][:REPLICAS], P["pilot"][REPLICAS:]]:
                 jobs = {
-                    ({"G": granite, "Q": qwen}[P["routes"][a][1]]).submit(generate, i, a): (i, a)
+                    pools[P["routes"][a][1], P.get("task_replica", {}).get(i, 0)].submit(
+                        generate, i, a
+                    ): (i, a)
                     for i in tasks
                     for a in arms
                 }
@@ -113,7 +129,7 @@ def dispatch():
                         pending.append((i, a, graders.submit(grade, i, a)))
                     else:
                         failed.append((i, a, result))
-                if PAUSE.exists() or (len(tasks) == 1 and failed):
+                if PAUSE.exists() or (len(tasks) == REPLICAS and failed):
                     break
             for i, a, f in pending:
                 try:
@@ -133,7 +149,7 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         ids = {u: service_id(u) for u in SERVICES}
         if not all(ids.values()):
-            raise RuntimeError("Start the two local services first")
+            raise RuntimeError("Start all local replicas first")
         try:
             dispatch()
         finally:

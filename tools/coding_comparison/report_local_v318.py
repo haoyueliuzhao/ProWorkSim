@@ -7,7 +7,9 @@ from collections import Counter
 from datetime import datetime, timezone, timedelta
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "v319" if __name__ == "__main__" and "v319" in sys.argv[1:] else "v318"
+VERSION = next(
+    (v for v in ("v320", "v319") if __name__ == "__main__" and v in sys.argv[1:]), "v318"
+)
 ART = ROOT / ("artifacts/local-" + VERSION)
 GEN = ROOT / ("runs/coding-baselines-25-20261130/generation/osa-local-" + VERSION)
 
@@ -102,6 +104,8 @@ def report():
                     r: usage([x for x in all_calls if x["role"] == r])
                     for r in sorted({x["role"] for x in all_calls})
                 },
+                submission_calls=dict(Counter(x["submission"] for x in calls if "submission" in x)),
+                replicas=dict(Counter(str(x.get("replica")) for x in calls)),
                 members=dict(Counter(x["member"] for x in calls if x["role"] == "worker")),
                 code=ended.get("code", {}).get("resolved"),
                 delivery=ended.get("delivery", {}).get("resolved"),
@@ -116,6 +120,8 @@ def report():
                     raise ValueError((group, i, "usage drift"))
                 for x in all_calls:
                     model = osa if x["role"] in ("osa", "opening") else worker
+                    if "task_replica" in p and x.get("replica") != p["task_replica"][i]:
+                        raise ValueError("Wrong task replica")
                     if (
                         x["model"] != p["models"][model]["repo"]
                         or x["revision"] != p["models"][model]["revision"]
@@ -140,6 +146,7 @@ def report():
         groups[group] = dict(
             states=dict(Counter(x["state"] for x in data)),
             graded=len(graded),
+            submission_calls=dict(sum((Counter(x["submission_calls"]) for x in data), Counter())),
             tool_errors=dict(sum((Counter(x["tool_errors"]) for x in closed), Counter())),
             teams_with_peer_work=sum(len(x["members"]) >= 2 for x in closed),
             teams_with_explicit_adoption=sum(

@@ -14,10 +14,10 @@ from proworksim.software_benchmark_ref_host_v061 import launch_spec
 from fetch_local_v318 import WORK, MODELS
 
 
-def main(key, index, profile="v318"):
-    if profile not in ("v318", "v319"):
+def main(key, index, profile="v318", replica="0"):
+    if profile not in ("v318", "v319", "v320") or replica not in ("0", "1"):
         raise ValueError(profile)
-    constrained = profile == "v319"
+    constrained = profile in ("v319", "v320")
     window = 131072 if constrained else 65536
     utilization = 0.65 if constrained and key == "G" else 0.58
     if key not in MODELS or not index.isdecimal():
@@ -29,7 +29,8 @@ def main(key, index, profile="v318"):
     for filename, entry in MODELS[key]["files"].items():
         if (path / filename).stat().st_size != entry["size"]:
             raise ValueError(filename)
-    cache = (WORK / "v319" if constrained else WORK) / ("runtime-" + key)
+    suffix = "-" + replica if profile == "v320" else ""
+    cache = (WORK / profile if constrained else WORK) / ("runtime-" + key + suffix)
     cache.mkdir(parents=True, exist_ok=True, mode=0o700)
     if WORK.stat().st_uid != os.getuid() or WORK.stat().st_mode & 0o077:
         raise PermissionError("Private storage required")
@@ -83,6 +84,12 @@ def main(key, index, profile="v318"):
         "--seed",
         "318",
     ]
+    if profile == "v320":
+        args[args.index("qwen3_coder")] = "pws_v320"
+        args += [
+            "--tool-parser-plugin",
+            str(Path(__file__).with_name("submission_parser_v320.py").resolve()),
+        ]
     if constrained:
         args += ["--tool-strict-level", "function"]
     if key == "Q":
