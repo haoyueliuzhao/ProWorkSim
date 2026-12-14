@@ -1,0 +1,194 @@
+"""Check both tokenizer actions and the real SDK. Scripted calls never contact a model."""
+
+import sys
+import uuid
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import local_inference_v318 as local
+
+
+def test(key):
+    local.configure(key)
+    import run_team_v315 as base
+    from proworksim import software_team_v316 as team
+    from check_context_v313 import fixture
+
+    actor = team.Strategy(False)
+    spec = base.scope(base.TASKS[0])
+    layer = local.runtime(base, actor, spec, key + "-K")
+    fn, _ = layer.stream.runtime_generate(None, team_tokens=5000000)
+    module = fn.__globals__["runtime"].first.M
+    old = base.old
+    stack = team.workflow(actor, spec, "C", 5_000_000)
+    result = []
+
+    def count(*args, **kw):
+        return module.Backend(
+            args[0],
+            SimpleNamespace(group=key + "-K"),
+            "cpu",
+            args[3],
+            None,
+            set(),
+            members=("member_001", "member_002"),
+        )
+
+    fake = SimpleNamespace(**{**vars(module), "Backend": count})
+
+    def control(w, rt, root):
+        for _ in range(4):
+            rt.select_next()
+            out = rt.step()
+            assert out.get("response", {}).get("ok"), str(out)[:300]
+        assert len(result) == 4 and len({x["member"] for x in result}) == 2
+        return result
+
+    def respond(member, payload):
+        wire = payload["wire"]
+        assert wire["model"] == local.model(key) and wire["max_tokens"] == local.OUTPUT
+        n = local.estimate(key, wire)
+        result.append(dict(member=member, tokens=n))
+        uid = uuid.uuid4().hex
+        return dict(
+            id=uid,
+            model=wire["model"],
+            object="chat.completion",
+            created=0,
+            choices=[
+                dict(
+                    index=0,
+                    finish_reason="tool_calls",
+                    message=dict(
+                        role="assistant",
+                        content=None,
+                        tool_calls=[
+                            dict(
+                                id=uid,
+                                type="function",
+                                function=dict(name="list_files", arguments="{}"),
+                            )
+                        ],
+                    ),
+                )
+            ],
+            usage=dict(
+                prompt_tokens=n,
+                completion_tokens=25,
+                total_tokens=n + 25,
+                prompt_tokens_details=dict(cached_tokens=0),
+            ),
+        )
+
+    with TemporaryDirectory() as tmp:
+        old.bind(
+            fixture.exercise,
+            live=SimpleNamespace(M=fake, ROOT=old.ROOT, digest=fixture.live.digest),
+            install=stack.install,
+        )(
+            Path(tmp),
+            graph_control=control,
+            recorded_response=respond,
+            execution_factory=stack.Execution,
+        )
+    assert local.estimate(key, base.start_wire(base.packet(base.SOURCE["rows"][0]))) < local.INPUT
+    for name, (osa, worker) in local.ROUTES.items():
+        assert local.role_model(name, "worker") == local.role_model(name, "condenser") == worker
+        if osa:
+            assert local.role_model(name, "opening") == local.role_model(name, "osa") == osa
+    local.dump(
+        local.ROOT / "artifacts/local-v318" / ("sdk-" + key + ".json"),
+        dict(
+            verification="scripted SDK no inference",
+            model=local.model(key),
+            window=local.WINDOW,
+            output=local.OUTPUT,
+            calls=result,
+        ),
+    )
+    print(result)
+
+
+def live(key):
+    """Real decoder/tool handshake on synthetic data. No editor or executor."""
+    import json
+
+    local.configure(key)
+    names = local.request(key, "/v1/models")["data"]
+    assert [(x["id"], x["max_model_len"]) for x in names] == [(local.model(key), local.WINDOW)]
+    results = []
+    with TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        meter = local.Meter(dict(instance_id="handshake"), key + "-" + key, 20000, d)
+        for action, role, fields in [
+            ("list_files", "worker", {}),
+            ("activate_organization", "osa", {"choice": "KEEP", "review": "next", "gap": "none"}),
+            ("submit_integration", "worker", {}),
+        ]:
+            wire = dict(
+                messages=[
+                    dict(
+                        role="system",
+                        content="For this interface test call the requested function exactly once, without explanations.",
+                    ),
+                    dict(
+                        role="user",
+                        content="Call "
+                        + action
+                        + " with these exact arguments "
+                        + json.dumps(fields),
+                    ),
+                ],
+                max_tokens=256,
+                tools=[
+                    dict(
+                        type="function",
+                        function=dict(
+                            name=action,
+                            description="Record this simulated choice.",
+                            parameters=dict(
+                                type="object",
+                                properties={k: dict(type="string") for k in fields},
+                                required=list(fields),
+                                additionalProperties=False,
+                            ),
+                        ),
+                    )
+                ],
+            )
+            n = local.estimate(key, wire)
+            response = meter.call(wire, role, "member_001", d, n + 64)
+            calls = response["choices"][0]["message"].get("tool_calls", [])
+            ok = (
+                len(calls) == 1
+                and calls[0]["function"]["name"] == action
+                and json.loads(calls[0]["function"]["arguments"]) == fields
+            )
+            results.append(
+                dict(
+                    action=action,
+                    ok=ok,
+                    parsed=[c["function"] for c in calls],
+                    estimated=n,
+                    actual=response["usage"]["prompt_tokens"],
+                    output=response["usage"]["completion_tokens"],
+                )
+            )
+    local.dump(
+        local.ROOT / "artifacts/local-v318" / ("handshake-" + key + ".json"),
+        dict(
+            model=local.model(key),
+            revision=local.MODELS[key]["revision"],
+            simulated_tools=True,
+            results=results,
+        ),
+    )
+    print(results, flush=True)
+    if not all(x["ok"] for x in results):
+        raise ValueError("Failed handshake")
+
+
+if __name__ == "__main__":
+    (live if "live" in sys.argv else test)(sys.argv[1])

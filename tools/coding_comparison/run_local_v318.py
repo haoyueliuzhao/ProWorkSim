@@ -1,0 +1,306 @@
+"""Local BF16 calibration. Each actor runs inside a fresh SDK process."""
+
+import sys
+import os
+import fcntl
+import time
+import json
+import traceback
+import shutil
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from types import SimpleNamespace
+from copy import deepcopy
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import local_inference_v318 as local
+
+if __name__ == "__main__" and sys.argv[1] in ("worker", "probe"):
+    local.configure(local.role_model(sys.argv[3], "worker"))
+import run_team_v315 as b
+import score_windows_v314 as scorer
+from proworksim import software_team_v316 as team
+from run_team_v315 import old, TASKS
+
+V = "osa-local-v318"
+GEN = b.GEN.with_name(V)
+ART = local.ROOT / "artifacts/local-v318"
+PLAN = ART / "protocol.json"
+ROWS = {x["instance_id"]: x for x in b.SOURCE["rows"]}
+TEAM = 5000000
+STAGES = [("G-S", "Q-S"), ("G-K", "Q-K"), ("G-G", "Q-Q"), ("Q-G", "G-Q")]
+invoke = old.bind(b.prev.batch.invoke, __file__=__file__, GEN=GEN)
+grade = old.bind(b.prev.batch.grade, GEN=GEN, invoke=invoke)
+score = old.bind(
+    scorer.run,
+    TASKS=TASKS,
+    V=V,
+    GEN=GEN,
+    PLAN=PLAN,
+    ROWS=ROWS,
+    invoke=invoke,
+    ARMS=list(local.ROUTES),
+)
+
+
+def protocol():
+    controls = old.read(b.BASE / "controls.json")
+    if {(x["task"], x["control"], x["result"]["resolved"]) for x in controls} != {
+        (i, c, c == "gold") for i in TASKS for c in ("gold", "empty")
+    }:
+        raise ValueError("Environment control mismatch")
+    return dict(
+        version=V,
+        rows=list(ROWS.values()),
+        pilot=TASKS,
+        stages=[list(x) for x in STAGES],
+        models={k: dict(repo=v["repo"], revision=v["revision"]) for k, v in local.MODELS.items()},
+        model_manifest=old.digest(ART / "models.json"),
+        controls=old.digest(b.BASE / "controls.json"),
+        sources={
+            p.name: old.digest(p)
+            for p in [
+                Path(__file__),
+                Path(local.__file__),
+                Path(team.__file__),
+                Path(team.mid.__file__),
+                Path(b.__file__),
+                Path(__file__).with_name("serve_local_v318.py"),
+            ]
+        },
+        routes={k: list(v) for k, v in local.ROUTES.items()},
+        team_tokens=TEAM,
+        context=local.WINDOW,
+        max_output=local.OUTPUT,
+        mode="BF16 non-thinking",
+        seed=local.SEED,
+        temperature=1,
+        top_p=1,
+        design="Same Verified development tasks from original tree. No experience. Share each OSA opening across worker models. Debit once per team, count physical use separately. No remote inference.",
+    )
+
+
+def setup():
+    p = protocol()
+    if PLAN.exists() and old.read(PLAN) != p:
+        raise RuntimeError("Frozen deployment changed")
+    if not PLAN.exists():
+        old.freeze_file(PLAN, p)
+    for dest in [GEN, GEN.parents[1] / "scores" / V]:
+        target = local.WORK / dest.parent.name
+        target.mkdir(exist_ok=True)
+        if not dest.is_symlink():
+            dest.symlink_to(target, target_is_directory=True)
+        if dest.resolve() != target:
+            raise ValueError(dest)
+    (GEN / "logs").mkdir(exist_ok=True)
+
+
+def opening(row, pk, group):
+    key = local.ROUTES[group][0]
+    iid = row["instance_id"]
+    d = GEN / "openings" / key / iid
+    d.mkdir(parents=True, exist_ok=True)
+    with (d / "lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        rec = d / "seed.json"
+        if rec.exists():
+            seed = old.read(rec)
+            if seed["input_hash"] != old.identity(pk) or seed["model"] != key:
+                raise ValueError("Opening mismatch")
+            return seed
+        (d / "started").touch(exist_ok=False)
+        wire = b.start_wire(pk)
+        meter = local.Meter(row, group, 100000, d)
+        graph = b.r.base.graph(pk)
+        errors = []
+        for _ in range(2):
+            response = meter.call(
+                wire, "opening", "osa", d / "requests", local.estimate(key, wire) + 64
+            )
+            try:
+                (call,) = response["choices"][0]["message"].get("tool_calls") or []
+                if call["function"]["name"] != "activate_organization":
+                    raise ValueError("Wrong tool")
+                selection = b.r.ORG._strict_json(call["function"]["arguments"])
+                graph = b.ctx.construct(pk, deepcopy(graph), selection)
+                break
+            except (KeyError, ValueError, TypeError, IndexError, b.r.ORG.ValidationError) as err:
+                errors.append(str(err)[:220])
+                wire["messages"].append(
+                    dict(
+                        role="user",
+                        content="Return a complete valid choice via the tool. " + errors[-1],
+                    )
+                )
+        else:
+            selection = None
+        seed = dict(
+            model=key,
+            graph=graph,
+            status=["valid", "repaired", "fallback"][len(errors)],
+            errors=errors,
+            selection=selection,
+            tokens=meter.tokens,
+            input_hash=old.identity(pk),
+        )
+        old.freeze_file(rec, seed)
+        return seed
+
+
+def generate(iid, group):
+    row = ROWS[iid]
+    arm = group[-1] if group[-1] in "SK" else "D"
+    root = GEN / group / iid
+    root.mkdir(parents=True, exist_ok=False)
+    ep = root / "episode"
+    local.dump(root / "started.json", dict(time=time.time(), group=group, task=iid))
+    status = dict(
+        instance_id=iid,
+        condition=group,
+        status="technical_unknown",
+        episode=str(ep.relative_to(local.ROOT)),
+    )
+    try:
+        spec = b.scope(iid)
+        pk = b.packet(row)
+        seed = opening(row, pk, group) if arm == "D" else b.opening(root, row, arm, pk, None, [])
+        local.dump(root / "opening.json", seed)
+        limit = TEAM - seed["tokens"]
+        strategy = team.Strategy(arm == "D")
+        layer = local.runtime(b, strategy, spec, group)
+        strategy.solo = arm == "S"
+        stack = team.workflow(strategy, spec, "S" if strategy.solo else "C", TEAM)
+        stack.organization_id = "S1" if strategy.solo else "FREE2"
+        trail = b.r.pilot.VersionTrail(ep)
+        trail.ada_candidates = []
+        fn, _ = layer.stream.runtime_generate(trail, team_tokens=limit)
+        policy = fn.__globals__["policy"]
+
+        def assess(state, ask):
+            def send(wire, phase):
+                outgoing = deepcopy(wire)
+                body = json.loads(outgoing["messages"][-1]["content"])
+                body["public_anomaly_candidates"] = trail.ada_candidates[-3:]
+                outgoing["messages"][-1]["content"] = json.dumps(
+                    body, ensure_ascii=False, separators=(",", ":")
+                )
+                name = phase.removesuffix("_repair")
+                tool = outgoing["tools"][0]["function"]
+                if name != "organization" or tool["name"] != name:
+                    raise ValueError("Unexpected OSA phase")
+                tool["name"] = "activate_organization"
+                answer = deepcopy(ask(outgoing, phase))
+                for call in answer["choices"][0]["message"].get("tool_calls") or []:
+                    function = call["function"]
+                    function["name"] = (
+                        name if function["name"] == "activate_organization" else "invalid_function"
+                    )
+                return answer
+
+            return policy.assess(state, send)
+
+        run = old.bind(
+            fn, workflow=stack, policy=SimpleNamespace(**{**vars(policy), "assess": assess})
+        )
+
+        class GroupDirectory:
+            def __truediv__(self, branch):
+                if branch != arm:
+                    raise ValueError(branch)
+                return GEN / group
+
+        base = GroupDirectory()
+        observer = old.bind(
+            b.observer, GEN=base, multi_observer=old.bind(b.multi_observer, GEN=base)
+        )
+        meter = local.Meter(row, group, limit, root)
+        run(
+            row,
+            ep,
+            meter,
+            dynamic=arm == "D",
+            mode="O2" if arm == "D" else "K",
+            observer_type=observer(trail, pk, seed, arm),
+        )
+        end = old.read(ep / "result.json")
+        status.update(
+            logical_tokens=seed["tokens"] + meter.tokens,
+            opening_tokens=seed["tokens"],
+            termination=end.get("termination"),
+            error=end.get("error"),
+        )
+        if end.get("cleanup_errors") or (
+            end["status"] == "closed" and end["logical_tokens"] != meter.tokens
+        ):
+            raise RuntimeError("Cleanup or token receipt mismatch")
+        status["status"] = end["status"]
+    except Exception as exc:
+        status.update(error=repr(exc), traceback=traceback.format_exc())
+    local.dump(root / "generation-status.json", dict(**status, finished=time.time()))
+    print(status, flush=True)
+
+
+def runone(iid, group):
+    folder = GEN / group / iid
+    if not folder.exists():
+        if (GEN / "PAUSE").exists() or any(
+            shutil.disk_usage(p).free < n * 1024**3
+            for p, n in [(local.ROOT, 12), (local.WORK, 128)]
+        ):
+            return "paused"
+        invoke("worker", iid, group)
+    f = folder / "generation-status.json"
+    return old.read(f)["status"] if f.exists() else "incomplete"
+
+
+def queue():
+    with (
+        (GEN / "batch.lock").open("a") as lock,
+        ThreadPoolExecutor(8) as pool,
+        ThreadPoolExecutor(2) as grading,
+    ):
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        for pair in STAGES:
+            scores = []
+            for tasks in [TASKS[:1], TASKS[1:]]:
+                jobs = {pool.submit(runone, i, g): (i, g) for i in tasks for g in pair}
+                passed = True
+                for future in as_completed(jobs):
+                    iid, group = jobs[future]
+                    result = future.result()
+                    print(group, iid, result, flush=True)
+                    if result == "closed":
+                        scores.append(grading.submit(grade, iid, group))
+                    else:
+                        passed = False
+                if not passed:
+                    break
+            for job in scores:
+                if job.result() not in ("already_scored", "scored"):
+                    passed = False
+            if not passed:
+                raise RuntimeError(f"Review technical stops before advancing past {pair}")
+
+
+def main():
+    os.umask(0o077)
+    cmd, *args = sys.argv[1:]
+    if cmd == "setup":
+        return setup()
+    if old.read(PLAN) != protocol():
+        raise RuntimeError("Deployment drift")
+    if cmd == "go":
+        return queue()
+    iid, group = args
+    if iid not in TASKS or group.removesuffix("-delivery") not in local.ROUTES:
+        raise ValueError(args)
+    if cmd == "worker":
+        return generate(iid, group)
+    if cmd in ("score", "official"):
+        return score()
+    raise ValueError(cmd)
+
+
+if __name__ == "__main__":
+    main()

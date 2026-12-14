@@ -1,0 +1,112 @@
+"""Dedicated user vLLM process on an owner-only Unix socket. No model hub lookups."""
+
+import os
+import sys
+import json
+import subprocess
+import shutil
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from proworksim.software_benchmark_ref_host_v061 import launch_spec
+from fetch_local_v318 import WORK, MODELS
+
+
+def main(key, index):
+    if key not in MODELS or not index.isdecimal():
+        raise ValueError("Unknown model or GPU")
+    os.umask(0o077)
+    if json.loads((WORK / "verified.json").read_bytes()) != MODELS:
+        raise ValueError("Unsealed download")
+    path = WORK / key
+    for filename, entry in MODELS[key]["files"].items():
+        if (path / filename).stat().st_size != entry["size"]:
+            raise ValueError(filename)
+    cache = WORK / ("runtime-" + key)
+    cache.mkdir(exist_ok=True, mode=0o700)
+    if WORK.stat().st_uid != os.getuid() or WORK.stat().st_mode & 0o077:
+        raise PermissionError("Private storage required")
+    if shutil.disk_usage(WORK).free < 128 * 1024**3:
+        raise ValueError("Insufficient storage")
+    socket = cache / "inference.sock"
+    if socket.exists():
+        raise RuntimeError("Existing inference socket")
+    output = subprocess.check_output(
+        [
+            "nvidia-smi",
+            "-i",
+            index,
+            "--query-gpu=uuid,memory.free,memory.total",
+            "--format=csv,noheader,nounits",
+        ],
+        text=True,
+    )
+    uuid, free, total = output.strip().split(", ")
+    if int(free) < int(total) * 0.58 + 6144:
+        raise ValueError("Insufficient free VRAM")
+    args = [
+        "-m",
+        "vllm.entrypoints.cli.main",
+        "serve",
+        str(path),
+        "--served-model-name",
+        MODELS[key]["repo"],
+        "--uds",
+        str(socket),
+        "--dtype",
+        "bfloat16",
+        "--max-model-len",
+        "65536",
+        "--gpu-memory-utilization",
+        "0.58",
+        "--max-num-seqs",
+        "4",
+        "--max-num-batched-tokens",
+        "8192",
+        "--enable-prefix-caching",
+        "--enable-auto-tool-choice",
+        "--tool-call-parser",
+        "qwen3_coder",
+        "--generation-config",
+        "vllm",
+        "--enforce-eager",
+        "--no-enable-log-requests",
+        "--disable-log-stats",
+        "--enable-prompt-tokens-details",
+        "--seed",
+        "318",
+    ]
+    if key == "Q":
+        args += ["--language-model-only"]
+    cmd, env = launch_spec(args, gpu_uuid=uuid)
+    env.update(
+        TMPDIR=str(cache),
+        XDG_CACHE_HOME=str(cache),
+        HF_HOME=str(cache / "hf"),
+        VLLM_CACHE_ROOT=str(cache / "vllm"),
+        TRITON_CACHE_DIR=str(cache / "triton"),
+        TORCHINDUCTOR_CACHE_DIR=str(cache / "inductor"),
+        CUDA_CACHE_PATH=str(cache / "cuda"),
+        OMP_NUM_THREADS="4",
+        OPENBLAS_NUM_THREADS="1",
+        VLLM_WORKER_MULTIPROC_METHOD="spawn",
+        VLLM_HOST_IP="127.0.0.1",
+    )
+    (cache / "launch.json").write_text(
+        json.dumps(
+            dict(
+                args=args, time=time.time(), gpu=index, uuid=uuid, revision=MODELS[key]["revision"]
+            ),
+            indent=2,
+        )
+    )
+    with (cache / "service.log").open("a") as log:
+        os.dup2(log.fileno(), 1)
+        os.dup2(log.fileno(), 2)
+        os.execve(cmd[0], cmd, env)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

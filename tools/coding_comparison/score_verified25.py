@@ -49,6 +49,15 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
         if spec.eval_script_list.count(install) != 1:
             raise ValueError("Official install command changed")
         spec.eval_script_list[spec.eval_script_list.index(install)] = install + " --no-build-isolation --no-index"
+    if revision in {"osa-local-v318", "osa-local-v318-offline-r2"} and iid in {
+        "pydata__xarray-6599", "pydata__xarray-6721"
+    }:
+        install_cmd = "python -m pip install -e ."
+        if spec.eval_script_list.count(install_cmd) != 1:
+            raise ValueError("Xarray build recipe changed")
+        spec.eval_script_list[spec.eval_script_list.index(install_cmd)] = (
+            install_cmd + " --no-build-isolation --no-index || exit 1"
+        )
     bounded_retest = (
         revision == generation == "osa-coverage-fail12-v1" and iid == "pylint-dev__pylint-4970"
     )
@@ -138,7 +147,12 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
             known = False
             reason = "empty_candidate"
         else:
-            result = run_instance(
+            evaluate = run_instance
+            if revision in {"osa-local-v318", "osa-local-v318-offline-r2"}:
+                from score_transport_local_v318 import with_readable_inputs
+
+                evaluate = with_readable_inputs(run_instance)
+            result = evaluate(
                 spec,
                 pred,
                 SimpleNamespace(

@@ -1,0 +1,355 @@
+"""Local-only inference for ProWorkSim. One fresh Python process per team."""
+
+import copy
+import http.client
+import json
+import os
+import socket
+import sys
+import time
+import uuid
+from functools import lru_cache
+from types import SimpleNamespace
+from fetch_local_v318 import WORK, MODELS, ROOT as ROOT
+
+WINDOW = 65536
+OUTPUT = 8192
+INPUT = WINDOW - OUTPUT
+SEED = 318
+ROUTES = {
+    "G-S": (None, "G"),
+    "Q-S": (None, "Q"),
+    "G-K": (None, "G"),
+    "Q-K": (None, "Q"),
+    "G-G": ("G", "G"),
+    "Q-Q": ("Q", "Q"),
+    "Q-G": ("Q", "G"),
+    "G-Q": ("G", "Q"),
+}
+
+
+def role_model(group, role):
+    if role not in ("opening", "osa", "worker", "condenser"):
+        raise ValueError(role)
+    osa, worker = ROUTES[group]
+    result = osa if role in ("opening", "osa") else worker
+    if not result:
+        raise ValueError("A fixed team cannot request OSA")
+    return result
+
+
+def dump(path, doc):
+    path.write_text(json.dumps(doc, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
+
+
+def model(key):
+    return MODELS[key]["repo"]
+
+
+def translate(key, wire):
+    out = dict(
+        model=model(key),
+        messages=copy.deepcopy(wire["messages"]),
+        stream=False,
+        temperature=1.0,
+        top_p=1.0,
+        seed=SEED,
+        max_tokens=min(OUTPUT, wire["max_tokens"]),
+        chat_template_kwargs=dict(enable_thinking=False),
+    )
+    if wire.get("tools"):
+        out.update(tools=wire["tools"], tool_choice="auto")
+    return out
+
+
+class Connection(http.client.HTTPConnection):
+    def connect(self):
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(self.timeout)
+        try:
+            s.connect(str(self.endpoint))
+        except BaseException:
+            s.close()
+            raise
+        self.sock = s
+
+
+def request(key, path, data=None):
+    if path not in ("/v1/models", "/v1/chat/completions", "/tokenize"):
+        raise ValueError(path)
+    c = Connection("localhost", timeout=900)
+    c.endpoint = WORK / ("runtime-" + key) / "inference.sock"
+    try:
+        c.request(
+            "POST" if data is not None else "GET",
+            path,
+            json.dumps(data, ensure_ascii=False).encode() if data is not None else None,
+            {"Content-Type": "application/json"},
+        )
+        r = c.getresponse()
+        body = r.read()
+        if r.status != 200:
+            raise RuntimeError(
+                f"local {key} status {r.status}: " + body[:700].decode(errors="replace")
+            )
+        return json.loads(body)
+    finally:
+        c.close()
+
+
+@lru_cache(maxsize=2)
+def tokenizer(key):
+    from transformers import AutoTokenizer
+
+    return AutoTokenizer.from_pretrained(
+        str(WORK / key), local_files_only=True, trust_remote_code=False
+    )
+
+
+def estimate(key, wire):
+    # Reconstruct the structured arguments expected by the official Jinja templates.
+    req = translate(key, wire)
+    for message in req["messages"]:
+        for call in message.get("tool_calls") or []:
+            fn = call["function"]
+            if isinstance(fn["arguments"], str):
+                fn["arguments"] = json.loads(fn["arguments"])
+    tok = tokenizer(key)
+    text = tok.apply_chat_template(
+        req["messages"],
+        tools=req.get("tools"),
+        add_generation_prompt=True,
+        tokenize=False,
+        enable_thinking=False,
+    )
+    return len(tok.encode(text, add_special_tokens=False))
+
+
+def normalized(body):
+    u = body["usage"]
+    prompt, output, total = (u[k] for k in ("prompt_tokens", "completion_tokens", "total_tokens"))
+    if (
+        not all(type(v) is int and v >= 0 for v in [prompt, output, total])
+        or total != prompt + output
+    ):
+        raise ValueError("Local usage mismatch")
+    cached = (u.get("prompt_tokens_details") or {}).get("cached_tokens")
+    return dict(
+        input_tokens=prompt,
+        output_tokens=output,
+        total_tokens=total,
+        provider_response_id=body["id"],
+        provider_model=body["model"],
+        cache_hit_tokens=cached,
+        cache_miss_tokens=None if cached is None else prompt - cached,
+        reasoning_tokens=(u.get("completion_tokens_details") or {}).get("reasoning_tokens"),
+        peak_cost_nanoyuan=0,
+    )
+
+
+class Meter:
+    def __init__(self, row, group, limit, folder):
+        self.slot = f"local-v318:{group}:{row['instance_id']}"
+        self.group = group
+        self.limit = limit
+        self.folder = folder
+        self.tokens = 0
+        self.calls = []
+
+    def admit(self, slot, limit):
+        if slot != self.slot or limit != self.limit:
+            raise ValueError("Bad team admission")
+
+    def close(self, slot):
+        self.admit(slot, self.limit)
+
+    def call(self, wire, role, member, folder, estimate_n):
+        key = role_model(self.group, role)
+        payload = translate(key, wire)
+        if payload["max_tokens"] + estimate_n > min(WINDOW, self.limit - self.tokens):
+            raise ValueError("Insufficient local context/team allowance")
+        ident = uuid.uuid4().hex
+        d = folder / ident
+        d.mkdir(parents=True)
+        t = time.time()
+        entry = dict(
+            request=ident,
+            role=role,
+            member=member,
+            model=payload["model"],
+            revision=MODELS[key]["revision"],
+            started=t,
+            estimated_input=estimate_n,
+        )
+        dump(d / "request.json", dict(**entry, payload=dict(wire=payload, member_id=member)))
+        dump(d / "http_request.raw", payload)
+        body = request(key, "/v1/chat/completions", payload)
+        dump(d / "http_response.raw", body)
+        used = normalized(body)
+        self.tokens += used["total_tokens"]
+        self.calls.append(dict(**entry, **used, seconds=time.time() - t, finished=time.time()))
+        dump(self.folder / "local-calls.json", self.calls)
+        if (
+            body["model"] != model(key)
+            or used["input_tokens"] > estimate_n
+            or used["output_tokens"] > payload["max_tokens"]
+            or used["reasoning_tokens"]
+        ):
+            raise ValueError("Local response contract mismatch: " + str(self.calls[-1]))
+        msg = body["choices"][0]["message"]
+        if msg.get("reasoning_content") or msg.get("reasoning"):
+            raise ValueError("Unexpected thinking")
+        # Only the standard OpenAI assistant fields are part of the historical SDK view.
+        for k in list(msg):
+            if k not in ("role", "content", "tool_calls"):
+                msg.pop(k)
+        if not msg.get("tool_calls"):
+            msg.pop("tool_calls", None)
+        for c in msg.get("tool_calls", []):
+            c.pop("index", None)
+        return body
+
+
+def configure(worker):
+    """Called before the harness is imported, only inside this single-use episode."""
+    os.environ.update(
+        LITELLM_LOCAL_MODEL_COST_MAP="True",
+        HF_HUB_OFFLINE="1",
+        TRANSFORMERS_OFFLINE="1",
+        TOKENIZERS_PARALLELISM="false",
+    )
+    from proworksim import software_benchmark_managed_v064 as limits
+    from proworksim import software_benchmark_deepseek_adapter_v105 as sdk
+
+    limits.CONTEXT_LIMIT, limits.MAX_INPUT_TOKENS, limits.MAX_OUTPUT_TOKENS = WINDOW, INPUT, OUTPUT
+    sdk.api.MODEL = sdk.DeepSeekEpisodeAdapter.model = model(worker)
+    sdk.api.CONTEXT_TOKENS, sdk.api.MAX_INPUT_TOKENS, sdk.api.MAX_OUTPUT_TOKENS = (
+        WINDOW,
+        INPUT,
+        OUTPUT,
+    )
+    sdk.api.normalize_usage = normalized
+    from proworksim import software_benchmark_history_v110 as history
+
+    history.CONDENSER_PARAMETERS = dict(history.CONDENSER_PARAMETERS, max_size=48)
+    from proworksim import software_team_v316 as current
+
+    current.last.BOUND = WINDOW
+    # All role reservations have the same single-call upper bound.
+    for module in list(sys.modules.values()):
+        if (
+            getattr(module, "__name__", "").startswith("proworksim.software_")
+            and vars(module).get("CALL_BOUND") == 131072
+        ):
+            module.CALL_BOUND = WINDOW
+
+
+def runtime(base, team, spec, group):
+    from proworksim.storage import digest, json_bytes
+
+    old = base.old
+    layer = base.runtime(team, spec)
+    key = role_model(group, "worker")
+    osa = ROUTES[group][0]
+
+    class Counter:
+        def __init__(self, *args, **kwargs):
+            self.cache = {}
+
+        def measure(self, wire, chosen=None):
+            chosen = chosen or (
+                osa
+                if [t["function"]["name"] for t in wire.get("tools", [])]
+                == ["activate_organization"]
+                else key
+            )
+            h = digest(json_bytes(wire))
+            if (chosen, h) not in self.cache:
+                n = estimate(chosen, wire)
+                self.cache[chosen, h] = dict(
+                    request_sha256=h,
+                    method="local_chat_template_v318",
+                    prompt_tokens=n + 64,
+                    local_encoded_prompt_tokens=n,
+                    reservation_margin_tokens=64,
+                )
+            return self.cache[chosen, h]
+
+    class Backend:
+        def __init__(self, folder, meter, slot, counter, transport, names, *, members):
+            self.folder = folder
+            self.counter = counter
+            self.meter = meter
+            self.slot = slot
+            self.members = set(members)
+            self.names = set(names)
+            self.requests = 0
+
+        def post(self, route, payload):
+            if payload["member_id"] not in self.members or payload["team_slot_id"] != self.slot:
+                raise ValueError("Foreign actor")
+            wire = payload["wire"]
+            role = (
+                "osa"
+                if self.folder.name == "osa-api"
+                else "worker"
+                if wire.get("tools")
+                else "condenser"
+            )
+            m = self.counter.measure(wire, role_model(group, role))
+            if route == "/tokenize":
+                return m
+            if route == "/tokenize-prefix":
+                return dict(m, count_only_not_dispatchable=True)
+            if route != "/chat/completions":
+                raise ValueError("No external provider")
+            if any(
+                t["type"] != "function" or t["function"]["name"] not in self.names
+                for t in wire.get("tools", [])
+            ):
+                raise ValueError("Unauthorized tool")
+            self.requests += 1
+            return self.meter.call(
+                wire, role, payload["member_id"], self.folder, m["prompt_tokens"]
+            )
+
+    def generate(trail, **kw):
+        fn, actor = layer.stream.runtime_generate(trail, **kw)
+        rt = fn.__globals__["runtime"]
+        M = rt.first.M
+
+        def content(*unused, **kwargs):
+            tok = tokenizer(key)
+            return lambda text: len(tok.encode(text, add_special_tokens=False)), dict(
+                tokenizer_id=MODELS[key]["revision"]
+            )
+
+        def make(*args, **kwargs):
+            kwargs["identity"] = dict(
+                model=model(key),
+                policy_version="v318-local",
+                thinking=False,
+                revision=MODELS[key]["revision"],
+            )
+            return M.native.build_team_owner(*args, **kwargs)
+
+        mod = SimpleNamespace(
+            **{
+                **vars(M),
+                "OfficialDeepSeekCounter": Counter,
+                "load_official_content_counter": content,
+                "load_api_key": lambda _: None,
+                "DirectHTTPS": lambda *args, **kwargs: None,
+                "Backend": Backend,
+                "native": SimpleNamespace(**{**vars(M.native), "build_team_owner": make}),
+            }
+        )
+        first = SimpleNamespace(**{**vars(rt.first), "M": mod})
+        return old.bind(fn, runtime=SimpleNamespace(**{**vars(rt), "first": first})), actor
+
+    return SimpleNamespace(
+        **{
+            **vars(layer),
+            "stream": SimpleNamespace(**{**vars(layer.stream), "runtime_generate": generate}),
+        }
+    )
