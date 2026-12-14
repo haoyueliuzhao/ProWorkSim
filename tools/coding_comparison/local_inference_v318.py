@@ -12,6 +12,9 @@ from functools import lru_cache
 from types import SimpleNamespace
 from fetch_local_v318 import WORK, MODELS, ROOT as ROOT
 
+WEIGHTS = WORK
+SUMMARY_EVENTS = 48
+VERSION = "local-v318"
 WINDOW = 65536
 OUTPUT = 8192
 INPUT = WINDOW - OUTPUT
@@ -102,7 +105,7 @@ def tokenizer(key):
     from transformers import AutoTokenizer
 
     return AutoTokenizer.from_pretrained(
-        str(WORK / key), local_files_only=True, trust_remote_code=False
+        str(WEIGHTS / key), local_files_only=True, trust_remote_code=False
     )
 
 
@@ -149,7 +152,7 @@ def normalized(body):
 
 class Meter:
     def __init__(self, row, group, limit, folder):
-        self.slot = f"local-v318:{group}:{row['instance_id']}"
+        self.slot = f"{VERSION}:{group}:{row['instance_id']}"
         self.group = group
         self.limit = limit
         self.folder = folder
@@ -164,6 +167,8 @@ class Meter:
         self.admit(slot, self.limit)
 
     def call(self, wire, role, member, folder, estimate_n):
+        if VERSION == "local-v319" and (WORK / "generation/PAUSE").exists():
+            raise RuntimeError("user_pause_before_local_dispatch")
         key = role_model(self.group, role)
         payload = translate(key, wire)
         if payload["max_tokens"] + estimate_n > min(WINDOW, self.limit - self.tokens):
@@ -231,7 +236,7 @@ def configure(worker):
     sdk.api.normalize_usage = normalized
     from proworksim import software_benchmark_history_v110 as history
 
-    history.CONDENSER_PARAMETERS = dict(history.CONDENSER_PARAMETERS, max_size=48)
+    history.CONDENSER_PARAMETERS = dict(history.CONDENSER_PARAMETERS, max_size=SUMMARY_EVENTS)
     from proworksim import software_team_v316 as current
 
     current.last.BOUND = WINDOW
@@ -268,7 +273,7 @@ def runtime(base, team, spec, group):
                 n = estimate(chosen, wire)
                 self.cache[chosen, h] = dict(
                     request_sha256=h,
-                    method="local_chat_template_v318",
+                    method="local_chat_template_" + VERSION,
                     prompt_tokens=n + 64,
                     local_encoded_prompt_tokens=n,
                     reservation_margin_tokens=64,
@@ -327,7 +332,7 @@ def runtime(base, team, spec, group):
         def make(*args, **kwargs):
             kwargs["identity"] = dict(
                 model=model(key),
-                policy_version="v318-local",
+                policy_version=VERSION,
                 thinking=False,
                 revision=MODELS[key]["revision"],
             )

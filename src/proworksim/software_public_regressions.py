@@ -171,6 +171,29 @@ def compare(baseline, candidate, files, base_files):
     return results
 
 
+def incomplete_check(counts):
+    """A missing case trace alone cannot establish a failed product assertion."""
+    if counts.get("tests_run") == 0:
+        if (counts.get("errors") or 0) > 0:
+            return (
+                "test_start_error",
+                "No case ran. Inspect the first collection, import or setup error in read_test_result and compare with baseline before retrying. A smaller valid target may isolate the problem.",
+            )
+        if counts.get("collected") == 0:
+            return (
+                "no_cases_collected",
+                "Zero cases collected. Verify the target, selectors and test discovery rules. A plain script is not a test. Add a discoverable assertion or select an existing test before retrying.",
+            )
+        return (
+            "no_cases_executed",
+            "No case ran. Check skips, filters and setup in the report before retrying.",
+        )
+    return (
+        "incomplete_case_evidence",
+        "Case evidence is incomplete. Read the report for the failure or interruption before deciding whether to retry.",
+    )
+
+
 def journal(event, receipt, files, *, comparison=None, nodes=None):
     if nodes is None:
         nodes = node_outcomes(event, files)
@@ -220,13 +243,14 @@ def journal(event, receipt, files, *, comparison=None, nodes=None):
     if receipt["execution_status"] == "PASSED":
         passed.append(selection_marker)
     elif receipt["execution_status"] == "FAILED" and (
-        not failed or len(failed) < (counts.get("failed", 0) + counts.get("errors", 0))
+        not failed or len(failed) < ((counts.get("failed") or 0) + (counts.get("errors") or 0))
     ):
+        exception, explanation = incomplete_check(counts)
         failed[selection_marker] = dict(
             classification="uncompared",
-            exception="incomplete_case_evidence",
+            exception=exception,
             site=None,
-            detail="The command reported failures without a complete named case trace. Rerun this selection.",
+            detail=explanation,
             sequence=receipt["test_sequence"],
             report=receipt.get("test_id"),
         )
@@ -328,7 +352,10 @@ def rerun_targets(groups, source, tests=None):
                 row = (tests or {}).get(str(sequence), {})
                 selection = row.get("selection")
                 record = dict(
-                    test_sequence=sequence, group=group["id"], report_id=row.get("test_id")
+                    test_sequence=sequence,
+                    group=group["id"],
+                    report_id=row.get("test_id"),
+                    observed=group.get("exception"),
                 )
                 if "selection" in row and node == "@selection/" + key(selection)[:20]:
                     record["rerun_arguments"] = (
@@ -344,7 +371,7 @@ def rerun_targets(groups, source, tests=None):
         named_checks=names[:16],
         incomplete_selections=selections,
         remaining=len(names) - min(len(names), 16),
-        action="Rerun named checks with their public frontend. For an incomplete selection inspect its original receipt and repeat its recorded selection, or explain its group using failure_disposition on the current version.",
+        action="Rerun named checks with their public frontend. For incomplete selections inspect the receipt first. Correct discovery or setup before retrying. Recorded arguments identify prior checks, not instructions to repeat them.",
     )
 
 

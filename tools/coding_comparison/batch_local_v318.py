@@ -8,14 +8,16 @@ from pathlib import Path
 import shutil
 import subprocess
 import time
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-GEN = ROOT / "runs/coding-baselines-25-20261130/generation/osa-local-v318"
-ART = ROOT / "artifacts/local-v318"
+VERSION = "v319" if __name__ == "__main__" and sys.argv[1:] == ["v319"] else "v318"
+GEN = ROOT / ("runs/coding-baselines-25-20261130/generation/osa-local-" + VERSION)
+ART = ROOT / ("artifacts/local-" + VERSION)
 P = json.loads((ART / "protocol.json").read_bytes())
 PAUSE = GEN / "PAUSE"
-SERVICES = ["proworksim-v318-" + m + ".service" for m in "gq"]
-RUNNER = Path(__file__).with_name("run_local_v318.py")
+SERVICES = ["proworksim-" + VERSION + "-" + m + ".service" for m in "gq"]
+RUNNER = Path(__file__).with_name("run_local_" + VERSION + ".py")
 
 
 def service_id(unit):
@@ -142,7 +144,12 @@ def main():
                 except subprocess.CalledProcessError as err:
                     print(err, flush=True)
             subprocess.run(
-                ["/usr/bin/python3", str(RUNNER.with_name("report_local_v318.py")), "save"],
+                [
+                    "/usr/bin/python3",
+                    str(RUNNER.with_name("report_local_v318.py")),
+                    "save",
+                    VERSION,
+                ],
                 cwd=ROOT,
                 check=True,
             )

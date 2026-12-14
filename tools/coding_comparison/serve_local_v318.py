@@ -14,7 +14,12 @@ from proworksim.software_benchmark_ref_host_v061 import launch_spec
 from fetch_local_v318 import WORK, MODELS
 
 
-def main(key, index):
+def main(key, index, profile="v318"):
+    if profile not in ("v318", "v319"):
+        raise ValueError(profile)
+    constrained = profile == "v319"
+    window = 131072 if constrained else 65536
+    utilization = 0.65 if constrained and key == "G" else 0.58
     if key not in MODELS or not index.isdecimal():
         raise ValueError("Unknown model or GPU")
     os.umask(0o077)
@@ -24,8 +29,8 @@ def main(key, index):
     for filename, entry in MODELS[key]["files"].items():
         if (path / filename).stat().st_size != entry["size"]:
             raise ValueError(filename)
-    cache = WORK / ("runtime-" + key)
-    cache.mkdir(exist_ok=True, mode=0o700)
+    cache = (WORK / "v319" if constrained else WORK) / ("runtime-" + key)
+    cache.mkdir(parents=True, exist_ok=True, mode=0o700)
     if WORK.stat().st_uid != os.getuid() or WORK.stat().st_mode & 0o077:
         raise PermissionError("Private storage required")
     if shutil.disk_usage(WORK).free < 128 * 1024**3:
@@ -44,7 +49,7 @@ def main(key, index):
         text=True,
     )
     uuid, free, total = output.strip().split(", ")
-    if int(free) < int(total) * 0.58 + 6144:
+    if int(free) < int(total) * utilization + 6144:
         raise ValueError("Insufficient free VRAM")
     args = [
         "-m",
@@ -58,9 +63,9 @@ def main(key, index):
         "--dtype",
         "bfloat16",
         "--max-model-len",
-        "65536",
+        str(window),
         "--gpu-memory-utilization",
-        "0.58",
+        str(utilization),
         "--max-num-seqs",
         "4",
         "--max-num-batched-tokens",
@@ -78,6 +83,8 @@ def main(key, index):
         "--seed",
         "318",
     ]
+    if constrained:
+        args += ["--tool-strict-level", "function"]
     if key == "Q":
         args += ["--language-model-only"]
     cmd, env = launch_spec(args, gpu_uuid=uuid)

@@ -99,7 +99,7 @@ def test(key):
         if osa:
             assert local.role_model(name, "opening") == local.role_model(name, "osa") == osa
     local.dump(
-        local.ROOT / "artifacts/local-v318" / ("sdk-" + key + ".json"),
+        local.ROOT / "artifacts" / local.VERSION / ("sdk-" + key + ".json"),
         dict(
             verification="scripted SDK no inference",
             model=local.model(key),
@@ -177,7 +177,7 @@ def live(key):
                 )
             )
     local.dump(
-        local.ROOT / "artifacts/local-v318" / ("handshake-" + key + ".json"),
+        local.ROOT / "artifacts" / local.VERSION / ("handshake-" + key + ".json"),
         dict(
             model=local.model(key),
             revision=local.MODELS[key]["revision"],

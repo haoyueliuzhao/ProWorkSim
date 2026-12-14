@@ -22,14 +22,15 @@ import score_windows_v314 as scorer
 from proworksim import software_team_v316 as team
 from run_team_v315 import old, TASKS
 
-V = "osa-local-v318"
+V = "osa-" + local.VERSION
 GEN = b.GEN.with_name(V)
-ART = local.ROOT / "artifacts/local-v318"
+ART = local.ROOT / "artifacts" / local.VERSION
 PLAN = ART / "protocol.json"
 ROWS = {x["instance_id"]: x for x in b.SOURCE["rows"]}
 TEAM = 5000000
 STAGES = [("G-S", "Q-S"), ("G-K", "Q-K"), ("G-G", "Q-Q"), ("Q-G", "G-Q")]
-invoke = old.bind(b.prev.batch.invoke, __file__=__file__, GEN=GEN)
+entry = Path(__file__).with_name("run_" + local.VERSION.replace("-", "_") + ".py")
+invoke = old.bind(b.prev.batch.invoke, __file__=str(entry), GEN=GEN)
 grade = old.bind(b.prev.batch.grade, GEN=GEN, invoke=invoke)
 score = old.bind(
     scorer.run,
@@ -55,7 +56,7 @@ def protocol():
         pilot=TASKS,
         stages=[list(x) for x in STAGES],
         models={k: dict(repo=v["repo"], revision=v["revision"]) for k, v in local.MODELS.items()},
-        model_manifest=old.digest(ART / "models.json"),
+        model_manifest=old.digest(local.ROOT / "artifacts/local-v318/models.json"),
         controls=old.digest(b.BASE / "controls.json"),
         sources={
             p.name: old.digest(p)

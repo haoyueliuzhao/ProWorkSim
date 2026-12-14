@@ -7,8 +7,9 @@ from collections import Counter
 from datetime import datetime, timezone, timedelta
 
 ROOT = Path(__file__).resolve().parents[2]
-ART = ROOT / "artifacts/local-v318"
-GEN = ROOT / "runs/coding-baselines-25-20261130/generation/osa-local-v318"
+VERSION = "v319" if __name__ == "__main__" and "v319" in sys.argv[1:] else "v318"
+ART = ROOT / ("artifacts/local-" + VERSION)
+GEN = ROOT / ("runs/coding-baselines-25-20261130/generation/osa-local-" + VERSION)
 
 
 def read(f, default=None):
@@ -169,5 +170,5 @@ def report():
 if __name__ == "__main__":
     summary = report()
     print(json.dumps({k: v for k, v in summary.items() if k != "rows"}, indent=2))
-    if sys.argv[1:] == ["save"]:
+    if "save" in sys.argv[1:]:
         (GEN / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
