@@ -169,7 +169,10 @@ class Meter:
         self.admit(slot, self.limit)
 
     def call(self, wire, role, member, folder, estimate_n):
-        if VERSION in {"local-v319", "local-v320"} and (WORK / "generation/PAUSE").exists():
+        if (
+            VERSION in {"local-v319", "local-v320", "local-v321"}
+            and (WORK / "generation/PAUSE").exists()
+        ):
             raise RuntimeError("user_pause_before_local_dispatch")
         key = role_model(self.group, role)
         payload = translate(key, wire)
@@ -194,7 +197,7 @@ class Meter:
         body = request(key, "/v1/chat/completions", payload)
         dump(d / "http_response.raw", body)
         used = normalized(body)
-        if VERSION == "local-v320":
+        if VERSION in ("local-v320", "local-v321"):
             choice = body["choices"][0]
             calls = choice["message"].get("tool_calls") or []
             if any(c.get("function", {}).get("name") == "submit_integration" for c in calls):
@@ -217,7 +220,7 @@ class Meter:
             or used["reasoning_tokens"]
         ):
             raise ValueError("Local response contract mismatch: " + str(self.calls[-1]))
-        if VERSION == "local-v320":
+        if VERSION in ("local-v320", "local-v321"):
             from local_tools_v320 import require_complete_submission
 
             require_complete_submission(body["choices"][0])

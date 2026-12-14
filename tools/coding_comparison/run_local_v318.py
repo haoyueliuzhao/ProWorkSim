@@ -19,7 +19,11 @@ if __name__ == "__main__" and sys.argv[1] in ("worker", "probe"):
     local.configure(local.role_model(sys.argv[3], "worker"))
 import run_team_v315 as b
 import score_windows_v314 as scorer
-from proworksim import software_team_v316 as team
+
+if local.VERSION == "local-v321":
+    from proworksim import software_team_v321 as team
+else:
+    from proworksim import software_team_v316 as team
 from run_team_v315 import old, TASKS
 
 V = "osa-" + local.VERSION
@@ -29,6 +33,8 @@ PLAN = ART / "protocol.json"
 ROWS = {x["instance_id"]: x for x in b.SOURCE["rows"]}
 TEAM = 5000000
 STAGES = [("G-S", "Q-S"), ("G-K", "Q-K"), ("G-G", "Q-Q"), ("Q-G", "G-Q")]
+if local.VERSION == "local-v321":
+    STAGES = STAGES[2:]
 entry = Path(__file__).with_name("run_" + local.VERSION.replace("-", "_") + ".py")
 invoke = old.bind(b.prev.batch.invoke, __file__=str(entry), GEN=GEN)
 grade = old.bind(b.prev.batch.grade, GEN=GEN, invoke=invoke)
@@ -40,7 +46,7 @@ score = old.bind(
     PLAN=PLAN,
     ROWS=ROWS,
     invoke=invoke,
-    ARMS=list(local.ROUTES),
+    ARMS=[g for pair in STAGES for g in pair],
 )
 
 
@@ -69,7 +75,7 @@ def protocol():
                 Path(__file__).with_name("serve_local_v318.py"),
             ]
         },
-        routes={k: list(v) for k, v in local.ROUTES.items()},
+        routes={k: list(local.ROUTES[k]) for pair in STAGES for k in pair},
         team_tokens=TEAM,
         context=local.WINDOW,
         max_output=local.OUTPUT,
@@ -294,7 +300,9 @@ def main():
     if cmd == "go":
         return queue()
     iid, group = args
-    if iid not in TASKS or group.removesuffix("-delivery") not in local.ROUTES:
+    if iid not in TASKS or group.removesuffix("-delivery") not in [
+        g for pair in STAGES for g in pair
+    ]:
         raise ValueError(args)
     if cmd == "worker":
         return generate(iid, group)

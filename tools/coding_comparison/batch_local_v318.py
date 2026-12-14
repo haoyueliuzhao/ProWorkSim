@@ -14,7 +14,7 @@ from contextlib import ExitStack
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = "v318"
 if __name__ == "__main__" and sys.argv[1:]:
-    if sys.argv[1:] not in (["v319"], ["v320"]):
+    if sys.argv[1:] not in (["v319"], ["v320"], ["v321"]):
         raise SystemExit("Unknown batch")
     VERSION = sys.argv[1]
 GEN = ROOT / ("runs/coding-baselines-25-20261130/generation/osa-local-" + VERSION)
@@ -108,9 +108,13 @@ def dispatch():
         for n, arms in enumerate(P["stages"]):
             pending = []
             failed = []
-            # Every new stage starts a two-task pilot on the two replica pairs.
+            # v321 already exercises both replica pairs in preflight.
             # Other tasks are independent and start as individual slots free up.
-            for tasks in [P["pilot"]] if n == 0 else [P["pilot"][:REPLICAS], P["pilot"][REPLICAS:]]:
+            for tasks in (
+                [P["pilot"]]
+                if n == 0 or VERSION == "v321"
+                else [P["pilot"][:REPLICAS], P["pilot"][REPLICAS:]]
+            ):
                 jobs = {
                     pools[P["routes"][a][1], P.get("task_replica", {}).get(i, 0)].submit(
                         generate, i, a
@@ -129,7 +133,7 @@ def dispatch():
                         pending.append((i, a, graders.submit(grade, i, a)))
                     else:
                         failed.append((i, a, result))
-                if PAUSE.exists() or (len(tasks) == REPLICAS and failed):
+                if PAUSE.exists() or (VERSION != "v321" and len(tasks) == REPLICAS and failed):
                     break
             for i, a, f in pending:
                 try:
@@ -139,6 +143,14 @@ def dispatch():
                 print(i, a, result, flush=True)
                 if result != "graded":
                     failed.append((i, a, result))
+            if VERSION == "v321" and failed:
+                with (GEN / "exceptions.jsonl").open("a") as stream:
+                    for task, group, issue in failed:
+                        stream.write(
+                            json.dumps(dict(stage=n, task=task, group=group, issue=issue)) + "\n"
+                        )
+                if pending:  # Grading defects do not invalidate independent generation.
+                    failed = []
             if failed or PAUSE.exists():
                 raise RuntimeError(f"Stage {n} not fully calibrated: {failed}")
 

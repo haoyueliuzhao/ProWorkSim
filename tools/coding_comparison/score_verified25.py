@@ -49,7 +49,7 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
         if spec.eval_script_list.count(install) != 1:
             raise ValueError("Official install command changed")
         spec.eval_script_list[spec.eval_script_list.index(install)] = install + " --no-build-isolation --no-index"
-    if revision in {"osa-local-v318", "osa-local-v318-offline-r2", "osa-local-v319", "osa-local-v320"} and iid in {
+    if revision in {"osa-local-v318", "osa-local-v318-offline-r2", "osa-local-v319", "osa-local-v320","osa-local-v321"} and iid in {
         "pydata__xarray-6599", "pydata__xarray-6721"
     }:
         install_cmd = "python -m pip install -e ."
@@ -140,6 +140,7 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
             owned.append(c)
             return c
 
+    classified = None
     known = None
     reason = None
     try:
@@ -148,7 +149,7 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
             reason = "empty_candidate"
         else:
             evaluate = run_instance
-            if revision in {"osa-local-v318", "osa-local-v318-offline-r2", "osa-local-v319", "osa-local-v320"}:
+            if revision in {"osa-local-v318", "osa-local-v318-offline-r2", "osa-local-v319", "osa-local-v320","osa-local-v321"}:
                 from score_transport_local_v318 import with_readable_inputs
 
                 evaluate = with_readable_inputs(run_instance)
@@ -168,6 +169,12 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
                     "infra_failure", False
                 ):
                     known = report.get("resolved")
+                elif revision == "osa-local-v321":
+                    from grade_evidence_v321 import evidence
+                    classified=evidence(out,iid,pred["model_patch"].encode())
+                    if classified:
+                        known=False
+                        reason=classified["reason"]
     except Exception as e:
         reason = repr(e)
     finally:
@@ -177,7 +184,10 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
             except docker.errors.NotFound:
                 pass
         client.close()
-    (out / "score.json").write_text(json.dumps(dict(resolved=known, reason=reason)))
+    record=dict(resolved=known,reason=reason)
+    if classified:
+        record["evidence"]=classified
+    (out / "score.json").write_text(json.dumps(record))
     return known
 
 

@@ -1,6 +1,7 @@
 """Check both tokenizer actions and the real SDK. Scripted calls never contact a model."""
 
 import sys
+import json
 import uuid
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,13 +11,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import local_inference_v318 as local
 
 
-def test(key, *, submit=False):
+def test(key, *, submit=False, scenario=None):
     local.configure(key)
     import run_team_v315 as base
     from proworksim import software_team_v316 as team
     from check_context_v313 import fixture
 
-    actor = team.Strategy(False)
+    if scenario:
+        team = scenario.team
+    actor = team.Strategy(scenario.dynamic if scenario else False)
     spec = base.scope(base.TASKS[0])
     layer = local.runtime(base, actor, spec, key + "-K")
     fn, _ = layer.stream.runtime_generate(None, team_tokens=5000000)
@@ -39,6 +42,8 @@ def test(key, *, submit=False):
     fake = SimpleNamespace(**{**vars(module), "Backend": count})
 
     def control(w, rt, root):
+        if scenario:
+            return scenario.control(w, rt, result)
         for _ in range(4):
             rt.select_next()
             out = rt.step()
@@ -63,6 +68,9 @@ def test(key, *, submit=False):
             if submit and len(result) >= 4 and member == "member_001"
             else "list_files"
         )
+        args = {}
+        if scenario:
+            name, args = scenario.action(member, wire)
         if submit:
             selected = {
                 x["function"]["name"]: x["function"] for x in local.translate(key, wire)["tools"]
@@ -87,7 +95,7 @@ def test(key, *, submit=False):
                             dict(
                                 id=uid,
                                 type="function",
-                                function=dict(name=name, arguments="{}"),
+                                function=dict(name=name, arguments=json.dumps(args)),
                             )
                         ],
                     ),

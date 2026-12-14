@@ -8,7 +8,7 @@ from datetime import datetime, timezone, timedelta
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = next(
-    (v for v in ("v320", "v319") if __name__ == "__main__" and v in sys.argv[1:]), "v318"
+    (v for v in ("v321", "v320", "v319") if __name__ == "__main__" and v in sys.argv[1:]), "v318"
 )
 ART = ROOT / ("artifacts/local-" + VERSION)
 GEN = ROOT / ("runs/coding-baselines-25-20261130/generation/osa-local-" + VERSION)
