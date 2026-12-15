@@ -132,19 +132,42 @@ def main():
         raise RuntimeError("Expected ordinary user and frozen plan")
     if any(GEN.glob("Q-?/*/started.json")):
         raise RuntimeError("Do not rerun model attempts")
-    cards = wait_for_cards()
-    if not cards:
-        phase("paused_or_wait_expired")
-        return
-    subprocess.run(
-        [*LAUNCH, str(CODE / "run_local_v326.py"), "verify", str(len(cards))], check=True
-    )
+    while True:
+        cards = wait_for_cards()
+        if not cards:
+            phase("paused_or_wait_expired")
+            return
+        subprocess.run(
+            [*LAUNCH, str(CODE / "run_local_v326.py"), "verify", str(len(cards))], check=True
+        )
+        if run_if_available(cards):
+            return
+        # Lost the slot during verification. Collect three new samples, keeping
+        # the original deadline and lock. Never retry after starting a replica.
+        time.sleep(30)
+
+
+def run_if_available(candidates):
     started = {}
+    cards = []
     monitor = None
     try:
-        for i, card in enumerate(cards):
-            if card not in sample() or not host_ok(1) or (GEN / "PAUSE").exists():
-                raise RuntimeError("Capacity changed before launch")
+        for card in candidates:
+            if (GEN / "PAUSE").exists():
+                phase("paused_before_dispatch")
+                return True
+            try:
+                free = sample()
+            except (OSError, subprocess.SubprocessError, ValueError) as exc:
+                phase("capacity_probe_unavailable", reason=type(exc).__name__)
+                break
+            if not host_ok(1):
+                phase("host_capacity_changed")
+                break
+            if card not in free:
+                phase("card_no_longer_idle", card=card)
+                continue
+            i = len(cards)
             name = f"proworksim-v326-q{i}.service"
             started[name] = unit_start(
                 name,
@@ -153,10 +176,14 @@ def main():
                 48,
                 28800,
             )
+            cards.append(card)
+        if not cards:
+            phase("capacity_changed_before_launch", candidates=candidates)
+            return False
         phase("loading", cards=cards)
         for _ in range(180):
             if (GEN / "PAUSE").exists():
-                return
+                return True
             if not all(invocation(u) == uid for u, uid in started.items()):
                 raise RuntimeError("Replica exited")
             logs = [WORK / f"runtime-Q-{i}" / "service.log" for i in range(len(cards))]
@@ -185,6 +212,7 @@ def main():
                 check=True,
             )
         phase("batch_closed", summary=str(GEN / "summary.json"))
+        return True
     finally:
         if monitor and monitor.poll() is None:
             monitor.terminate()
