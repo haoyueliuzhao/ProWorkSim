@@ -1,12 +1,14 @@
-"""Wait for idle devices before the fixed-pair trial. Only start and release owned user units."""
+"""Wait for sufficient free VRAM before the fixed-pair trial. Only start and release owned user units."""
 
 import fcntl
 import json
+import math
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import time
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 CODE = Path(__file__).resolve().parent
@@ -15,6 +17,27 @@ GEN = WORK / "generation"
 PY = "/usr/bin/python3"
 LAUNCH = [PY, "tools/run_offline_scorer_v096.py"]
 CHECK = ROOT / "artifacts/local-v326/preregistration.json"
+
+
+QWEN_FRACTION = 0.58
+HEADROOM_MIB = 6144
+
+
+def required_vram(total_mib):
+    return math.ceil(total_mib * QWEN_FRACTION) + HEADROOM_MIB
+
+
+def eligible_devices(rows):
+    # Only free memory influences device selection. Rank by remaining margin.
+    candidates = {}
+    for line in rows.splitlines():
+        fields = [s.strip() for s in line.split(",")]
+        if len(fields) != 3 or not all(s.isdecimal() for s in fields):
+            continue
+        idx, free, total = map(int, fields)
+        if required_vram(total) <= free <= total:
+            candidates[idx] = free - required_vram(total)
+    return sorted(candidates, key=lambda idx: (-candidates[idx], idx))
 
 
 def idle(rows, apps):
@@ -32,7 +55,7 @@ def idle(rows, apps):
     return candidates
 
 
-def sample():
+def idle_sample():
     def query(arg):
         return subprocess.check_output(
             ["nvidia-smi", arg, "--format=csv,noheader,nounits"], text=True, timeout=10
@@ -42,6 +65,21 @@ def sample():
         query("--query-gpu=index,uuid,memory.free,memory.total,utilization.gpu"),
         query("--query-compute-apps=gpu_uuid"),
     )
+
+
+def sample(shared=False):
+    if not shared:
+        return sorted(idle_sample())
+    rows = subprocess.check_output(
+        [
+            "nvidia-smi",
+            "--query-gpu=index,memory.free,memory.total",
+            "--format=csv,noheader,nounits",
+        ],
+        text=True,
+        timeout=10,
+    )
+    return eligible_devices(rows)
 
 
 def host_ok(count):
@@ -61,7 +99,7 @@ def phase(status, **info):
     print(data, flush=True)
 
 
-def wait_for_cards():
+def wait_for_cards(shared=False):
     # A configuration amendment does not reset the original waiting period.
     first = WORK / "events.jsonl"
     start = time.time()
@@ -75,17 +113,27 @@ def wait_for_cards():
     last = None
     while time.monotonic() < deadline and not (GEN / "PAUSE").exists():
         try:
-            history = (history + [sample()])[-3:]
+            current = sample(shared)
+            history = (history + [set(current)])[-3:]
+            ready = (
+                current[:4]
+                if shared
+                else (sorted(set.intersection(*history))[:4] if len(history) == 3 else [])
+            )
         except (OSError, subprocess.SubprocessError, ValueError):
             history = []
-        ready = sorted(set.intersection(*history))[:4] if len(history) == 3 else []
+            ready = []
         while ready and not host_ok(len(ready)):
             ready.pop()
         if ready:
             return ready
         now = int(time.monotonic() / 300)
         if now != last:
-            phase("waiting_for_unoccupied_gpu", samples=len(history))
+            phase(
+                "waiting_for_capacity" if shared else "waiting_for_unoccupied_gpu",
+                shared=shared,
+                samples=len(history),
+            )
             last = now
         time.sleep(30)
     return []
@@ -127,27 +175,27 @@ def unit_start(unit, args, cpu, mem, life):
     return uid
 
 
-def main():
+def main(shared=False):
     if os.getuid() == 0 or not CHECK.is_file():
         raise RuntimeError("Expected ordinary user and frozen plan")
     if any(GEN.glob("Q-?/*/started.json")):
         raise RuntimeError("Do not rerun model attempts")
     while True:
-        cards = wait_for_cards()
+        cards = wait_for_cards(shared)
         if not cards:
             phase("paused_or_wait_expired")
             return
         subprocess.run(
             [*LAUNCH, str(CODE / "run_local_v326.py"), "verify", str(len(cards))], check=True
         )
-        if run_if_available(cards):
+        if run_if_available(cards, shared):
             return
-        # Lost the slot during verification. Collect three new samples, keeping
+        # Lost the slot during verification. Recheck capacity, keeping
         # the original deadline and lock. Never retry after starting a replica.
         time.sleep(30)
 
 
-def run_if_available(candidates):
+def run_if_available(candidates, shared=False):
     started = {}
     cards = []
     monitor = None
@@ -157,7 +205,7 @@ def run_if_available(candidates):
                 phase("paused_before_dispatch")
                 return True
             try:
-                free = sample()
+                free = sample(shared)
             except (OSError, subprocess.SubprocessError, ValueError) as exc:
                 phase("capacity_probe_unavailable", reason=type(exc).__name__)
                 break
@@ -165,13 +213,21 @@ def run_if_available(candidates):
                 phase("host_capacity_changed")
                 break
             if card not in free:
-                phase("card_no_longer_idle", card=card)
+                phase("card_no_longer_eligible", card=card)
                 continue
             i = len(cards)
             name = f"proworksim-v326-q{i}.service"
             started[name] = unit_start(
                 name,
-                [*LAUNCH, str(CODE / "serve_local_v318.py"), "Q", str(card), "v326", str(i)],
+                [
+                    *LAUNCH,
+                    str(CODE / "serve_local_v318.py"),
+                    "Q",
+                    str(card),
+                    "v326",
+                    str(i),
+                    "shared" if shared else "idle",
+                ],
                 600,
                 48,
                 28800,
@@ -180,7 +236,7 @@ def run_if_available(candidates):
         if not cards:
             phase("capacity_changed_before_launch", candidates=candidates)
             return False
-        phase("loading", cards=cards)
+        phase("loading", cards=cards, shared=shared)
         for _ in range(180):
             if (GEN / "PAUSE").exists():
                 return True
@@ -227,4 +283,6 @@ if __name__ == "__main__":
     os.umask(0o077)
     with (WORK / "launch.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        main()
+        if sys.argv[1:] not in ([], ["--idle"], ["--shared"]):
+            raise SystemExit("Unknown admission policy")
+        main(shared=sys.argv[1:] == ["--shared"])

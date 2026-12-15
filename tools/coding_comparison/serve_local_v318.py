@@ -14,7 +14,7 @@ from proworksim.software_benchmark_ref_host_v061 import launch_spec
 from fetch_local_v318 import WORK, MODELS
 
 
-def main(key, index, profile="v318", replica="0"):
+def main(key, index, profile="v318", replica="0", admission="idle"):
     if profile not in (
         "v318",
         "v319",
@@ -59,13 +59,22 @@ def main(key, index, profile="v318", replica="0"):
         text=True,
     )
     uuid, free, total = output.strip().split(", ")
-    if int(free) < int(total) * utilization + 6144:
+    if profile == "v326" and key == "Q":
+        from queue_local_v326 import QWEN_FRACTION, required_vram
+
+        utilization = QWEN_FRACTION
+        required = required_vram(int(total))
+    else:
+        required = int(total) * utilization + 6144
+    if int(free) < required:
         raise ValueError("Insufficient free VRAM")
     if profile == "v326":
-        from queue_local_v326 import sample
+        from queue_local_v326 import idle_sample
 
-        if int(index) not in sample():
-            raise ValueError("A previously idle GPU became occupied")
+        if admission not in {"idle", "shared"}:
+            raise ValueError(admission)
+        if admission == "idle" and int(index) not in idle_sample():
+            raise ValueError("Device no longer idle")
     args = [
         "-m",
         "vllm.entrypoints.cli.main",
