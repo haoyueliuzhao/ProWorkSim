@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 VERSION = next(
     (
         v
-        for v in ("v324", "v323", "v321", "v320", "v319")
+        for v in ("v326", "v324", "v323", "v321", "v320", "v319")
         if __name__ == "__main__" and v in sys.argv[1:]
     ),
     "v318",

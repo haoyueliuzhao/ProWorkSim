@@ -380,6 +380,8 @@ def generate(case, arm, out, *, fresh_task=None, shared_meter=None, paired=None)
                     rec=dict(status="rejected",error=str(exc)[:700])
                 if trace and hasattr(patch, "decision_provenance"):
                     rec = {**rec, **patch.decision_provenance(trace, state["candidates"])}
+                if hasattr(patch, "finalize_decision"):
+                    rec = patch.finalize_decision(rec, trace, physical)
                 seen.add(key)
                 decision_records.append({**rec,"tokens":sum(v["usage"]["total_tokens"] for v in physical),"opportunity":rt.opportunities})
                 save(dest/"decision.json",decision_records[-1])

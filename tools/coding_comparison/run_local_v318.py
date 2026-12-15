@@ -51,7 +51,9 @@ score = old.bind(
 
 
 def protocol():
-    controls = old.read(b.BASE / "controls.json")
+    controls = old.read(
+        b.BASE / ("qualified-controls.json" if local.VERSION == "local-v326" else "controls.json")
+    )
     if {(x["task"], x["control"], x["result"]["resolved"]) for x in controls} != {
         (i, c, c == "gold") for i in TASKS for c in ("gold", "empty")
     }:
@@ -158,6 +160,11 @@ def opening(row, pk, group):
 def generate(iid, group):
     row = ROWS[iid]
     arm = "I" if group == "Q-I" else group[-1] if group[-1] in "SK" else "D"
+    treatment = "S" if arm == "S" else "C"
+    if local.VERSION == "local-v326":
+        if group not in {"Q-A", "Q-B", "Q-C", "Q-D"}:
+            raise ValueError("Unknown fixed pair arm")
+        arm, treatment = "K", group[-1]
     root = GEN / group / iid
     root.mkdir(parents=True, exist_ok=False)
     ep = root / "episode"
@@ -181,7 +188,7 @@ def generate(iid, group):
         strategy = team.Strategy(arm == "D")
         layer = local.runtime(b, strategy, spec, group)
         strategy.solo = arm == "S"
-        stack = team.workflow(strategy, spec, "S" if strategy.solo else "C", TEAM)
+        stack = team.workflow(strategy, spec, treatment, TEAM)
         stack.organization_id = "S1" if strategy.solo else "FREE2"
         trail = b.r.pilot.VersionTrail(ep)
         trail.ada_candidates = []
@@ -211,9 +218,13 @@ def generate(iid, group):
 
             return policy.assess(state, send)
 
-        run = old.bind(
-            fn, workflow=stack, policy=SimpleNamespace(**{**vars(policy), "assess": assess})
-        )
+        options = {**vars(policy), "assess": assess}
+        if hasattr(team, "finalize_decision"):
+            options.update(
+                finalize_decision=team.finalize_decision,
+                public_state=lambda *args: team.project_state(policy.public_state(*args)),
+            )
+        run = old.bind(fn, workflow=stack, policy=SimpleNamespace(**options))
 
         class GroupDirectory:
             def __truediv__(self, branch):

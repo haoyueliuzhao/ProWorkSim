@@ -14,7 +14,7 @@ from contextlib import ExitStack
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = "v318"
 if __name__ == "__main__" and sys.argv[1:]:
-    if sys.argv[1:] not in (["v319"], ["v320"], ["v321"], ["v323"], ["v324"]):
+    if sys.argv[1:] not in (["v319"], ["v320"], ["v321"], ["v323"], ["v324"], ["v326"]):
         raise SystemExit("Unknown batch")
     VERSION = sys.argv[1]
 GEN = ROOT / ("runs/coding-baselines-25-20261130/generation/osa-local-" + VERSION)
@@ -23,8 +23,8 @@ P = json.loads((ART / "protocol.json").read_bytes())
 PAUSE = GEN / "PAUSE"
 REPLICAS = P.get("replicas_per_model", 1)
 SERVICES = [
-    f"proworksim-{VERSION}-{m}{i if REPLICAS > 1 or VERSION in ('v323', 'v324') else ''}.service"
-    for m in ("q" if VERSION in ("v323", "v324") else "gq")
+    f"proworksim-{VERSION}-{m}{i if REPLICAS > 1 or VERSION in ('v323', 'v324', 'v326') else ''}.service"
+    for m in ("q" if VERSION in ("v323", "v324", "v326") else "gq")
     for i in range(REPLICAS)
 ]
 RUNNER = Path(__file__).with_name("run_local_" + VERSION + ".py")
@@ -112,7 +112,7 @@ def dispatch():
             # Other tasks are independent and start as individual slots free up.
             for tasks in (
                 [P["pilot"]]
-                if n == 0 or VERSION in ("v321", "v323", "v324")
+                if n == 0 or VERSION in ("v321", "v323", "v324", "v326")
                 else [P["pilot"][:REPLICAS], P["pilot"][REPLICAS:]]
             ):
                 jobs = {
@@ -134,7 +134,9 @@ def dispatch():
                     else:
                         failed.append((i, a, result))
                 if PAUSE.exists() or (
-                    VERSION not in ("v321", "v323", "v324") and len(tasks) == REPLICAS and failed
+                    VERSION not in ("v321", "v323", "v324", "v326")
+                    and len(tasks) == REPLICAS
+                    and failed
                 ):
                     break
             for i, a, f in pending:
@@ -145,7 +147,7 @@ def dispatch():
                 print(i, a, result, flush=True)
                 if result != "graded":
                     failed.append((i, a, result))
-            if VERSION in ("v321", "v323", "v324") and failed:
+            if VERSION in ("v321", "v323", "v324", "v326") and failed:
                 with (GEN / "exceptions.jsonl").open("a") as stream:
                     for task, group, issue in failed:
                         stream.write(

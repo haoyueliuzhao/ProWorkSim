@@ -2,13 +2,15 @@
 
 import json
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 import monitor_local_v323 as cpu
 
 ROOT = Path(__file__).resolve().parents[2]
-WORK = cpu.ROOT.with_name("v324")
+VERSION = "v326" if sys.argv[1:] == ["v326"] else "v324"
+WORK = cpu.ROOT.with_name(VERSION)
 GEN = WORK / "generation"
 
 
@@ -19,12 +21,12 @@ def service_id(name):
 
 
 def main():
-    plan = json.loads((ROOT / "artifacts/local-v324/protocol.json").read_bytes())
-    assert plan["version"] == "osa-local-v324" and GEN.is_dir()
+    plan = json.loads((ROOT / f"artifacts/local-{VERSION}/protocol.json").read_bytes())
+    assert plan["version"] == f"osa-local-{VERSION}" and GEN.is_dir()
     cpu.GEN = GEN
     units = {}
     for idx in range(plan["replicas_per_model"]):
-        unit = f"proworksim-v324-q{idx}.service"
+        unit = f"proworksim-{VERSION}-q{idx}.service"
         paths = [
             GEN / arm / task / "generation-status.json"
             for task in plan["pilot"]

@@ -1,0 +1,190 @@
+"""Wait for idle devices before the fixed-pair trial. Only start and release owned user units."""
+
+import fcntl
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+CODE = Path(__file__).resolve().parent
+WORK = Path("/data1/proworksim-zhuxinrui/local318/v326")
+GEN = WORK / "generation"
+PY = "/usr/bin/python3"
+LAUNCH = [PY, "tools/run_offline_scorer_v096.py"]
+CHECK = ROOT / "artifacts/local-v326/preregistration.json"
+
+
+def idle(rows, apps):
+    busy = {s.strip() for s in apps.splitlines()}
+    candidates = set()
+    for line in rows.splitlines():
+        idx, uid, free, total, percent = [s.strip() for s in line.split(",")]
+        if (
+            uid not in busy
+            and percent.isdecimal()
+            and int(percent) <= 3
+            and int(free) >= max(60000, 0.95 * int(total))
+        ):
+            candidates.add(int(idx))
+    return candidates
+
+
+def sample():
+    def query(arg):
+        return subprocess.check_output(
+            ["nvidia-smi", arg, "--format=csv,noheader,nounits"], text=True, timeout=10
+        )
+
+    return idle(
+        query("--query-gpu=index,uuid,memory.free,memory.total,utilization.gpu"),
+        query("--query-compute-apps=gpu_uuid"),
+    )
+
+
+def host_ok(count):
+    mem = int(Path("/proc/meminfo").read_text().split("MemAvailable:")[1].split()[0]) / 1024**2
+    return (
+        mem > 160 + 80 * count
+        and os.getloadavg()[0] < 0.5 * (os.cpu_count() or 1)
+        and shutil.disk_usage(WORK).free > 190 * 1024**3
+        and shutil.disk_usage(ROOT).free > 100 * 1024**3
+    )
+
+
+def phase(status, **info):
+    data = dict(status=status, time=time.time(), **info)
+    with (WORK / "events.jsonl").open("a") as f:
+        f.write(json.dumps(data) + "\n")
+    print(data, flush=True)
+
+
+def wait_for_cards():
+    deadline = time.monotonic() + 24 * 3600
+    history = []
+    last = None
+    while time.monotonic() < deadline and not (GEN / "PAUSE").exists():
+        try:
+            history = (history + [sample()])[-3:]
+        except (OSError, subprocess.SubprocessError, ValueError):
+            history = []
+        ready = sorted(set.intersection(*history))[:4] if len(history) == 3 else []
+        while ready and not host_ok(len(ready)):
+            ready.pop()
+        if ready:
+            return ready
+        now = int(time.monotonic() / 300)
+        if now != last:
+            phase("waiting_for_unoccupied_gpu", samples=len(history))
+            last = now
+        time.sleep(30)
+    return []
+
+
+def invocation(unit):
+    return subprocess.check_output(
+        ["systemctl", "--user", "show", unit, "-p", "InvocationID", "--value"], text=True
+    ).strip()
+
+
+def unit_start(unit, args, cpu, mem, life):
+    subprocess.run(
+        [
+            "systemd-run",
+            "--user",
+            "--collect",
+            "--unit=" + unit,
+            "--working-directory=" + str(ROOT),
+            "-p",
+            "CPUQuota=" + str(cpu) + "%",
+            "-p",
+            "MemoryMax=" + str(mem) + "G",
+            "-p",
+            "MemorySwapMax=0",
+            "-p",
+            "Nice=8",
+            "-p",
+            "RuntimeMaxSec=" + str(life),
+            "-p",
+            "TimeoutStopSec=90",
+            *args,
+        ],
+        check=True,
+    )
+    uid = invocation(unit)
+    if not uid:
+        raise RuntimeError("No owned user service identity")
+    return uid
+
+
+def main():
+    if os.getuid() == 0 or not CHECK.is_file():
+        raise RuntimeError("Expected ordinary user and frozen plan")
+    if any(GEN.glob("Q-?/*/started.json")):
+        raise RuntimeError("Do not rerun model attempts")
+    cards = wait_for_cards()
+    if not cards:
+        phase("paused_or_wait_expired")
+        return
+    subprocess.run(
+        [*LAUNCH, str(CODE / "run_local_v326.py"), "verify", str(len(cards))], check=True
+    )
+    started = {}
+    monitor = None
+    try:
+        for i, card in enumerate(cards):
+            if card not in sample() or not host_ok(1) or (GEN / "PAUSE").exists():
+                raise RuntimeError("Capacity changed before launch")
+            name = f"proworksim-v326-q{i}.service"
+            started[name] = unit_start(
+                name,
+                [*LAUNCH, str(CODE / "serve_local_v318.py"), "Q", str(card), "v326", str(i)],
+                600,
+                48,
+                28800,
+            )
+        phase("loading", cards=cards)
+        for _ in range(180):
+            if (GEN / "PAUSE").exists():
+                return
+            if not all(invocation(u) == uid for u, uid in started.items()):
+                raise RuntimeError("Replica exited")
+            logs = [WORK / f"runtime-Q-{i}" / "service.log" for i in range(len(cards))]
+            if all(
+                p.is_file() and "Application startup complete" in p.read_text(errors="replace")
+                for p in logs
+            ):
+                break
+            time.sleep(4)
+        else:
+            raise RuntimeError("Model warm-up timed out")
+        subprocess.run(
+            [*LAUNCH, str(CODE / "run_local_v326.py"), "setup", str(len(cards))], check=True
+        )
+        monitor = subprocess.Popen([PY, str(CODE / "monitor_local_v324.py"), "v326"])
+        phase("running", cards=cards)
+        with (WORK / "batch.log").open("ab") as log:
+            subprocess.run(
+                [PY, str(CODE / "batch_local_v318.py"), "v326"],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                check=True,
+            )
+        phase("batch_closed", summary=str(GEN / "summary.json"))
+    finally:
+        if monitor and monitor.poll() is None:
+            monitor.terminate()
+        if monitor:
+            monitor.wait()
+        for unit, uid in started.items():
+            if invocation(unit) == uid:
+                subprocess.run(["systemctl", "--user", "stop", unit], check=True)
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    with (WORK / "launch.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        main()

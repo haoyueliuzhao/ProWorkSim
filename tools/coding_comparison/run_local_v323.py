@@ -11,13 +11,13 @@ import local_tools_v320 as policy
 
 
 def configure(version):
-    if version not in ("v323", "v324"):
+    if version not in ("v323", "v324", "v326"):
         raise ValueError("Unknown team version")
     PLAN = local.ROOT / f"artifacts/local-{version}/protocol.json"
     REPLICA = 0
     if sys.argv[1] == "worker":
         REPLICA = json.loads(PLAN.read_bytes())["task_replica"][sys.argv[2]]
-    policy.install(local, REPLICA, max_replicas=4 if version == "v324" else 2)
+    policy.install(local, REPLICA, max_replicas=4 if version != "v323" else 2)
     local.VERSION = "local-" + version
     local.WORK = local.WEIGHTS / version
     local.ROUTES = {"Q-S": (None, "Q"), "Q-K": (None, "Q"), "Q-I": ("Q", "Q"), "Q-D": ("Q", "Q")}
@@ -27,7 +27,12 @@ def configure(version):
     import prepare_local_v323 as intake
     from proworksim import software_team_v322 as common
 
-    if version == "v324":
+    if version == "v326":
+        import qualify_local_v326 as intake
+        from proworksim import software_team_v325 as team
+
+        local.ROUTES = {arm: (None, "Q") for arm in intake.ARMS}
+    elif version == "v324":
         from proworksim import software_team_v324 as team
     else:
         team = common
@@ -59,7 +64,7 @@ def configure(version):
     def protocol():
         p = standard()
         count = old.read(PLAN)["replicas_per_model"] if PLAN.exists() else int(sys.argv[2])
-        if count not in (range(1, 5) if version == "v324" else (1, 2)):
+        if count not in (range(1, 5) if version != "v323" else (1, 2)):
             raise ValueError("Replica count outside panel limit")
         for f in [
             Path(m.__file__)
@@ -111,6 +116,30 @@ def configure(version):
                 + p["design"].replace("Fresh Verified tasks, ", "")
             )
             p["sources"][Path(__file__).name] = old.digest(Path(__file__))
+        if version == "v326":
+            p.update(
+                design="Eight fresh Verified development tasks. All arms use the identical fixed K pair. No strategy, learning, C/N, training or remote inference.",
+                treatments={
+                    "Q-A": "ordinary",
+                    "Q-B": "independent prompt",
+                    "Q-C": "evidence view",
+                    "Q-D": "prompt and view",
+                },
+                primary="Per task: new peer evidence or implementation, supported by a distinct source before exposure to the same claim, adopted by signer with traceable effect. Ambiguous cases stay unconfirmed.",
+                continuation="Proceed to v327 only if D has more confirmed complementary tasks than A and at least as many as B and C, with no fewer correct deliveries than A. D tied with A or unresolved primary cases require review.",
+                admission="v325 controls and v326 environment qualified before inference. No score-selected retries.",
+            )
+            for file in [
+                Path(__file__),
+                Path(run.entry),
+                Path(run.entry).with_name("queue_local_v326.py"),
+                Path(run.entry).with_name("monitor_local_v324.py"),
+                Path(team.prior.__file__),
+                Path(intake.first.__file__),
+                local.ROOT / "tools/run_dynamic_panel_v248.py",
+                local.ROOT / "artifacts/local-v325/replay.json",
+            ]:
+                p["sources"][file.name] = old.digest(file)
         return p
 
     standard = run.protocol
@@ -123,7 +152,7 @@ def main(version="v323"):
     run = configure(version)
     if sys.argv[1] == "setup":
         count = int(sys.argv[2])
-        if not 1 <= count <= (4 if version == "v324" else 2):
+        if not 1 <= count <= (4 if version != "v323" else 2):
             raise ValueError("Invalid replica count")
         for replica in range(count):
             local.REPLICA = replica
@@ -131,7 +160,9 @@ def main(version="v323"):
             assert [(d["id"], d["max_model_len"]) for d in data] == [
                 (local.model("Q"), local.WINDOW)
             ]
-        control = run.ART if version == "v324" else run.ART.with_name("local-v322")
+        control = run.ART.with_name(
+            {"v323": "local-v322", "v324": "local-v324", "v326": "local-v325"}[version]
+        )
         for key in "GQ":
             assert run.old.read(control / f"sdk-{key}.json")["submission_checked"]
     run.main()
