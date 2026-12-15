@@ -720,6 +720,16 @@ def apply(w, rt, state, proposal):
             elif w.protocol()["terminal"] or rt.team_budget.snapshot()["held_tokens"]:
                 raise ValueError("Closed or in flight")
             for x in c["operations"] if c else []:
+                if getattr(w, "feedback_control", False):
+                    if x["operation"] == "LINK" and not x.get("request") and all(
+                        [x["task"], a, b] in w.dynamic()["collaboration"]
+                        for a, b in ((x["member"], x["peer"]), (x["peer"], x["member"]))
+                    ):
+                        receipt.setdefault("already_present", []).append(x)
+                        continue
+                    if x["operation"] == "TURN" and x["member"] in w.control()["priority"]:
+                        receipt.setdefault("already_queued", []).append(x["member"])
+                        continue
                 try:
                     execute_operation(w, x, proposal["decision"]["reason"])
                 except Exception as exc:

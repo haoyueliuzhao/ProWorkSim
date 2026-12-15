@@ -1,0 +1,300 @@
+{
+  "task": "scikit-learn__scikit-learn-11310",
+  "repo": "scikit-learn/scikit-learn",
+  "base_commit": "553b5fb8f84ba05c8397f26dd079deece2b05029",
+  "base_tree": "805b9bb52e090f448ece82eddc5653af4a8e5933",
+  "issue": "Retrieving time to refit the estimator in BaseSearchCV\nBasically, I'm trying to figure out how much time it takes to refit the best model on the full data after doing grid/random search. What I can so far do is retrieve the time it takes to fit and score each model:\r\n```\r\nimport sklearn.datasets\r\nimport sklearn.model_selection\r\nimport sklearn.ensemble\r\n\r\nX, y = sklearn.datasets.load_iris(return_X_y=True)\r\n\r\nrs = sklearn.model_selection.GridSearchCV(\r\n    estimator=sklearn.ensemble.RandomForestClassifier(),\r\n    param_grid={'n_estimators': [2, 3, 4, 5]}\r\n)\r\nrs.fit(X, y)\r\nprint(rs.cv_results_['mean_fit_time'])\r\nprint(rs.cv_results_['mean_score_time'])\r\n```\r\nIn case I run this on a single core, I could time the whole search procedure and subtract the time it took to fit the single folds during hyperparameter optimization. Nevertheless, this isn't possible any more when setting `n_jobs != 1`.\r\n\r\nThus, it would be great to have an attribute `refit_time_` which is simply the time it took to refit the best model.\r\n\r\nUsecase: for [OpenML.org](https://openml.org) we want to support uploading the results of hyperparameter optimization, including the time it takes to do the hyperparameter optimization. \n",
+  "repository_roots": [
+    "sklearn",
+    "examples",
+    "doc",
+    "benchmarks",
+    "build_tools",
+    ".circleci",
+    ".codecov.yml",
+    ".coveragerc",
+    ".gitattributes",
+    ".gitignore",
+    ".landscape.yml",
+    ".mailmap",
+    ".travis.yml",
+    "AUTHORS.rst",
+    "CONTRIBUTING.md",
+    "COPYING",
+    "ISSUE_TEMPLATE.md",
+    "MANIFEST.in",
+    "Makefile",
+    "PULL_REQUEST_TEMPLATE.md"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "sklearn/model_selection/_search.py",
+      "sha256": "b15a42953d90c2f8845b7a8917a3b026038d38ce69efce7d30e1f1c7035547f3",
+      "symbols": [
+        {
+          "name": "BaseSearchCV",
+          "line": 406,
+          "declaration": "class BaseSearchCV(six.with_metaclass(ABCMeta, BaseEstimator,"
+        },
+        {
+          "name": "GridSearchCV",
+          "line": 809,
+          "declaration": "class GridSearchCV(BaseSearchCV):"
+        },
+        {
+          "name": "score",
+          "line": 432,
+          "declaration": "def score(self, X, y=None):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "sklearn/grid_search.py",
+      "sha256": "85d9c7f6b0c17e79232e8f7890ff952e6becc820b1c28e84792201918bde6e27",
+      "symbols": [
+        {
+          "name": "BaseSearchCV",
+          "line": 380,
+          "declaration": "class BaseSearchCV(six.with_metaclass(ABCMeta, BaseEstimator,"
+        },
+        {
+          "name": "GridSearchCV",
+          "line": 627,
+          "declaration": "class GridSearchCV(BaseSearchCV):"
+        },
+        {
+          "name": "score",
+          "line": 409,
+          "declaration": "def score(self, X, y=None):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "sklearn/ensemble/forest.py",
+      "sha256": "8dc800c93ce47fe1265adacfd43e0ca05eb27928206a210fa8dada0afca6989a",
+      "symbols": [
+        {
+          "name": "RandomForestClassifier",
+          "line": 744,
+          "declaration": "class RandomForestClassifier(ForestClassifier):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "examples/model_selection/plot_randomized_search.py",
+      "sha256": "a43714698fa01848b76b2f32eec5550e2d7c4ebfc79f582dec345000ca440963",
+      "symbols": [
+        {
+          "name": "report",
+          "line": 42,
+          "declaration": "def report(results, n_top=3):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "sklearn/model_selection/tests/test_search.py",
+      "sha256": "c5a77a1fb42986d3dd19bf2c3a26d3922add3ab691752b080ffb017bb2e46956",
+      "symbols": [
+        {
+          "name": "score",
+          "line": 100,
+          "declaration": "def score(self, X=None, Y=None):"
+        },
+        {
+          "name": "score",
+          "line": 118,
+          "declaration": "def score(self):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "sklearn/model_selection/tests/test_split.py",
+      "sha256": "24a0e0458bb2e819f99079a80006cd9e72c03fc21652e821946120e749e6e53a",
+      "symbols": [
+        {
+          "name": "score",
+          "line": 133,
+          "declaration": "def score(self, X=None, Y=None):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "sklearn/model_selection/_search.py",
+      "target": "sklearn/model_selection/_split.py",
+      "line": 27,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "sklearn/model_selection/_search.py",
+      "target": "sklearn/model_selection/_validation.py",
+      "line": 28,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "sklearn/model_selection/_search.py",
+      "target": "sklearn/model_selection/_validation.py",
+      "line": 29,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "sklearn/grid_search.py",
+      "target": "sklearn/cross_validation.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "sklearn/grid_search.py",
+      "target": "sklearn/cross_validation.py",
+      "line": 25,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "sklearn/grid_search.py",
+      "target": "sklearn/utils/random.py",
+      "line": 29,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "sklearn/ensemble/forest.py",
+      "target": "sklearn/tree/tree.py",
+      "line": 59,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "sklearn/ensemble/forest.py",
+      "target": "sklearn/exceptions.py",
+      "line": 63,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "sklearn/ensemble/forest.py",
+      "target": "sklearn/utils/fixes.py",
+      "line": 65,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "sklearn/model_selection/tests/test_search.py",
+      "target": "sklearn/externals/joblib/_compat.py",
+      "line": 6,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "sklearn/model_selection/tests/test_search.py",
+      "target": "sklearn/utils/fixes.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "sklearn/model_selection/tests/test_search.py",
+      "target": "sklearn/utils/testing.py",
+      "line": 18,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "sklearn/model_selection/tests/test_split.py",
+      "target": "sklearn/utils/testing.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "sklearn/model_selection/tests/test_split.py",
+      "target": "sklearn/utils/testing.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E15",
+      "source": "sklearn/model_selection/tests/test_split.py",
+      "target": "sklearn/utils/testing.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "Retrieving time to refit the estimator in BaseSearchCV"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "Basically, I'm trying to figure out how much time it takes to refit the best model on the full data after doing grid/random search. What I can so far do is retrieve the time it takes to fit and score each model:"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": false,
+    "conditions": "Two workers start; a third can join later."
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

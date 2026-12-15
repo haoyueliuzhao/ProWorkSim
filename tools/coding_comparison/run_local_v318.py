@@ -157,7 +157,7 @@ def opening(row, pk, group):
 
 def generate(iid, group):
     row = ROWS[iid]
-    arm = group[-1] if group[-1] in "SK" else "D"
+    arm = "I" if group == "Q-I" else group[-1] if group[-1] in "SK" else "D"
     root = GEN / group / iid
     root.mkdir(parents=True, exist_ok=False)
     ep = root / "episode"
@@ -171,7 +171,11 @@ def generate(iid, group):
     try:
         spec = b.scope(iid)
         pk = b.packet(row)
-        seed = opening(row, pk, group) if arm == "D" else b.opening(root, row, arm, pk, None, [])
+        seed = (
+            opening(row, pk, group)
+            if arm in ("I", "D")
+            else b.opening(root, row, arm, pk, None, [])
+        )
         local.dump(root / "opening.json", seed)
         limit = TEAM - seed["tokens"]
         strategy = team.Strategy(arm == "D")

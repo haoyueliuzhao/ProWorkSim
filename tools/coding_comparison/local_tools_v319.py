@@ -34,7 +34,10 @@ def prepare(payload):
     if not isinstance(card, dict) or not isinstance(card.get("decision_context"), dict):
         return payload
     context = card["decision_context"]
-    context["tool_boundary"] = RULE
+    context["tool_boundary"] = (
+        "Use one declared tool. Select tests with public_tests for this repository. Zero collected cases give no evidence."
+        if context.get("public_tests") else RULE
+    )
     for msg in reversed(messages[-5:-1]):
         text = msg.get("content")
         if (

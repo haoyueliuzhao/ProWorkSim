@@ -66,9 +66,12 @@ class SoftwareCollaborationWorld(previous.SoftwareCollaborationWorld):
    if not self._message_link(arguments['task_id'],actor,arguments['recipient']):self.org_reject('Open an actual work-bound collaboration edge first','dynamic_collaboration_required')
   if tool=='handoff_patch':
    patch=self._patch(arguments['patch_id']);tasks=list(patch['task_snapshots'])
-   if not tasks or any(not self._work_link(tid,actor,arguments['to_member']) for tid in tasks):self.org_reject('Open work-bound collaboration before handing off its patch','dynamic_collaboration_required')
+   if not tasks and getattr(self,'allow_unbound_publication',False):
+    if patch['author']!=actor:self.org_reject('Only its author can hand off an unbound patch','unbound_patch_author')
+    self._bundle(arguments['to_member'],patch_id=arguments['patch_id'])
+   elif not tasks or any(not self._work_link(tid,actor,arguments['to_member']) for tid in tasks):self.org_reject('Open work-bound collaboration before handing off its patch','dynamic_collaboration_required')
   if tool=='fix_patch':
-   if not arguments['task_ids']:self.org_reject('Bind real work package(s), or use all completed packages for final integration','dynamic_patch_scope_required')
+   if not arguments['task_ids'] and not getattr(self,'allow_unbound_publication',False):self.org_reject('Bind real work package(s), or use all completed packages for final integration','dynamic_patch_scope_required')
    for tid in arguments['task_ids']:
     if tid not in d['work'] or d['work'][tid]['children']:self.org_reject('Fixed patch must bind actual leaf work','dynamic_patch_scope_required')
   if tool=='org_review_patch':

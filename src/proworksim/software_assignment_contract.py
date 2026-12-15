@@ -684,7 +684,7 @@ def restrict_tools(tools, w, actor):
     }
     if not opened:
         tools[:] = [r for r in tools if r.get("function", r)["name"] != "run_patch_review_tests"]
-    if not any(
+    if not getattr(w, "allow_unbound_publication", False) and not any(
         w._task(t)["owner"] == actor and not row["children"]
         for t, row in w.dynamic()["work"].items()
     ):

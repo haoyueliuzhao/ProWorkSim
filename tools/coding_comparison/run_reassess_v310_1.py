@@ -32,6 +32,8 @@ class Account(base.Account):
 def observer(trail, pk, seed, arm):
     class MeteredFit(revised.Fit):
         def update(self, graph, step, outcome, observation, event, pending, open_findings):
+            if hasattr(self,"budget"):
+                self.budget(trail.rt.team_budget.snapshot()["available_tokens"],131072)
             inputs = (graph, step, outcome, observation, event, pending, open_findings)
             # One-step comparison at identical incoming state. The shadow never
             # receives a model, an executor or control over a future transition.
