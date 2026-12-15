@@ -6,3 +6,9 @@
 * v054 formal-queue-r1/slots、v055 queue-r1/workers、v056 episodes、v066 v064-continuation-r3 中，仅清理 actor/rootfs 内的 miniconda.sh 和 opt/miniconda3/pkgs/cache 下八位十六进制命名的 JSON 与 solv 索引，要求 mtime 和 ctime 均超过七天。共 546 个，42.99 GiB。保留已安装包，后续包管理可能需要重新获取索引。
 
 本地逐项清单在 runs/retirement-20261215/deleted.jsonl 和 cache.jsonl。未操作其他盘、服务或共享配置。
+
+## 追加清理
+
+继续限定 data0，筛选 generation 下 osa v250 至 v309 目录。沿用前述 72 小时、本人单链接、大于 1 MiB、已有结果且环境已移除的条件，另要求 closure/lock.json 存在且超过 72 小时。清理 actor 及 baseline-comparisons 中的基线归档与初始树、prepared/world 中的状态与场景、成员版本、工作区基线和成员快照。逐项记录在 runs/retirement-20261215/second.jsonl。
+
+本批删除 3,019 个文件，删除前分配 214.48 GiB，删除错误 0。与前两批合计 8,216 个文件、608.80 GiB。共享盘使用率从 83% 降到 80%，约 1.5 TiB 可用。检查点、最终候选、账本和日志未删除，但依赖已删除工作区或基线的历史对比和回放可能无法复现。
