@@ -108,6 +108,8 @@ def main(key, index, profile="v318", replica="0"):
         args += ["--tool-strict-level", "function"]
     if key == "Q":
         args += ["--language-model-only"]
+    if profile == "v326" and key == "Q":
+        args += ["--reasoning-parser", "qwen3"]
     cmd, env = launch_spec(args, gpu_uuid=uuid)
     env.update(
         TMPDIR=str(cache),

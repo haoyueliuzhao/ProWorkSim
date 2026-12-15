@@ -118,6 +118,14 @@ def configure(version):
             p["sources"][Path(__file__).name] = old.digest(Path(__file__))
         if version == "v326":
             p.update(
+                mode="BF16 thinking",
+                sampling="Qwen native thinking template, single required function, pws_v320 tool parser, qwen3 reasoning parser",
+                thinking=dict(
+                    enable_thinking=True,
+                    reasoning_parser="qwen3",
+                    roles=["worker", "condenser"],
+                    accounting="Reasoning is a subset of completion_tokens. Raw usage retained locally; only final content and tool calls enter SDK history.",
+                ),
                 design="Eight fresh Verified development tasks. All arms use the identical fixed K pair. No strategy, learning, C/N, training or remote inference.",
                 treatments={
                     "Q-A": "ordinary",
@@ -133,6 +141,8 @@ def configure(version):
                 Path(__file__),
                 Path(run.entry),
                 Path(run.entry).with_name("queue_local_v326.py"),
+                Path(run.entry).with_name("check_thinking_v326.py"),
+                Path(run.entry).with_name("report_local_v318.py"),
                 Path(run.entry).with_name("monitor_local_v324.py"),
                 Path(team.prior.__file__),
                 Path(intake.first.__file__),

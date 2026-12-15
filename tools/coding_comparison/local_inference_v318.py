@@ -50,6 +50,10 @@ def model(key):
     return MODELS[key]["repo"]
 
 
+def thinking(key):
+    return VERSION == "local-v326" and key == "Q"
+
+
 def translate(key, wire):
     out = dict(
         model=model(key),
@@ -59,8 +63,10 @@ def translate(key, wire):
         top_p=1.0,
         seed=SEED,
         max_tokens=min(OUTPUT, wire["max_tokens"]),
-        chat_template_kwargs=dict(enable_thinking=False),
+        chat_template_kwargs=dict(enable_thinking=thinking(key)),
     )
+    if thinking(key):
+        out["include_reasoning"] = True
     if wire.get("tools"):
         out.update(tools=wire["tools"], tool_choice="auto")
     return out
@@ -81,7 +87,7 @@ class Connection(http.client.HTTPConnection):
 def request(key, path, data=None):
     if path not in ("/v1/models", "/v1/chat/completions", "/tokenize"):
         raise ValueError(path)
-    c = Connection("localhost", timeout=900)
+    c = Connection("localhost", timeout=3600 if thinking(key) else 900)
     suffix = "" if REPLICA is None else f"-{REPLICA}"
     c.endpoint = WORK / ("runtime-" + key + suffix) / "inference.sock"
     try:
@@ -125,7 +131,7 @@ def estimate(key, wire):
         tools=req.get("tools"),
         add_generation_prompt=True,
         tokenize=False,
-        enable_thinking=False,
+        **req["chat_template_kwargs"],
     )
     return len(tok.encode(text, add_special_tokens=False))
 
@@ -200,12 +206,24 @@ class Meter:
             started=t,
             estimated_input=estimate_n,
             replica=REPLICA,
+            thinking=thinking(key),
         )
         dump(d / "request.json", dict(**entry, payload=dict(wire=payload, member_id=member)))
         dump(d / "http_request.raw", payload)
         body = request(key, "/v1/chat/completions", payload)
         dump(d / "http_response.raw", body)
         used = normalized(body)
+        choice = body["choices"][0]
+        msg = choice["message"]
+        has_reasoning = bool(msg.get("reasoning_content") or msg.get("reasoning"))
+        if thinking(key):
+            entry.update(
+                reasoning_present=has_reasoning,
+                finish_reason=choice.get("finish_reason"),
+                reasoning_only=has_reasoning
+                and not msg.get("tool_calls")
+                and not (msg.get("content") or "").strip(),
+            )
         if VERSION in (
             "local-v320",
             "local-v321",
@@ -233,7 +251,7 @@ class Meter:
             body["model"] != model(key)
             or used["input_tokens"] > estimate_n
             or used["output_tokens"] > payload["max_tokens"]
-            or used["reasoning_tokens"]
+            or (used["reasoning_tokens"] and not thinking(key))
         ):
             raise ValueError("Local response contract mismatch: " + str(self.calls[-1]))
         if VERSION in (
@@ -248,7 +266,16 @@ class Meter:
 
             require_complete_submission(body["choices"][0])
         msg = body["choices"][0]["message"]
-        if msg.get("reasoning_content") or msg.get("reasoning"):
+        if thinking(key):
+            n = used["reasoning_tokens"]
+            if n is not None and (type(n) is not int or not 0 <= n <= used["output_tokens"]):
+                raise ValueError("Invalid vLLM reasoning token count")
+            # Preserve the provider receipt in http_response.raw and local-calls.json.
+            # The historical SDK accepts only a public message and aggregate usage.
+            details = body["usage"].get("completion_tokens_details")
+            if details is not None:
+                details.pop("reasoning_tokens", None)
+        elif has_reasoning:
             raise ValueError("Unexpected thinking")
         # Only the standard OpenAI assistant fields are part of the historical SDK view.
         for k in list(msg):
@@ -379,7 +406,7 @@ def runtime(base, team, spec, group):
             kwargs["identity"] = dict(
                 model=model(key),
                 policy_version=VERSION,
-                thinking=False,
+                thinking=thinking(key),
                 revision=MODELS[key]["revision"],
             )
             return M.native.build_team_owner(*args, **kwargs)

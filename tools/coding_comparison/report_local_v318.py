@@ -31,6 +31,15 @@ def usage(calls):
         calls=len(calls),
         input_tokens=sum(x["input_tokens"] for x in calls),
         output_tokens=sum(x["output_tokens"] for x in calls),
+        reasoning_tokens=(
+            sum(x["reasoning_tokens"] for x in calls)
+            if calls and all(type(x.get("reasoning_tokens")) is int for x in calls)
+            else None
+        ),
+        reasoning_observed_calls=sum(
+            bool(x.get("reasoning_present") or x.get("reasoning_tokens")) for x in calls
+        ),
+        reasoning_only_calls=sum(bool(x.get("reasoning_only")) for x in calls),
         cached_input=sum(x["cache_hit_tokens"] for x in calls)
         if all(isinstance(x.get("cache_hit_tokens"), int) for x in calls)
         else None,
@@ -124,6 +133,8 @@ def report():
                 ):
                     raise ValueError((group, i, "usage drift"))
                 for x in all_calls:
+                    if VERSION == "v326" and x.get("thinking") is not True:
+                        raise ValueError("Mixed inference modes in v326")
                     model = osa if x["role"] in ("osa", "opening") else worker
                     if "task_replica" in p and x.get("replica") != p["task_replica"][i]:
                         raise ValueError("Wrong task replica")

@@ -62,7 +62,15 @@ def phase(status, **info):
 
 
 def wait_for_cards():
-    deadline = time.monotonic() + 24 * 3600
+    # A configuration amendment does not reset the original waiting period.
+    first = WORK / "events.jsonl"
+    start = time.time()
+    if first.exists():
+        with first.open() as events:
+            line = next(events, "")
+            if line:
+                start = json.loads(line)["time"]
+    deadline = time.monotonic() + max(0, 24 * 3600 - (time.time() - start))
     history = []
     last = None
     while time.monotonic() < deadline and not (GEN / "PAUSE").exists():
@@ -160,6 +168,10 @@ def main():
             time.sleep(4)
         else:
             raise RuntimeError("Model warm-up timed out")
+        phase("checking_thinking", cards=cards)
+        subprocess.run(
+            [*LAUNCH, str(CODE / "check_thinking_v326.py"), "live", str(len(cards))], check=True
+        )
         subprocess.run(
             [*LAUNCH, str(CODE / "run_local_v326.py"), "setup", str(len(cards))], check=True
         )
