@@ -15,9 +15,11 @@ from fetch_local_v318 import WORK, MODELS
 
 
 def main(key, index, profile="v318", replica="0"):
-    if profile not in ("v318", "v319", "v320", "v321", "v322", "v323") or replica not in ("0", "1"):
+    if profile not in ("v318", "v319", "v320", "v321", "v322", "v323", "v324") or replica not in (
+        ("0", "1", "2", "3") if profile == "v324" else ("0", "1")
+    ):
         raise ValueError(profile)
-    constrained = profile in ("v319", "v320", "v321", "v322", "v323")
+    constrained = profile in ("v319", "v320", "v321", "v322", "v323", "v324")
     window = 131072 if constrained else 65536
     utilization = 0.65 if constrained and key == "G" else 0.58
     if key not in MODELS or not index.isdecimal():
@@ -29,7 +31,7 @@ def main(key, index, profile="v318", replica="0"):
     for filename, entry in MODELS[key]["files"].items():
         if (path / filename).stat().st_size != entry["size"]:
             raise ValueError(filename)
-    suffix = "-" + replica if profile in ("v320", "v321", "v322", "v323") else ""
+    suffix = "-" + replica if profile in ("v320", "v321", "v322", "v323", "v324") else ""
     cache = (WORK / profile if constrained else WORK) / ("runtime-" + key + suffix)
     cache.mkdir(parents=True, exist_ok=True, mode=0o700)
     if WORK.stat().st_uid != os.getuid() or WORK.stat().st_mode & 0o077:
@@ -84,7 +86,7 @@ def main(key, index, profile="v318", replica="0"):
         "--seed",
         "318",
     ]
-    if profile in ("v320", "v321", "v322", "v323"):
+    if profile in ("v320", "v321", "v322", "v323", "v324"):
         args[args.index("qwen3_coder")] = "pws_v320"
         args += [
             "--tool-parser-plugin",

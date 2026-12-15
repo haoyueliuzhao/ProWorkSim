@@ -25,8 +25,8 @@ def prepare(payload):
     return result
 
 
-def install(local, replica):
-    if replica not in (0, 1):
+def install(local, replica, *, max_replicas=2):
+    if max_replicas not in (2, 4) or replica not in range(max_replicas):
         raise ValueError("Unknown model replica")
     prior.install(local)
     if local.VERSION != "local-v319":
