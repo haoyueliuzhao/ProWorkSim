@@ -18,3 +18,11 @@
 按用户追加授权，筛选 runs 下 software-benchmark v100 至 v249 及 coding-baselines-25-20261130/generation 下 osa-coverage-v1、OSA v250 至 v309。仅处理含 manifest.json 和 state.json 的 checkpoint，排除近期 72 小时修改的检查点，限定 data0 本人单链接普通文件。近期 v310 及以上未纳入。未发现 v310 至 v329 相关脚本对抽查的几个早期目录名的直接引用，不能排除动态引用。
 
 删除 93 个检查点中的 846 个状态、场景、版本和工作区快照文件，删除前分配 51,161,096,192 字节（47.65 GiB），删除错误 0。保留清单、会话记录、日志与实验结果。清单只供历史查阅，已清理的检查点不能直接恢复，需要从上游重新生成。逐项记录在 runs/retirement-20261215/checkpoints.jsonl。结束时共享盘使用率 79%，可用约 1.5 TiB。
+
+## 早期任务环境与已结束工作区
+
+用户同意继续处理 v053 至 v066 的早期残留及 v309 以前（含 v309）的已结束工作区。本批在 data0 下以普通用户删除 62,293 个文件，按删除前分配块合计 300,839,587,840 字节（280.18 GiB）。共享盘使用率 79% 变为 75%，可用约 1.8 TiB。共享盘读数受其他任务影响。
+
+- 早期环境 81.98 GiB。v053 只删除具有成功导入回执且镜像身份匹配的 ready-original-images.docker.tar，历史回执不能证明镜像今天仍在。v054 正式槽位、v055 队列 worker、v056 episodes 仅处理有 rootfs-manifest.json 的任务 rootfs 中 opt 和 usr 下超过 64 KiB 的本人单链接普通文件，文件修改与状态变更距今均超过七天。未操作 Docker、共享镜像源和 v066 基线库。残余 rootfs 不可直接运行，重用需要重新展开或下载。
+- 已结束工作区 198.20 GiB。覆盖 coding-baselines 早期批次及截至 v309 的 OSA、旧软件基准任务。要求 result.json 状态为 closed 或 no_qualifying_state 且 actor/cleanup.json 确认 owned_actor_removed。无需交付锁，未形成合格状态的结束任务也在范围内。删除超过 72 小时且大于 64 KiB 的初始树、基线归档及比较副本、prepared/world 场景、状态和版本快照。保留最终交付、评分、会话轨迹和账本。历史工作区无法按原路径完整恢复。
+- 本地清单及执行脚本位于 runs/retirement-20261215 下的 legacy.jsonl、finished.jsonl、legacy.py 和 finished.py。仅核对可见进程、挂载和本地记录，未以特权排查宿主机全部进程。统计不含前几批清理。
