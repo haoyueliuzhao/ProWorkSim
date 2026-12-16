@@ -11,7 +11,7 @@ import local_tools_v320 as policy
 
 
 def configure(version):
-    if version not in ("v323", "v324", "v326"):
+    if version not in ("v323", "v324", "v326", "v326r1"):
         raise ValueError("Unknown team version")
     PLAN = local.ROOT / f"artifacts/local-{version}/protocol.json"
     REPLICA = 0
@@ -19,7 +19,9 @@ def configure(version):
         REPLICA = json.loads(PLAN.read_bytes())["task_replica"][sys.argv[2]]
     policy.install(local, REPLICA, max_replicas=4 if version != "v323" else 2)
     local.VERSION = "local-" + version
-    local.WORK = local.WEIGHTS / version
+    import peer_trial_v326 as repeat
+
+    local.WORK = repeat.WORK if version == repeat.VERSION else local.WEIGHTS / version
     local.ROUTES = {"Q-S": (None, "Q"), "Q-K": (None, "Q"), "Q-I": ("Q", "Q"), "Q-D": ("Q", "Q")}
     if sys.argv[1] == "worker":
         local.configure("Q")
@@ -27,7 +29,7 @@ def configure(version):
     import prepare_local_v323 as intake
     from proworksim import software_team_v322 as common
 
-    if version == "v326":
+    if version in ("v326", repeat.VERSION):
         import qualify_local_v326 as intake
         from proworksim import software_team_v325 as team
 
@@ -116,7 +118,7 @@ def configure(version):
                 + p["design"].replace("Fresh Verified tasks, ", "")
             )
             p["sources"][Path(__file__).name] = old.digest(Path(__file__))
-        if version == "v326":
+        if version in ("v326", repeat.VERSION):
             p.update(
                 mode="BF16 thinking",
                 sampling="Qwen native thinking template, single required function, pws_v320 tool parser, qwen3 reasoning parser",
@@ -151,6 +153,47 @@ def configure(version):
                 local.ROOT / "artifacts/local-v325/replay.json",
             ]:
                 p["sources"][file.name] = old.digest(file)
+        if version == repeat.VERSION:
+            p.update(
+                design="Repeat the same eight v326 tasks from original repositories, fixed pairs only. Shared peer integrity fixes. No OSA, learning or remote inference.",
+                admission="Reuse the qualified v326 environment controls, check the revised SDK, KV capacity and live thinking before dispatch.",
+                controls=old.digest(intake.DEST / "qualified-controls.json"),
+                minimum_kv_tokens=repeat.MIN_CACHE,
+                concurrency="Per replica min(4, floor(measured KV tokens / 131072))",
+                gpu_memory_fraction=repeat.FRACTION,
+                previous_protocol=old.digest(intake.DEST / "protocol.json"),
+            )
+            for file in [Path(repeat.__file__), Path(__file__).with_name("run_local_v326.py")]:
+                p["sources"][file.name] = old.digest(file)
+            for branch in ("update", "divergence"):
+                sdk = local.ROOT / "artifacts/local-v326.1" / branch / "sdk-Q.json"
+                assert old.read(sdk)["submission_checked"]
+                p["sources"][branch + "-sdk.json"] = old.digest(sdk)
+            if sys.argv[1] not in ("freeze", "verify"):
+                sizes = old.read(repeat.WORK / "capacity.json")
+                if len(sizes) != count:
+                    raise RuntimeError("Unmatched replicas")
+                p.update(kv_tokens=sizes, workers_by_replica=repeat.concurrency(sizes))
+            orig = old.read(intake.DEST / "protocol.json")
+            for field in (
+                "pilot",
+                "rows",
+                "stages",
+                "routes",
+                "sampling",
+                "context",
+                "max_input",
+                "max_output",
+                "seed",
+                "temperature",
+                "top_p",
+                "team_tokens",
+                "thinking",
+                "model_manifest",
+                "behavior_scope",
+            ):
+                if orig[field] != p[field]:
+                    raise ValueError("Panel drift: " + field)
         return p
 
     standard = run.protocol
@@ -172,7 +215,12 @@ def main(version="v323"):
                 (local.model("Q"), local.WINDOW)
             ]
         control = run.ART.with_name(
-            {"v323": "local-v322", "v324": "local-v324", "v326": "local-v325"}[version]
+            {
+                "v323": "local-v322",
+                "v324": "local-v324",
+                "v326": "local-v325",
+                "v326r1": "local-v325",
+            }[version]
         )
         for key in "GQ":
             assert run.old.read(control / f"sdk-{key}.json")["submission_checked"]

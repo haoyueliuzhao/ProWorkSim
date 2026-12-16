@@ -7,10 +7,12 @@ import time
 from pathlib import Path
 
 import monitor_local_v323 as cpu
+import peer_trial_v326 as repeat
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "v326" if sys.argv[1:] == ["v326"] else "v324"
-WORK = cpu.ROOT.with_name(VERSION)
+
+VERSION = sys.argv[1] if sys.argv[1:] in (["v326"], [repeat.VERSION]) else "v324"
+WORK = repeat.WORK if VERSION == repeat.VERSION else cpu.ROOT.with_name(VERSION)
 GEN = WORK / "generation"
 
 

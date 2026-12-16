@@ -52,7 +52,12 @@ score = old.bind(
 
 def protocol():
     controls = old.read(
-        b.BASE / ("qualified-controls.json" if local.VERSION == "local-v326" else "controls.json")
+        b.BASE
+        / (
+            "qualified-controls.json"
+            if local.VERSION in ("local-v326", "local-v326r1")
+            else "controls.json"
+        )
     )
     if {(x["task"], x["control"], x["result"]["resolved"]) for x in controls} != {
         (i, c, c == "gold") for i in TASKS for c in ("gold", "empty")
@@ -161,7 +166,7 @@ def generate(iid, group):
     row = ROWS[iid]
     arm = "I" if group == "Q-I" else group[-1] if group[-1] in "SK" else "D"
     treatment = "S" if arm == "S" else "C"
-    if local.VERSION == "local-v326":
+    if local.VERSION in ("local-v326", "local-v326r1"):
         if group not in {"Q-A", "Q-B", "Q-C", "Q-D"}:
             raise ValueError("Unknown fixed pair arm")
         arm, treatment = "K", group[-1]

@@ -10,21 +10,25 @@ import subprocess
 import time
 import sys
 
+import peer_trial_v326 as repeat
+
+REVISED = __name__ == "__main__" and sys.argv[1:2] == [repeat.VERSION]
+VERSION = repeat.VERSION if REVISED else "v326"
 ROOT = Path(__file__).resolve().parents[2]
 CODE = Path(__file__).resolve().parent
-WORK = Path("/data1/proworksim-zhuxinrui/local318/v326")
+WORK = repeat.WORK if REVISED else Path("/data1/proworksim-zhuxinrui/local318/v326")
 GEN = WORK / "generation"
 PY = "/usr/bin/python3"
 LAUNCH = [PY, "tools/run_offline_scorer_v096.py"]
-CHECK = ROOT / "artifacts/local-v326/preregistration.json"
+CHECK = ROOT / f"artifacts/local-{VERSION}/preregistration.json"
 
 
-QWEN_FRACTION = 0.58
+QWEN_FRACTION = repeat.FRACTION if REVISED else 0.58
 HEADROOM_MIB = 6144
 
 
-def required_vram(total_mib):
-    return math.ceil(total_mib * QWEN_FRACTION) + HEADROOM_MIB
+def required_vram(total_mib, fraction=QWEN_FRACTION):
+    return math.ceil(total_mib * fraction) + HEADROOM_MIB
 
 
 def eligible_devices(rows):
@@ -186,7 +190,7 @@ def main(shared=False):
             phase("paused_or_wait_expired")
             return
         subprocess.run(
-            [*LAUNCH, str(CODE / "run_local_v326.py"), "verify", str(len(cards))], check=True
+            [*LAUNCH, str(CODE / f"run_local_{VERSION}.py"), "verify", str(len(cards))], check=True
         )
         if run_if_available(cards, shared):
             return
@@ -216,7 +220,7 @@ def run_if_available(candidates, shared=False):
                 phase("card_no_longer_eligible", card=card)
                 continue
             i = len(cards)
-            name = f"proworksim-v326-q{i}.service"
+            name = f"proworksim-{VERSION}-q{i}.service"
             started[name] = unit_start(
                 name,
                 [
@@ -224,7 +228,7 @@ def run_if_available(candidates, shared=False):
                     str(CODE / "serve_local_v318.py"),
                     "Q",
                     str(card),
-                    "v326",
+                    VERSION,
                     str(i),
                     "shared" if shared else "idle",
                 ],
@@ -251,18 +255,30 @@ def run_if_available(candidates, shared=False):
             time.sleep(4)
         else:
             raise RuntimeError("Model warm-up timed out")
+        if REVISED:
+            sizes = [repeat.cache_capacity(p.read_text(errors="replace")) for p in logs]
+            lanes = repeat.concurrency(sizes)
+            (WORK / "capacity.json").write_text(json.dumps(sizes))
+            phase("capacity_verified", cache_tokens=sizes, workers=lanes)
         phase("checking_thinking", cards=cards)
         subprocess.run(
-            [*LAUNCH, str(CODE / "check_thinking_v326.py"), "live", str(len(cards))], check=True
+            [
+                *LAUNCH,
+                str(CODE / "check_thinking_v326.py"),
+                *([VERSION] if REVISED else []),
+                "live",
+                str(len(cards)),
+            ],
+            check=True,
         )
         subprocess.run(
-            [*LAUNCH, str(CODE / "run_local_v326.py"), "setup", str(len(cards))], check=True
+            [*LAUNCH, str(CODE / f"run_local_{VERSION}.py"), "setup", str(len(cards))], check=True
         )
-        monitor = subprocess.Popen([PY, str(CODE / "monitor_local_v324.py"), "v326"])
+        monitor = subprocess.Popen([PY, str(CODE / "monitor_local_v324.py"), VERSION])
         phase("running", cards=cards)
         with (WORK / "batch.log").open("ab") as log:
             subprocess.run(
-                [PY, str(CODE / "batch_local_v318.py"), "v326"],
+                [PY, str(CODE / "batch_local_v318.py"), VERSION],
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 check=True,
@@ -281,6 +297,10 @@ def run_if_available(candidates, shared=False):
 
 if __name__ == "__main__":
     os.umask(0o077)
+    if REVISED:
+        sys.argv.pop(1)
+        WORK.mkdir(mode=0o700, exist_ok=True)
+        GEN.mkdir(mode=0o700, exist_ok=True)
     with (WORK / "launch.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if sys.argv[1:] not in ([], ["--idle"], ["--shared"]):

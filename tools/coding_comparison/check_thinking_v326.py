@@ -127,14 +127,19 @@ def offline():
 
 def main():
     policy.install(local, 0, max_replicas=4)
-    local.VERSION = "local-v326"
+    import peer_trial_v326 as repeat
+
+    revision = sys.argv[1:2] == [repeat.VERSION]
+    if revision:
+        sys.argv.pop(1)
+    local.VERSION = "local-" + repeat.VERSION if revision else "local-v326"
     local.ROUTES = {"Q-" + arm: (None, "Q") for arm in "ABCD"}
-    local.WORK = local.WEIGHTS / "v326"
+    local.WORK = repeat.WORK if revision else local.WEIGHTS / "v326"
     local.configure("Q")
     if sys.argv[1:] == ["offline"]:
         doc = offline()
         print(doc)
-        local.dump(local.ROOT / "artifacts/local-v326/thinking-template-check.json", doc)
+        local.dump(local.ROOT / "artifacts" / local.VERSION / "thinking-template-check.json", doc)
     elif sys.argv[1] == "live":
         count = int(sys.argv[2])
         if not 1 <= count <= 4:

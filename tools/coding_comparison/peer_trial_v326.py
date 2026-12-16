@@ -1,0 +1,25 @@
+"""Isolate the post-audit repeat from the closed v326 run."""
+
+from pathlib import Path
+import re
+
+VERSION = "v326r1"
+WORK = Path(__file__).resolve().parents[2] / "runs" / "local-v326r1"
+FRACTION = 0.44
+MIN_CACHE = 131072
+
+
+def cache_capacity(text):
+    sizes = re.findall(r"GPU KV cache size:\s*([0-9,]+) tokens", text)
+    if not sizes:
+        raise RuntimeError("Missing measured KV capacity")
+    n = int(sizes[-1].replace(",", ""))
+    if n < MIN_CACHE:
+        raise RuntimeError(f"Insufficient KV capacity for one full context: {n}")
+    return n
+
+
+def concurrency(sizes):
+    if not 1 <= len(sizes) <= 4 or any(n < MIN_CACHE for n in sizes):
+        raise ValueError("Missing cache or no full context")
+    return [min(4, n // MIN_CACHE) for n in sizes]
