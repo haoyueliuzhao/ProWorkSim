@@ -1,0 +1,269 @@
+{
+  "task": "sympy__sympy-13647",
+  "repo": "sympy/sympy",
+  "base_commit": "67e3c956083d0128a621f65ee86a7dacd4f9f19f",
+  "base_tree": "c883ad527ace3d990798cc6fc557571318a35cf3",
+  "issue": "Matrix.col_insert() no longer seems to work correctly.\nExample:\r\n\r\n```\r\nIn [28]: import sympy as sm\r\n\r\nIn [29]: M = sm.eye(6)\r\n\r\nIn [30]: M\r\nOut[30]: \r\n⎡1  0  0  0  0  0⎤\r\n⎢                ⎥\r\n⎢0  1  0  0  0  0⎥\r\n⎢                ⎥\r\n⎢0  0  1  0  0  0⎥\r\n⎢                ⎥\r\n⎢0  0  0  1  0  0⎥\r\n⎢                ⎥\r\n⎢0  0  0  0  1  0⎥\r\n⎢                ⎥\r\n⎣0  0  0  0  0  1⎦\r\n\r\nIn [31]: V = 2 * sm.ones(6, 2)\r\n\r\nIn [32]: V\r\nOut[32]: \r\n⎡2  2⎤\r\n⎢    ⎥\r\n⎢2  2⎥\r\n⎢    ⎥\r\n⎢2  2⎥\r\n⎢    ⎥\r\n⎢2  2⎥\r\n⎢    ⎥\r\n⎢2  2⎥\r\n⎢    ⎥\r\n⎣2  2⎦\r\n\r\nIn [33]: M.col_insert(3, V)\r\nOut[33]: \r\n⎡1  0  0  2  2  1  0  0⎤\r\n⎢                      ⎥\r\n⎢0  1  0  2  2  0  1  0⎥\r\n⎢                      ⎥\r\n⎢0  0  1  2  2  0  0  1⎥\r\n⎢                      ⎥\r\n⎢0  0  0  2  2  0  0  0⎥\r\n⎢                      ⎥\r\n⎢0  0  0  2  2  0  0  0⎥\r\n⎢                      ⎥\r\n⎣0  0  0  2  2  0  0  0⎦\r\nIn [34]: sm.__version__\r\nOut[34]: '1.1.1'\r\n```\r\n\r\nThe 3 x 3 identify matrix to the right of the columns of twos is shifted from the bottom three rows to the top three rows.\r\n\r\n@siefkenj Do you think this has to do with your matrix refactor?\n",
+  "repository_roots": [
+    "sympy",
+    "doc",
+    "examples",
+    "bin",
+    "release",
+    "data",
+    ".ci",
+    ".editorconfig",
+    ".gitattributes",
+    ".gitignore",
+    ".mailmap",
+    ".travis.yml",
+    "AUTHORS",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "MANIFEST.in",
+    "PULL_REQUEST_TEMPLATE.md",
+    "README.rst",
+    "conftest.py"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "sympy/matrices/common.py",
+      "sha256": "5ed32fd5034684de71da7bec65461ce0c009fac955faad7957127e544387dc71",
+      "symbols": [
+        {
+          "name": "col_insert",
+          "line": 182,
+          "declaration": "def col_insert(self, pos, other):"
+        },
+        {
+          "name": "ones",
+          "line": 858,
+          "declaration": "def ones(kls, rows, cols=None, **kwargs):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "sympy/liealgebras/cartan_matrix.py",
+      "sha256": "cabd8ba198bf1b19aef8430a805b8f38f34c60f3acc6e70b012ea84694988b65",
+      "symbols": [
+        {
+          "name": "CartanMatrix",
+          "line": 3,
+          "declaration": "def CartanMatrix(ct):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "sympy/matrices/benchmarks/bench_matrix.py",
+      "sha256": "f993753c80791b39d2179a8e21d1d38eed830a7a594f2bbcab09e1fe38c92c73",
+      "symbols": [
+        {
+          "name": "timeit_Matrix__getitem_ii",
+          "line": 9,
+          "declaration": "def timeit_Matrix__getitem_ii():"
+        },
+        {
+          "name": "timeit_Matrix__getitem_II",
+          "line": 13,
+          "declaration": "def timeit_Matrix__getitem_II():"
+        },
+        {
+          "name": "timeit_Matrix__getslice",
+          "line": 17,
+          "declaration": "def timeit_Matrix__getslice():"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "sympy/matrices/expressions/blockmatrix.py",
+      "sha256": "f1adaeefb0ef068c3461aa89d3782c0c9d4b48ebfc1544fe855f71d1323451eb",
+      "symbols": [
+        {
+          "name": "BlockMatrix",
+          "line": 21,
+          "declaration": "class BlockMatrix(MatrixExpr):"
+        },
+        {
+          "name": "BlockDiagMatrix",
+          "line": 197,
+          "declaration": "class BlockDiagMatrix(BlockMatrix):"
+        },
+        {
+          "name": "block_collapse",
+          "line": 265,
+          "declaration": "def block_collapse(expr):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "sympy/liealgebras/tests/test_cartan_matrix.py",
+      "sha256": "282b1a927d1f1ca1d16c851cad49070482a4b9d977fc8494747adf272f9439de",
+      "symbols": [
+        {
+          "name": "test_CartanMatrix",
+          "line": 4,
+          "declaration": "def test_CartanMatrix():"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "sympy/matrices/expressions/tests/test_blockmatrix.py",
+      "sha256": "038bb4e294d15545946bd572dfe31e7e355f92b3846760f8a4003bbd74cfdce6",
+      "symbols": [
+        {
+          "name": "test_bc_matmul",
+          "line": 21,
+          "declaration": "def test_bc_matmul():"
+        },
+        {
+          "name": "test_bc_matadd",
+          "line": 24,
+          "declaration": "def test_bc_matadd():"
+        },
+        {
+          "name": "test_bc_transpose",
+          "line": 28,
+          "declaration": "def test_bc_transpose():"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "sympy/matrices/common.py",
+      "target": "sympy/core/add.py",
+      "line": 10,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "sympy/matrices/common.py",
+      "target": "sympy/core/basic.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "sympy/matrices/common.py",
+      "target": "sympy/core/expr.py",
+      "line": 12,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "sympy/liealgebras/cartan_matrix.py",
+      "target": "sympy/liealgebras/cartan_type.py",
+      "line": 1,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "sympy/matrices/expressions/blockmatrix.py",
+      "target": "sympy/core/compatibility.py",
+      "line": 5,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "sympy/matrices/expressions/blockmatrix.py",
+      "target": "sympy/strategies/traverse.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "sympy/matrices/expressions/blockmatrix.py",
+      "target": "sympy/matrices/expressions/matexpr.py",
+      "line": 10,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "sympy/liealgebras/tests/test_cartan_matrix.py",
+      "target": "sympy/liealgebras/cartan_matrix.py",
+      "line": 1,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "sympy/matrices/expressions/tests/test_blockmatrix.py",
+      "target": "sympy/matrices/expressions/blockmatrix.py",
+      "line": 1,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "sympy/matrices/expressions/tests/test_blockmatrix.py",
+      "target": "sympy/core/compatibility.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "bin/test"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "Matrix.col_insert() no longer seems to work correctly."
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "In [29]: M = sm.eye(6)"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": false,
+    "conditions": "Two workers start; a third can join later."
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

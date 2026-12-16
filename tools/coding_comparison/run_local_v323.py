@@ -11,7 +11,7 @@ import local_tools_v320 as policy
 
 
 def configure(version):
-    if version not in ("v323", "v324", "v326", "v326r1"):
+    if version not in ("v323", "v324", "v326", "v326r1", "v327"):
         raise ValueError("Unknown team version")
     PLAN = local.ROOT / f"artifacts/local-{version}/protocol.json"
     REPLICA = 0
@@ -21,7 +21,7 @@ def configure(version):
     local.VERSION = "local-" + version
     import peer_trial_v326 as repeat
 
-    local.WORK = repeat.WORK if version == repeat.VERSION else local.WEIGHTS / version
+    local.WORK = repeat.folder(version) if version in repeat.FRACTIONS else local.WEIGHTS / version
     local.ROUTES = {"Q-S": (None, "Q"), "Q-K": (None, "Q"), "Q-I": ("Q", "Q"), "Q-D": ("Q", "Q")}
     if sys.argv[1] == "worker":
         local.configure("Q")
@@ -34,6 +34,9 @@ def configure(version):
         from proworksim import software_team_v325 as team
 
         local.ROUTES = {arm: (None, "Q") for arm in intake.ARMS}
+    elif version == "v327":
+        import prepare_local_v327 as intake
+        from proworksim import software_team_v327 as team
     elif version == "v324":
         from proworksim import software_team_v324 as team
     else:
@@ -56,6 +59,16 @@ def configure(version):
         b.r.packet, packet0=old.bind(old.packet, DEST=b.BASE, INPUTS=b.BASE / "inputs")
     )
     b.start_wire = old.bind(b.start_wire, scope=b.scope)
+    if version == "v327":
+        opening_wire = b.start_wire
+
+        def start(pk):
+            wire = opening_wire(pk)
+            wire["messages"][0]["content"] += "\n" + team.OPENING
+            wire["max_tokens"] = 4096
+            return wire
+
+        b.start_wire = start
     b.multi_observer = old.bind(
         b.multi_observer,
         revised=team,
@@ -194,6 +207,10 @@ def configure(version):
             ):
                 if orig[field] != p[field]:
                     raise ValueError("Panel drift: " + field)
+        if version == "v327":
+            from run_local_v327 import pilot_protocol
+
+            return pilot_protocol(p, run, intake, team, repeat, count)
         return p
 
     standard = run.protocol
@@ -220,9 +237,10 @@ def main(version="v323"):
                 "v324": "local-v324",
                 "v326": "local-v325",
                 "v326r1": "local-v325",
+                "v327": "local-v327",
             }[version]
         )
-        for key in "GQ":
+        for key in "Q" if version == "v327" else "GQ":
             assert run.old.read(control / f"sdk-{key}.json")["submission_checked"]
     run.main()
 

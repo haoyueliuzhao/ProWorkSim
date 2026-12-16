@@ -49,7 +49,7 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
         if spec.eval_script_list.count(install) != 1:
             raise ValueError("Official install command changed")
         spec.eval_script_list[spec.eval_script_list.index(install)] = install + " --no-build-isolation --no-index"
-    if revision in {"osa-local-v318", "osa-local-v318-offline-r2", "osa-local-v319", "osa-local-v320", "osa-local-v321", "osa-local-v322", "osa-local-v323", "osa-local-v324", "osa-local-v326", "osa-local-v326r1"} and iid in {
+    if revision in {"osa-local-v318", "osa-local-v318-offline-r2", "osa-local-v319", "osa-local-v320", "osa-local-v321", "osa-local-v322", "osa-local-v323", "osa-local-v324", "osa-local-v326", "osa-local-v326r1", "osa-local-v327"} and iid in {
         "pydata__xarray-6599", "pydata__xarray-6721"
     }:
         install_cmd = "python -m pip install -e ."
@@ -149,7 +149,7 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
             reason = "empty_candidate"
         else:
             evaluate = run_instance
-            if revision in {"osa-local-v318", "osa-local-v318-offline-r2", "osa-local-v319", "osa-local-v320", "osa-local-v321", "osa-local-v322", "osa-local-v323", "osa-local-v324", "osa-local-v326", "osa-local-v326r1"}:
+            if revision in {"osa-local-v318", "osa-local-v318-offline-r2", "osa-local-v319", "osa-local-v320", "osa-local-v321", "osa-local-v322", "osa-local-v323", "osa-local-v324", "osa-local-v326", "osa-local-v326r1", "osa-local-v327"}:
                 from score_transport_local_v318 import with_readable_inputs
 
                 evaluate = with_readable_inputs(run_instance)
@@ -169,9 +169,9 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
                     "infra_failure", False
                 ):
                     known = report.get("resolved")
-                elif revision in {"osa-local-v321", "osa-local-v322", "osa-local-v323", "osa-local-v324", "osa-local-v326", "osa-local-v326r1"}:
+                elif revision in {"osa-local-v321", "osa-local-v322", "osa-local-v323", "osa-local-v324", "osa-local-v326", "osa-local-v326r1", "osa-local-v327"}:
                     from grade_evidence_v321 import evidence
-                    classified=evidence(out,iid,pred["model_patch"].encode())
+                    classified=evidence(out,iid,pred["model_patch"].encode(), named_frames=revision=="osa-local-v327")
                     if classified:
                         known=False
                         reason=classified["reason"]

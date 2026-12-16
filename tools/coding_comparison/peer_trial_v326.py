@@ -7,6 +7,13 @@ VERSION = "v326r1"
 WORK = Path(__file__).resolve().parents[2] / "runs" / "local-v326r1"
 FRACTION = 0.44
 MIN_CACHE = 131072
+FRACTIONS = {VERSION: FRACTION, "v327": 0.50}
+
+
+def folder(version):
+    if version not in FRACTIONS:
+        raise ValueError(version)
+    return WORK.with_name("local-" + version)
 
 
 def cache_capacity(text):

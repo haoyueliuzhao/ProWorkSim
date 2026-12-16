@@ -170,6 +170,8 @@ def generate(iid, group):
         if group not in {"Q-A", "Q-B", "Q-C", "Q-D"}:
             raise ValueError("Unknown fixed pair arm")
         arm, treatment = "K", group[-1]
+    if local.VERSION == "local-v327" and arm != "S":
+        treatment = "B"
     root = GEN / group / iid
     root.mkdir(parents=True, exist_ok=False)
     ep = root / "episode"
@@ -203,6 +205,8 @@ def generate(iid, group):
         def assess(state, ask):
             def send(wire, phase):
                 outgoing = deepcopy(wire)
+                if local.VERSION == "local-v327":
+                    outgoing["max_tokens"] = 4096
                 body = json.loads(outgoing["messages"][-1]["content"])
                 body["public_anomaly_candidates"] = trail.ada_candidates[-3:]
                 outgoing["messages"][-1]["content"] = json.dumps(
@@ -241,6 +245,11 @@ def generate(iid, group):
         observer = old.bind(
             b.observer, GEN=base, multi_observer=old.bind(b.multi_observer, GEN=base)
         )
+        observer_type = observer(trail, pk, seed, arm)
+        if local.VERSION == "local-v327" and arm == "D":
+            from run_local_v327 import capture
+
+            observer_type = capture(observer_type, trail, seed, limit, old)
         meter = local.Meter(row, group, limit, root)
         run(
             row,
@@ -248,7 +257,7 @@ def generate(iid, group):
             meter,
             dynamic=arm == "D",
             mode="O2" if arm == "D" else "K",
-            observer_type=observer(trail, pk, seed, arm),
+            observer_type=observer_type,
         )
         end = old.read(ep / "result.json")
         status.update(

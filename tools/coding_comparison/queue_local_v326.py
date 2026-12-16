@@ -12,18 +12,18 @@ import sys
 
 import peer_trial_v326 as repeat
 
-REVISED = __name__ == "__main__" and sys.argv[1:2] == [repeat.VERSION]
-VERSION = repeat.VERSION if REVISED else "v326"
+REVISED = __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] in repeat.FRACTIONS
+VERSION = sys.argv[1] if REVISED else "v326"
 ROOT = Path(__file__).resolve().parents[2]
 CODE = Path(__file__).resolve().parent
-WORK = repeat.WORK if REVISED else Path("/data1/proworksim-zhuxinrui/local318/v326")
+WORK = repeat.folder(VERSION) if REVISED else Path("/data1/proworksim-zhuxinrui/local318/v326")
 GEN = WORK / "generation"
 PY = "/usr/bin/python3"
 LAUNCH = [PY, "tools/run_offline_scorer_v096.py"]
 CHECK = ROOT / f"artifacts/local-{VERSION}/preregistration.json"
 
 
-QWEN_FRACTION = repeat.FRACTION if REVISED else 0.58
+QWEN_FRACTION = repeat.FRACTIONS[VERSION] if REVISED else 0.58
 HEADROOM_MIB = 6144
 
 

@@ -31,7 +31,7 @@ def changed_lines(patch):
     return result
 
 
-def evidence(folder, iid, patch):
+def evidence(folder, iid, patch, *, named_frames=False):
     reports = list(folder.rglob("report.json"))
     if not patch or len(reports) != 1:
         return None
@@ -55,9 +55,10 @@ def evidence(folder, iid, patch):
     ):
         return None
     body = text.partition(">>>>> Start Test Output")[2].partition(">>>>> End Test Output")[0]
+    frame = r"(?:<module>|[A-Za-z_]\w*)" if named_frames else "<module>"
     frames = list(
         re.finditer(
-            r'^\s*File "/testbed/([^"\n]+\.py)", line (\d+)(?:, in <module>)?\n[ \t]+([^\n]+)\n(?:[ \t]*[~^]+\n)?(SyntaxError|IndentationError|TabError|NameError): ([^\n]+)',
+            r'^\s*File "/testbed/([^"\n]+\.py)", line (\d+)(?:, in ' + frame + r')?\n[ \t]+([^\n]+)\n(?:[ \t]*[~^]+\n)?(SyntaxError|IndentationError|TabError|NameError): ([^\n]+)',
             body,
             re.M,
         )
