@@ -51,6 +51,9 @@ def inspect(base, arm):
     merges = []
     patches = {}
     applied = []
+    other_merges = []
+    warnings = []
+    diagnostics = []
     for i, actor, loc, action, args, ok, result in steps:
         wire = read(loc / "http_request.raw")
         messages = wire["messages"]
@@ -64,6 +67,11 @@ def inspect(base, arm):
                 )
             )
         ws = obs["decision_context"]["workspace"]
+        ctx = obs["decision_context"]
+        if ctx.get("overlapping_changes"):
+            warnings.append(i)
+        for diag in ctx.get("verification_review", {}).get("diagnostics", []):
+            diagnostics.append([i, diag["sequence"], diag["stage"], diag["current"]])
         v = ws["version"]
         workspaces.setdefault(actor, set()).add(v["object_id"])
         card = obs["task_context"].get("independent_evidence", {})
@@ -111,15 +119,42 @@ def inspect(base, arm):
             peer_checks.extend(card["addressed_checks"])
         if ok and action == "fix_patch":
             patches[result["patch_id"]] = result
+        if ok and action == "complete_work" and result.get("patch_id"):
+            # Automatic pinning may give a published version another ID.
+            ref = result["identity"]["source_reference"]
+            src = next((p for p in patches.values() if p["source_reference"] == ref), None)
+            patches.setdefault(
+                result["patch_id"],
+                dict(
+                    author=result["author"],
+                    source_reference=ref,
+                    changed_paths=src["changed_paths"] if src else ws["paths"],
+                ),
+            )
         if action == "integrate_patch":
             pid = args["patch_id"]
             incoming = patches[pid]
-            assert incoming["author"] != actor and actor == "member_001"
+            if incoming["author"] == actor or actor != "member_001":
+                other_merges.append(
+                    dict(
+                        step=i,
+                        actor=actor,
+                        patch=pid,
+                        author=incoming["author"],
+                        ok=ok,
+                        conflicts=result.get("conflict_count"),
+                    )
+                )
+                continue
             conflict = result.get("conflict_count", 0)
             state = "text_conflict" if conflict else "merged"
             if not ok:
                 err = outcomes[i - 1]["response"]["error"]["message"]
-                if "Conflicting structural" in err:
+                rejection = outcomes[i - 1]["response"]["error"].get("rejection") or {}
+                if (
+                    rejection.get("code") == "structural_merge_conflict"
+                    or "Conflicting structural" in err
+                ):
                     state = "structural_conflict"
                 elif "already included" in err:
                     state = "already_included"
@@ -217,6 +252,9 @@ def inspect(base, arm):
         peer_check_view_steps=cited_checks,
         requirement_states=raw["request_requirement_states"],
         merges=merges,
+        other_merges=other_merges,
+        overlap_warnings=warnings,
+        diagnostics=diagnostics,
         publications=raw["peer_publications"],
         post_conflict_requests=conflict_warnings,
         conflict_marker="+<<<<<<< working-copy" in (base / "locked.patch").read_text(),
