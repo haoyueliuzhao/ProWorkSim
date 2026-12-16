@@ -6,6 +6,7 @@ import json
 
 from . import software_team_v324 as prior
 from . import software_team_v316 as evidence
+from . import software_peer_integrity as integrity
 from .software_context_builder_v230 import compact, identity
 
 mid = prior.mid
@@ -205,7 +206,7 @@ def recent_checks(tests, ref):
     return sorted(latest.values(), key=lambda x: (x["current"], x["sequence"]), reverse=True)
 
 
-def view_card(shown, actor, w, rt, spec, extra):
+def view_card(shown, actor, w, rt, spec, extra, independent=False):
     msg = shown["messages"][-1]
     body = json.loads(msg["content"])
     org = body["organization_context"]
@@ -267,6 +268,17 @@ def view_card(shown, actor, w, rt, spec, extra):
             included=ctx["workspace"]["included"],
             rule="Distinguish a firsthand result from a received claim or repeat. Unknown coverage does not establish failure. Use a peer's published source only with the authorized route.",
         )
+    integrity.enrich(body, actor, w, rt, tests, independent)
+    for row in shown["tools"]:
+        fn = row["function"]
+        if fn["name"] == "submit_integration":
+            fn["description"] += (
+                " Resolve recorded merge markers first. Test outcomes remain advisory."
+            )
+        if fn["name"] == "integrate_patch":
+            fn["description"] += (
+                " Inspect changed files first with read_file(path, patch_id). Skip redundant work. Never reapply a superseded patch."
+            )
     msg["content"] = compact(body)
 
 
@@ -275,13 +287,27 @@ def workflow(strategy, spec, arm, limit):
         raise ValueError(arm)
     stack = prior.workflow(strategy, spec, arm, limit)
 
+    def install(prepared, owner):
+        world = stack.install(prepared, owner)
+        world.__class__ = integrity.World
+
+        class Profile(type(owner.membership_profile)):
+            runtime_type = integrity.Runtime
+
+        owner.membership_profile = Profile(True)
+        return world
+
     def view(raw, actor, role, version, history, w, rt):
         shown, meta = stack.view(raw, actor, role, version, history, w, rt)
         if role == "worker":
-            view_card(shown, actor, w, rt, spec, arm in ("C", "D"))
+            view_card(shown, actor, w, rt, spec, arm in ("C", "D"), arm in ("B", "D"))
+            shown["messages"][0]["content"] += """
+A test error can be in the test itself. Separate collection, setup and preconditions from the requested behavior. Inspect the first failure before changing product code. Check that the expected result follows from the public issue. A green run alone cannot prove a fix.
+For a new scratch test, choose a distinct member-specific filename. Inspect published changes before integrating. A same-author update can supersede an unchanged earlier copy. Resolve recorded conflict markers before publishing or submitting."""
             if arm in ("B", "D"):
                 shown["messages"][0]["content"] += """
-First explore independently. Before exchanging conclusions, use public material to form a specific hypothesis and note a possible counterexample or check in your private work_note. Acknowledge any prior exposure.
+First explore independently. Before exchange, use public evidence to identify a hypothesis and a check that could disprove it. Use a private work_note or your own concrete test. Acknowledge prior exposure.
+If a peer check would change your decision, share your published version and the uncertainty with that peer. When useful record your disposition with work_note key peer_use, peer_challenge or peer_skip and cite the source and reason. Notes are private. Use send_message to notify a peer.
 Then exchange evidence with your recipient. Distinguish new findings, new implementation, independent reproduction, confirmation and repeat. State the source and version. If adopting a finding, cite the message or patch and what it changed. Do not delay urgent corrections or handoff to fill a form."""
             msgs = shown["messages"]
             meta.update(
@@ -289,7 +315,7 @@ Then exchange evidence with your recipient. Distinguish new findings, new implem
                     msgs, json.loads(msgs[-1]["content"])["organization_context"], role
                 ),
                 shown_wire=identity(shown),
-                context_version="v325",
+                context_version="v326.1",
             )
             for item in meta.get("snapshots", []):
                 i = item["index"]
@@ -301,4 +327,6 @@ Then exchange evidence with your recipient. Distinguish new findings, new implem
             stack.Execution.__init__, {**stack.Execution.__init__.__globals__, "worker_view": view}
         )
 
-    return SimpleNamespace(**{**vars(stack), "view": view, "Execution": Execution})
+    return SimpleNamespace(
+        **{**vars(stack), "install": install, "view": view, "Execution": Execution}
+    )

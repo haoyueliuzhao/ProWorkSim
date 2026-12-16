@@ -145,6 +145,7 @@ def configure(version):
                 Path(run.entry).with_name("report_local_v318.py"),
                 Path(run.entry).with_name("monitor_local_v324.py"),
                 Path(team.prior.__file__),
+                Path(team.integrity.__file__),
                 Path(intake.first.__file__),
                 local.ROOT / "tools/run_dynamic_panel_v248.py",
                 local.ROOT / "artifacts/local-v325/replay.json",
