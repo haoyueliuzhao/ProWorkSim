@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 VERSION = next(
     (
         v
-        for v in ("v327", "v326r1", "v326", "v324", "v323", "v321", "v320", "v319")
+        for v in ("v327", "v328", "v326r1", "v326", "v324", "v323", "v321", "v320", "v319")
         if __name__ == "__main__" and v in sys.argv[1:]
     ),
     "v318",
@@ -128,12 +128,16 @@ def report():
             )
             if state == "closed":
                 if (
-                    status["logical_tokens"] != item["usage"]["tokens"]
+                    status["logical_tokens"]
+                    != item["usage"]["tokens"] + status.get("inherited_tokens", 0)
                     or status["logical_tokens"] > p["team_tokens"]
                 ):
                     raise ValueError((group, i, "usage drift"))
                 for x in all_calls:
-                    if VERSION in ("v326", "v326r1", "v327") and x.get("thinking") is not True:
+                    if (
+                        VERSION in ("v326", "v326r1", "v327", "v328")
+                        and x.get("thinking") is not True
+                    ):
                         raise ValueError("Mixed inference modes in v326")
                     model = osa if x["role"] in ("osa", "opening") else worker
                     if "task_replica" in p and x.get("replica") != p["task_replica"][i]:
@@ -143,6 +147,12 @@ def report():
                         or x["revision"] != p["models"][model]["revision"]
                     ):
                         raise ValueError("Role mismatch")
+                if VERSION == "v328":
+                    item.update(
+                        prefix=status["inherited_tokens"],
+                        team_tokens=status["logical_tokens"],
+                        intervention=read(ep / "activation.json")["status"],
+                    )
                 decisions = read(ep / "result.json")["decisions"]
                 item["decisions"] = dict(Counter(d["status"] for d in decisions))
                 item["changes"] = [

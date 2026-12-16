@@ -23,6 +23,7 @@ if __name__ == "__main__" and sys.argv[1:]:
         ["v326"],
         ["v326r1"],
         ["v327"],
+        ["v328"],
     ):
         raise SystemExit("Unknown batch")
     VERSION = sys.argv[1]
@@ -32,8 +33,8 @@ P = json.loads((ART / "protocol.json").read_bytes())
 PAUSE = GEN / "PAUSE"
 REPLICAS = P.get("replicas_per_model", 1)
 SERVICES = [
-    f"proworksim-{VERSION}-{m}{i if REPLICAS > 1 or VERSION in ('v323', 'v324', 'v326', 'v326r1', 'v327') else ''}.service"
-    for m in ("q" if VERSION in ("v323", "v324", "v326", "v326r1", "v327") else "gq")
+    f"proworksim-{VERSION}-{m}{i if REPLICAS > 1 or VERSION in ('v323', 'v324', 'v326', 'v326r1', 'v327', 'v328') else ''}.service"
+    for m in ("q" if VERSION in ("v323", "v324", "v326", "v326r1", "v327", "v328") else "gq")
     for i in range(REPLICAS)
 ]
 RUNNER = Path(__file__).with_name("run_local_" + VERSION + ".py")
@@ -125,7 +126,7 @@ def dispatch():
             # Other tasks are independent and start as individual slots free up.
             for tasks in (
                 [P["pilot"]]
-                if n == 0 or VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327")
+                if n == 0 or VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328")
                 else [P["pilot"][:REPLICAS], P["pilot"][REPLICAS:]]
             ):
                 jobs = {
@@ -147,7 +148,7 @@ def dispatch():
                     else:
                         failed.append((i, a, result))
                 if PAUSE.exists() or (
-                    VERSION not in ("v321", "v323", "v324", "v326", "v326r1", "v327")
+                    VERSION not in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328")
                     and len(tasks) == REPLICAS
                     and failed
                 ):
@@ -160,7 +161,7 @@ def dispatch():
                 print(i, a, result, flush=True)
                 if result != "graded":
                     failed.append((i, a, result))
-            if VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327") and failed:
+            if VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328") and failed:
                 with (GEN / "exceptions.jsonl").open("a") as stream:
                     for task, group, issue in failed:
                         stream.write(

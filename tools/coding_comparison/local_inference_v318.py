@@ -51,7 +51,7 @@ def model(key):
 
 
 def thinking(key):
-    return VERSION in ("local-v326", "local-v326r1", "local-v327") and key == "Q"
+    return VERSION in ("local-v326", "local-v326r1", "local-v327", "local-v328") and key == "Q"
 
 
 def translate(key, wire):
@@ -187,6 +187,7 @@ class Meter:
                 "local-v326",
                 "local-v326r1",
                 "local-v327",
+                "local-v328",
             }
             and (WORK / "generation/PAUSE").exists()
         ):
@@ -235,6 +236,7 @@ class Meter:
             "local-v326",
             "local-v326r1",
             "local-v327",
+            "local-v328",
         ):
             choice = body["choices"][0]
             calls = choice["message"].get("tool_calls") or []
@@ -267,6 +269,7 @@ class Meter:
             "local-v326",
             "local-v326r1",
             "local-v327",
+            "local-v328",
         ):
             from local_tools_v320 import require_complete_submission
 

@@ -11,7 +11,9 @@ import peer_trial_v326 as repeat
 
 ROOT = Path(__file__).resolve().parents[2]
 
-VERSION = sys.argv[1] if sys.argv[1:] in (["v326"], [repeat.VERSION], ["v327"]) else "v324"
+VERSION = (
+    sys.argv[1] if sys.argv[1:] in (["v326"], [repeat.VERSION], ["v327"], ["v328"]) else "v324"
+)
 WORK = repeat.folder(VERSION) if VERSION in repeat.FRACTIONS else cpu.ROOT.with_name(VERSION)
 GEN = WORK / "generation"
 

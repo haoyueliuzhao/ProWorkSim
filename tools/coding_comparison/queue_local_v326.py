@@ -182,10 +182,12 @@ def unit_start(unit, args, cpu, mem, life):
 def main(shared=False):
     if os.getuid() == 0 or not CHECK.is_file():
         raise RuntimeError("Expected ordinary user and frozen plan")
-    if any(GEN.glob("Q-?/*/started.json")):
+    if any(GEN.glob("*/*/started.json")):
         raise RuntimeError("Do not rerun model attempts")
     while True:
         cards = wait_for_cards(shared)
+        if VERSION == "v328":
+            cards = cards[:3]
         if not cards:
             phase("paused_or_wait_expired")
             return
