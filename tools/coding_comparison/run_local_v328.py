@@ -40,7 +40,7 @@ def boundary(task):
     )
 
 
-def run(task, arm, probe):
+def run(task, arm, probe, *, revised=False):
     import run_team_v315 as b
     from proworksim import software_sdk_resume_v203_3_4 as sdk
     from proworksim import software_team_v328 as team
@@ -56,10 +56,16 @@ def run(task, arm, probe):
     prefix = 5_000_000 - seed["remaining"]
     limit = 5_000_000 - seed["opening"]
     spec = BASE["behavior_scope"][task]
-    strategy = team.prev.Strategy(True)
+    if revised:
+        from proworksim import software_team_v328_1 as profile
+
+        strategy = profile.Strategy(True)
+    else:
+        profile = team
+        strategy = team.prev.Strategy(True)
     layer = local.runtime(b, strategy, spec, arm)
     strategy.solo = False
-    stack = team.workflow(strategy, spec, 5_000_000)
+    stack = profile.workflow(strategy, spec, 5_000_000)
     stack.organization_id = "FREE2"
     root = (WORK / "dry" / str(probe) if probe else GEN) / arm / task
     root.mkdir(parents=True, exist_ok=False)
@@ -234,7 +240,8 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def configuration():
+def configuration(*, sdk_art=None):
+    sdk_art = sdk_art or ART
     sources = [
         Path(__file__),
         *(ROOT / "src/proworksim" / ("software_team_" + v + ".py") for v in ("v327", "v328")),
@@ -260,11 +267,11 @@ def configuration():
         [
             SOURCE / "protocol.json",
             SOURCE / "controls.json",
-            ART / "replay.json",
-            ART / "sdk-Q.json",
+            sdk_art / "replay.json",
+            sdk_art / "sdk-Q.json",
         ]
     )
-    assert read(ART / "sdk-Q.json")["submission_checked"]
+    assert read(sdk_art / "sdk-Q.json")["submission_checked"]
     controls = {
         (x["task"], x["control"]): x["result"]["resolved"] for x in read(SOURCE / "controls.json")
     }
@@ -370,9 +377,12 @@ def controls(label):
     return out
 
 
-def prepare(label):
-    p = configuration()
-    p["restore_controls"] = controls(label)
+def prepare(label, spec=None):
+    if spec is None:
+        p = configuration()
+        p["restore_controls"] = controls(label)
+    else:
+        p = spec
     if FROZEN.exists():
         assert p == read(FROZEN)
     else:
@@ -412,12 +422,12 @@ def setup(n):
     local.dump(PLAN, p)
 
 
-def score():
+def score(entry=__file__):
     import score_windows_v314 as scoring
     from batch_local_v318 import invoke as batch_invoke
 
     old = scoring.old
-    invoke = old.bind(batch_invoke, RUNNER=Path(__file__), GEN=GEN)
+    invoke = old.bind(batch_invoke, RUNNER=Path(entry), GEN=GEN)
     old.bind(
         scoring.run, TASKS=list(ROWS), V=V, GEN=GEN, PLAN=PLAN, ROWS=ROWS, invoke=invoke, ARMS=ARMS
     )()

@@ -10,7 +10,18 @@ ROOT = Path(__file__).resolve().parents[2]
 VERSION = next(
     (
         v
-        for v in ("v327", "v328", "v326r1", "v326", "v324", "v323", "v321", "v320", "v319")
+        for v in (
+            "v327",
+            "v328",
+            "v328r2",
+            "v326r1",
+            "v326",
+            "v324",
+            "v323",
+            "v321",
+            "v320",
+            "v319",
+        )
         if __name__ == "__main__" and v in sys.argv[1:]
     ),
     "v318",
@@ -135,7 +146,7 @@ def report():
                     raise ValueError((group, i, "usage drift"))
                 for x in all_calls:
                     if (
-                        VERSION in ("v326", "v326r1", "v327", "v328")
+                        VERSION in ("v326", "v326r1", "v327", "v328", "v328r2")
                         and x.get("thinking") is not True
                     ):
                         raise ValueError("Mixed inference modes in v326")
@@ -147,7 +158,7 @@ def report():
                         or x["revision"] != p["models"][model]["revision"]
                     ):
                         raise ValueError("Role mismatch")
-                if VERSION == "v328":
+                if VERSION in ("v328", "v328r2"):
                     item.update(
                         prefix=status["inherited_tokens"],
                         team_tokens=status["logical_tokens"],

@@ -77,8 +77,8 @@ def merges(ep, body, end):
     return items
 
 
-def row(task, arm, full):
-    base = GEN / arm / task
+def row(task, arm, full, *, generation=GEN):
+    base = generation / arm / task
     ep = base / "episode"
     rec = read(base / "generation-status.json", {})
     end = read(base / "endpoints.json", {})

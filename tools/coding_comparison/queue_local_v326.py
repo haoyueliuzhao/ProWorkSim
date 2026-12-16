@@ -186,7 +186,7 @@ def main(shared=False):
         raise RuntimeError("Do not rerun model attempts")
     while True:
         cards = wait_for_cards(shared)
-        if VERSION == "v328":
+        if VERSION in ("v328", "v328r2"):
             cards = cards[:3]
         if not cards:
             phase("paused_or_wait_expired")

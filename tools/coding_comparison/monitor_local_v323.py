@@ -20,7 +20,7 @@ def stat(cid):
 
 
 def probe():
-    for path in GEN.glob("Q-?/*/episode/actor/created.json"):
+    for path in GEN.glob("*/*/episode/actor/created.json"):
         try:
             ep = path.parents[1]
             if (ep / "result.json").exists():

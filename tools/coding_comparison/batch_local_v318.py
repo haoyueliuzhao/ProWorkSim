@@ -24,6 +24,7 @@ if __name__ == "__main__" and sys.argv[1:]:
         ["v326r1"],
         ["v327"],
         ["v328"],
+        ["v328r2"],
     ):
         raise SystemExit("Unknown batch")
     VERSION = sys.argv[1]
@@ -33,8 +34,10 @@ P = json.loads((ART / "protocol.json").read_bytes())
 PAUSE = GEN / "PAUSE"
 REPLICAS = P.get("replicas_per_model", 1)
 SERVICES = [
-    f"proworksim-{VERSION}-{m}{i if REPLICAS > 1 or VERSION in ('v323', 'v324', 'v326', 'v326r1', 'v327', 'v328') else ''}.service"
-    for m in ("q" if VERSION in ("v323", "v324", "v326", "v326r1", "v327", "v328") else "gq")
+    f"proworksim-{VERSION}-{m}{i if REPLICAS > 1 or VERSION in ('v323', 'v324', 'v326', 'v326r1', 'v327', 'v328', 'v328r2') else ''}.service"
+    for m in (
+        "q" if VERSION in ("v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2") else "gq"
+    )
     for i in range(REPLICAS)
 ]
 RUNNER = Path(__file__).with_name("run_local_" + VERSION + ".py")
@@ -56,12 +59,21 @@ def capacity():
     )
 
 
+def launch_env(scratch):
+    # Nested scoring can be started by the bundled interpreter. Its PYTHONHOME
+    # cannot be used to bootstrap the system interpreter in the next process.
+    env = dict(os.environ, TMPDIR=str(scratch))
+    for key in ("PYTHONHOME", "PYTHONPATH", "LD_LIBRARY_PATH", "VIRTUAL_ENV"):
+        env.pop(key, None)
+    return env
+
+
 def invoke(command, i, g):
     with (GEN / "logs" / f"{command}-{g}-{i}.log").open("ab") as log:
         cmd = ["/usr/bin/python3", "tools/run_offline_scorer_v096.py", str(RUNNER), command, i, g]
         return subprocess.run(
             cmd,
-            env={**os.environ, "TMPDIR": str(GEN / "scratch")},
+            env=launch_env(GEN / "scratch"),
             cwd=ROOT,
             stdout=log,
             stderr=log,
@@ -126,7 +138,8 @@ def dispatch():
             # Other tasks are independent and start as individual slots free up.
             for tasks in (
                 [P["pilot"]]
-                if n == 0 or VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328")
+                if n == 0
+                or VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2")
                 else [P["pilot"][:REPLICAS], P["pilot"][REPLICAS:]]
             ):
                 jobs = {
@@ -148,7 +161,8 @@ def dispatch():
                     else:
                         failed.append((i, a, result))
                 if PAUSE.exists() or (
-                    VERSION not in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328")
+                    VERSION
+                    not in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2")
                     and len(tasks) == REPLICAS
                     and failed
                 ):
@@ -161,7 +175,10 @@ def dispatch():
                 print(i, a, result, flush=True)
                 if result != "graded":
                     failed.append((i, a, result))
-            if VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328") and failed:
+            if (
+                VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2")
+                and failed
+            ):
                 with (GEN / "exceptions.jsonl").open("a") as stream:
                     for task, group, issue in failed:
                         stream.write(

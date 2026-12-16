@@ -90,3 +90,5 @@
 - [新版成员与 OSA 接口](../../src/proworksim/software_team_v328_1.py) · [回归测试](../../tests/test_local_v328_1.py) · [输入构造](../../tools/coding_comparison/replay_local_v328_1.py) · [在线单步验证](../../tools/coding_comparison/run_probes_v328_1.py) · [汇总脚本](../../tools/coding_comparison/summarize_probes_v328_1.py)
 
 本版单独保留，未替换已封存的 v328 运行器。实际请求和回答保存在本地 `runs/local-v328r1/`。新旧输入在同一时刻之前的历史相同，只有与本次干预直接相关的提示、当前状态和编辑拒绝反馈不同。所有首答均纳入统计，含截断，无补采。没有新官方评分。
+
+后续验证见 [v328.2 三个原现场的完整配对续跑](v328-2-paired-continuations.md)。
