@@ -51,7 +51,7 @@ def model(key):
 
 
 def thinking(key):
-    return VERSION in ("local-v326", "local-v326r1", "local-v327", "local-v328") and key == "Q"
+    return VERSION in ("local-v326", "local-v326r1", "local-v327", "local-v328", "local-v328r1") and key == "Q"
 
 
 def translate(key, wire):

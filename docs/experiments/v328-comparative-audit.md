@@ -109,6 +109,8 @@ Sphinx 单题节省 2,316,516 token，超过三题净节省 1,816,655 token。�
 
 本轮没有改动运行规则。建议先离线验证以上问题，再决定是否启动小规模续跑。暂不引入新的强制验收手续或经验学习。
 
+后续工程修订及小规模决策验证见 [v328.1 报告](v328-1-regression-review.md)。
+
 ## 审计依据
 
 [运行协议与恢复过程](v328-same-state-organization.md) · [冻结题单及候选身份](../../artifacts/local-v328/preregistration.json) · [实际配置](../../artifacts/local-v328/protocol.json)
