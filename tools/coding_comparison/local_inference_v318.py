@@ -59,7 +59,7 @@ def thinking(key):
             "local-v327",
             "local-v328",
             "local-v328r1",
-            "local-v328r2",
+            "local-v328r2","local-v330",
         )
         and key == "Q"
     )
@@ -199,7 +199,7 @@ class Meter:
                 "local-v326r1",
                 "local-v327",
                 "local-v328",
-                "local-v328r2",
+                "local-v328r2","local-v330",
             }
             and (WORK / "generation/PAUSE").exists()
         ):
@@ -249,7 +249,7 @@ class Meter:
             "local-v326r1",
             "local-v327",
             "local-v328",
-            "local-v328r2",
+            "local-v328r2","local-v330",
         ):
             choice = body["choices"][0]
             calls = choice["message"].get("tool_calls") or []
@@ -283,7 +283,7 @@ class Meter:
             "local-v326r1",
             "local-v327",
             "local-v328",
-            "local-v328r2",
+            "local-v328r2","local-v330",
         ):
             from local_tools_v320 import require_complete_submission
 
@@ -383,6 +383,8 @@ def runtime(base, team, spec, group):
             self.meter = meter
             self.slot = slot
             self.members = set(members)
+            if VERSION=="local-v330" and group in {"Q-I","Q-D"}:
+                self.members.add("member_004")
             self.names = set(names)
             self.requests = 0
 

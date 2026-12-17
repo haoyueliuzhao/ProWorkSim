@@ -68,7 +68,7 @@ def candidate(operations, producer, consumer, artifact):
     return dict(operations=operations, producer=producer, consumer=consumer, artifact=artifact)
 
 
-def menu(g, arm):
+def menu(g, arm, pool=POOL):
     result = {}
     active = [m for m, s in g["members"].items() if s == "live"]
     leaves = {t: v for t, v in g["work"].items() if not v["children"] and not v["completed"]}
@@ -90,6 +90,14 @@ def menu(g, arm):
                 ]
                 offer(ops, peer, owner, artifact)
 
+            if len(pool) == 4 and v["scope"]:
+                if not v["reviewer"] and peer not in v["authors"]:
+                    offer([op("ROLE", member=peer, task=t, role="independent_test_designer"),
+                           op("VERIFY", member=peer, task=t, role="verify"),
+                           op("LINK", member=peer, peer=owner, task=t), op("TURN", member=peer)],
+                          peer, owner, "discriminating verification on the accessible version")
+                if peer == pool[0] and v["authors"]:
+                    bind("INTEGRATE", "integrate", "integration assessment and conflict disposition")
             if [t, peer, "diagnose"] not in g["roles"].values():
                 bind("ROLE", "diagnose", "reproducible diagnosis")
             if not v["reviewer"] and peer not in v["authors"]:
@@ -110,8 +118,13 @@ def menu(g, arm):
                         owner,
                         "upstream handoff",
                     )
-        if arm == "O-DYNAMIC" and len(active) == 2 and POOL[2] not in g["members"]:
-            m = POOL[2]
+        if arm == "O-DYNAMIC" and len(g["members"]) < len(pool) and len(active)>=2:
+            m = pool[len(g["members"])]
+            if len(pool) == 4 and v["scope"]:
+                offer([op("JOIN", member=m),
+                       op("ROLE", member=m, task=t, role="entrypoint_reviewer"),
+                       op("LINK", member=m, peer=owner, task=t), op("TURN", member=m)],
+                      m, owner, "independent user-entry and downstream behavior evidence")
             offer(
                 [
                     op("JOIN", member=m),
@@ -135,7 +148,7 @@ def menu(g, arm):
                     owner,
                     "fixed patch",
                 )
-    if arm == "O-DYNAMIC" and len(active) == 3:
+    if arm == "O-DYNAMIC" and len(active) >= 3:
         for m in active[1:]:
             heir = active[0]
             ops = []
@@ -269,7 +282,7 @@ def public_state(w, rt, evidence, arm):
             {k: v for k, v in g.items() if k not in {"version", "priority"}},
         ]
     )
-    info["candidates"] = {k: c for k, c in menu(g, arm).items() if allowed(w, rt, arm, c)}
+    info["candidates"] = {k: c for k, c in menu(g, arm, getattr(w,"member_pool",POOL)).items() if allowed(w, rt, arm, c)}
     for t, v in g["work"].items():
         if any(r.get("conflicts") and r.get("task") == t for r in evidence.values()):
             owner = v["owner"]
@@ -310,7 +323,8 @@ def validate(w, rt, arm, c):
         if kind in {"JOIN", "RETIRE", "PAUSE", "RESUME"} and arm != "O-DYNAMIC":
             raise ValueError("Fixed-size arm")
         if kind == "JOIN":
-            if m != POOL[2] or m in g["members"] or m in live:
+            pool=getattr(w,"member_pool",POOL)
+            if len(g["members"])>=len(pool) or m != pool[len(g["members"])] or m in g["members"] or m in live:
                 raise ValueError("No new eligible identity")
             live.add(m)
             g["members"][m] = "live"

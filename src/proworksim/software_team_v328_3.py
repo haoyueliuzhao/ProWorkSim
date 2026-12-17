@@ -728,8 +728,8 @@ def bound_patches(w, actor, current):
     return result
 
 
-def workflow(strategy, spec, limit):
-    stack = old.previous.workflow(strategy, spec, limit)
+def workflow(strategy, spec, limit, *, arm="B"):
+    stack = old.previous.workflow(strategy, spec, limit, arm=arm)
 
     def install(prepared, owner):
         w = stack.install(prepared, owner)

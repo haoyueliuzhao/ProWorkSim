@@ -457,8 +457,11 @@ def build_runtime(owner, prepared, folder, *, deadline, public_initial_message, 
             gate.runtime = holder['runtime']
         expected = membership.wire_tools() if membership is not None else member_wire_tools(owner.spec['id'], member)
         if [{'type': 'function', 'function': row} for row in worker.definitions] != expected:
+            actual = {r["name"]: r for r in worker.definitions}
+            schema = {r["function"]["name"]: r["function"] for r in expected}
+            differences = sorted(k for k in actual.keys() | schema.keys() if actual.get(k) != schema.get(k))
             worker.close()
-            raise ValueError('Actual SDK declarations differ from the predeclared member schema')
+            raise ValueError(f'Actual SDK declarations differ from the predeclared member schema for {member}: {differences}')
         return port, worker
     ports, workers = {}, {}
     for member in members:

@@ -123,6 +123,8 @@ def opening(row, pk, group):
             if seed["input_hash"] != old.identity(pk) or seed["model"] != key:
                 raise ValueError("Opening mismatch")
             return seed
+        if group == "Q-D" and local.VERSION == "local-v330":
+            raise ValueError("v331 requires the matching v330 opening")
         (d / "started").touch(exist_ok=False)
         wire = b.start_wire(pk)
         meter = local.Meter(row, group, 100000, d)
@@ -137,7 +139,8 @@ def opening(row, pk, group):
                 if call["function"]["name"] != "activate_organization":
                     raise ValueError("Wrong tool")
                 selection = b.r.ORG._strict_json(call["function"]["arguments"])
-                graph = b.ctx.construct(pk, deepcopy(graph), selection)
+                builder=team.construct if local.VERSION=="local-v330" else b.ctx.construct
+                graph=builder(pk,deepcopy(graph),selection)
                 break
             except (KeyError, ValueError, TypeError, IndexError, b.r.ORG.ValidationError) as err:
                 errors.append(str(err)[:220])
@@ -170,7 +173,7 @@ def generate(iid, group):
         if group not in {"Q-A", "Q-B", "Q-C", "Q-D"}:
             raise ValueError("Unknown fixed pair arm")
         arm, treatment = "K", group[-1]
-    if local.VERSION == "local-v327" and arm != "S":
+    if local.VERSION in ("local-v327","local-v330") and arm != "S":
         treatment = "B"
     root = GEN / group / iid
     root.mkdir(parents=True, exist_ok=False)
@@ -195,6 +198,8 @@ def generate(iid, group):
         strategy = team.Strategy(arm == "D")
         layer = local.runtime(b, strategy, spec, group)
         strategy.solo = arm == "S"
+        if local.VERSION=="local-v330":
+            strategy.public=dict(issue=pk["issue"],obligations=pk["obligations"],behaviors=spec)
         stack = team.workflow(strategy, spec, treatment, TEAM)
         stack.organization_id = "S1" if strategy.solo else "FREE2"
         trail = b.r.pilot.VersionTrail(ep)
@@ -205,7 +210,7 @@ def generate(iid, group):
         def assess(state, ask):
             def send(wire, phase):
                 outgoing = deepcopy(wire)
-                if local.VERSION == "local-v327":
+                if local.VERSION in ("local-v327","local-v330"):
                     outgoing["max_tokens"] = 4096
                 body = json.loads(outgoing["messages"][-1]["content"])
                 body["public_anomaly_candidates"] = trail.ada_candidates[-3:]

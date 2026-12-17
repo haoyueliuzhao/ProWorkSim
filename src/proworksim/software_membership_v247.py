@@ -60,9 +60,9 @@ class World(FairWorld):
         if (
             spec["fixed_members"] != self.live_members()
             or spec["delivery_member"] != POOL[0]
-            or not set(spec["fixed_members"]) <= set(POOL)
+            or not set(spec["fixed_members"]) <= set(getattr(self, "member_pool", POOL))
             or (spec["fixed_members"] != [POOL[0]] if spec["id"] == "S1"
-                else len(spec["fixed_members"]) not in (2, 3))
+                else not 2 <= len(spec["fixed_members"]) <= len(getattr(self, "member_pool", POOL)))
         ):
             raise ValueError("Inconsistent dynamic closing roster")
         return spec
@@ -212,7 +212,7 @@ class Profile:
 
     def validate_session(self, world, member, record):
         if (
-            member not in POOL
+            member not in getattr(world, "member_pool", POOL)
             or record != world._software()["registry"].get(member)
             or record["status"] != "live"
         ):

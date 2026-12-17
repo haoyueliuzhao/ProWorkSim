@@ -337,6 +337,9 @@ def fixed(packet):
 
 
 def compile_plan(packet, offered):
+    if isinstance(offered,dict) and offered.get("contract")=="v330-staffing":
+        from .software_team_v329 import compile_staffing
+        return compile_staffing(packet, offered)
     if isinstance(offered, dict) and offered.get("contract") == EXECUTION_CONTRACT:
         wire = deepcopy(offered)
         del wire["contract"], wire["reason"]

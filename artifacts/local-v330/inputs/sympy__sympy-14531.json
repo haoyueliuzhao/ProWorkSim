@@ -1,0 +1,289 @@
+{
+  "task": "sympy__sympy-14531",
+  "repo": "sympy/sympy",
+  "base_commit": "205da797006360fc629110937e39a19c9561313e",
+  "base_tree": "bde77e85cadcc381ec508f5788b96cfbd7574765",
+  "issue": "StrPrinter setting are not respected by certain subexpressions\nFor example, \r\n```\r\n>>> sstr(x + S(1)/2, sympy_integers=True)\r\n'x + S(1)/2'\r\n>>> sstr(Eq(x, S(1)/2), sympy_integers=True)\r\n'Eq(x, 1/2)'\r\n```\r\n\r\nThe first output is correct, the second is not: the setting was ignored. Another example:\r\n```\r\n>>> sstr(Limit(x, x, S(1)/2), sympy_integers=True)\r\n'Limit(x, x, 1/2)'\r\n```\r\ninstead of the expected `Limit(x, x, S(1)/2)`. \r\n\r\nThis also affects code generation:\r\n```\r\n>>> python(Eq(x, y))\r\n'e = Eq(x, y)'\r\n```\r\ninstead of the expected `x = Symbol('x')\\ny = Symbol('y')\\ne = Eq(x, y)`.  (Strangely, this behavior is asserted by a test.)\r\n\r\nA fix is forthcoming. \r\n\n",
+  "repository_roots": [
+    "sympy",
+    "doc",
+    "examples",
+    "bin",
+    "release",
+    "data",
+    ".ci",
+    ".editorconfig",
+    ".gitattributes",
+    ".gitignore",
+    ".mailmap",
+    ".travis.yml",
+    "AUTHORS",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "MANIFEST.in",
+    "PULL_REQUEST_TEMPLATE.md",
+    "README.rst",
+    "conftest.py"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "sympy/printing/str.py",
+      "sha256": "67a22b2fc36911b5c4c25310d780e2de34d5237eba212857e4c222b98833ddeb",
+      "symbols": [
+        {
+          "name": "StrPrinter",
+          "line": 18,
+          "declaration": "class StrPrinter(Printer):"
+        },
+        {
+          "name": "sstr",
+          "line": 807,
+          "declaration": "def sstr(expr, **settings):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "examples/advanced/pyglet_plotting.py",
+      "sha256": "dace5d7d2d612ac5c93459deef13301e63b346bcff8c63f8f5ebdbfcaabbc13c",
+      "symbols": [
+        {
+          "name": "example",
+          "line": 208,
+          "declaration": "def example(i):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "sympy/core/symbol.py",
+      "sha256": "7a8da5aa6918e32965ac2f6f6efc8840aa8ba7e4b1af996ed42b350fa0404482",
+      "symbols": [
+        {
+          "name": "Symbol",
+          "line": 131,
+          "declaration": "class Symbol(AtomicExpr, Boolean):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "sympy/printing/python.py",
+      "sha256": "9dd98d4b37c6f5d0d003d4856cf50802cd586687a1c7c95a34ca4766a20553b4",
+      "symbols": [
+        {
+          "name": "python",
+          "line": 48,
+          "declaration": "def python(expr, **settings):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "sympy/utilities/tests/test_wester.py",
+      "sha256": "714560fdc5f898601c5dc1b4853851365875bca44738122c2e65161ad8bcc589",
+      "symbols": [
+        {
+          "name": "test_B1",
+          "line": 68,
+          "declaration": "def test_B1():"
+        },
+        {
+          "name": "test_B2",
+          "line": 73,
+          "declaration": "def test_B2():"
+        },
+        {
+          "name": "test_B3",
+          "line": 83,
+          "declaration": "def test_B3():"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "sympy/assumptions/tests/test_query.py",
+      "sha256": "3bf6f717927a76999aecdc14a7624bc68b6dc0f2fb93cec60343c83bdf790061",
+      "symbols": [
+        {
+          "name": "Symbol",
+          "line": 2011,
+          "declaration": "def Symbol(expr, assumptions):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "sympy/printing/str.py",
+      "target": "sympy/core/mul.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "sympy/printing/str.py",
+      "target": "sympy/printing/printer.py",
+      "line": 9,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "sympy/printing/str.py",
+      "target": "sympy/printing/precedence.py",
+      "line": 10,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "examples/advanced/pyglet_plotting.py",
+      "target": "sympy/core/compatibility.py",
+      "line": 13,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "sympy/core/symbol.py",
+      "target": "sympy/core/assumptions.py",
+      "line": 3,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "sympy/core/symbol.py",
+      "target": "sympy/core/compatibility.py",
+      "line": 4,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "sympy/core/symbol.py",
+      "target": "sympy/core/sympify.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "sympy/printing/python.py",
+      "target": "sympy/printing/repr.py",
+      "line": 7,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "sympy/printing/python.py",
+      "target": "sympy/printing/str.py",
+      "line": 8,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "sympy/utilities/tests/test_wester.py",
+      "target": "sympy/functions/combinatorial/numbers.py",
+      "line": 25,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "sympy/utilities/tests/test_wester.py",
+      "target": "sympy/functions/special/zeta_functions.py",
+      "line": 26,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "sympy/utilities/tests/test_wester.py",
+      "target": "sympy/integrals/deltafunctions.py",
+      "line": 27,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "sympy/assumptions/tests/test_query.py",
+      "target": "sympy/abc.py",
+      "line": 1,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "sympy/assumptions/tests/test_query.py",
+      "target": "sympy/assumptions/assume.py",
+      "line": 4,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E15",
+      "source": "sympy/assumptions/tests/test_query.py",
+      "target": "sympy/assumptions/ask.py",
+      "line": 5,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "bin/test"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "StrPrinter setting are not respected by certain subexpressions"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "The first output is correct, the second is not: the setting was ignored. Another example:"
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": false,
+    "conditions": "Two workers start; a third can join later."
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}

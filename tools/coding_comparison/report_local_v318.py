@@ -13,7 +13,7 @@ VERSION = next(
         for v in (
             "v327",
             "v328",
-            "v328r2",
+            "v328r2","v330",
             "v326r1",
             "v326",
             "v324",
@@ -146,7 +146,7 @@ def report():
                     raise ValueError((group, i, "usage drift"))
                 for x in all_calls:
                     if (
-                        VERSION in ("v326", "v326r1", "v327", "v328", "v328r2")
+                        VERSION in ("v326", "v326r1", "v327", "v328", "v328r2", "v330")
                         and x.get("thinking") is not True
                     ):
                         raise ValueError("Mixed inference modes in v326")

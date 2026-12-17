@@ -95,8 +95,8 @@ def present(shown, receipts):
     return body
 
 
-def workflow(strategy, spec, limit):
-    stack = prev.workflow(strategy, spec, "B", limit)
+def workflow(strategy, spec, limit, *, arm="B"):
+    stack = prev.workflow(strategy, spec, arm, limit)
 
     def view(raw, actor, role, version, history, w, rt):
         shown, meta = stack.view(raw, actor, role, version, history, w, rt)

@@ -25,7 +25,7 @@ def test(key, *, submit=False, scenario=None):
     fn, _ = layer.stream.runtime_generate(None, team_tokens=5000000)
     module = fn.__globals__["runtime"].first.M
     old = base.old
-    stack = team.workflow(actor, spec, "C", 5_000_000)
+    stack = team.workflow(actor, spec, getattr(scenario,"arm","C"), 5_000_000)
     result = []
 
     def count(*args, **kw):
@@ -36,7 +36,7 @@ def test(key, *, submit=False, scenario=None):
             args[3],
             None,
             set(),
-            members=("member_001", "member_002"),
+            members=getattr(scenario, "members", ("member_001", "member_002")),
         )
 
     fake = SimpleNamespace(**{**vars(module), "Backend": count})
@@ -118,6 +118,7 @@ def test(key, *, submit=False, scenario=None):
             Path(tmp),
             graph_control=control,
             recorded_response=respond,
+            organization_id=getattr(scenario,"organization_id","FREE2"),
             execution_factory=stack.Execution,
         )
     assert local.estimate(key, base.start_wire(base.packet(base.SOURCE["rows"][0]))) < local.INPUT

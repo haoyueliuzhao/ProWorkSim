@@ -1,0 +1,420 @@
+{
+  "task": "pydata__xarray-7233",
+  "repo": "pydata/xarray",
+  "base_commit": "51d37d1be95547059251076b3fadaa317750aab3",
+  "base_tree": "73c2e3ba1ae04dc9dfd707bba29367756f18fbba",
+  "issue": "ds.Coarsen.construct demotes non-dimensional coordinates to variables\n### What happened?\n\n`ds.Coarsen.construct` demotes non-dimensional coordinates to variables\n\n### What did you expect to happen?\n\nAll variables that were coordinates before the coarsen.construct stay as coordinates afterwards.\n\n### Minimal Complete Verifiable Example\n\n```Python\nIn [3]: da = xr.DataArray(np.arange(24), dims=[\"time\"])\r\n   ...: da = da.assign_coords(day=365 * da)\r\n   ...: ds = da.to_dataset(name=\"T\")\r\n\r\nIn [4]: ds\r\nOut[4]: \r\n<xarray.Dataset>\r\nDimensions:  (time: 24)\r\nCoordinates:\r\n    day      (time) int64 0 365 730 1095 1460 1825 ... 6935 7300 7665 8030 8395\r\nDimensions without coordinates: time\r\nData variables:\r\n    T        (time) int64 0 1 2 3 4 5 6 7 8 9 ... 14 15 16 17 18 19 20 21 22 23\r\n\r\nIn [5]: ds.coarsen(time=12).construct(time=(\"year\", \"month\"))\r\nOut[5]: \r\n<xarray.Dataset>\r\nDimensions:  (year: 2, month: 12)\r\nCoordinates:\r\n    day      (year, month) int64 0 365 730 1095 1460 ... 7300 7665 8030 8395\r\nDimensions without coordinates: year, month\r\nData variables:\r\n    T        (year, month) int64 0 1 2 3 4 5 6 7 8 ... 16 17 18 19 20 21 22 23\n```\n\n\n### MVCE confirmation\n\n- [X] Minimal example — the example is as focused as reasonably possible to demonstrate the underlying issue in xarray.\n- [X] Complete example — the example is self-contained, including all data and the text of any traceback.\n- [X] Verifiable example — the example copy & pastes into an IPython prompt or [Binder notebook](https://mybinder.org/v2/gh/pydata/xarray/main?urlpath=lab/tree/doc/examples/blank_template.ipynb), returning the result.\n- [X] New issue — a search of GitHub Issues suggests this is not a duplicate.\n\n### Relevant log output\n\n_No response_\n\n### Anything else we need to know?\n\n_No response_\n\n### Environment\n\n`main`\r\n\n",
+  "repository_roots": [
+    "xarray",
+    "doc",
+    ".github",
+    "asv_bench",
+    "ci",
+    "licenses",
+    "properties",
+    ".binder",
+    "design_notes",
+    ".codecov.yml",
+    ".git-blame-ignore-revs",
+    ".git_archival.txt",
+    ".gitattributes",
+    ".gitignore",
+    ".pep8speaks.yml",
+    ".pre-commit-config.yaml",
+    ".readthedocs.yaml",
+    "CITATION.cff",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md"
+  ],
+  "code": [
+    {
+      "id": "F1",
+      "kind": "tracked_source",
+      "path": "xarray/core/coordinates.py",
+      "sha256": "e3a5d4697a4cacfb1a1aa290154f4d90e95881e9e60228ce9f48d8c8150b356a",
+      "symbols": [
+        {
+          "name": "Coordinates",
+          "line": 25,
+          "declaration": "class Coordinates(Mapping[Hashable, \"DataArray\"]):"
+        },
+        {
+          "name": "dims",
+          "line": 39,
+          "declaration": "def dims(self) -> Mapping[Hashable, int] | tuple[Hashable, ...]:"
+        },
+        {
+          "name": "variables",
+          "line": 55,
+          "declaration": "def variables(self):"
+        },
+        {
+          "name": "to_dataset",
+          "line": 79,
+          "declaration": "def to_dataset(self) -> Dataset:"
+        },
+        {
+          "name": "dims",
+          "line": 251,
+          "declaration": "def dims(self) -> Mapping[Hashable, int]:"
+        },
+        {
+          "name": "variables",
+          "line": 273,
+          "declaration": "def variables(self) -> Mapping[Hashable, Variable]:"
+        },
+        {
+          "name": "to_dataset",
+          "line": 283,
+          "declaration": "def to_dataset(self) -> Dataset:"
+        },
+        {
+          "name": "dims",
+          "line": 350,
+          "declaration": "def dims(self) -> tuple[Hashable, ...]:"
+        },
+        {
+          "name": "variables",
+          "line": 399,
+          "declaration": "def variables(self):"
+        },
+        {
+          "name": "to_dataset",
+          "line": 402,
+          "declaration": "def to_dataset(self) -> Dataset:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F2",
+      "kind": "tracked_source",
+      "path": "xarray/core/dataarray.py",
+      "sha256": "808de75f3c58f488d1109fb9b52250ae31e27ad2d3ddbdc4222a5d6472005078",
+      "symbols": [
+        {
+          "name": "DataArray",
+          "line": 225,
+          "declaration": "class DataArray("
+        },
+        {
+          "name": "to_dataset",
+          "line": 585,
+          "declaration": "def to_dataset("
+        },
+        {
+          "name": "data",
+          "line": 702,
+          "declaration": "def data(self) -> Any:"
+        },
+        {
+          "name": "data",
+          "line": 716,
+          "declaration": "def data(self, value: Any) -> None:"
+        },
+        {
+          "name": "dims",
+          "line": 775,
+          "declaration": "def dims(self) -> tuple[Hashable, ...]:"
+        },
+        {
+          "name": "dims",
+          "line": 790,
+          "declaration": "def dims(self, value: Any) -> NoReturn:"
+        },
+        {
+          "name": "copy",
+          "line": 1112,
+          "declaration": "def copy(self: T_DataArray, deep: bool = True, data: Any = None) -> T_DataArray:"
+        },
+        {
+          "name": "coarsen",
+          "line": 6254,
+          "declaration": "def coarsen("
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F3",
+      "kind": "tracked_source",
+      "path": "xarray/core/dataset.py",
+      "sha256": "bcd149c529d70d3e0c0e93ff6ca455b955eaad03bb083965b3ac82c39ebd1456",
+      "symbols": [
+        {
+          "name": "Dataset",
+          "line": 431,
+          "declaration": "class Dataset("
+        },
+        {
+          "name": "variables",
+          "line": 383,
+          "declaration": "def variables(self) -> Mapping[Hashable, Variable]:"
+        },
+        {
+          "name": "variables",
+          "line": 629,
+          "declaration": "def variables(self) -> Frozen[Hashable, Variable]:"
+        },
+        {
+          "name": "dims",
+          "line": 662,
+          "declaration": "def dims(self) -> Frozen[Hashable, int]:"
+        },
+        {
+          "name": "copy",
+          "line": 1129,
+          "declaration": "def copy("
+        },
+        {
+          "name": "coarsen",
+          "line": 9067,
+          "declaration": "def coarsen("
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F4",
+      "kind": "tracked_source",
+      "path": "xarray/core/groupby.py",
+      "sha256": "2ce07c2c9a760237610c5a4fe7ccd06f6229fed3633ca715142ee445b65d3fae",
+      "symbols": [
+        {
+          "name": "dims",
+          "line": 191,
+          "declaration": "def dims(self) -> tuple[Hashable]:"
+        },
+        {
+          "name": "data",
+          "line": 203,
+          "declaration": "def data(self) -> range:"
+        },
+        {
+          "name": "assign_coords",
+          "line": 988,
+          "declaration": "def assign_coords(self, coords=None, **coords_kwargs):"
+        },
+        {
+          "name": "dims",
+          "line": 1016,
+          "declaration": "def dims(self) -> tuple[Hashable, ...]:"
+        },
+        {
+          "name": "dims",
+          "line": 1219,
+          "declaration": "def dims(self) -> Frozen[Hashable, int]:"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F5",
+      "kind": "tracked_source",
+      "path": "xarray/tests/test_coarsen.py",
+      "sha256": "eb9b47d46028c7e1eb7b0d00afa8ff27048b1edb1078915701e2abadd38b8115",
+      "symbols": [
+        {
+          "name": "test_coarsen_absent_dims_error",
+          "line": 20,
+          "declaration": "def test_coarsen_absent_dims_error(ds: Dataset) -> None:"
+        },
+        {
+          "name": "test_coarsen_dataset",
+          "line": 27,
+          "declaration": "def test_coarsen_dataset(ds, dask, boundary, side):"
+        },
+        {
+          "name": "test_coarsen_coords",
+          "line": 42,
+          "declaration": "def test_coarsen_coords(ds, dask):"
+        }
+      ],
+      "basis": "initial_tree"
+    },
+    {
+      "id": "F6",
+      "kind": "tracked_source",
+      "path": "xarray/tests/test_dataarray.py",
+      "sha256": "b3f1ff702eff3e84c382eb6dfa41f13701b88c722df6f74327101dd29a32ada5",
+      "symbols": [
+        {
+          "name": "TestDataArray",
+          "line": 66,
+          "declaration": "class TestDataArray:"
+        },
+        {
+          "name": "TestReduce",
+          "line": 4294,
+          "declaration": "class TestReduce:"
+        },
+        {
+          "name": "TestReduce1D",
+          "line": 4333,
+          "declaration": "class TestReduce1D(TestReduce):"
+        }
+      ],
+      "basis": "initial_tree"
+    }
+  ],
+  "relations": [
+    {
+      "id": "E1",
+      "source": "xarray/core/coordinates.py",
+      "target": "xarray/core/indexes.py",
+      "line": 11,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E2",
+      "source": "xarray/core/coordinates.py",
+      "target": "xarray/core/variable.py",
+      "line": 14,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E3",
+      "source": "xarray/core/coordinates.py",
+      "target": "xarray/core/dataarray.py",
+      "line": 17,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E4",
+      "source": "xarray/core/dataarray.py",
+      "target": "xarray/coding/calendar_ops.py",
+      "line": 23,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E5",
+      "source": "xarray/core/dataarray.py",
+      "target": "xarray/coding/cftimeindex.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E6",
+      "source": "xarray/core/dataarray.py",
+      "target": "xarray/plot/accessor.py",
+      "line": 25,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E7",
+      "source": "xarray/core/dataset.py",
+      "target": "xarray/coding/calendar_ops.py",
+      "line": 36,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E8",
+      "source": "xarray/core/dataset.py",
+      "target": "xarray/coding/cftimeindex.py",
+      "line": 37,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E9",
+      "source": "xarray/core/dataset.py",
+      "target": "xarray/plot/accessor.py",
+      "line": 38,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E10",
+      "source": "xarray/core/groupby.py",
+      "target": "xarray/core/_aggregations.py",
+      "line": 24,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E11",
+      "source": "xarray/core/groupby.py",
+      "target": "xarray/core/alignment.py",
+      "line": 25,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E12",
+      "source": "xarray/core/groupby.py",
+      "target": "xarray/core/arithmetic.py",
+      "line": 26,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E13",
+      "source": "xarray/tests/test_dataarray.py",
+      "target": "xarray/coding/times.py",
+      "line": 25,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E14",
+      "source": "xarray/tests/test_dataarray.py",
+      "target": "xarray/convert.py",
+      "line": 26,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    },
+    {
+      "id": "E15",
+      "source": "xarray/tests/test_dataarray.py",
+      "target": "xarray/core/common.py",
+      "line": 28,
+      "rank": "static_candidate",
+      "meaning": "source import, task ordering unproven"
+    }
+  ],
+  "confirmed_prerequisites": [],
+  "test_entry": [
+    "/opt/miniconda3/envs/testbed/bin/python",
+    "-m",
+    "pytest"
+  ],
+  "obligations": [
+    {
+      "id": "R1",
+      "exact_public_quote": "ds.Coarsen.construct demotes non-dimensional coordinates to variables"
+    },
+    {
+      "id": "R2",
+      "exact_public_quote": "All variables that were coordinates before the coarsen.construct stay as coordinates afterwards."
+    }
+  ],
+  "member_pool": [
+    {
+      "id": "member_001",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    },
+    {
+      "id": "member_002",
+      "available": true,
+      "observed_skill_samples": 0,
+      "capability": "same coding model; repository editing and public tests"
+    }
+  ],
+  "candidate_member": {
+    "id": "member_003",
+    "active": false,
+    "eligible": false,
+    "conditions": "Two workers start; a third can join later."
+  },
+  "team_tokens": 5000000,
+  "final_signer": "member_001"
+}
