@@ -447,7 +447,8 @@ def build_runtime(owner, prepared, folder, *, deadline, public_initial_message, 
             harness_sink=lambda payload, association: holder['runtime'].record_harness_call(member, payload, association))
         config = (membership.worker_config(own, prepared, member, public_initial_message) if membership is not None
                   else worker_config(own, prepared.case, member, public_initial_message=public_initial_message))
-        worker = factory(member, port.tools(), config, transport=context, team_budget=budget,
+        registered = port.tools(allowed=getattr(membership, "worker_tools", None))
+        worker = factory(member, registered, config, transport=context, team_budget=budget,
             execute=lambda name, arguments, association: holder['runtime'].execute(member, name, arguments, association),
             event_sink=lambda kind, value: recorder.record(kind, value, worker_id=member),
             directory=folder/'sdk-conversations'/member, context_selection='full_history', system_prompt=system)

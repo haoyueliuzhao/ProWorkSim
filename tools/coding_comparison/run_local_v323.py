@@ -247,11 +247,11 @@ def main(version="v323"):
                 "v324": "local-v324",
                 "v326": "local-v325",
                 "v326r1": "local-v325",
-                "v327": "local-v327", "v330":"local-v330", "v330r2":"worker-feedback-r1",
+                "v327": "local-v327", "v330":"local-v330", "v330r2":"coding-surface-r1",
             }[version]
         )
         for key in "Q" if version in ("v327", "v330", "v330r2") else "GQ":
-            name = "team-sdk-Q.json" if version == "v330r2" else f"sdk-{key}.json"
+            name = "four-sdk-Q.json" if version == "v330r2" else f"sdk-{key}.json"
             assert run.old.read(control / name)["submission_checked"]
     run.main()
 

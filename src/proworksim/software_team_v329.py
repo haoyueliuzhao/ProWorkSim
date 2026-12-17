@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from jsonschema import Draft202012Validator
 from . import software_team_v328_3 as base
 from . import software_worker_feedback as feedback
+from . import software_coding_surface as coding
 from . import software_team_value_v311 as planning
 from . import software_organization_context_v313 as context
 from . import software_adaptive_opening as opening
@@ -98,12 +99,6 @@ An available patch is not adoption. Check behavior and version separately. Compa
 the team with feasible combinations including adding or releasing capacity and reassigning,
 coordinating or integrating work. Decide only organization, not code or test actions. Bundle
 examples are optional. Use only the offered choices and gap/review vocabulary."""
-WORKER = """
-Share useful findings early via send_message. A sent finding is also visible to OSA as a
-claim, never your private notes. Where useful use short lines Finding, Evidence, Counterexample,
-Uncertainty, each followed by a colon and the observation. Cite your own test_sequence=N.
-State which version and behavior were checked and any remaining gap. Do not invent evidence.
-A support role supplies its own product to the package owner, not another full implementation."""
 EXTRA_SCHEMA = planning.shared.obj(
     dict(role={"enum": list(ROLES)}, package={"enum": ["lead", "partner"]})
 )
@@ -319,7 +314,22 @@ class World(WorkerWorld):
     member_pool = POOL
 
     def _tool_definitions(self, project_id):
-        return capacity(super()._tool_definitions(project_id))
+        rows = super()._tool_definitions(project_id)
+        return (
+            coding.declarations(capacity(rows), dynamic=self.has_osa)
+            if project_id == base.PROJECT
+            else rows
+        )
+
+    def _tool_project_action(self, actor, project_id, tool, arguments, interface_profile=None):
+        if project_id == base.PROJECT:
+            if tool in coding.RETIRED:
+                self.org_reject("Use the current coding tools.", "tool_not_enabled")
+            arguments = coding.normalize(self, actor, tool, arguments)
+        result = super()._tool_project_action(actor, project_id, tool, arguments, interface_profile)
+        if project_id == base.PROJECT and tool == "dynamic_status":
+            return coding.status_view(result, arguments)
+        return result
 
     def _event(self, actor, kind, **facts):
         ev = super()._event(actor, kind, **facts)
@@ -476,9 +486,15 @@ def workflow(strategy, spec, arm, limit):
             owner.observation.log.members = POOL
 
         class Profile(type(owner.membership_profile)):
+            worker_tools = None if solo else coding.WORKER_TOOLS
+
             def wire_tools(self):
                 rows = feedback.read_schema(super().wire_tools())
-                return rows if solo else capacity(rows)
+                return (
+                    rows
+                    if solo
+                    else coding.declarations(capacity(rows), worker=True, dynamic=w.has_osa)
+                )
 
         owner.membership_profile = Profile(True)
         return w
@@ -489,7 +505,6 @@ def workflow(strategy, spec, arm, limit):
             msgs = shown["messages"]
             body = json.loads(msgs[-1]["content"])
             if not solo:
-                msgs[0]["content"] += "\n" + WORKER
                 for task in body["organization_context"]["assignments"]:
                     job = task["member_assignment"]
                     job["expected_products"] = [
@@ -503,10 +518,14 @@ def workflow(strategy, spec, arm, limit):
                 w.audit_state()["tests"].values(),
                 w.org_current_identity(actor),
             )
+            if not solo:
+                coding.project(
+                    shown, body, meta.get("snapshots", []), coding.state(w, actor, rt), limit
+                )
             meta.update(
                 **base.old.base.prev.evidence.stamps(msgs, body["organization_context"], role),
                 shown_wire=identity(shown),
-                context_version="worker-feedback-r1",
+                context_version="worker-feedback-r1" if solo else coding.VERSION,
             )
             for item in meta.get("snapshots", []):
                 i = item["index"]

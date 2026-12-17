@@ -89,8 +89,28 @@ def pilot_protocol(p, run, intake, team, profile, count):
         p["sources"]["check_native_local.py"] = run.old.digest(
             Path(__file__).with_name("check_native_local.py")
         )
-        assert run.old.read(controls / "team-sdk-Q.json")["submission_checked"]
-        assert run.old.read(controls / "team-roster.json")["close"] == 4
+        team_controls = run.ART.with_name("coding-surface-r1")
+        p["managed_interface"] = team.coding.VERSION
+        p["registered_worker_tools"] = sorted(team.coding.WORKER_TOOLS)
+        assert (
+            run.old.read(team_controls / "pair-merged.json")["sdk_registered"]
+            == p["registered_worker_tools"]
+        )
+        assert run.old.read(team_controls / "pair-sdk-Q.json")["submission_checked"]
+        assert run.old.read(team_controls / "four-sdk-Q.json")["submission_checked"]
+        assert run.old.read(team_controls / "four-roster.json")["close"] == 4
+        files.extend(
+            [
+                Path(team.coding.__file__),
+                run.ART.parents[1] / "src/proworksim/harness_port.py",
+                Path(__file__).with_name("check_coding_surface.py"),
+                Path(__file__).with_name("replay_coding_surface.py"),
+            ]
+        )
+        files.extend(
+            team_controls / f
+            for f in ("pair-merged.json", "pair-sdk-Q.json", "four-roster.json", "four-sdk-Q.json")
+        )
         files.extend(
             [
                 Path(run.entry),
@@ -109,13 +129,10 @@ def pilot_protocol(p, run, intake, team, profile, count):
             for name in ("sdk", "tools", "workspace")
         }
         p["native_sdk_version"] = "1.29.2"
-        files.extend(
-            controls / f
-            for f in ("native.json", "team-roster.json", "team-sdk-Q.json", "replay.json")
-        )
+        files.append(controls / "native.json")
         p["design"] = (
             "Same eight development tasks as v330. S uses native OpenHands without project "
-            "instructions. K/I/D share revised managed feedback. D reuses I opening. "
+            "instructions. K/I/D share the simplified coding interface. D reuses I opening. "
             "Compare official code across systems, project delivery within K/I/D only."
         )
         p["native_tools"] = ["terminal", "file_editor", "task_tracker", "finish", "think"]

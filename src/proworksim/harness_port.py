@@ -52,10 +52,13 @@ class HarnessPort:
         self.latest = None
         self._requests = {}
 
-    def tools(self):
+    def tools(self, *, allowed=None):
         base = self.port.tools()
+        if allowed is not None:
+            base = [tool for tool in base if tool["name"] in allowed]
         self.public_sink("public_tools", base)
-        additions = [t for t in TOOLS if t['name'] != EDIT or any(d['name'] == 'write_object' for d in base)]
+        additions = [t for t in TOOLS if (allowed is None or t['name'] in allowed)
+                     and (t['name'] != EDIT or any(d['name'] == 'write_object' for d in base))]
         self._definitions = {t["name"]: copy.deepcopy(t) for t in base + additions}
         return copy.deepcopy(base + additions)
 
