@@ -41,6 +41,30 @@ def replay(ep):
             prior_risk_requests=int(bool(old["risks"])),
             revised_risk_requests=int(bool(review["risks"])),
         )
+        bad_fields = [
+            (fn["name"], key)
+            for tool in req["tools"]
+            for fn in [tool["function"]]
+            for key, prop in fn["parameters"]["properties"].items()
+            if key == "task_id" and "Optional existing patch ID" in prop.get("description", "")
+        ]
+        counts["requests_with_mislabeled_task_id"] += bool(bad_fields)
+        team.evidence_tools(req, body, receipts, actors[actor])
+        tools = {
+            t["function"]["name"]: t["function"]["parameters"]["properties"] for t in req["tools"]
+        }
+        assert all(
+            "Optional existing patch ID" not in fields.get("task_id", {}).get("description", "")
+            for fields in tools.values()
+        )
+        if e["action"] == "record_public_check" and (o.get("response") or {}).get("ok"):
+            assert (
+                o["response"]["result"]["test_sequence"]
+                in tools["record_public_check"]["test_sequence"]["enum"]
+            )
+            counts["valid_registration_retained"] += 1
+        if e["action"] == "complete_evidence" and not (o.get("response") or {}).get("ok"):
+            counts["invalid_closure_hidden"] += int("complete_evidence" not in tools)
         # Replay the worker evidence projection. Graph renewal has a separate SDK and fixture control.
         checks = team.present(body, review, [])["task_context"]["validation_scope"]
         if old["risks"] or review["risks"] or e["action"] == "submit_integration":
@@ -100,6 +124,11 @@ def replay(ep):
                 if x["status"] in ("failed", "error")
             },
         )
+        if team.zero_cases(t):
+            assert not nodes and not team.source_check(t)
+            counts["empty_runs_with_old_failure_marker"] += (
+                t.get("public_failure_summary") or {}
+            ).get("open_count", 0)
         receipts.append(t)
         counts["tests"] += 1
     assert next(commands, None) is None

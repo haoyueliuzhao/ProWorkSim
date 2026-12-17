@@ -9,6 +9,7 @@ from . import software_assignment_policy as policy
 from . import software_live_fit_v310 as live
 from .software_context_builder_v230 import compact, identity
 from .software_team_v315 import BOUND
+from .software_evidence_v262 import same_source
 from .tool_outcomes import ToolRejection
 
 SIGNER = old.SIGNER
@@ -82,7 +83,7 @@ def evidence(tests, journals, actor, current):
         failures = (counts.get("failed") or 0) + (counts.get("errors") or 0)
         nodes = old.journal_nodes(journal)
         failed = {k for k, v in nodes.items() if v == "failed"}
-        if not t.get("executed_case_count") and not failed and not failures:
+        if zero_cases(t) or (not t.get("executed_case_count") and not failed and not failures):
             continue
         same = bool(content and content == old.source_id(t))
         exact = same and current["source_reference"] == t["source_reference"]
@@ -95,9 +96,14 @@ def evidence(tests, journals, actor, current):
             comparisons[seq] = contrast
         selection = identity([t.get("test_command"), t.get("selection")])
         if same and outcome == "PASSED" and not failures and not failed and t.get("test_command"):
-            for k, (_, prior) in list(pending.items()):
-                if k[0] == selection and prior and all(nodes.get(n) == "passed" for n in prior):
+            for k, (entry, prior) in list(pending.items()):
+                if k[0] != selection or not prior:
+                    continue
+                remaining = prior.difference(n for n in prior if nodes.get(n) == "passed")
+                if not remaining:
                     del pending[k]
+                elif remaining != prior:
+                    pending[k] = (dict(entry, failures=len(remaining)), remaining)
         if outcome != "FAILED" or not (failed or failures):
             continue
         if contrast and contrast.get("also_on_baseline") == failures and failures:
@@ -118,14 +124,33 @@ def evidence(tests, journals, actor, current):
         )
         # An incomplete rerun must not displace earlier failures of the same command.
         known = frozenset(failed) if len(failed) >= failures else frozenset()
-        k = (selection, old.source_id(t) or seq, known or seq)
+        # Keep the first contrary observation if a repeat has less evidence.
+        # Avoid counting partially overlapping sets twice on the same content.
+        key = old.source_id(t) or seq
+        if known:
+            for k, (entry, prior) in list(pending.items()):
+                if k[:2] != (selection, key) or not prior:
+                    continue
+                if (entry.get("contrast") or {}).get("pass_to_failure") and not (
+                    contrast or {}
+                ).get("pass_to_failure"):
+                    known = known - prior
+                else:
+                    rest = prior - known
+                    if rest:
+                        pending[k] = (dict(entry, failures=len(rest)), rest)
+                    else:
+                        del pending[k]
+            if not known:
+                continue
+        k = (selection, key, seq)
         pending[k] = (
             dict(
                 sequence=seq,
                 actor=actor,
                 version=t["source_reference"]["version_id"],
                 relation=relation,
-                failures=max(failures, len(failed)),
+                failures=len(known) or max(failures, len(failed)),
                 selection=t.get("selection"),
                 contrast=contrast,
             ),
@@ -152,6 +177,23 @@ def world_evidence(w, actor):
         audit.get("public_case_journals", {}),
         actor,
         w.org_current_identity(actor),
+    )
+
+
+def zero_cases(t):
+    counts = (t.get("observed") or {}).get("counts") or {}
+    diagnostic = (t.get("diagnostic") or {}).get("state")
+    return (
+        not t.get("executed_case_count")
+        and not any(counts.get(k) for k in ("failed", "errors", "passed"))
+        and (
+            diagnostic == "ZERO_CASES"
+            or (
+                diagnostic in (None, "UNKNOWN", "FAILED", "PASSED")
+                and counts.get("tests_run") == 0
+                and (t.get("observed") or {}).get("returncode") in (0, 5)
+            )
+        )
     )
 
 
@@ -330,6 +372,77 @@ class Runtime(old.base.peer.Runtime):
 
 
 class World(old.World):
+    def _tool_definitions(self, project_id):
+        rows = super()._tool_definitions(project_id)
+        return closure_schema(rows) if project_id == PROJECT else rows
+
+    def test_receipt(self, event, patch_id=None, report=None):
+        row = super().test_receipt(event, patch_id, report)
+        if zero_cases(row):
+            # An empty selection proves neither success nor a product failure.
+            # Retain the raw command and its exit status, remove only the synthetic marker.
+            journal = self.audit_state()["public_case_journals"][str(row["test_sequence"])]
+            if not any(
+                not k.startswith("@selection/") for k in (*journal["passed"], *journal["failed"])
+            ):
+                journal.update(passed=[], failed={})
+                row.update(
+                    public_failure_summary={}, named_failures=[], execution_status="ZERO_CASES"
+                )
+                row["diagnostic"].update(state="ZERO_CASES", execution="ZERO_CASES")
+        return row
+
+    def _latest_same_version_test(self, actor, current):
+        tests = self.audit_state()["tests"]
+        return next(
+            (
+                ev
+                for ev in reversed(self.state["software_events"])
+                if ev["kind"] == "test"
+                and ev["actor_id"] == actor
+                and ev.get("executed") is True
+                and same_source(ev, current)
+                and not zero_cases(tests.get(str(ev["sequence"]), {}))
+            ),
+            None,
+        )
+
+    def _check_arguments(self, actor, args):
+        # Filter before resolving omitted IDs, so an empty run cannot make the
+        # one eligible test ambiguous. The parent still checks the file path.
+        current = self.org_current_identity(actor)
+        eligible = [
+            t["test_sequence"]
+            for t in self.audit_state()["tests"].values()
+            if t["worker_id"] == actor and same_source(t, current) and source_check(t)
+        ]
+        seq = args.get("test_sequence")
+        if seq is None and len(eligible) == 1:
+            seq = eligible[0]
+        if type(seq) is not int or seq not in eligible:
+            self.org_reject(
+                "Choose your own executed cases on this exact version. Cite peer or historical results in a message instead.",
+                "select_test_receipt",
+                available_sequences=eligible[-12:],
+            )
+        return super()._check_arguments(actor, {**args, "test_sequence": seq})
+
+    def _fresh_test(self, actor, identity, tids, *, must_pass=False):
+        event = super()._fresh_test(actor, identity, tids, must_pass=must_pass)
+        row = self.audit_state()["tests"].get(str(event["sequence"]))
+        if (
+            not row
+            or row["worker_id"] != actor
+            or not same_source(row, identity)
+            or not source_check(row)
+            or (must_pass and row["execution_status"] != "PASSED")
+        ):
+            self.org_reject(
+                "Use an executed check on this exact version. An empty selection cannot close work.",
+                "work_test_missing",
+            )
+        return event
+
     def _action_delivery_readiness(self, actor, project_id):
         view = super()._action_delivery_readiness(actor, project_id)
         if (
@@ -407,6 +520,20 @@ def present(body, review, tasks, confirmed=False):
     ]
     if not flagged:
         diagnostics.pop("priority", None)
+    for r in review["risks"]:
+        if r["relation"] == "CURRENT_FAILED" and not any(
+            x["sequence"] == r["sequence"] for x in diagnostics["current_failures"]
+        ):
+            diagnostics["current_failures"].append(
+                dict(
+                    sequence=r["sequence"],
+                    version=r["version"],
+                    current=True,
+                    status="FAILED",
+                    selection=r["selection"],
+                    failures=r["failures"],
+                )
+            )
     for row in val["exact_version_checks"]:
         match = review["contrasts"].get(row["sequence"])
         if match:
@@ -466,31 +593,81 @@ def present(body, review, tasks, confirmed=False):
         )
     if "optional_closure" in ctx:
         ctx["optional_closure"]["rule"] = (
-            "Close only your own work. For code omit patch_id to pin automatically. An unbound patch can be shared but cannot close a package. For evidence use an actual passing test_sequence from own_passing_checks. Closure is optional."
+            "Use your assigned task_id. For code omit patch_id for automatic pinning. Only IDs in bound_patches for this task can be used explicitly. An unbound publication is for sharing. For evidence use your latest passing test_sequence for the current version. Closure is optional."
         )
     return body
 
 
-def evidence_tools(shown, body, receipts):
-    """Constrain only the optional evidence closure. A teammate's ID can never be used."""
+def closure_schema(tools):
+    # The inherited schemas share ID dictionaries. Replace whole properties
+    # instead of letting a patch description overwrite a required task ID.
+    for item in tools:
+        fn = item.get("function", item)
+        if fn["name"] not in {"begin_work", "complete_work", "complete_evidence"}:
+            continue
+        props = fn["parameters"]["properties"]
+        if "task_id" not in props:
+            continue
+        props["task_id"] = {
+            **props["task_id"],
+            "description": "Required work package ID from your own assignments. Never a patch or version ID.",
+        }
+        if fn["name"] == "complete_work" and "patch_id" in props:
+            props["patch_id"] = {
+                **props["patch_id"],
+                "description": "Optional. Only your current patch bound to this package. Omit to pin automatically.",
+            }
+    return tools
+
+
+def evidence_tools(shown, body, receipts, current_identity=None, bound=None):
+    """Use current executed cases for claims and only passes for evidence closure."""
     member = body["organization_context"]["member"]
     ctx = body["decision_context"]
     current = ctx["workspace"]["version"]
-    checks = sorted(
-        {
-            r["test_sequence"]
-            for r in receipts
-            if r["source_reference"] == current
-            and r["worker_id"] == member
-            and r["execution_status"] == "PASSED"
-            and source_check(r)
-        }
-    )
+    valid = [
+        r
+        for r in receipts
+        if r["source_reference"] == current
+        and r["worker_id"] == member
+        and (current_identity is None or same_source(r, current_identity))
+        and source_check(r)
+    ]
+    ids = {r["test_sequence"] for r in valid}
+    checks = sorted(r["test_sequence"] for r in valid if r["execution_status"] == "PASSED")
+    reg = ctx.get("verification_review", {}).get("registration")
+    if reg is not None:
+        reg["own"] = [r for r in reg["own"] if r["test_sequence"] in ids]
+        reg["total"] = len(reg["own"])
+        reg["rule"] = (
+            "Choose your own current test_sequence and a path from that receipt. Cite older or peer evidence in a message."
+            if reg["own"]
+            else "No current executed cases to register."
+        )
+    if bound is not None and "optional_closure" in ctx:
+        ctx["optional_closure"]["bound_patches"] = bound
     if "optional_closure" in ctx:
         ctx["optional_closure"]["own_passing_checks"] = checks
     tools = []
-    for tool in shown["tools"]:
+    for tool in closure_schema(shown["tools"]):
         fn = tool["function"]
+        if fn["name"] == "complete_work" and bound is not None:
+            fields = fn["parameters"]["properties"]
+            if "patch_id" in fields:
+                allowed = sorted({p for patches in bound.values() for p in patches})
+                if allowed:
+                    fields["patch_id"] = {**fields["patch_id"], "enum": allowed}
+                else:
+                    fields.pop("patch_id")
+        if fn["name"] == "record_public_check":
+            field = fn["parameters"]["properties"]["test_sequence"]
+            available = [i for i in field.get("enum", sorted(ids)) if i in ids]
+            if not available:
+                continue
+            field["enum"] = available
+            fn["description"] = (
+                "Register only your current executed test. Copy its test_sequence and check_path from registration. This does not certify a fix."
+            )
         if fn["name"] == "complete_evidence":
             if not checks:
                 continue
@@ -505,10 +682,12 @@ def evidence_tools(shown, body, receipts):
     shown["tools"] = tools
 
 
-def worker_view(shown, review, tasks, confirmed=False, receipts=()):
+def worker_view(
+    shown, review, tasks, confirmed=False, receipts=(), current_identity=None, bound=None
+):
     body = old.worker_view(shown, review)
     present(body, review, tasks, confirmed)
-    evidence_tools(shown, body, receipts)
+    evidence_tools(shown, body, receipts, current_identity, bound)
     msgs = shown["messages"]
     msgs[0]["content"] = (
         msgs[0]["content"].replace(
@@ -532,6 +711,23 @@ def worker_view(shown, review, tasks, confirmed=False, receipts=()):
     return body
 
 
+def bound_patches(w, actor, current):
+    result = {}
+    for pid, patch in w._software()["patches"].items():
+        if (
+            patch["author"] != actor
+            or not patch["task_snapshots"]
+            or not same_source(patch, current)
+            or not w._artifact_current(patch)
+        ):
+            continue
+        for tid, task in patch["task_snapshots"].items():
+            now = w._task(tid)
+            if now["owner"] == actor and now["revision"] == task["revision"]:
+                result.setdefault(tid, []).append(pid)
+    return result
+
+
 def workflow(strategy, spec, limit):
     stack = old.previous.workflow(strategy, spec, limit)
 
@@ -544,6 +740,9 @@ def workflow(strategy, spec, limit):
         class Profile(type(owner.membership_profile)):
             runtime_type = Runtime
 
+            def wire_tools(self):
+                return closure_schema(super().wire_tools())
+
         owner.membership_profile = Profile(True)
         return w
 
@@ -552,18 +751,21 @@ def workflow(strategy, spec, limit):
         if role == "worker":
             confirmed = rt.roles[actor].get("confirm_empty")
             tasks = current_reviews(w, rt, strategy)
+            current = w.org_current_identity(actor)
             body = worker_view(
                 shown,
                 world_evidence(w, actor),
                 tasks,
-                bool(confirmed and confirmed == w.org_current_identity(actor)["source_reference"]),
+                bool(confirmed and confirmed == current["source_reference"]),
                 w.audit_state()["tests"].values(),
+                current,
+                bound_patches(w, actor, current),
             )
             msgs = shown["messages"]
             meta.update(
                 **old.base.prev.evidence.stamps(msgs, body["organization_context"], role),
                 shown_wire=identity(shown),
-                context_version="v328.3",
+                context_version="v328.3.1",
             )
             for item in meta.get("snapshots", []):
                 i = item["index"]

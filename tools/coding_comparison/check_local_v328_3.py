@@ -35,6 +35,15 @@ class Trial(Scenario):
         ctx = b["decision_context"]
         assert "reproduced_on_original" in ctx["regression_review"]
         assert all(t["function"]["name"] != "complete_evidence" for t in wire["tools"])
+        for t in wire["tools"]:
+            fn = t["function"]
+            if fn["name"] in {"begin_work", "complete_work"}:
+                props = fn["parameters"]["properties"]
+                assert (
+                    "task_id" in fn["parameters"]["required"]
+                    and "Required work package" in props["task_id"]["description"]
+                )
+                assert "patch_id" not in props
         if not self.empty:
             targets = (
                 b["organization_context"].get("verification_targets")
@@ -143,6 +152,8 @@ if __name__ == "__main__":
         def save(path, doc):
             if path.name == "sdk-Q.json":
                 doc.update(
+                    package_ids_checked=True,
+                    unbound_id_excluded=True,
                     visibility=trial.routes,
                     rejections=trial.rejected,
                     peer_finished_without_review=trial.done,
