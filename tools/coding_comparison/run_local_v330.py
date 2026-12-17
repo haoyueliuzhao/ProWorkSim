@@ -11,27 +11,28 @@ VERSION = "v330"
 
 
 def pilot_protocol(p, run, intake, team, profile, count):
+    edition = p["version"].removeprefix("osa-local-")
     p.update(
         stages=[["Q-S", "Q-K", "Q-I"], ["Q-D"]],
         mode="BF16 thinking",
-        sampling="One local Qwen per call. Required native function, thinking and qwen3 parser. No selection on outcomes.",
+        sampling="One local Qwen per call. OpenHands default tool choice for S, one required function for K/I/D. Thinking and qwen3 parser. No selection on outcomes.",
         thinking=dict(
             enable_thinking=True,
             reasoning_parser="qwen3",
             roles=["worker", "condenser", "opening", "osa"],
         ),
-        design="v330 single S, fixed pair K, OSA opening I. v331 dynamic D reuses I seed on same eight tasks; no new tasks credited. v332 observe public evidence, real mismatch and adoption. No training, C/N, experience or paid inference.",
-        primary="Correct delivery I-S, I-K, D-S, D-I. Also D-K, code, actual tokens per task and per correct delivery, time, opening fallback, availability, response, receipts and adoption.",
+        design="OpenHands-Single S, fixed pair K, OSA opening I. v331 dynamic D reuses I seed on same eight tasks; no new tasks credited. v332 observe public evidence, real mismatch and adoption. No training, C/N, experience or paid inference.",
+        primary="Official code I-S, I-K, D-S, D-I. Project delivery only for K/I/D. Also D-K, actual tokens per task and per correct delivery, time, opening fallback, availability, response, receipts and adoption.",
         opening_max_tokens=4096,
         mid_max_tokens=4096,
         worker_range=[2, 4],
         strata=intake.STRATA,
-        gpu_memory_fraction=profile.FRACTIONS[VERSION],
+        gpu_memory_fraction=profile.FRACTIONS[edition],
         minimum_kv_tokens=profile.MIN_CACHE,
         control_policy="All original gold/empty controls qualified. Technical errors isolated. Preserve all closed branches and all unknowns.",
     )
     if sys.argv[1] not in ("freeze", "verify"):
-        sizes = run.old.read(profile.folder(VERSION) / "capacity.json")
+        sizes = run.old.read(profile.folder(edition) / "capacity.json")
         assert len(sizes) == count
         p.update(kv_tokens=sizes, workers_by_replica=profile.concurrency(sizes))
     from proworksim import (
@@ -75,6 +76,53 @@ def pilot_protocol(p, run, intake, team, profile, count):
             ),
         ]
     )
+    if edition == "v330r2":
+        controls = run.ART.with_name("worker-feedback-r1")
+        native = run.old.read(controls / "native.json")
+        assert native["dispatcher"] == p["version"]
+        assert native["stop"] == "finished" and native["exported_files"] == 1
+        assert native["budget_stop"] == "budget_boundary" and native["budget_tokens"] == 0
+        p["worker_range_by_group"] = {"Q-S": [1, 1], "Q-K": [2, 2], "Q-I": [2, 4], "Q-D": [2, 4]}
+        p.pop("worker_range")
+        p["managed_summary_events"] = p.pop("summary_events")
+        p["native_condenser"] = "get_default_condenser"
+        p["sources"]["check_native_local.py"] = run.old.digest(
+            Path(__file__).with_name("check_native_local.py")
+        )
+        assert run.old.read(controls / "team-sdk-Q.json")["submission_checked"]
+        assert run.old.read(controls / "team-roster.json")["close"] == 4
+        files.extend(
+            [
+                Path(run.entry),
+                intake.PANEL,
+                Path(__file__).with_name("observe_local_v332.py"),
+                run.ART.parents[1] / "tools/run_managed_coding.py",
+            ]
+        )
+        # The installed editable SDK is also a dependency of the native comparison.
+        site = (
+            run.ART.parents[1]
+            / "runs/benchmark-intake-20261130/venvs/asyncode-sdk/lib/python3.12/site-packages"
+        )
+        p["native_packages"] = {
+            name: run.old.digest(site / f"openhands_{name}-1.29.2.dist-info/METADATA")
+            for name in ("sdk", "tools", "workspace")
+        }
+        p["native_sdk_version"] = "1.29.2"
+        files.extend(
+            controls / f
+            for f in ("native.json", "team-roster.json", "team-sdk-Q.json", "replay.json")
+        )
+        p["design"] = (
+            "Same eight development tasks as v330. S uses native OpenHands without project "
+            "instructions. K/I/D share revised managed feedback. D reuses I opening. "
+            "Compare official code across systems, project delivery within K/I/D only."
+        )
+        p["native_tools"] = ["terminal", "file_editor", "task_tracker", "finish", "think"]
+        assert native["scripted"][0]["tools"] == p["native_tools"]
+        for f in files:
+            p["sources"][f.name] = run.old.digest(f)
+        return p
     files.extend(
         run.ART / f for f in ("panel.json", "sdk-Q.json", "roster.json", "solo.json", "replay.json")
     )

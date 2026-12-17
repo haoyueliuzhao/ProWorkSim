@@ -59,7 +59,7 @@ def thinking(key):
             "local-v327",
             "local-v328",
             "local-v328r1",
-            "local-v328r2","local-v330",
+            "local-v328r2", "local-v330", "local-v330r2",
         )
         and key == "Q"
     )
@@ -81,6 +81,17 @@ def translate(key, wire):
     if wire.get("tools"):
         out.update(tools=wire["tools"], tool_choice="auto")
     return out
+
+
+# Keep native OpenHands outside the managed tool schema and prompt adapters.
+_base_translate = translate
+
+
+def native_translate(key,wire):
+    payload = _base_translate(key,wire)
+    if payload.get("tools") and wire.get("tool_choice") is not None:
+        payload["tool_choice"] = wire["tool_choice"]
+    return payload
 
 
 class Connection(http.client.HTTPConnection):
@@ -128,9 +139,9 @@ def tokenizer(key):
     )
 
 
-def estimate(key, wire):
+def estimate(key, wire, *, native=False):
     # Reconstruct the structured arguments expected by the official Jinja templates.
-    req = translate(key, wire)
+    req = native_translate(key, wire) if native else translate(key, wire)
     for message in req["messages"]:
         for call in message.get("tool_calls") or []:
             fn = call["function"]
@@ -185,7 +196,7 @@ class Meter:
     def close(self, slot):
         self.admit(slot, self.limit)
 
-    def call(self, wire, role, member, folder, estimate_n):
+    def call(self, wire, role, member, folder, estimate_n, *, native=False):
         if (
             VERSION
             in {
@@ -199,13 +210,13 @@ class Meter:
                 "local-v326r1",
                 "local-v327",
                 "local-v328",
-                "local-v328r2","local-v330",
+                "local-v328r2", "local-v330", "local-v330r2",
             }
             and (WORK / "generation/PAUSE").exists()
         ):
             raise RuntimeError("user_pause_before_local_dispatch")
         key = role_model(self.group, role)
-        payload = translate(key, wire)
+        payload = native_translate(key, wire) if native else translate(key, wire)
         if payload["max_tokens"] + estimate_n > min(WINDOW, self.limit - self.tokens):
             raise ValueError("Insufficient local context/team allowance")
         ident = uuid.uuid4().hex
@@ -239,7 +250,7 @@ class Meter:
                 and not msg.get("tool_calls")
                 and not (msg.get("content") or "").strip(),
             )
-        if VERSION in (
+        if not native and VERSION in (
             "local-v320",
             "local-v321",
             "local-v322",
@@ -249,7 +260,7 @@ class Meter:
             "local-v326r1",
             "local-v327",
             "local-v328",
-            "local-v328r2","local-v330",
+            "local-v328r2", "local-v330", "local-v330r2",
         ):
             choice = body["choices"][0]
             calls = choice["message"].get("tool_calls") or []
@@ -273,7 +284,7 @@ class Meter:
             or (used["reasoning_tokens"] and not thinking(key))
         ):
             raise ValueError("Local response contract mismatch: " + str(self.calls[-1]))
-        if VERSION in (
+        if not native and VERSION in (
             "local-v320",
             "local-v321",
             "local-v322",
@@ -283,7 +294,7 @@ class Meter:
             "local-v326r1",
             "local-v327",
             "local-v328",
-            "local-v328r2","local-v330",
+            "local-v328r2", "local-v330", "local-v330r2",
         ):
             from local_tools_v320 import require_complete_submission
 
@@ -383,7 +394,7 @@ def runtime(base, team, spec, group):
             self.meter = meter
             self.slot = slot
             self.members = set(members)
-            if VERSION=="local-v330" and group in {"Q-I","Q-D"}:
+            if VERSION in ("local-v330", "local-v330r2") and group in {"Q-I","Q-D"}:
                 self.members.add("member_004")
             self.names = set(names)
             self.requests = 0

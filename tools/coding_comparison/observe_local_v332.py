@@ -7,8 +7,9 @@ from collections import Counter
 import report_local_v318 as report
 
 ROOT = report.ROOT
-ART = ROOT / "artifacts/local-v330"
-GEN = ROOT / "runs/local-v330/generation"
+VERSION = "v330r2" if "v330r2" in sys.argv[1:] else "v330"
+ART = ROOT / f"artifacts/local-{VERSION}"
+GEN = ROOT / f"runs/local-{VERSION}/generation"
 read = report.read
 ARMS = "SKID"
 SECTIONS = {
@@ -20,7 +21,7 @@ SECTIONS = {
 }
 
 
-def paired(rows):
+def paired(rows, endpoint="delivery"):
     table = {(x["group"][-1], x["task"]): x for x in rows}
     tasks = sorted({x["task"] for x in rows})
     result = {}
@@ -28,7 +29,7 @@ def paired(rows):
         diffs = Counter()
         for task in tasks:
             x, y = table[left, task], table[right, task]
-            a, b = x["delivery"], y["delivery"]
+            a, b = x[endpoint], y[endpoint]
             if type(a) is not bool or type(b) is not bool:
                 diffs["unknown"] += 1
             elif a == b:
@@ -166,10 +167,14 @@ def stream(base):
 
 
 def main():
-    report.ART, report.GEN, report.VERSION = ART, GEN, "v330"
+    report.ART, report.GEN, report.VERSION = ART, GEN, VERSION
     summary = report.report()
     rows = summary["rows"]
-    review = [stream(GEN / r["group"] / r["task"]) for r in rows if r["state"] == "closed"]
+    review = [
+        stream(GEN / r["group"] / r["task"])
+        for r in rows
+        if r["state"] == "closed" and r.get("framework") != "OpenHands-Single"
+    ]
     for row in rows:
         base = GEN / row["group"] / row["task"]
         started = read(base / "started.json", {}).get("time")
@@ -186,7 +191,11 @@ def main():
     results = dict(
         groups=summary["groups"],
         physical=summary["physical"],
-        pairs=paired(rows),
+        pairs=paired(rows, "code")
+        if any(r.get("framework") == "OpenHands-Single" for r in rows)
+        else paired(rows),
+        code_pairs=paired(rows, "code"),
+        project_delivery_pairs={k: v for k, v in paired(rows).items() if not k.endswith("-S")},
         shared_opening_mismatches=[r["task"] for r in review if r["seed_matches"] is False],
         review_note="Natural events only. Missing from a default OSA frame is not proof of a missed opportunity. Confirm usefulness, novelty and causal adoption separately.",
         rows=rows,

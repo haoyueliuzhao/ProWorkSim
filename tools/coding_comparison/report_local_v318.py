@@ -13,7 +13,9 @@ VERSION = next(
         for v in (
             "v327",
             "v328",
-            "v328r2","v330",
+            "v328r2",
+            "v330",
+            "v330r2",
             "v326r1",
             "v326",
             "v324",
@@ -107,6 +109,7 @@ def report():
     groups = {}
     for group, (osa, worker) in p["routes"].items():
         data = []
+        native = group.endswith("-S") and p.get("single_agent") == "OpenHands-Single"
         for i in p["pilot"]:
             base = GEN / group / i
             ep = base / "episode"
@@ -122,6 +125,7 @@ def report():
             item = dict(
                 task=i,
                 group=group,
+                framework="OpenHands-Single" if native else "ProWorkSim",
                 state=state,
                 opening=seed.get("status"),
                 usage=usage(all_calls),
@@ -146,7 +150,7 @@ def report():
                     raise ValueError((group, i, "usage drift"))
                 for x in all_calls:
                     if (
-                        VERSION in ("v326", "v326r1", "v327", "v328", "v328r2", "v330")
+                        VERSION in ("v326", "v326r1", "v327", "v328", "v328r2", "v330", "v330r2")
                         and x.get("thinking") is not True
                     ):
                         raise ValueError("Mixed inference modes in v326")
@@ -164,6 +168,12 @@ def report():
                         team_tokens=status["logical_tokens"],
                         intervention=read(ep / "activation.json")["status"],
                     )
+                if native:
+                    if status.get("framework") != "OpenHands-Single":
+                        raise ValueError("Native S cannot include a managed episode")
+                    item.update(decisions={}, changes=[], successful_actions={}, tool_errors={})
+                    data.append(item)
+                    continue
                 decisions = read(ep / "result.json")["decisions"]
                 item["decisions"] = dict(Counter(d["status"] for d in decisions))
                 item["changes"] = [
@@ -178,7 +188,9 @@ def report():
             data.append(item)
         rows += data
         closed = [x for x in data if x["state"] == "closed"]
-        graded = [x for x in closed if type(x["code"]) is type(x["delivery"]) is bool]
+        graded = [
+            x for x in closed if type(x["code"]) is bool and (native or type(x["delivery"]) is bool)
+        ]
         decisions = sum((Counter(x["decisions"]) for x in closed), Counter())
         groups[group] = dict(
             states=dict(Counter(x["state"] for x in data)),
@@ -194,7 +206,8 @@ def report():
                 for x in closed
             ),
             code=sum(x["code"] for x in graded),
-            delivery=sum(x["delivery"] for x in graded),
+            delivery=None if native else sum(x["delivery"] for x in graded),
+            framework="OpenHands-Single" if native else "ProWorkSim",
             mean_closed_tokens=round(sum(x["usage"]["tokens"] for x in closed) / len(closed))
             if closed
             else None,

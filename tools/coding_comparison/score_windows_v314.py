@@ -53,6 +53,15 @@ def run():
             )
             return dict(**record, receipt=str(path.relative_to(trial.ROOT)))
 
+        status = old.read(folder / "generation-status.json")
+        if status.get("framework") == "OpenHands-Single":
+            from native_single import grade as native_grade
+
+            if status["instance_id"] != task or status["condition"] != arm:
+                raise ValueError("Foreign native candidate")
+            if not (folder / "endpoints.json").exists():
+                native_grade(folder, status, official)
+            return
         return old.bind(score_branch, GEN=GEN, read=read, grade=official)(task, arm)
     if entry != "official":
         raise ValueError(entry)

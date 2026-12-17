@@ -8,6 +8,10 @@ row = json.loads((P / "task.json").read_text())
 iid = row["instance_id"]
 
 
+class BudgetBoundary(BaseException):
+    """Stop without SDK retries and export the current worktree."""
+
+
 def rpc(config):
     key = uuid.uuid4().hex
     temp = P / (key + ".tmp")
@@ -17,6 +21,8 @@ def rpc(config):
     while not answer.exists():
         time.sleep(0.2)
     data = json.loads(answer.read_text())
+    if data.get("local_budget_boundary") is True:
+        raise BudgetBoundary
     if "rpc_error" in data:
         raise SystemExit(data["rpc_error"])
     return data
@@ -42,11 +48,11 @@ def oh():
 
     module.litellm_completion = complete
     model = LLM(
-        model="openai/deepseek-flash",
+        model="openai/" + row.get("local_model","deepseek-flash"),
         api_key="isolated",
         num_retries=0,
-        max_output_tokens=32768,
-        max_input_tokens=131072,
+        max_output_tokens=row.get("output_limit",32768),
+        max_input_tokens=row.get("input_limit",131072),
     )
     agent = Agent(
         llm=model,
@@ -58,10 +64,13 @@ def oh():
     before = snapshot("/testbed")
     session = Conversation(agent=agent, workspace="/testbed")
     session.send_message(row["problem_statement"])
+    exhausted = False
     try:
         session.run()
+    except BudgetBoundary:
+        exhausted = True
     finally:
-        status = session.state.execution_status
+        status = "budget_boundary" if exhausted else session.state.execution_status
         after = snapshot("/testbed")
         (P / "termination.json").write_text(
             json.dumps(
@@ -74,7 +83,7 @@ def oh():
         )
         patch = changes("/testbed", before, after)
         (P / "last-worktree.patch").write_bytes(patch.encode("utf-8", "surrogateescape"))
-    if status not in {"finished", "stuck"}:
+    if status not in {"finished", "stuck", "budget_boundary"}:
         raise RuntimeError(f"Unexpected OpenHands stop: {status}")
     return patch
 

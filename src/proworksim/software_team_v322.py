@@ -10,6 +10,7 @@ from . import software_fit_reassessment_v310_1 as previous
 from .software_assignment_contract import patch_refs
 from .software_organization_world_v223_1 import library
 from .software_context_builder_v230 import compact, identity
+from .software_worker_feedback import target_candidates
 from .tool_outcomes import ToolRejection
 
 PROJECT = legacy.PROJECT
@@ -111,6 +112,14 @@ class World(legacy.World):
         except ToolRejection as e:
             if e.rejection["code"] == "public_test_selection_invalid":
                 hint = test_hint(self, actor)
+                hint.pop("format_example_only",None)
+                # Do not resolve an inaccessible patch or evidence object on a failed action.
+                if hint and tool == "run_tests" and not arguments.get("evidence_id"):
+                    candidates = target_candidates(self.public_test_entry,self._bundle(actor)[2],
+                        arguments.get("selection"),self.candidate_summary(actor)["changed_paths"])
+                    hint.update(suggestions=candidates, note="These are eligible public paths only. Inspect the module for relevant cases. Nothing ran.")
+                else:
+                    hint["note"]="Inspect the addressed source for a valid target. Nothing ran."
                 self.org_reject(
                     str(e) + " " + compact(hint),
                     "public_test_selection_invalid",

@@ -64,6 +64,9 @@ def protocol():
     }:
         raise ValueError("Environment control mismatch")
     return dict(
+        single_agent="OpenHands-Single",
+        shared_endpoint="official_code",
+        project_delivery="managed arms only",
         version=V,
         rows=list(ROWS.values()),
         pilot=TASKS,
@@ -80,6 +83,10 @@ def protocol():
                 Path(team.mid.__file__),
                 Path(b.__file__),
                 Path(__file__).with_name("serve_local_v318.py"),
+                *(Path(__file__).with_name(name+".py") for name in (
+                    "native_single","run_verified25","verified25_worker","verified25_evidence","score_windows_v314")),
+                *(local.ROOT/"src/proworksim"/(name+".py") for name in (
+                    "software_worker_feedback","format_diagnostics","software_team_v322")),
             ]
         },
         routes={k: list(local.ROUTES[k]) for pair in STAGES for k in pair},
@@ -123,7 +130,7 @@ def opening(row, pk, group):
             if seed["input_hash"] != old.identity(pk) or seed["model"] != key:
                 raise ValueError("Opening mismatch")
             return seed
-        if group == "Q-D" and local.VERSION == "local-v330":
+        if group == "Q-D" and local.VERSION in ("local-v330", "local-v330r2"):
             raise ValueError("v331 requires the matching v330 opening")
         (d / "started").touch(exist_ok=False)
         wire = b.start_wire(pk)
@@ -139,7 +146,7 @@ def opening(row, pk, group):
                 if call["function"]["name"] != "activate_organization":
                     raise ValueError("Wrong tool")
                 selection = b.r.ORG._strict_json(call["function"]["arguments"])
-                builder=team.construct if local.VERSION=="local-v330" else b.ctx.construct
+                builder=team.construct if local.VERSION in ("local-v330", "local-v330r2") else b.ctx.construct
                 graph=builder(pk,deepcopy(graph),selection)
                 break
             except (KeyError, ValueError, TypeError, IndexError, b.r.ORG.ValidationError) as err:
@@ -168,14 +175,17 @@ def opening(row, pk, group):
 def generate(iid, group):
     row = ROWS[iid]
     arm = "I" if group == "Q-I" else group[-1] if group[-1] in "SK" else "D"
-    treatment = "S" if arm == "S" else "C"
+    treatment = "C"
     if local.VERSION in ("local-v326", "local-v326r1"):
         if group not in {"Q-A", "Q-B", "Q-C", "Q-D"}:
             raise ValueError("Unknown fixed pair arm")
         arm, treatment = "K", group[-1]
-    if local.VERSION in ("local-v327","local-v330") and arm != "S":
+    if local.VERSION in ("local-v327", "local-v330", "local-v330r2") and arm != "S":
         treatment = "B"
     root = GEN / group / iid
+    if arm == "S":
+        from native_single import generate as generate_native
+        return generate_native(local,row,group,V,root,TEAM,b.packet(row)["issue"])
     root.mkdir(parents=True, exist_ok=False)
     ep = root / "episode"
     local.dump(root / "started.json", dict(time=time.time(), group=group, task=iid))
@@ -197,11 +207,11 @@ def generate(iid, group):
         limit = TEAM - seed["tokens"]
         strategy = team.Strategy(arm == "D")
         layer = local.runtime(b, strategy, spec, group)
-        strategy.solo = arm == "S"
-        if local.VERSION=="local-v330":
+        strategy.solo = False
+        if local.VERSION in ("local-v330", "local-v330r2"):
             strategy.public=dict(issue=pk["issue"],obligations=pk["obligations"],behaviors=spec)
         stack = team.workflow(strategy, spec, treatment, TEAM)
-        stack.organization_id = "S1" if strategy.solo else "FREE2"
+        stack.organization_id = "FREE2"
         trail = b.r.pilot.VersionTrail(ep)
         trail.ada_candidates = []
         fn, _ = layer.stream.runtime_generate(trail, team_tokens=limit)
@@ -210,7 +220,7 @@ def generate(iid, group):
         def assess(state, ask):
             def send(wire, phase):
                 outgoing = deepcopy(wire)
-                if local.VERSION in ("local-v327","local-v330"):
+                if local.VERSION in ("local-v327", "local-v330", "local-v330r2"):
                     outgoing["max_tokens"] = 4096
                 body = json.loads(outgoing["messages"][-1]["content"])
                 body["public_anomaly_candidates"] = trail.ada_candidates[-3:]

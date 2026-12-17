@@ -68,6 +68,9 @@ def schema_diagnostic(error):
         "observed_type": json_type(error.instance),
         "position": None,
     }
+    if error.validator in {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"}:
+        result["limit"] = error.validator_value
+        result["reason"] += f" {error.validator_value}"
     if error.validator in {"maxLength", "minLength", "maxItems", "minItems"}:
         result.update(actual_length=len(error.instance), limit=error.validator_value)
         if list(error.absolute_path)[:1] == ["failure_disposition"]:

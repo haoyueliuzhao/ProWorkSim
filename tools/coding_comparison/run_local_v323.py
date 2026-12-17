@@ -11,7 +11,7 @@ import local_tools_v320 as policy
 
 
 def configure(version):
-    if version not in ("v323", "v324", "v326", "v326r1", "v327","v330"):
+    if version not in ("v323", "v324", "v326", "v326r1", "v327", "v330", "v330r2"):
         raise ValueError("Unknown team version")
     PLAN = local.ROOT / f"artifacts/local-{version}/protocol.json"
     REPLICA = 0
@@ -34,7 +34,7 @@ def configure(version):
         from proworksim import software_team_v325 as team
 
         local.ROUTES = {arm: (None, "Q") for arm in intake.ARMS}
-    elif version=="v330":
+    elif version in ("v330", "v330r2"):
         import prepare_local_v330 as intake
         from proworksim import software_team_v329 as team
     elif version == "v327":
@@ -72,7 +72,7 @@ def configure(version):
             return wire
 
         b.start_wire = start
-    if version=="v330":
+    if version in ("v330", "v330r2"):
         b.start_wire = lambda pk: team.start_wire(pk, b.scope(pk["task"]))
         from batch_local_v318 import invoke
         run.score = old.bind(run.score, invoke=old.bind(invoke, RUNNER=run.entry, GEN=run.GEN))
@@ -214,7 +214,7 @@ def configure(version):
             ):
                 if orig[field] != p[field]:
                     raise ValueError("Panel drift: " + field)
-        if version=="v330":
+        if version in ("v330", "v330r2"):
             from run_local_v330 import pilot_protocol
             return pilot_protocol(p,run,intake,team,repeat,count)
         if version == "v327":
@@ -247,11 +247,12 @@ def main(version="v323"):
                 "v324": "local-v324",
                 "v326": "local-v325",
                 "v326r1": "local-v325",
-                "v327": "local-v327", "v330":"local-v330",
+                "v327": "local-v327", "v330":"local-v330", "v330r2":"worker-feedback-r1",
             }[version]
         )
-        for key in "Q" if version in ("v327","v330") else "GQ":
-            assert run.old.read(control / f"sdk-{key}.json")["submission_checked"]
+        for key in "Q" if version in ("v327", "v330", "v330r2") else "GQ":
+            name = "team-sdk-Q.json" if version == "v330r2" else f"sdk-{key}.json"
+            assert run.old.read(control / name)["submission_checked"]
     run.main()
 
 

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 from jsonschema import Draft202012Validator
 from . import software_team_v328_3 as base
+from . import software_worker_feedback as feedback
 from . import software_team_value_v311 as planning
 from . import software_organization_context_v313 as context
 from . import software_adaptive_opening as opening
@@ -263,7 +264,58 @@ def statement(event, history, ref):
     )
 
 
-class World(base.World):
+class WorkerWorld(base.World):
+    def _tool_definitions(self, project_id):
+        return feedback.read_schema(super()._tool_definitions(project_id))
+
+    def _tool_project_action(self, actor, project_id, tool, arguments, interface_profile=None):
+        if project_id != base.PROJECT or tool != "read_file":
+            return super()._tool_project_action(
+                actor, project_id, tool, arguments, interface_profile
+            )
+        page = super()._tool_project_action(
+            actor, project_id, tool, feedback.page_request(arguments), interface_profile
+        )
+        return feedback.page_notice(arguments, page)
+
+    def test_receipt(self, event, patch_id=None, report=None):
+        row = super().test_receipt(event, patch_id, report)
+        if (
+            not event.get("executed")
+            or event.get("passed")
+            or row.get("execution_status") == "ZERO_CASES"
+        ):
+            return row
+        actor = event["actor_id"]
+        report_id = (report or {}).get("report_id") or row.get("test_id")
+        record = self._software()["test_reports"].get(report_id)
+        hints = row["diagnostic"].get("failure_hints")
+        if hints and (not record or "read_test_result" in hints["examples"][0]):
+            return row
+        if record and (
+            record["actor_id"] != actor
+            or record["event_identity"]["test_event_sequence"] != row["test_sequence"]
+            or record["visible_result"]["source_reference"] != row["source_reference"]
+        ):
+            raise ValueError("Public report origin changed")
+        if record:
+            row["test_id"] = report_id
+        # Rank only against the tested source. A later edit must never change earlier feedback.
+        tree = self._bundle(actor, reference=row["source_reference"])[2]
+        baseline = self._bundle(actor, baseline=True)[2]
+        changed = [p for p in tree["files"] if tree["files"][p] != baseline["files"].get(p)]
+        feedback.annotate(
+            row,
+            event.get("public_execution") or {},
+            changed,
+            record,
+            entry=getattr(self, "public_test_entry", None),
+            tree=tree,
+        )
+        return row
+
+
+class World(WorkerWorld):
     member_pool = POOL
 
     def _tool_definitions(self, project_id):
@@ -404,11 +456,14 @@ class Strategy(base.Strategy):
 
 def workflow(strategy, spec, arm, limit):
     solo = arm == "S"
+    strategy.solo = solo
     stack = base.workflow(strategy, spec, limit, arm="S" if solo else "B")
 
     def install(prepared, owner):
         w = stack.install(prepared, owner)
-        if not solo:
+        if solo:
+            w.__class__ = WorkerWorld
+        else:
             w.__class__ = World
             w.additional_scoped_roles = set(ROLES) - {"integrate"}
             with w.store.lock():
@@ -418,12 +473,14 @@ def workflow(strategy, spec, arm, limit):
                 )
                 w.store.save(w.state)
 
-            class Profile(type(owner.membership_profile)):
-                def wire_tools(self):
-                    return capacity(super().wire_tools())
-
-            owner.membership_profile = Profile(True)
             owner.observation.log.members = POOL
+
+        class Profile(type(owner.membership_profile)):
+            def wire_tools(self):
+                rows = feedback.read_schema(super().wire_tools())
+                return rows if solo else capacity(rows)
+
+        owner.membership_profile = Profile(True)
         return w
 
     def view(raw, actor, role, version, history, w, rt):
@@ -438,11 +495,18 @@ def workflow(strategy, spec, arm, limit):
                     job["expected_products"] = [
                         ROLES.get(role, role) for role in job["expected_products"]
                     ]
-                msgs[-1]["content"] = compact(body)
+            feedback.render(
+                shown,
+                body,
+                solo,
+                limit,
+                w.audit_state()["tests"].values(),
+                w.org_current_identity(actor),
+            )
             meta.update(
                 **base.old.base.prev.evidence.stamps(msgs, body["organization_context"], role),
                 shown_wire=identity(shown),
-                context_version="v329",
+                context_version="worker-feedback-r1",
             )
             for item in meta.get("snapshots", []):
                 i = item["index"]
@@ -455,5 +519,11 @@ def workflow(strategy, spec, arm, limit):
         )
 
     return SimpleNamespace(
-        **{**vars(stack), "install": install, "view": view, "Execution": Execution}
+        **{
+            **vars(stack),
+            "install": install,
+            "view": view,
+            "Execution": Execution,
+            "public_test_pool": None if solo else POOL,
+        }
     )

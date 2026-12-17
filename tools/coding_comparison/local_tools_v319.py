@@ -39,6 +39,8 @@ def prepare(payload):
         if context.get("public_tests") else RULE
     )
     for msg in reversed(messages[-5:-1]):
+        if msg.get("role") in ("tool", "assistant"):
+            break
         text = msg.get("content")
         if (
             msg["role"] != "user"
@@ -51,9 +53,15 @@ def prepare(payload):
         except (ValueError, KeyError):
             continue
         if isinstance(feedback, dict) and feedback.get("status") == "decision_rejected":
-            context["correction"] = (
-                "Last proposal rejected. No action executed. Correct the declared function and arguments; do not rename a missing capability."
-            )
+            failure = (((feedback.get("parse_diagnostics") or {}).get("adapter_parser") or {}).get("failure") or {})
+            field = ".".join(map(str, failure.get("field_path") or []))
+            constraint = failure.get("constraint")
+            detail = ""
+            if field and constraint:
+                detail = f" Check {field} ({constraint} {failure.get('limit', '')})."
+            elif failure.get("missing_fields"):
+                detail = " Required fields: " + ", ".join(failure["missing_fields"]) + "."
+            context["correction"] = "Last proposal rejected. No action executed." + detail + " Use the declared arguments."
         break
     messages[-1]["content"] = json.dumps(card, ensure_ascii=False, separators=(",", ":"))
     return payload
