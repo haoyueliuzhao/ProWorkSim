@@ -232,6 +232,10 @@ class ComparedActor(Actor):
         folder.mkdir(parents=True, exist_ok=True)
         atomic_write(folder / "attempt.json", json_bytes(reference))
         other = Actor(self.row, folder / "actor")
+        other.organization_id = getattr(self, "organization_id", "FREE2")
+        other.dynamic_test_pool = self.dynamic_test_pool
+        if hasattr(self, "public_test_pool"):
+            other.public_test_pool = self.public_test_pool
         try:
             other.start()
             if other.baseline["tree"]["tree_sha256"] != reference["baseline_tree"]:
@@ -286,6 +290,20 @@ class ComparedActor(Actor):
             other.close()
 
 
+def with_test_pool(actor, execution):
+    """Bind capacity per episode before launch, without changing the live roster."""
+    pool = getattr(execution, "public_test_pool", None)
+    if pool is None or getattr(execution, "organization_id", "FREE2") == "S1":
+        return actor
+    if not issubclass(actor, runtime.Actor):
+        raise ValueError("Dynamic testers require the scheduled live member check")
+
+    class ScopedActor(actor):
+        public_test_pool = tuple(pool)
+
+    return ScopedActor
+
+
 def generate(
     task,
     output,
@@ -333,10 +351,12 @@ def generate(
             w.store.save(w.state)
         return result
 
+    selected_actor = actor_type or (runtime.Actor if archived_profile else ComparedActor)
+    selected_actor = with_test_pool(selected_actor, execution)
     module = SimpleNamespace(
         **{
             **vars(first.M),
-            "Actor": actor_type or (runtime.Actor if archived_profile else ComparedActor),
+            "Actor": selected_actor,
             "public_context": getattr(actor_type, "public_context", first.M.public_context),
             "substrate": SimpleNamespace(
                 **{**vars(first.M.substrate), "prepare_case": runtime.prepare_case}

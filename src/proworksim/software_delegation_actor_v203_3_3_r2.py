@@ -53,7 +53,10 @@ class Actor:
             'role_catalog_sha256':roles.catalog_sha256(),'public_test_dependencies':None,'public_test_result_revision':RESULT_REVISION,
             'resume_public_test_calls':self.resume_test_calls}
         if getattr(self, "dynamic_test_pool", False):
-            a["public_test_actor_pool_v247"]=["member_001","member_002","member_003"]
+            from .software_benchmark_managed_actor_v203_2_3_r5 import validate_test_pool
+            pool = list(getattr(self, "public_test_pool", ("member_001", "member_002", "member_003")))
+            validate_test_pool(a["organization_id"], pool)
+            a["public_test_actor_pool_v247"] = pool
         public_files = {k: p.read_bytes() for k,p in PUBLIC_FILES.items()}
         if hasattr(self, "public_unittest_observer"):
             public_files["public_test_evidence_sha256"] = self.public_unittest_observer(public_files["public_test_evidence_sha256"])

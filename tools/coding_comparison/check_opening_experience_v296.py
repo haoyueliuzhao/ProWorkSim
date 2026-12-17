@@ -28,8 +28,9 @@ def example(packet):
     main = base["packages"][0]
     main.update(id="implementation", requirement_refs=main.pop("scope"), recipient=opening.A)
     main["accountable_for"] = list(main["requirement_refs"])
+    # This is also the live pair template. Never share the mutable duty lists.
     check = dict(
-        main,
+        deepcopy(main),
         id="public_check",
         owner=opening.B,
         recipient=opening.A,

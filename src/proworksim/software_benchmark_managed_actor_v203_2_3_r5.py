@@ -36,14 +36,22 @@ PUBLIC_FILE_NAMES = {
 }
 
 
+def validate_test_pool(organization_id, pool):
+    # A transport capacity, not a grant. The host still verifies the current
+    # scheduled actor against the live registry before forwarding each request.
+    legacy = ["member_001", "member_002", "member_003"]
+    if organization_id != "FREE2" or pool not in (legacy, [*legacy, "member_004"]):
+        raise ValueError("Unknown dynamic public-test identity pool")
+
+
 def validate_role_actor_config(config):
     spec = roles.organization(config.get('organization_id'))
     expected = {'fixed_members': spec['fixed_members'], 'member_count': spec['member_count'],
                 'role_contract_version': roles.VERSION, 'role_catalog_sha256': roles.catalog_sha256(),
                 'public_test_result_revision': RESULT_REVISION}
     pool = config.get("public_test_actor_pool_v247")
-    if pool is not None and (config.get("organization_id") != "FREE2" or pool != ["member_001","member_002","member_003"]):
-        raise ValueError("Unknown dynamic public-test identity pool")
+    if "public_test_actor_pool_v247" in config:
+        validate_test_pool(config.get("organization_id"), pool)
     if any(config.get(key) != value for key, value in expected.items()):
         raise ValueError('The actor role roster or public result implementation changed')
     if any(not isinstance(config.get(key), str) or re.fullmatch(r'[0-9a-f]{64}', config[key]) is None
