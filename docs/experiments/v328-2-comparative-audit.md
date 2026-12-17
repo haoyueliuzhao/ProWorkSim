@@ -1,6 +1,6 @@
 # v328.2 轨迹审计｜改组后，谁真正验证了修复？
 
-2026 年 12 月 17 日。审计范围为三道开发题的六条完整续跑。核对 125 次成员请求、4 次历史摘要、13 条成员消息、12 次有回执的公开测试、6 次正式提交、5 份官方评分和 1 份空补丁判定。只读取既有轨迹，没有调用模型或重评。
+2026 年 12 月 17 日。审计范围为三道开发题的六条完整续跑。核对 125 次成员请求、4 次历史摘要、13 条成员消息、11 次有回执的公开测试和 1 次已有回执登记、6 次正式提交、5 份官方评分和 1 份空补丁判定。只读取既有轨迹，没有调用模型或重评。
 
 **三道题逐题打平。** 维持分工和执行改组均正确交付 2/3。三次改组指定的成员都先行动了，但只有一次实际测试了指定版本，维持组的同一人也做了相同测试。改组组出现过有价值的诊断和实际合入的实现，仍缺少一条能证明“新增验证职责使团队发现原本漏掉的问题，随后修好并正确交付”的完整记录。建议暂缓 v329 扩样。
 
@@ -94,7 +94,7 @@ KEEP 有 10 份请求显示风险，CHANGE 有 3 份，全部来自 SymPy。其�
 
 ## 六、复核材料
 
-- [逐组结果、提交与合入](../../artifacts/local-v328r2/comparison/audit.json) · [125 次成员请求](../../artifacts/local-v328r2/comparison/steps.csv) · [12 份执行回执](../../artifacts/local-v328r2/comparison/tests.csv) · [13 条消息的送达时间](../../artifacts/local-v328r2/comparison/messages.csv)
+- [逐组结果、提交与合入](../../artifacts/local-v328r2/comparison/audit.json) · [125 次成员请求](../../artifacts/local-v328r2/comparison/steps.csv) · [11 份执行回执](../../artifacts/local-v328r2/comparison/tests.csv) · [13 条消息的送达时间](../../artifacts/local-v328r2/comparison/messages.csv)
 - [审计脚本](../../tools/coding_comparison/audit_local_v328r2.py)逐份核对恢复摘要、请求对应的返回、实际成员与组织图、锁定补丁和评分。工具被拒、格式反馈、主动等待与任务完成分别记录。测试登记引用旧回执，不重复计为新测试。测试表中“匹配参考来源”对两支采用同一个历史验证人和来源版本，KEEP 没有新增指派。
 - [验证目标的版本范围](../../src/proworksim/software_team_value_v311.py#L252) · [需求证据映射](../../src/proworksim/software_team_v316.py#L168) · [空候选提示](../../src/proworksim/software_team_v324.py#L456) · [成员终检流程](../../src/proworksim/software_role_baseline_runtime_v141.py#L392)
 - 原始请求、项目回执和评分留在本地 `runs/local-v328r2/`。从项目根目录运行 `python3 tools/coding_comparison/audit_local_v328r2.py` 可重建本页附表。官方失败信息仅用于事后核对。
