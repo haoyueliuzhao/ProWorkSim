@@ -73,3 +73,9 @@ python3 tools/coding_comparison/report_local_v318.py v333r1
 ```bash
 python3 tools/coding_comparison/audit_recovery_v333.py
 ```
+
+### 在线复验记录
+
+北京时间 14:11:15 的[现场快照](../../artifacts/local-v333r2/online-check.json)中，Django-11179 的成员 002 和 Sphinx-7454 的成员 003、001 自主选择定位工具，三次均返回成功。Django-11179 的[首次成功记录](../../artifacts/local-v333r2/first-navigation.json)将模型响应事件 119 和执行回执 126 按同一请求和工具调用编号关联，返回 8 条匹配及来源编号。两个任务均继续执行。
+
+该时点原批仍有 2 题进行中。6 题符合恢复条件，其中 3 题已取得模型返回，2 题正在启动，Xarray-7233 等待空余位置。恢复队列按冻结题序分配，每个副本分别允许 3 题和 2 题同时使用完整上下文。原批与恢复批已实耗 2,161,709 个任务推理 token，其中包括上表的中断消耗。尚无官方评分。现有证据支持这条工具调用路径已恢复，整题交付和重构后正确率仍待评估。
