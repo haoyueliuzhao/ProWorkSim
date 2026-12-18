@@ -114,42 +114,50 @@ class World(contract.World):
         if state.get("finish_receipt") and state["terminal"] == "DELIVERED":
             return deepcopy(state["finish_receipt"])
         self._guard(actor, project_id)
-        summary = self.candidate_summary(actor)
-        _, _, bundle = self._bundle(actor)
-        self.source_provider.validate_files(
-            self._software()["case"]["case_id"],
-            bundle["files"],
-            entry_metadata=bundle["entry_metadata"],
-        )
-        value = dict(
-            delivery_id="delivery-1",
-            actor_id=actor,
-            contract=self.completion_contract,
-            **self.org_current_identity(actor),
-            source_sha256=digest(json_bytes(bundle)),
-            included_patch_ids=list(bundle["included_patch_ids"]),
-            test_sequence=None,
-            candidate_summary=summary,
-            message="Finish current integration tree",
-        )
-        if self._software()["deliveries"]:
-            raise ValueError("Conflicting prior delivery")
-        self._software()["deliveries"].append(value)
-        event = self._event(actor, "submit", **{k: v for k, v in value.items() if k != "actor_id"})
-        receipt = dict(
-            delivery_id=value["delivery_id"],
-            source_reference=value["source_reference"],
-            submitted=True,
-            episode_state="DELIVERED",
-            no_further_model_opportunities=True,
-        )
-        state.update(
-            terminal="DELIVERED",
-            terminal_event=event["sequence"],
-            terminal_identity=self.org_current_identity(actor),
-            finish_receipt=receipt,
-        )
-        return deepcopy(receipt)
+        return commit_candidate(self, actor)
+
+
+def commit_candidate(self, actor):
+    """Persist one explicitly authorized candidate after caller validation."""
+    state = self.protocol()
+    if actor != SIGNER or state["terminal"]:
+        self.org_reject("Only the active signer may commit.", "not_final_integrator")
+    summary = self.candidate_summary(actor)
+    _, _, bundle = self._bundle(actor)
+    self.source_provider.validate_files(
+        self._software()["case"]["case_id"],
+        bundle["files"],
+        entry_metadata=bundle["entry_metadata"],
+    )
+    value = dict(
+        delivery_id="delivery-1",
+        actor_id=actor,
+        contract=self.completion_contract,
+        **self.org_current_identity(actor),
+        source_sha256=digest(json_bytes(bundle)),
+        included_patch_ids=list(bundle["included_patch_ids"]),
+        test_sequence=None,
+        candidate_summary=summary,
+        message="Finish current integration tree",
+    )
+    if self._software()["deliveries"]:
+        raise ValueError("Conflicting prior delivery")
+    self._software()["deliveries"].append(value)
+    event = self._event(actor, "submit", **{k: v for k, v in value.items() if k != "actor_id"})
+    receipt = dict(
+        delivery_id=value["delivery_id"],
+        source_reference=value["source_reference"],
+        submitted=True,
+        episode_state="DELIVERED",
+        no_further_model_opportunities=True,
+    )
+    state.update(
+        terminal="DELIVERED",
+        terminal_event=event["sequence"],
+        terminal_identity=self.org_current_identity(actor),
+        finish_receipt=receipt,
+    )
+    return deepcopy(receipt)
 
 
 class Runtime(contract.Runtime):

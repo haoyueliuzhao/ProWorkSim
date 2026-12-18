@@ -384,6 +384,56 @@ class Runtime(old.base.peer.Runtime):
         return out
 
 
+def clear_empty_check(self, row):
+    if zero_cases(row):
+        # An empty selection proves neither success nor a product failure.
+        # Retain the raw command and its exit status, remove only the synthetic marker.
+        journal = self.audit_state()["public_case_journals"][str(row["test_sequence"])]
+        if not any(
+            not k.startswith("@selection/") for k in (*journal["passed"], *journal["failed"])
+        ):
+            journal.update(passed=[], failed={})
+            row.update(public_failure_summary={}, named_failures=[], execution_status="ZERO_CASES")
+            row["diagnostic"].update(state="ZERO_CASES", execution="ZERO_CASES")
+
+
+def current_check(self, actor, args):
+    # Filter before resolving omitted IDs, so an empty run cannot make the
+    # one eligible test ambiguous. The parent still checks the file path.
+    current = self.org_current_identity(actor)
+    eligible = [
+        t["test_sequence"]
+        for t in self.audit_state()["tests"].values()
+        if t["worker_id"] == actor and same_source(t, current) and source_check(t)
+    ]
+    seq = args.get("test_sequence")
+    if seq is None and len(eligible) == 1:
+        seq = eligible[0]
+    if type(seq) is not int or seq not in eligible:
+        self.org_reject(
+            "Choose your own executed cases on this exact version. Cite peer or historical results in a message instead.",
+            "select_test_receipt",
+            available_sequences=eligible[-12:],
+        )
+    return {**args, "test_sequence": seq}
+
+
+def checked_test(self, actor, identity, event, must_pass):
+    row = self.audit_state()["tests"].get(str(event["sequence"]))
+    if (
+        not row
+        or row["worker_id"] != actor
+        or not same_source(row, identity)
+        or not source_check(row)
+        or (must_pass and row["execution_status"] != "PASSED")
+    ):
+        self.org_reject(
+            "Use an executed check on this exact version. An empty selection cannot close work.",
+            "work_test_missing",
+        )
+    return event
+
+
 class World(old.World):
     def _tool_definitions(self, project_id):
         rows = super()._tool_definitions(project_id)
@@ -391,18 +441,7 @@ class World(old.World):
 
     def test_receipt(self, event, patch_id=None, report=None):
         row = super().test_receipt(event, patch_id, report)
-        if zero_cases(row):
-            # An empty selection proves neither success nor a product failure.
-            # Retain the raw command and its exit status, remove only the synthetic marker.
-            journal = self.audit_state()["public_case_journals"][str(row["test_sequence"])]
-            if not any(
-                not k.startswith("@selection/") for k in (*journal["passed"], *journal["failed"])
-            ):
-                journal.update(passed=[], failed={})
-                row.update(
-                    public_failure_summary={}, named_failures=[], execution_status="ZERO_CASES"
-                )
-                row["diagnostic"].update(state="ZERO_CASES", execution="ZERO_CASES")
+        clear_empty_check(self, row)
         return row
 
     def _latest_same_version_test(self, actor, current):
@@ -421,40 +460,11 @@ class World(old.World):
         )
 
     def _check_arguments(self, actor, args):
-        # Filter before resolving omitted IDs, so an empty run cannot make the
-        # one eligible test ambiguous. The parent still checks the file path.
-        current = self.org_current_identity(actor)
-        eligible = [
-            t["test_sequence"]
-            for t in self.audit_state()["tests"].values()
-            if t["worker_id"] == actor and same_source(t, current) and source_check(t)
-        ]
-        seq = args.get("test_sequence")
-        if seq is None and len(eligible) == 1:
-            seq = eligible[0]
-        if type(seq) is not int or seq not in eligible:
-            self.org_reject(
-                "Choose your own executed cases on this exact version. Cite peer or historical results in a message instead.",
-                "select_test_receipt",
-                available_sequences=eligible[-12:],
-            )
-        return super()._check_arguments(actor, {**args, "test_sequence": seq})
+        return super()._check_arguments(actor, current_check(self, actor, args))
 
     def _fresh_test(self, actor, identity, tids, *, must_pass=False):
         event = super()._fresh_test(actor, identity, tids, must_pass=must_pass)
-        row = self.audit_state()["tests"].get(str(event["sequence"]))
-        if (
-            not row
-            or row["worker_id"] != actor
-            or not same_source(row, identity)
-            or not source_check(row)
-            or (must_pass and row["execution_status"] != "PASSED")
-        ):
-            self.org_reject(
-                "Use an executed check on this exact version. An empty selection cannot close work.",
-                "work_test_missing",
-            )
-        return event
+        return checked_test(self, actor, identity, event, must_pass)
 
     def _action_delivery_readiness(self, actor, project_id):
         view = super()._action_delivery_readiness(actor, project_id)

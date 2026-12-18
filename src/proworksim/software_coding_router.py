@@ -12,7 +12,6 @@ from .software_context_builder_v230 import identity
 from .software_team_v321 import LOOKUPS
 from .software_team_v322 import test_hint
 from .software_team_v328_3 import empty_guard
-from .software_workflow_v261 import VIEWS
 from .world_core import WorldCore
 from .tool_outcomes import ToolRejection
 
@@ -201,19 +200,20 @@ def dispatch(w, actor, project, tool, arguments, interface_profile=None):
             count=len(paths),
         )
     if tool == finish.TOOL:
-        if actor == finish.SIGNER:
-            rt = w.handoff_runtime
-            info = w.candidate_summary(actor)
-            if not info["changed_paths"] and empty_guard(
-                rt.team_budget.snapshot(),
-                rt.roles[actor].get("confirm_empty") == info["source_reference"],
-            ):
-                w.org_reject(
-                    "Empty workspace. Repeat only to explicitly end without a repair.",
-                    "empty_candidate_confirmation",
-                    source_reference=info["source_reference"],
-                )
-        return finish.World._tool_project_action(w, actor, project, tool, args, interface_profile)
+        if actor != finish.SIGNER:
+            w.org_reject("Only the designated integrator may finish.", "not_final_integrator")
+        rt = w.handoff_runtime
+        info = w.candidate_summary(actor)
+        if not info["changed_paths"] and empty_guard(
+            rt.team_budget.snapshot(),
+            rt.roles[actor].get("confirm_empty") == info["source_reference"],
+        ):
+            w.org_reject(
+                "Empty workspace. Repeat only to explicitly end without a repair.",
+                "empty_candidate_confirmation",
+                source_reference=info["source_reference"],
+            )
+        return finish.commit_candidate(w, actor)
     if tool == "send_message":
         peer = args["recipient"]
         rt = w.handoff_runtime
@@ -243,27 +243,6 @@ def dispatch(w, actor, project, tool, arguments, interface_profile=None):
         if args.get("requirement_id") not in w.dynamic()["requirements"]:
             w.org_reject("Choose a public requirement.", "unknown_public_requirement")
         args = w._check_arguments(actor, args)
-    if tool == "dynamic_status":
-        view = args.get("view", "package" if "task_id" in args else "current")
-        if (view == "package") != ("task_id" in args) or (
-            view != "organization" and {"limit", "after_sequence"} & args.keys()
-        ):
-            w.org_reject(
-                "Use task_id only for the package view and paging only for organization.",
-                "status_view_arguments",
-            )
-        args = {k: v for k, v in args.items() if k != "view"}
-        target = VIEWS[view]
-    else:
-        target = tool
-    adopted = None
-    if tool == "complete_work" and not args.get("patch_id"):
-        task = args["task_id"]
-        adopted = w._completed_file_contributions(actor, task)
-        if actor not in w._owned_leaf(actor, task)["authors"] and not adopted:
-            w.org_reject("Provide evidence for non-code work.", "code_authorship_required")
-        w._fresh_test(actor, w.org_current_identity(actor), [task], must_pass=True)
-        args = dict(args, patch_id=w._fixed_for(actor, [task], "Complete tested authored work"))
     if tool in scope.EDIT_TOOLS:
         task = prepare_edit(w, actor, tool, args)
     if tool == "write_file":
@@ -271,7 +250,7 @@ def dispatch(w, actor, project, tool, arguments, interface_profile=None):
         w.confirmation = args.pop("confirm_overwrite", None)
     before = len(w.state["software_events"])
     try:
-        result = WorldCore._tool_project_action(w, actor, project, target, args, interface_profile)
+        result = WorldCore._tool_project_action(w, actor, project, tool, args, interface_profile)
     except ToolRejection as exc:
         if (
             tool == "read_file"
@@ -317,11 +296,6 @@ def dispatch(w, actor, project, tool, arguments, interface_profile=None):
     finally:
         if tool == "write_file":
             w.confirmation = None
-    if tool == "complete_work" and not arguments.get("patch_id") and adopted:
-        w.dynamic()["work"][args["task_id"]]["completion"]["integrated_file_contributions"] = (
-            adopted
-        )
-        result["integrated_file_contributions"] = adopted
     if tool in scope.EDIT_TOOLS:
         authors = w.dynamic()["work"][task]["authors"]
         if actor not in authors:

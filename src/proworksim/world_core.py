@@ -494,8 +494,11 @@ class WorldCore(WorldRunner):
                 self._project(actor, project_id)
             return self._tool_definitions(project_id)
 
+    def _tool_enabled(self, project_id, tool):
+        return any(entry["name"] == tool for entry in self._tool_definitions(project_id))
+
     def _dispatch(self, actor, project_id, tool, arguments):
-        if tool not in {entry["name"] for entry in self._tool_definitions(project_id)}:
+        if not self._tool_enabled(project_id, tool):
             raise ToolRejection("Tool capability is not enabled for this session", code="tool_not_enabled", category="capability_gap", context={"tool": tool})
         if self.state.get("world_status") == "paused" and tool not in {
             "resume",

@@ -354,6 +354,8 @@ class SoftwareCollaborationWorld(previous.SoftwareCollaborationWorld):
         supplied.update((task["task_id"], task["revision"])
                         for pid in bundle["included_patch_ids"]
                         for task in self._patch(pid)["task_snapshots"].values())
+        if snapshots and hasattr(self, "confirmed_prerequisites"):
+            supplied.update(self.confirmed_prerequisites(actor, snapshots))
         for task in snapshots.values():
             if any((tid, revision) not in supplied for tid, revision in task["dependency_revisions"].items()):
                 raise ValueError("A declared prerequisite revision has not been supplied")

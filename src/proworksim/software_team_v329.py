@@ -1,4 +1,4 @@
-"""Shared public evidence, organization planning and execution for v329–v332."""
+"""Shared public evidence, organization planning and execution for v329–v333."""
 
 from copy import deepcopy
 import json
@@ -11,7 +11,8 @@ from . import software_team_v325 as controller
 from . import software_team_v324 as handoff
 from . import software_worker_feedback as feedback
 from . import software_coding_surface as coding
-from . import software_coding_router as router
+from . import software_coding_catalog as catalog
+from . import software_coding_observation as observation
 from . import software_product_flow as flow
 from . import software_coding_policy as policy
 from . import software_team_value_v311 as planning
@@ -20,7 +21,8 @@ from . import software_adaptive_opening as opening
 from . import software_organization_patch_v247 as graph
 from .software_context_builder_v230 import compact, identity
 
-POOL = (*opening.POOL, "member_004")
+from .software_coding_world import POOL, World, annotate_receipt, statement as statement
+
 A, B, C, D = POOL
 SIGNER = A
 mid = base.old.base.mid
@@ -217,57 +219,6 @@ def compile_staffing(pk, offered):
     return plan, ops
 
 
-def capacity(rows):
-    for item in rows:
-        fn = item.get("function", item)
-        props = fn["parameters"].get("properties", {})
-        for k in ("to_member", "recipient", "peer", "reviewer"):
-            enum = props.get(k, {}).get("enum", [])
-            if enum and set(enum) - {"organization_strategy"} <= set(POOL):
-                props[k] = {
-                    **props[k],
-                    "enum": [
-                        *POOL,
-                        *(["organization_strategy"] if "organization_strategy" in enum else []),
-                    ],
-                }
-    return rows
-
-
-def statement(event, history, ref):
-    """Only a dispatched public message may supply text. Provenance is never self-certified."""
-    body = event.get("body") or ""
-
-    def field(name):
-        m = re.search(r"(?im)^\s*" + name + r"\s*[:：]\s*([^\n]{1,260})", body)
-        return m[1] if m else None
-
-    return dict(
-        sequence=event["sequence"],
-        producer=event["actor_id"],
-        recipient=event["recipient"],
-        work_package=event.get("task_id"),
-        source_version=event.get("fixed_reference") or ref,
-        hypothesis=field("Finding") or body[:260],
-        claimed_support=field("Evidence"),
-        counterevidence=field("Counterexample"),
-        uncertainty=field("Uncertainty") or "not stated",
-        independence="prior_peer_signal"
-        if history.get("first_peer_signal")
-        else "no_prior_signal_recorded",
-        first_observation_before_exchange=any(
-            (history.get(key) or {}).get("prior_to_exchange")
-            for key in ("first_read", "first_executed_test", "first_edit")
-        ),
-        availability="delivered_to_recipient",
-        status="member_claim",
-        binding=(event.get("receipt_binding") or {}).get("mode"),
-        tests=sorted(
-            {c["test_sequence"] for c in (event.get("receipt_binding") or {}).get("checks", [])}
-        ),
-    )
-
-
 class WorkerWorld(base.World):
     def _tool_definitions(self, project_id):
         return feedback.read_schema(super()._tool_definitions(project_id))
@@ -284,88 +235,7 @@ class WorkerWorld(base.World):
 
     def test_receipt(self, event, patch_id=None, report=None):
         row = super().test_receipt(event, patch_id, report)
-        if (
-            not event.get("executed")
-            or event.get("passed")
-            or row.get("execution_status") == "ZERO_CASES"
-        ):
-            return row
-        actor = event["actor_id"]
-        report_id = (report or {}).get("report_id") or row.get("test_id")
-        record = self._software()["test_reports"].get(report_id)
-        hints = row["diagnostic"].get("failure_hints")
-        if hints and (not record or "read_test_result" in hints["examples"][0]):
-            return row
-        if record and (
-            record["actor_id"] != actor
-            or record["event_identity"]["test_event_sequence"] != row["test_sequence"]
-            or record["visible_result"]["source_reference"] != row["source_reference"]
-        ):
-            raise ValueError("Public report origin changed")
-        if record:
-            row["test_id"] = report_id
-        # Rank only against the tested source. A later edit must never change earlier feedback.
-        tree = self._bundle(actor, reference=row["source_reference"])[2]
-        baseline = self._bundle(actor, baseline=True)[2]
-        changed = [p for p in tree["files"] if tree["files"][p] != baseline["files"].get(p)]
-        feedback.annotate(
-            row,
-            event.get("public_execution") or {},
-            changed,
-            record,
-            entry=getattr(self, "public_test_entry", None),
-            tree=tree,
-        )
-        return row
-
-
-class World(WorkerWorld):
-    coding_products = True
-    member_pool = POOL
-    signer_conflict_repair = SIGNER
-
-    def _tool_definitions(self, project_id):
-        rows = super()._tool_definitions(project_id)
-        return (
-            coding.declarations(capacity(rows), dynamic=self.has_osa)
-            if project_id == base.PROJECT
-            else rows
-        )
-
-    def _tool_project_action(self, actor, project_id, tool, arguments, interface_profile=None):
-        return router.dispatch(self, actor, project_id, tool, arguments, interface_profile)
-
-    def _save_edit(self, actor, artifact, version, before, after, *, operation, paths):
-        if (
-            operation == "integrate"
-            and before["files"] == after["files"]
-            and before["entry_metadata"] == after["entry_metadata"]
-        ):
-            pid = after["included_patch_ids"][-1]
-            # Bound products can carry real dependency provenance even with an empty diff.
-            if not self._patch(pid).get("task_snapshots"):
-                self.org_reject(
-                    "This unbound patch adds no file changes. Keep the current version. "
-                    "No integration or recheck is needed for this patch.",
-                    "no_new_patch_content",
-                    patch_id=pid,
-                )
-        return super()._save_edit(
-            actor, artifact, version, before, after, operation=operation, paths=paths
-        )
-
-    def _event(self, actor, kind, **facts):
-        ev = super()._event(actor, kind, **facts)
-        if kind == "work_message" and facts.get("recipient"):
-            rt = self.handoff_runtime
-            history = dict(rt.roles[actor].get("peer_sequence", {}))
-            if getattr(rt, "peer_signals", {}).get(actor):
-                history["first_peer_signal"] = True
-            ref = self.org_current_identity(actor)["source_reference"]
-            self.audit_state().setdefault("organization_findings", []).append(
-                statement(ev, history, ref)
-            )
-        return ev
+        return annotate_receipt(self, event, report, row)
 
 
 def independent(audit, patches, included):
@@ -551,6 +421,10 @@ def workflow(strategy, spec, arm, limit):
         if solo:
             w.__class__ = WorkerWorld
         else:
+            # The bootstrap installs v222's bound method on this private instance.
+            # Select the coding implementation before the first worker is created.
+            w.__dict__.pop("org_current_identity", None)
+            w.catalog = catalog.Catalog(POOL, w.has_osa)
             w.__class__ = World
             w.additional_scoped_roles = set(ROLES) - {"integrate"}
             with w.store.lock():
@@ -563,15 +437,14 @@ def workflow(strategy, spec, arm, limit):
             owner.observation.log.members = POOL
 
         class Profile(type(owner.membership_profile)):
-            worker_tools = None if solo else coding.worker_tools(w.has_osa)
+            if not solo:
+                port_type = observation.CodingPort
+                worker_tools = w.catalog.names
 
             def wire_tools(self):
-                rows = feedback.read_schema(super().wire_tools())
-                return (
-                    rows
-                    if solo
-                    else coding.declarations(capacity(rows), worker=True, dynamic=w.has_osa)
-                )
+                if solo:
+                    return feedback.read_schema(super().wire_tools())
+                return w.catalog.wire()
 
         owner.membership_profile = Profile(True)
         # The two founding adapters predate installation. New members use this profile directly.

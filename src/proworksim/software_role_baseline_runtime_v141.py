@@ -437,7 +437,8 @@ def build_runtime(owner, prepared, folder, *, deadline, public_initial_message, 
         context = SummarizingManagedContextTransport(_CollectionOwner(own, gate), folder/'managed-transport'/member)
         gate.context, context.native_dispatch_gate = context, gate
         gates[member] = gate
-        interface = world.SoftwareCollaborationPort(prepared.world.session(member, world.PROJECT), member)
+        port_type = getattr(membership, "port_type", world.SoftwareCollaborationPort)
+        interface = port_type(prepared.world.session(member, world.PROJECT), member)
         interfaces[member] = interface
         captured[member] = base._StreamList(folder/'public-capture'/(member+'.jsonl'))
         captured[member].enabled = recorder.enabled

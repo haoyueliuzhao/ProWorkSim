@@ -195,22 +195,24 @@ class World(base.World):
         try:
             return super()._action_replace_file(actor, project_id, path, old, new)
         except ToolRejection as exc:
-            err = exc.rejection
-            if (
-                err["code"] != "replacement_not_unique"
-                or err["context"].get("exact_occurrences") != 0
-            ):
-                raise
-            text = self._text_entry(self._bundle(actor, write=True)[2], path)
-            hint = escape_hint(text, old)
-            if not hint:
-                raise
-            raise ToolRejection(
-                edit_message(hint),
-                code=err["code"],
-                category=err["category"],
-                context={**err["context"], "newline_hint": hint},
-            ) from exc
+            explain_replacement(self, actor, path, old, exc)
+            raise
+
+
+def explain_replacement(self, actor, path, old, exc):
+    err = exc.rejection
+    if err["code"] != "replacement_not_unique" or err["context"].get("exact_occurrences") != 0:
+        return
+    text = self._text_entry(self._bundle(actor, write=True)[2], path)
+    hint = escape_hint(text, old)
+    if not hint:
+        return
+    raise ToolRejection(
+        edit_message(hint),
+        code=err["code"],
+        category=err["category"],
+        context={**err["context"], "newline_hint": hint},
+    ) from exc
 
 
 def world_evidence(w, actor):

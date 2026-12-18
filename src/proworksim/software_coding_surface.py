@@ -6,7 +6,7 @@ from .software_team_v321 import routes
 from .software_coding_policy import edit_authority, signing_window
 
 OSA = "organization_strategy"
-VERSION = "coding-surface-r3"
+VERSION = "coding-surface-r4"
 REQUEST = "request_organization"
 
 PROMPT = """Repair the public issue with your team. Use the latest organization_context for your duties,
@@ -192,6 +192,7 @@ def state(w, actor, rt):
         or any((info.get("completion") or {}).get("kind") == "evidence" for info in work.values()),
         peers=sorted(w.available_workers() - {actor} - set(rt.stopped) - set(rt.work_ended)),
         dynamic=w.has_osa,
+        compiled=True,
     )
 
 
@@ -216,10 +217,12 @@ def menu(tools, org, ctx, s):
     if not ctx["verification_review"].get("diagnostics"):
         hidden.add("read_test_result")
     result = []
-    for tool in declarations(tools, worker=True, dynamic=s["dynamic"]):
+    rows = tools if s.get("compiled") else declarations(tools, worker=True, dynamic=s["dynamic"])
+    enabled_tools = worker_tools(s["dynamic"])
+    for tool in rows:
         f = tool["function"]
         name = f["name"]
-        if name in hidden:
+        if name not in enabled_tools or name in hidden:
             continue
         schema = f["parameters"]
         props = schema["properties"]
@@ -255,6 +258,16 @@ def menu(tools, org, ctx, s):
             if not ids:
                 continue
             props["task_id"] = dict(props["task_id"], enum=ids)
+            if name in {"complete_work", "complete_evidence"}:
+                f["description"] = (
+                    "A downstream package is waiting. Release the prerequisite after a passing check. "
+                    + (
+                        "Omit patch_id to confirm this exact publication or publish once. "
+                        if name == "complete_work"
+                        else "Use your own latest passing test_sequence and all assigned requirement IDs. "
+                    )
+                    + "This does not submit."
+                )
         result.append(tool)
     return result
 
@@ -424,10 +437,12 @@ def project(shown, body, snapshots, s, limit):
     ctx["message_routes"] = {
         k: v for k, v in ctx.get("message_routes", {}).items() if k in s["peers"]
     }
-    if not s["downstream"]:
-        ctx.pop("optional_closure", None)
-    else:
+    ctx.pop("optional_closure", None)
+    if s["downstream"]:
         ctx["downstream_waits_for"] = s["downstream"]
+        ctx["prerequisites"] = (
+            "A peer cannot edit dependent work until you confirm this prerequisite. Use complete_work for code or complete_evidence for non-code findings. Signing remains independent."
+        )
     if "send_message" not in names:
         ctx.pop("message_routes", None)
         if org["member"] != org["final_signer"] and ctx.get("next_choice", "").startswith(

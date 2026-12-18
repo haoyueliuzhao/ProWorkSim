@@ -59,6 +59,18 @@ def pilot_protocol(p, run, intake, team, profile, count):
         )
     ]
     files.extend(
+        Path(team.__file__).with_name(name + ".py")
+        for name in (
+            "software_coding_world",
+            "software_coding_work",
+            "software_coding_catalog",
+            "software_coding_observation",
+            "software_candidate_finish",
+            "software_benchmark_world_v054",
+            "world_core",
+        )
+    )
+    files.extend(
         [
             Path(__file__),
             *(

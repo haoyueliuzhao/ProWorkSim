@@ -1141,8 +1141,11 @@ class World(core.World):
             summary = regressions.presentation(groups)
             if summary.get("open_count"):
                 self.org_reject(
-                    "Rerun the outstanding tests or original incomplete selections on the corrected version, or use "
-                    "failure_disposition for a source-bound justification. A narrower green selection did not check these cases.",
+                    ("Recheck the outstanding tests on this version to confirm prerequisite work. "
+                     "These checks do not prevent the signer from submitting."
+                     if getattr(self, "coding_products", False) else
+                     "Rerun the outstanding tests or original incomplete selections on the corrected version, or use "
+                     "failure_disposition for a source-bound justification. A narrower green selection did not check these cases."),
                     "open_public_failures",
                     source=identity["source_reference"],
                     public_failure_summary=summary,
