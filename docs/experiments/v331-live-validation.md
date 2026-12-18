@@ -34,3 +34,14 @@ Worker 的上下文为 131,072，单次输入上限 98,304，输出上限 32,768
 python3 tools/coding_comparison/audit_local_v331.py
 python3 tools/coding_comparison/report_local_v318.py v331
 ```
+
+## 独立诊断与收尾边界
+
+本批运行期间发现可能将实现工作设置为等待该实现的最终复核。为保持八题配置不变，[反向依赖检查](../../src/proworksim/software_product_flow.py)只在独立诊断中使用，尚未接入主执行器。四项合成控制通过。另对 v330r2 及 v331 各一份历史公开请求使用本批已加载的模型，各调用一次，无工具执行和状态写回。两次共 26,106 token，单独存放于[诊断回执](../../artifacts/local-v331/product-flow-probes.json)，不计入八题。只检验方案选择，不能代替完整任务得分。
+
+按用户指令提前结束交互监控。已启动的八题由原队列继续执行和异步评分，结束自动释放本批服务。不追加模型调用或新回合。完整成绩和统一分析留待任务结束后处理。待生成与评分齐备后可使用以下只读轨迹分析入口导出汇总。
+
+```bash
+python3 tools/coding_comparison/audit_local_v331.py --save
+python3 tools/run_offline_scorer_v096.py tools/coding_comparison/audit_product_flow_v331.py --save
+```
