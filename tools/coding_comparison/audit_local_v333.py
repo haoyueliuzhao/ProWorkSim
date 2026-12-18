@@ -8,9 +8,10 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-WORK = ROOT / "runs/local-v333"
+EDITION = "local-v333" if "--pre-dispatch" in sys.argv else "local-v333r1"
+WORK = ROOT / "runs" / EDITION
 GEN = WORK / "generation"
-ART = ROOT / "artifacts/local-v333"
+ART = ROOT / "artifacts" / EDITION
 OLD = WORK.with_name("local-v331") / "generation"
 EDITS = {"replace_file", "write_file", "create_file", "delete_file", "rename_file"}
 

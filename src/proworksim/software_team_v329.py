@@ -329,6 +329,10 @@ def decision_state(state, public, audit, products, exposure):
 class Strategy(controller.Strategy):
     """Use the same lifecycle checks on offer and activation, with one coding prompt."""
 
+    @property
+    def worker_tool_names(self):
+        return coding.worker_tools(self.organize)
+
     def assess(self, state, ask):
         if not self.organize:
             raise ValueError("Frozen organization")

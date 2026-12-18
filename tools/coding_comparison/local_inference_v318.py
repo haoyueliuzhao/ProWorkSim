@@ -59,7 +59,7 @@ def thinking(key):
             "local-v327",
             "local-v328",
             "local-v328r1",
-            "local-v328r2", "local-v330", "local-v330r2", "local-v331", "local-v333",
+            "local-v328r2", "local-v330", "local-v330r2", "local-v331", "local-v333", "local-v333r1",
         )
         and key == "Q"
     )
@@ -210,7 +210,7 @@ class Meter:
                 "local-v326r1",
                 "local-v327",
                 "local-v328",
-                "local-v328r2", "local-v330", "local-v330r2", "local-v331", "local-v333",
+                "local-v328r2", "local-v330", "local-v330r2", "local-v331", "local-v333", "local-v333r1",
             }
             and (WORK / "generation/PAUSE").exists()
         ):
@@ -260,7 +260,7 @@ class Meter:
             "local-v326r1",
             "local-v327",
             "local-v328",
-            "local-v328r2", "local-v330", "local-v330r2", "local-v331", "local-v333",
+            "local-v328r2", "local-v330", "local-v330r2", "local-v331", "local-v333", "local-v333r1",
         ):
             choice = body["choices"][0]
             calls = choice["message"].get("tool_calls") or []
@@ -294,7 +294,7 @@ class Meter:
             "local-v326r1",
             "local-v327",
             "local-v328",
-            "local-v328r2", "local-v330", "local-v330r2", "local-v331", "local-v333",
+            "local-v328r2", "local-v330", "local-v330r2", "local-v331", "local-v333", "local-v333r1",
         ):
             from local_tools_v320 import require_complete_submission
 
@@ -394,9 +394,14 @@ def runtime(base, team, spec, group):
             self.meter = meter
             self.slot = slot
             self.members = set(members)
-            if VERSION in ("local-v330", "local-v330r2", "local-v331", "local-v333") and group in {"Q-I","Q-D"}:
+            if VERSION in ("local-v330", "local-v330r2", "local-v331", "local-v333", "local-v333r1") and group in {"Q-I","Q-D"}:
                 self.members.add("member_004")
-            self.names = set(names)
+            # The original launcher prepares names from a historical profile before
+            # installing the coding SDK. Use the active strategy's exact tool set
+            # for its worker channel only. Keep the controller separately scoped.
+            if folder.name == "api" and hasattr(team, "worker_tool_names"):
+                names = team.worker_tool_names
+            self.names = frozenset(names)
             self.requests = 0
 
         def post(self, route, payload):

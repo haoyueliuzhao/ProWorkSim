@@ -19,15 +19,23 @@
 3. **检查工具与工作机会。** 统计实际编辑、公开测试和回执缺失、工具拒绝原因、求助、组织决策及成员提交。公开测试不替代最终评分。
 4. **检查消耗。** 同题比较 Worker 输入、请求次数、整队 token 和完成状态。开局一致仍存在生成波动。界面、工具说明、依赖和执行实现同时变化，八题历史对照不能单独归因，也不能推断独立任务上的平均收益。
 
+## 首次启动的异常和修订范围
+
+首次启动的 8 个任务都在第一份 Worker 请求进入模型前中止。此前脚本 SDK 验收替换了最终传输，未覆盖生产推理服务的第二次工具名单检查。工具目录已经包含 request_organization，传输层仍用 v247 的名单，比本次目录少这一项。模型尚未选择任何工具，仅因为声明中包含这个工具，整份请求就被拒绝。该批没有正式任务模型调用和评分，不计为 8 道模型失败。
+
+v333r1 让本地 Worker 传输直接读取当前策略的工具集合。固定组仍不能求助，OSA 仍只接受组织决策。重新核验了全部 8 份原始请求、清理结果、实际调用记录，另测 5 个应拒绝的场景。确认各题没有调用模型后，从原仓库分别首次进入正式推理。保留 v333 的异常记录，与修订批次分目录和评分身份。
+
+[传输核验记录](../../artifacts/local-v333r1/transport-check.json)还包含一个独立合成探针。修订后，本地模型可接收完整动态工具目录并返回符合参数规则的 read_task。它未选择提示指定的求助工具。探针没有执行工具，消耗 5,369 token，单列于任务之外，不能当作自主求助的正例。首次探针的原始 result.json 中 schema_valid 字段判断的是“是否选中指定工具且参数有效”。审计记录另按实际返回的工具校验参数，并区分工具选择与格式。
+
 ## 记录与复核
 
-[冻结条件](../../artifacts/local-v333/preregistration.json) · [执行入口](../../tools/coding_comparison/run_local_v333.py) · [逐题核对](../../tools/coding_comparison/audit_local_v333.py)
+[冻结条件](../../artifacts/local-v333r1/preregistration.json) · [执行入口](../../tools/coding_comparison/run_local_v333r1.py) · [逐题核对](../../tools/coding_comparison/audit_local_v333.py)
 
-本机 `runs/local-v333/events.jsonl` 记录部署过程。结案时生成 `runs/local-v333/generation/summary.json`，独立审计进程等待该文件后生成 `runs/local-v333/generation/paired-v331.json`。逐题核对开局、模型版本、用量和锁定补丁摘要。正式结果以本机完整记录为准。
+本机 `runs/local-v333r1/events.jsonl` 记录部署过程。结案时生成 `runs/local-v333r1/generation/summary.json`，独立审计进程等待该文件后生成 `runs/local-v333r1/generation/paired-v331.json`。逐题核对开局、模型版本、用量和锁定补丁摘要。正式结果以本机完整记录为准。
 
 以下命令在仓库根目录读取进度和对比数据，不发起推理。
 
 ```bash
 python3 tools/coding_comparison/audit_local_v333.py
-python3 tools/coding_comparison/report_local_v318.py v333
+python3 tools/coding_comparison/report_local_v318.py v333r1
 ```

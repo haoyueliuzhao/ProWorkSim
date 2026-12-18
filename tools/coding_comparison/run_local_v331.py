@@ -102,7 +102,7 @@ def plan(p, run, team, files):
             "benchmark_test_reset_v099",
         )
     ]
-    if p["version"] == "osa-local-v333":
+    if p["version"] in {"osa-local-v333", "osa-local-v333r1"}:
         p.update(
             reference=run.old.digest(ROOT / "artifacts/local-v331/protocol.json"),
             design="Eight Q-D episodes from original trees. Same frozen v330r2 openings as v331. Coding surface r4, no training, remote inference or experience.",
@@ -113,6 +113,14 @@ def plan(p, run, team, files):
             "monitor_local_v324", "check_thinking_v326", "report_local_v318",
         ))
         files.extend(controls / x for x in ("pair-audit.json", "dependency-audit.json", "transfer-handover.json"))
+    if p["version"] == "osa-local-v333r1":
+        control = run.ART / "transport-check.json"
+        audit = run.old.read(control)
+        if [r["task"] for r in audit["worker_replays"]] != list(run.TASKS) or audit["task_inference_calls"]:
+            raise ValueError("Unverified recovery panel")
+        p["recovery"] = "v333r1 pre-dispatch authorization fix. No original model call, no resampling."
+        files.extend([control,Path(__file__).with_name("run_local_v333r1.py"),
+                      Path(__file__).with_name("check_transport_v333.py")])
     for path in files:
         p["sources"][path.name] = run.old.digest(path)
     return p
