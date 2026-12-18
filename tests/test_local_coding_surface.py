@@ -126,10 +126,14 @@ class CodingSurface(TestCase):
         fixed.validate(dict(recipient="b", body="finding"))
         for peer in ("a", "c", coding.OSA):
             self.assertFalse(fixed.is_valid(dict(recipient=peer, body="finding")))
+        self.assertNotIn(coding.REQUEST, self.menu())
         self.state["dynamic"] = True
         dynamic = Draft202012Validator(self.menu()["send_message"])
         req = dict(recipient=coding.OSA, task_id="lead", organization_request={})
-        dynamic.validate(req)
+        self.assertFalse(dynamic.is_valid(req))
+        report = Draft202012Validator(self.menu()[coding.REQUEST])
+        report.validate(dict(blocker="Unable to proceed"))
+        self.assertFalse(report.is_valid({}))
         self.assertFalse(dynamic.is_valid(dict(recipient=coding.OSA, body="finding")))
         self.assertFalse(dynamic.is_valid(dict(req, recipient="b", body="finding")))
 

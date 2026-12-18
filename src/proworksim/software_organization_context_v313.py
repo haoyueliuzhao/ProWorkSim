@@ -61,7 +61,9 @@ def organization(graph, actor):
         duties = set()
         product = x.get("expected_product") or "implementation: repair the public issue"
         if x["owner"] == actor:
-            duties.add(PRODUCT.get(product.partition(":")[0], "implement"))
+            # Allocation and product flow govern the delegated repair even if its prose changes.
+            duty = {"implementation": "implement", "final_review": "verify"}.get(x.get("product_kind"))
+            duties.add(duty or PRODUCT.get(product.partition(":")[0], "implement"))
         if x.get("reviewer") == actor:
             duties.add("verify")
         if x.get("product_recipient") == actor and actor != x["owner"]:

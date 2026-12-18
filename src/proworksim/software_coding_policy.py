@@ -25,11 +25,24 @@ class PendingOwners:
             if op["operation"] == "OWNER":
                 self.waiting[op["task"]] = op["member"]
 
-    def advance(self, graph, actor):
+    def advance(self, graph, actor, outcome=None):
+        # Format failures, rejected tools and choosing a package are not productive turns.
+        # Permit a hand-back on a real request for help or a deliberate yield.
+        step = outcome or {}
+        decision = step.get("decision") or {}
+        target = (decision.get("arguments") or {}).get("task_id")
+        accepted = (
+            outcome is None
+            or step.get("status") in {"waiting", "completed"}
+            or (
+                (step.get("response") or {}).get("ok")
+                and decision.get("action") not in {"begin_work", "work_note", "dynamic_status"}
+            )
+        )
         self.waiting = {
             task: owner
             for task, owner in self.waiting.items()
-            if owner != actor
+            if not (owner == actor and accepted and target in (None, task))
             and graph["members"].get(owner) == "live"
             and (row := graph["work"].get(task))
             and row["owner"] == owner

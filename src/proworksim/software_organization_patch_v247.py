@@ -52,7 +52,7 @@ def snapshot(w):
                 authors=list(v["authors"]),
                 scope=list(v["scope"]),
                 children=list(v["children"]),
-                **{k: v[k] for k in ("requirement_refs", "product_recipient", "expected_product") if k in v},
+                **{k: v[k] for k in ("requirement_refs", "product_recipient", "expected_product", "consumes", "product_kind") if k in v},
                 completed=w._completion_current(t),
                 **({"file_scope": list(v["file_scope"]), "related_task": v["related_task"]} if v.get("file_scope") else {}),
             )
@@ -307,9 +307,12 @@ def public_state(w, rt, evidence, arm):
 
 
 def validate(w, rt, arm, c):
+    from . import software_product_flow as flow
     g = snapshot(w)
     live = {m for m, s in g["members"].items() if s == "live"}
     work = g["work"]
+    if getattr(w, "coding_products", False) and flow.would_block_own_input(work, c["operations"]):
+        raise ValueError(flow.BLOCKED)
     budget = rt.team_budget.snapshot()
     if w.protocol()["terminal"] or budget["held_tokens"]:
         raise ValueError("Closed or in flight")
@@ -423,10 +426,16 @@ def validate(w, rt, arm, c):
                 v[0] in siblings for v in g["roles"].values()
             ):
                 raise ValueError("Linked sibling duties")
-        if kind == "OWNER" and x["role"] != "succeed" and t in w.dynamic()["active_work"].values():
-            raise ValueError("Cannot reassign an active package as unstarted")
         if kind == "OWNER":
-            if (work[t]["authors"] and x["role"] != "succeed") or m == work[t]["reviewer"]:
+            takeover = x["role"] == flow.RESUME
+            if takeover:
+                if (arm != "O-DYNAMIC" or not getattr(w, "coding_products", False)
+                    or m not in flow.eligible(work, t, w.available_workers(), set(rt.work_ended) | set(rt.stopped))
+                    or c["operations"] != [op("OWNER", member=m, task=t, role=flow.RESUME), op("TURN", member=m)]):
+                    raise ValueError("Unavailable takeover or missing successor turn")
+            elif x["role"] != "succeed" and t in w.dynamic()["active_work"].values():
+                raise ValueError("Cannot reassign an active package as unstarted")
+            if (work[t]["authors"] and not takeover and x["role"] != "succeed") or m == work[t]["reviewer"]:
                 raise ValueError("Illegal ownership change")
             if x["role"] == "succeed" and not any(
                 y["operation"] == "RETIRE" and y["member"] == work[t]["owner"]

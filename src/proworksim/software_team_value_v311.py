@@ -160,6 +160,9 @@ def extend_state(w, rt, state, arm):
     work = state["organization_graph"]["work"]
     available = set(state["execution_access"])
     choices = state["candidates"]
+    if getattr(w, "coding_products", False):
+        from .software_product_flow import takeovers
+        choices.update(takeovers(graph, w, rt, work, available, SIGNER))
     for tid, job in work.items():
         src = job["owner"]
         if (
@@ -169,8 +172,12 @@ def extend_state(w, rt, state, arm):
             or src not in available
             or tid in w.dynamic()["active_work"].values()
             or job.get("file_scope")
-            or job.get("expected_product", "").startswith(
-                ("diagnosis:", "verification:", "confirmation:")
+            or (
+                job["product_kind"] != "implementation"
+                if "product_kind" in job
+                else job.get("expected_product", "").startswith(
+                    ("diagnosis:", "verification:", "confirmation:")
+                )
             )
         ):
             continue

@@ -11,6 +11,8 @@ from . import software_team_v325 as controller
 from . import software_team_v324 as handoff
 from . import software_worker_feedback as feedback
 from . import software_coding_surface as coding
+from . import software_coding_router as router
+from . import software_product_flow as flow
 from . import software_coding_policy as policy
 from . import software_team_value_v311 as planning
 from . import software_organization_context_v313 as context
@@ -36,7 +38,7 @@ class Fit(base.Fit):
         self.pending_owners.applied(rec)
 
     def update(self, graph, step, outcome, observation, event, pending, open_findings):
-        self.pending_owners.advance(graph, outcome.get("worker_id"))
+        self.pending_owners.advance(graph, outcome.get("worker_id"), outcome)
         decision = outcome.get("decision") or {}
         args = decision.get("arguments") or {}
         reply = outcome.get("response") or {}
@@ -318,6 +320,7 @@ class WorkerWorld(base.World):
 
 
 class World(WorkerWorld):
+    coding_products = True
     member_pool = POOL
     signer_conflict_repair = SIGNER
 
@@ -330,14 +333,7 @@ class World(WorkerWorld):
         )
 
     def _tool_project_action(self, actor, project_id, tool, arguments, interface_profile=None):
-        if project_id == base.PROJECT:
-            if tool in coding.RETIRED:
-                self.org_reject("Use the current coding tools.", "tool_not_enabled")
-            arguments = coding.normalize(self, actor, tool, arguments)
-        result = super()._tool_project_action(actor, project_id, tool, arguments, interface_profile)
-        if project_id == base.PROJECT and tool == "dynamic_status":
-            return coding.status_view(result, arguments)
-        return result
+        return router.dispatch(self, actor, project_id, tool, arguments, interface_profile)
 
     def _save_edit(self, actor, artifact, version, before, after, *, operation, paths):
         if (
@@ -427,6 +423,8 @@ def decision_state(state, public, audit, products, exposure):
                 "dependencies",
                 "expected_product",
                 "product_recipient",
+                "product_kind",
+                "consumes",
                 "reviewer",
             )
         }
@@ -519,6 +517,7 @@ class Strategy(controller.Strategy):
                         if state["member_lifecycle"].get(m) == "ACTIVE"
                     ]
                 policy.compact_choices(body)
+                flow.present(body, state["organization_graph"]["work"])
                 wire["messages"][0]["content"] = policy.MID_PROMPT
                 wire["messages"][-1]["content"] = compact(body)
             return ask(wire, phase)
@@ -564,7 +563,7 @@ def workflow(strategy, spec, arm, limit):
             owner.observation.log.members = POOL
 
         class Profile(type(owner.membership_profile)):
-            worker_tools = None if solo else coding.WORKER_TOOLS
+            worker_tools = None if solo else coding.worker_tools(w.has_osa)
 
             def wire_tools(self):
                 rows = feedback.read_schema(super().wire_tools())
@@ -575,10 +574,20 @@ def workflow(strategy, spec, arm, limit):
                 )
 
         owner.membership_profile = Profile(True)
+        # The two founding adapters predate installation. New members use this profile directly.
+        if not solo:
+            names = frozenset(t["function"]["name"] for t in owner.membership_profile.wire_tools())
+            for adapter in owner.adapters.values():
+                adapter.allowed_tool_names = names
         return w
 
     def view(raw, actor, role, version, history, w, rt):
         shown, meta = stack.view(raw, actor, role, version, history, w, rt)
+        if role == "condenser" and not solo:
+            coding.clean_history(shown["messages"], w.control()["version"])
+            meta.update(shown_wire=identity(shown), context_version=coding.VERSION)
+            for item, msg in zip(meta.get("items", []), shown["messages"]):
+                item["shown_hash"] = identity(msg)
         if role == "worker":
             msgs = shown["messages"]
             body = json.loads(msgs[-1]["content"])

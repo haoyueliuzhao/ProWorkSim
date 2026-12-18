@@ -5,6 +5,7 @@ ordinary worker checks, independent test design, KEEP, or final delivery.
 """
 
 from .software_adaptive_team_v309 import legal_menu as baseline_menu
+from . import software_product_flow as flow
 
 
 def access_route(state, op):
@@ -36,6 +37,10 @@ def access_route(state, op):
 def shadow_guard(state, ops):
     """Offline menu ablation, based only on pre-decision public state."""
     graph = state["organization_graph"]
+    if any("consumes" in job for job in graph["work"].values()) and flow.would_block_own_input(
+        graph["work"], ops
+    ):
+        return flow.BLOCKED
     active = state["project_graph"]["structural_facts"]["active_work"]
     for o in ops:
         if o["operation"] == "VERIFY" and access_route(state, o) in ("unavailable", "unbound"):

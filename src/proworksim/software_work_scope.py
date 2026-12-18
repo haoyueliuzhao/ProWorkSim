@@ -63,7 +63,7 @@ def file_request(world, req):
     scope = req.get("file_scope")
     if scope:
         return scope["worker"], sorted(scope["paths"])
-    if owner == req["sender"]:
+    if req.get("explicit_scope_only") or owner == req["sender"]:
         return None
     change = req.get("needed_change", "")
     # Inspect the requested change, not paths casually mentioned in the diagnosis.

@@ -241,15 +241,18 @@ def main(version="v323"):
             assert [(d["id"], d["max_model_len"]) for d in data] == [
                 (local.model("Q"), local.WINDOW)
             ]
-        control = run.ART.with_name(
-            {
-                "v323": "local-v322",
-                "v324": "local-v324",
-                "v326": "local-v325",
-                "v326r1": "local-v325",
-                "v327": "local-v327", "v330":"local-v330", "v330r2":"coding-surface-r2", "v331":"coding-surface-r2",
-            }[version]
-        )
+        if version in ("v330r2", "v331"):
+            control = run.ART.with_name(run.team.coding.VERSION)
+        else:
+            control = run.ART.with_name(
+                {
+                    "v323": "local-v322",
+                    "v324": "local-v324",
+                    "v326": "local-v325",
+                    "v326r1": "local-v325",
+                    "v327": "local-v327", "v330":"local-v330",
+                }[version]
+            )
         for key in "Q" if version in ("v327", "v330", "v330r2", "v331") else "GQ":
             name = "four-sdk-Q.json" if version in ("v330r2","v331") else f"sdk-{key}.json"
             assert run.old.read(control / name)["submission_checked"]

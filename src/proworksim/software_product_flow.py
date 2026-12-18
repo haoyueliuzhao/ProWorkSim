@@ -8,10 +8,77 @@ FINAL_REVIEW = "verification: independently check and integrate the delegated re
 BLOCKED = "The proposed prerequisite consumes the very product it would block."
 
 
+RESUME = "resume_implementation"
+
+
+def bind_products(plan, work):
+    """Compile the public allocation once. Descriptions and role names are not authority."""
+    signer = plan["final_signer"]
+    for job in plan["packages"]:
+        inputs = []
+        if not job["scope"] and job["owner"] == signer:
+            inputs = sorted(
+                p["id"]
+                for p in plan["packages"]
+                if p["scope"]
+                and p["owner"] != signer
+                and p["recipient"] == signer
+                and set(p["scope"]) <= set(job["requirement_refs"])
+            )
+        kind = "implementation" if job["scope"] else ("final_review" if inputs else "support")
+        work[job["id"]].update(product_kind=kind, consumes=inputs)
+
+
+def eligible(work, task, available, ended):
+    job = work[task]
+    if (
+        job.get("product_kind") != "implementation"
+        or job.get("completed")
+        or job.get("file_scope")
+        or job.get("children")
+        or job["owner"] not in ended
+        or any(not work.get(d, {}).get("completed") for d in job.get("dependencies", ()))
+    ):
+        return set()
+    return set(available) - ended - {job["owner"], job.get("reviewer")}
+
+
+def takeovers(graph, w, rt, work, available, signer):
+    ended = set(rt.work_ended) | set(rt.stopped)
+    for tid in work:
+        for dst in sorted(eligible(work, tid, available, ended)):
+            ops = [
+                graph.op("OWNER", member=dst, task=tid, role=RESUME),
+                graph.op("TURN", member=dst),
+            ]
+            change = graph.candidate(
+                ops,
+                dst,
+                signer,
+                "Continue unfinished implementation in own workspace. Only published versions can be reused.",
+            )
+            change.update(
+                base_version=w.control()["version"],
+                target_version=w.control()["version"] + len(ops),
+                reserved_worker_actions=[dst],
+            )
+            try:
+                graph.validate(w, rt, "O-DYNAMIC", change)
+            except ValueError:
+                continue
+            yield graph.sha(ops)[:16], change
+
+
 def review_inputs(work):
     """Resolve only the controller's delegated-final-review contract, never worker prose."""
     edges = {}
     for reviewer, job in work.items():
+        if "consumes" in job:
+            live = [k for k in job["consumes"] if k in work and not work[k].get("completed")]
+            if live and not job.get("completed"):
+                edges[reviewer] = sorted(live)
+            continue
+        # Historical v330/v331 replay only. New plans carry typed consumption edges.
         if job.get("expected_product") != FINAL_REVIEW or job.get("completed"):
             continue
         required = set(job.get("requirement_refs") or ())

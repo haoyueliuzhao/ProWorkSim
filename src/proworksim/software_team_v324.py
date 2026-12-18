@@ -321,7 +321,7 @@ def replaces_pending(ops, state):
     trigger = state.get("project_graph", {}).get("trigger") or {}
     for pending in trigger.get("awaiting_delivery_feedback", []):
         for op in ops:
-            if pending["task"] != op.get("task"):
+            if pending["task"] != op.get("task") or op.get("role") == "resume_implementation":
                 continue
             kind = pending["operation"]
             if (

@@ -32,8 +32,9 @@ def choose(wire, dynamic, name, args):
     )
     assert wire["messages"][0]["content"].startswith(coding.PROMPT)
     msg = catalog["send_message"]["properties"]
-    assert ("organization_request" in msg) == dynamic
-    assert (coding.OSA in msg["recipient"]["enum"]) == dynamic
+    assert set(msg) == {"recipient", "body", "task_id"}
+    assert (coding.REQUEST in catalog) == dynamic
+    assert coding.OSA not in msg["recipient"]["enum"]
     assert name in catalog, (name, list(catalog))
     Draft202012Validator(catalog[name]).validate(args)
     return name, args
@@ -48,6 +49,7 @@ class Pair:
     edited = False
     published = False
     merged = False
+    checked = False
 
     def control(self, w, rt, result):
         w.freeze_worker_graph()
@@ -65,11 +67,23 @@ class Pair:
             dict(duty="partner_implements", scope="both", first=team.B, additional=[]),
         )
         team.opening.activate(w, rt, pk, json.loads(json.dumps(plan)))
-        for _ in range(14):
+        for _ in range(20):
             rt.select_next()
             o = rt.step()
             r = o.get("response") or {}
             assert r.get("ok"), str(o)[:620]
+            if (o.get("decision") or {}).get("action") == "integrate_patch":
+                self.conflicts = r["result"]["conflict_count"]
+            if (o.get("decision") or {}).get("action") == "run_tests":
+                check = r["result"]
+                assert check["executed"] and check.get("versioned_test"), list(check)
+                receipt = check["test_receipt"]
+                assert (
+                    receipt["source_reference"]
+                    == w.org_current_identity(team.A)["source_reference"]
+                )
+                assert receipt["test_sequence"] == check["versioned_test"]["test_sequence"]
+                self.test_status = check["versioned_test"]["execution_status"]
             if w.protocol()["terminal"]:
                 break
         assert w.protocol()["terminal"] == "DELIVERED" and self.merged and self.sent
@@ -87,6 +101,8 @@ class Pair:
                 submitted_by=submitted["actor_id"],
                 integrated=self.patch,
                 source_checked=True,
+                merge_conflicts=self.conflicts,
+                public_test_on_merged_tree=self.test_status,
             ),
         )
 
@@ -119,8 +135,31 @@ class Pair:
             self.merged = True
             return choose(wire, False, "integrate_patch", dict(patch_id=self.patch))
         elif self.merged and self.sent and "changed sample" in str(wire["messages"]):
+            if not self.checked:
+                self.checked = True
+                return choose(wire, False, "run_tests", {})
             return choose(wire, False, "submit_integration", {})
         return choose(wire, False, "list_files", {})
+
+
+class Conflict(Pair):
+    started = False
+    repaired = False
+
+    def action(self, member, wire):
+        if member == team.A and not self.started:
+            self.started = True
+            return choose(
+                wire,
+                False,
+                "replace_file",
+                dict(path="sample.py", old="value = 1", new="value = 3"),
+            )
+        if member == team.A and self.merged and not self.repaired:
+            assert self.conflicts == 1
+            self.repaired = True
+            return choose(wire, False, "write_file", dict(path="sample.py", text="value = 4\n"))
+        return super().action(member, wire)
 
 
 class Four(prior.Trial):
@@ -134,7 +173,14 @@ class Four(prior.Trial):
 class AddFourth(Four):
     """Exercise the real mid-task decision menu, validator, registry and scheduler."""
 
-    def control_dynamic(self, w, rt, result, strategy, root):
+    selection = dict(
+        duty="independent_diagnosis",
+        scope="both",
+        first=team.A,
+        additional=[dict(role="entrypoint_reviewer", package="lead")],
+    )
+
+    def prepare(self, w, rt, strategy, root):
         from check_adaptation_pilot_entry import Signals
 
         self.acted = set()
@@ -154,12 +200,7 @@ class AddFourth(Four):
         plan = team.construct(
             pk,
             prior.b.r.base.graph(pk),
-            dict(
-                duty="independent_diagnosis",
-                scope="both",
-                first=team.A,
-                additional=[dict(role="entrypoint_reviewer", package="lead")],
-            ),
+            self.selection,
         )
         b = prior.b
         trail = b.r.pilot.VersionTrail(root)
@@ -176,8 +217,11 @@ class AddFourth(Four):
             Signals(),
             dict(instance_id=pk["task"], problem_statement=pk["issue"], base_commit="fixture"),
         )
-        assert set(rt.policies) == set(team.POOL[:3]) and strategy.world is w
+        assert set(rt.policies) == set(plan["members"]) and strategy.world is w
         strategy.public = pk["obligations"]
+        return obs
+
+    def decide(self, w, rt, strategy, obs):
         facts = dict(
             coverage=obs.envelope("organization_fit"),
             event_id="new-work",
@@ -193,11 +237,7 @@ class AddFourth(Four):
         def ask(wire, phase):
             assert wire["messages"][0]["content"] == team.policy.MID_PROMPT
             body = json.loads(wire["messages"][-1]["content"])
-            choice = next(
-                k
-                for k, c in body["choices"].items()
-                if any(o["operation"] == "JOIN" and o["member"] == team.D for o in c["operations"])
-            )
+            choice = next(k for k, c in body["choices"].items() if self.pick(c["operations"]))
             fields = wire["tools"][0]["function"]["parameters"]["properties"]
             assert choice in fields["choice"]["enum"]
             reply = dict(
@@ -220,7 +260,16 @@ class AddFourth(Four):
 
         decision, trace = strategy.assess(state, ask)
         rec = strategy.apply(w, rt, state, decision)
-        assert rec["status"] == "CHANGE" and set(rt.policies) == set(team.POOL)
+        assert rec["status"] == "CHANGE", rec
+        return rec, decision
+
+    def pick(self, ops):
+        return any(o["operation"] == "JOIN" and o["member"] == team.D for o in ops)
+
+    def control_dynamic(self, w, rt, result, strategy, root):
+        obs = self.prepare(w, rt, strategy, root)
+        rec, decision = self.decide(w, rt, strategy, obs)
+        assert set(rt.policies) == set(team.POOL)
         for _ in range(18):
             rt.select_next()
             outcome = rt.step()
@@ -245,13 +294,115 @@ class AddFourth(Four):
         )
 
 
+class Takeover(AddFourth):
+    members = (team.A, team.B)
+    selection = dict(duty="partner_implements", scope="both", first=team.B, additional=[])
+    package = "partner_implementation"
+    resumed = False
+    edited = False
+    reported = False
+    selected = False
+
+    def pick(self, ops):
+        return any(o.get("role") == team.flow.RESUME and o["member"] == team.A for o in ops)
+
+    def action(self, member, wire):
+        catalog = {t["function"]["name"]: t["function"]["parameters"] for t in wire["tools"]}
+
+        def choose_tool(name, **args):
+            assert name in catalog, (name, sorted(catalog))
+            Draft202012Validator(catalog[name]).validate(args)
+            return name, args
+
+        if member == team.B:
+            if not self.edited:
+                self.edited = True
+                return choose_tool(
+                    "replace_file", path="sample.py", old="value = 1", new="value = 2"
+                )
+            return choose_tool("staff_done", reason="Ending without publishing")
+        if not self.reported:
+            self.reported = True
+            return choose_tool(
+                coding.REQUEST,
+                blocker="missing implementation",
+                task_id=self.package,
+                file_scope=dict(worker="member_999", paths=["sample.py"]),
+            )
+        if not self.resumed:
+            return choose_tool("list_files")
+        if "begin_work" in catalog and not self.selected:
+            self.selected = True
+            return choose_tool("begin_work", task_id=self.package)
+        if not getattr(self, "changed", False):
+            self.changed = True
+            return choose_tool("replace_file", path="sample.py", old="value = 1", new="value = 5")
+        return choose_tool("submit_integration")
+
+    def control_dynamic(self, w, rt, result, strategy, root):
+        obs = self.prepare(w, rt, strategy, root)
+        emit = rt.emit
+
+        def audit(actor, kind, data):
+            if kind == "interface_error":
+                print(actor, data, flush=True)
+            return emit(actor, kind, data)
+
+        rt.emit = audit
+        for _ in range(12):
+            rt.select_next()
+            o = rt.step()
+            r = o.get("response") or {}
+            assert r.get("ok") or o.get("status") == "completed", str(o)[:650]
+            if w.protocol()["terminal"]:
+                break
+            if o.get("status") == "completed":
+                from proworksim.software_role_baseline_runtime_v141 import base
+
+                base._sleep(rt, o["worker_id"], "completed", o)
+            if (
+                not self.resumed
+                and team.B in set(rt.work_ended) | set(rt.stopped)
+                and self.reported
+            ):
+                assert team.B in w.dynamic()["work"][self.package]["authors"]
+                req = next(iter(w.audit_state()["requests"].values()))
+                assert (
+                    req["status"] == "pending" and "scope_status" in req and "file_scope" not in req
+                )
+                rec, _ = self.decide(w, rt, strategy, obs)
+                self.resumed = True
+                assert w._task(self.package)["owner"] == team.A
+        assert self.resumed and w.protocol()["terminal"] == "DELIVERED", result
+        assert "value = 5" in w._bundle(team.A)[2]["files"]["sample.py"]
+        authors = w.dynamic()["work"][self.package]["authors"]
+        assert set(authors) == {team.A, team.B}, authors
+        local.dump(
+            DEST / "handover.json",
+            dict(
+                operations=rec["completed"],
+                authors=authors,
+                private_edit_not_copied=True,
+                blocker_retained=True,
+                invalid_grant=False,
+                terminal="DELIVERED",
+            ),
+        )
+
+
 if __name__ == "__main__":
     DEST.mkdir(exist_ok=True)
     tools.install(local, 0, max_replicas=4)
     local.VERSION = "local-v330r2"
     local.configure("Q")
     dump = local.dump
-    for key, scenario in (("pair", Pair()), ("four", Four()), ("dynamic", AddFourth())):
+    for key, scenario in (
+        ("pair", Pair()),
+        ("conflict", Conflict()),
+        ("four", Four()),
+        ("dynamic", AddFourth()),
+        ("transfer", Takeover()),
+    ):
         if len(sys.argv) > 1 and key not in sys.argv[1:]:
             continue
 

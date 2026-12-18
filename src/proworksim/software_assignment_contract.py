@@ -704,6 +704,8 @@ def restrict_tools(tools, w, actor):
         bind_patch_parameter(fn, patches)
         if name != "send_message":
             continue
+        if "work_disposition" not in props:
+            continue
         pending_dispositions = lifecycle.dispositions(w, actor)
         if pending_dispositions:
             kind_schema = props["work_disposition"]

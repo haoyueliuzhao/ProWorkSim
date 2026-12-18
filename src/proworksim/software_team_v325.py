@@ -59,7 +59,8 @@ def feasible(candidate, states, trigger):
             return False
         if action in {"RETIRE", "PAUSE"}:
             active.discard(m)
-        if action == "OWNER" and trigger.get("unchanged_predecessors", {}).get(op.get("task")) == m:
+        if (action == "OWNER" and op.get("role") != "resume_implementation"
+            and trigger.get("unchanged_predecessors", {}).get(op.get("task")) == m):
             return False
     return {candidate["producer"], candidate["consumer"]} <= active
 

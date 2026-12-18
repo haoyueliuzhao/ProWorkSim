@@ -6,7 +6,8 @@ from .software_team_v321 import routes
 from .software_coding_policy import edit_authority, signing_window
 
 OSA = "organization_strategy"
-VERSION = "coding-surface-r2"
+VERSION = "coding-surface-r3"
+REQUEST = "request_organization"
 
 PROMPT = """Repair the public issue with your team. Use the latest organization_context for your duties,
 recipient and file scope. Work in your own workspace. Make one listed tool call per turn.
@@ -30,6 +31,7 @@ world_id instance_id branch_id project_id profile interface_revision projects so
 initial_binding_sha256 file_policy_sha256 member_registry member_limits tooling_revision
 observation_revision action_error_policy fixed_organization organization_protocol execution_condition
 scheduling tool_navigation delivery_status delivery_readiness purpose editable_paths editable_paths_scope
+organization_decision organization_choice dynamic_contract dynamic_organization actor_delivery_checklist
 """.split()
 )
 
@@ -63,22 +65,63 @@ work_note work_history_search work_history_read staff_wait staff_done
 )
 
 
+def organization_tool():
+    return dict(
+        name=REQUEST,
+        description="Report a public blocker to OSA. Only blocker is required. Optional file_scope proposes a worker and paths. A report never grants access.",
+        parameters=dict(
+            type="object",
+            required=["blocker"],
+            additionalProperties=False,
+            properties=dict(
+                blocker=dict(type="string", minLength=1, maxLength=2400),
+                task_id=dict(type="string", minLength=1),
+                needed_change=dict(type="string", minLength=1, maxLength=600),
+                expected_product=dict(type="string", minLength=1, maxLength=600),
+                file_scope=dict(
+                    type="object",
+                    required=["worker", "paths"],
+                    additionalProperties=False,
+                    properties=dict(
+                        worker=dict(type="string", minLength=1, maxLength=80),
+                        paths=dict(
+                            type="array",
+                            minItems=1,
+                            maxItems=16,
+                            uniqueItems=True,
+                            items=dict(type="string", minLength=1, maxLength=512),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+    )
+
+
+def worker_tools(dynamic):
+    return WORKER_TOOLS | {REQUEST} if dynamic else WORKER_TOOLS
+
+
 def declarations(rows, *, worker=False, dynamic=True):
     """Same optional parameters at SDK validation, model presentation and world dispatch."""
-    out = [
-        deepcopy(r)
-        for r in rows
-        if (
-            r.get("function", r)["name"] in WORKER_TOOLS
-            if worker
-            else r.get("function", r)["name"] not in RETIRED
-        )
-    ]
+    out = []
+    for entry in rows:
+        row = deepcopy(entry)
+        fn = row.get("function", row)
+        name = fn["name"]
+        if name == REQUEST or name in RETIRED or (worker and name not in WORKER_TOOLS):
+            continue
+        out.append(row)
+        if name == "send_message" and dynamic:
+            request = organization_tool()
+            out.append({"type": "function", "function": request} if "function" in row else request)
     for tool in out:
         f = tool.get("function", tool)
         name = f["name"]
         if name in DESCRIPTIONS and not name.startswith(("staff_", "work_")):
             f["description"] = DESCRIPTIONS[name]
+        if name in {"complete_work", "complete_evidence"}:
+            f["parameters"]["properties"].pop("failure_disposition", None)
         if name == "dynamic_status":
             props = f["parameters"]["properties"]
             props["view"] = {**props["view"], "enum": ["current", "package", "organization"]}
@@ -87,20 +130,21 @@ def declarations(rows, *, worker=False, dynamic=True):
             params["required"] = ["message"]
             params["properties"]["task_ids"]["minItems"] = 0
         if name == "send_message":
-            params = f["parameters"]
-            params["required"] = ["recipient"]
-            if not dynamic:
-                props = params["properties"]
-                props.pop("organization_request", None)
-                props["recipient"] = dict(
-                    props["recipient"], enum=[x for x in props["recipient"]["enum"] if x != OSA]
-                )
-            # An ordinary peer note can omit its package. Keep structured product constraints.
-            for clause in params.get("allOf", []):
-                if clause.get("if") == {"required": ["work_product"]} and clause.get("else") == {
-                    "required": ["task_id"]
-                }:
-                    clause.pop("else")
+            props = f["parameters"]["properties"]
+            recipients = [x for x in props["recipient"].get("enum", ()) if x != OSA]
+            f["parameters"] = dict(
+                type="object",
+                additionalProperties=False,
+                required=["recipient", "body"],
+                properties=dict(
+                    recipient=dict(type="string", enum=recipients),
+                    task_id=props["task_id"],
+                    body=props["body"],
+                ),
+            )
+            f["description"] = (
+                "Send a note to a peer. task_id is optional. Only message_sequence confirms delivery."
+            )
     return out
 
 
@@ -108,7 +152,7 @@ def normalize(w, actor, name, args):
     """Fill only optional bookkeeping fields. Never change an explicit target or grant access."""
     if name == "fix_patch" and "task_ids" not in args:
         return dict(args, task_ids=[])
-    if name != "send_message" or "task_id" in args or "work_product" in args:
+    if name != "send_message" or "task_id" in args:
         return args
     peer = args.get("recipient")
     if peer == OSA:
@@ -134,6 +178,11 @@ def state(w, actor, rt):
         if t in owned - completed
     }
     return dict(
+        products={
+            tid: dict(kind=info["product_kind"], consumes=info["consumes"])
+            for tid, info in work.items()
+            if "product_kind" in info
+        },
         authority=edit_authority(w, actor),
         editable=sorted(w._editable_packages(actor)),
         selected=raw["active_work"].get(actor),
@@ -167,7 +216,7 @@ def menu(tools, org, ctx, s):
     if not ctx["verification_review"].get("diagnostics"):
         hidden.add("read_test_result")
     result = []
-    for tool in declarations(tools, worker=True):
+    for tool in declarations(tools, worker=True, dynamic=s["dynamic"]):
         f = tool["function"]
         name = f["name"]
         if name in hidden:
@@ -191,32 +240,16 @@ def menu(tools, org, ctx, s):
             else:
                 f["description"] = DESCRIPTIONS[name]
         if name == "send_message":
-            key = "recipient"
-            recipients = s["peers"] + ([OSA] if s["dynamic"] else [])
-            allowed = [m for m in recipients if m in props[key].get("enum", recipients)]
+            allowed = [m for m in s["peers"] if m in props["recipient"]["enum"]]
             if not allowed:
                 continue
-            props[key] = dict(props[key], enum=allowed)
-            f["description"] = (
-                "Send recipient and body. Omit task_id for the sole shared route or a general message. Only message_sequence confirms delivery."
+            props["recipient"]["enum"] = allowed
+        if name == REQUEST:
+            active = [org["member"], *s["peers"]]
+            props["file_scope"]["properties"]["worker"]["description"] = (
+                "Select a live worker other than the current owner. Active IDs: "
+                + ", ".join(active)
             )
-            if OSA not in allowed:
-                props.pop("organization_request", None)
-                schema["required"] = ["recipient", "body"]
-            else:
-                f["description"] += (
-                    " For organization_strategy include task_id and organization_request."
-                )
-                schema.setdefault("allOf", []).append(
-                    {
-                        "if": {"properties": {"recipient": {"const": OSA}}},
-                        "then": {"required": ["task_id", "organization_request"]},
-                        "else": {
-                            "required": ["body"],
-                            "not": {"required": ["organization_request"]},
-                        },
-                    }
-                )
         if name in ("complete_work", "complete_evidence", "begin_work", "reopen_work"):
             ids = s[{"begin_work": "editable", "reopen_work": "reopen"}.get(name, "downstream")]
             if not ids:
@@ -255,8 +288,24 @@ def status_view(result, args):
     return public
 
 
+def strip_legacy(packet):
+    for key in ("observation", "observation_delta"):
+        value = packet.get(key)
+        if not isinstance(value, dict):
+            continue
+        for k in ADMIN:
+            value.pop(k, None)
+        if key == "observation_delta":
+            changed = value.get("changed", {})
+            for k in ADMIN:
+                changed.pop(k, None)
+            if "removed" in value:
+                value["removed"] = [k for k in value["removed"] if k not in ADMIN]
+
+
 def simplify_snapshot(packet, live, dynamic):
     """Edit only known harness fields. Preserve message references and observation indices."""
+    strip_legacy(packet)
     delta = packet.get("observation_delta")
     obs = delta["changed"] if delta else packet.get("observation")
     if not isinstance(obs, dict):
@@ -264,7 +313,6 @@ def simplify_snapshot(packet, live, dynamic):
     if delta:
         for k in ("snapshot_version", "state_version", "base_state_version"):
             delta.pop(k, None)
-        delta["removed"] = [k for k in delta["removed"] if k not in ADMIN]
     for k in (
         "snapshot_version",
         "state_version",
@@ -272,8 +320,6 @@ def simplify_snapshot(packet, live, dynamic):
         "static_fields_from_latest_authorized_observation",
     ):
         packet.pop(k, None)
-    for k in ADMIN:
-        obs.pop(k, None)
     # Keep the actual task verbatim even if a template differs or a summary replaced it.
     issue = obs.get("contract")
     if isinstance(issue, str) and issue and issue in (packet.get("role_task") or ""):
@@ -312,10 +358,47 @@ def simplify_snapshot(packet, live, dynamic):
             obs.pop(k, None)
 
 
+def clean_history(messages, version=None):
+    # Keep message indices stable. An old work order is not a current instruction.
+    for msg in messages:
+        text = msg.get("content")
+        if msg["role"] != "user" or not isinstance(text, str):
+            continue
+        for prefix in ("Current work order ", "Organization duties updated "):
+            if text.startswith(prefix):
+                order = object_text(text[len(prefix) :])
+                if isinstance(order, dict) and "graph_version" in order:
+                    if version is not None and order["graph_version"] != version:
+                        msg["content"] = "Historical assignment superseded. See current duties."
+                    else:
+                        msg["content"] = compact(
+                            {
+                                "assignment": {
+                                    key: order[key]
+                                    for key in (
+                                        "graph_version",
+                                        "producer",
+                                        "receiver",
+                                        "source",
+                                        "expected",
+                                        "changes",
+                                    )
+                                    if key in order
+                                }
+                            }
+                        )
+        if text.startswith("{") and '"observation' in text:
+            packet = object_text(text)
+            if packet and ("observation_delta" in packet or "observation" in packet):
+                strip_legacy(packet)
+                msg["content"] = compact(packet)
+
+
 def project(shown, body, snapshots, s, limit):
     msgs = shown["messages"]
     org, ctx = body["organization_context"], body["decision_context"]
     msgs[0]["content"] = PROMPT + f"\nShared input and output budget: {limit} tokens."
+    clean_history(msgs[:-1], org["organization_version"])
     for record in snapshots:
         msg = msgs[record["index"]]
         packet = object_text(msg["content"])
@@ -326,6 +409,9 @@ def project(shown, body, snapshots, s, limit):
     names = {t["function"]["name"] for t in shown["tools"]}
     for item in org["assignments"]:
         job = item["member_assignment"]
+        tid = item["package"]["id"]
+        if product := s.get("products", {}).get(tid):
+            item["package"]["product"] = product
         job.pop("permissions", None)
         job.pop("package_id", None)
         job.pop("member", None)
@@ -348,6 +434,10 @@ def project(shown, body, snapshots, s, limit):
             "Send new evidence"
         ):
             ctx["next_choice"] = "No live recipient. Continue your current work or yield."
+    if REQUEST in names:
+        ctx["organization_support"] = (
+            "Use request_organization(blocker) for a staffing or access gap. Report facts even if no replacement is known."
+        )
     if not s["editable"]:
         ctx["edit_scope"] = "No ready code package. Check your duties and dependencies."
     elif "begin_work" in names:
@@ -369,6 +459,8 @@ def project(shown, body, snapshots, s, limit):
             "listed signer_conflicts with replace_file or write_file on the current tree."
         )
     signing_window(ctx)
+    if org["member"] == org["final_signer"]:
+        signing_alerts(ctx)
     if "record_public_check" not in names:
         registration = ctx["verification_review"].get("registration") or {}
         if not registration.get("own"):
@@ -399,3 +491,23 @@ def project(shown, body, snapshots, s, limit):
     if "current_delivery" in ctx:
         ctx["current_delivery"].pop("rule", None)
     msgs[-1]["content"] = compact(body)
+
+
+def signing_alerts(ctx):
+    pending = [
+        p["member"]
+        for p in (ctx.get("handoff_status") or {}).get("members", [])
+        if p["state"] == "unpublished"
+    ]
+    if pending:
+        ctx["private_drafts"] = dict(
+            authors=pending,
+            included=False,
+            note="Only published versions can be compared. Ask the author to publish before duplicating their changes if time permits.",
+        )
+    risks = ctx.get("regression_review", {}).get("risks", [])
+    if risks:
+        ctx["unresolved_checks"] = dict(
+            sequences=[r["sequence"] for r in risks],
+            detail="See regression_review.risks for the exact version and selection. A different passing test does not clear these checks.",
+        )

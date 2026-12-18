@@ -547,6 +547,9 @@ def activate(w, rt, packet, offered):
                             product_recipient=q["recipient"],
                             expected_product=q["product"],
                         )
+                    if getattr(w, "coding_products", False):
+                        from .software_product_flow import bind_products as bind_flow
+                        bind_flow(plan, w.dynamic()["work"])
 
             if len(plan["packages"]) == 1:
                 bind_products()

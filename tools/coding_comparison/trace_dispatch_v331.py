@@ -84,6 +84,6 @@ if __name__ == "__main__":
         patch.object(local, "dump", lambda *args: None),
     ):
         fixture.sdk.test("Q", submit=True, scenario=pair)
-    dest = ROOT / "artifacts/local-v331/dispatch-trace.json"
+    dest = fixture.DEST / "dispatch-trace.json"
     dest.write_text(json.dumps(pair.report, indent=2) + "\n")
     print({k: [len(x["functions"]) for x in v] for k, v in pair.report["chains"].items()})

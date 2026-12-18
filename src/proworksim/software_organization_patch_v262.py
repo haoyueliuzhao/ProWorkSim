@@ -163,6 +163,10 @@ def alternatives(w, rt, arm):
 
 def validate(w, rt, arm, c):
     operations = c["operations"]
+    if getattr(w, "coding_products", False) and c.get("contract_edit"):
+        from . import software_product_flow as flow
+        if flow.would_block_own_input(snapshot(w)["work"], operations):
+            raise ValueError(flow.BLOCKED)
     if c.get("contract_edit"):
         if alternatives(w, rt, arm).get(sha(operations)[:16]) != c:
             raise ValueError("Stale organization edit or unsafe removal")
