@@ -123,6 +123,28 @@ def plan(p, run, team, files):
         p["recovery"] = "v333r1 pre-dispatch authorization fix. No original model call, no resampling."
         files.extend([control,Path(__file__).with_name("run_local_v333r1.py"),
                       Path(__file__).with_name("check_transport_v333.py")])
+    if p["version"] == "osa-local-v333r3":
+        assert team.coding.VERSION == "coding-surface-r5"
+        p.update(
+            reference=run.old.digest(ROOT / "artifacts/local-v333r2/outcomes/comparison.json"),
+            design="Eight independent Q-D runs with r5 from original repositories, retaining the v330r2 openings used in v333. No training, experience or remote inference.",
+            primary="Official code and correct delivery. Examine recovery, publication, conflict handling and exact adoption. No automatic retry.",
+            focus=["django__django-11179", "pydata__xarray-7233", "scikit-learn__scikit-learn-25232"],
+        )
+        if sys.argv[1] not in ("freeze", "verify"):
+            p["physical_slots"] = run.old.read(ROOT / "runs/local-v333r3/replica-map.json")
+        for action in ("restore", "resolve", "undo", "release"):
+            check = controls / f"{action}-checks.json"
+            assert run.old.read(check)["terminal"] == "DELIVERED"
+            files.append(check)
+        files.extend(controls / x for x in ("historical.json", "transfer-handover.json"))
+        files.extend(Path(__file__).with_name(x + ".py") for x in (
+            "run_local_v333r3", "run_local_v323", "peer_trial_v326", "queue_local_v326",
+            "monitor_local_v324", "check_thinking_v326", "report_local_v318",
+        ))
+        files.extend(ROOT / "src/proworksim" / f"software_{x}.py" for x in (
+            "candidate_history", "project_relations_v217", "project_relations_v223_1",
+        ))
     for path in files:
         p["sources"][path.name] = run.old.digest(path)
     return p

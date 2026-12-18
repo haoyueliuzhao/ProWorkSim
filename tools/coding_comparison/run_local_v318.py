@@ -120,7 +120,7 @@ def setup():
 def opening(row, pk, group):
     key = local.ROUTES[group][0]
     iid = row["instance_id"]
-    if local.VERSION in ("local-v331", "local-v333", "local-v333r1"):
+    if local.VERSION in ("local-v331", "local-v333", "local-v333r1", "local-v333r3"):
         path = local.ROOT / "runs/local-v330r2/generation/openings" / key / iid / "seed.json"
         if group != "Q-D" or old.digest(path) != old.read(PLAN)["inherited"][iid]["sha256"]:
             raise ValueError("Frozen opening changed")
@@ -135,7 +135,7 @@ def opening(row, pk, group):
             if seed["input_hash"] != old.identity(pk) or seed["model"] != key:
                 raise ValueError("Opening mismatch")
             return seed
-        if group == "Q-D" and local.VERSION in ("local-v330", "local-v330r2", "local-v331", "local-v333", "local-v333r1"):
+        if group == "Q-D" and local.VERSION in ("local-v330", "local-v330r2", "local-v331", "local-v333", "local-v333r1", "local-v333r3"):
             raise ValueError("v331 requires the matching v330 opening")
         (d / "started").touch(exist_ok=False)
         wire = b.start_wire(pk)
@@ -151,7 +151,7 @@ def opening(row, pk, group):
                 if call["function"]["name"] != "activate_organization":
                     raise ValueError("Wrong tool")
                 selection = b.r.ORG._strict_json(call["function"]["arguments"])
-                builder=team.construct if local.VERSION in ("local-v330", "local-v330r2", "local-v331", "local-v333", "local-v333r1") else b.ctx.construct
+                builder=team.construct if local.VERSION in ("local-v330", "local-v330r2", "local-v331", "local-v333", "local-v333r1", "local-v333r3") else b.ctx.construct
                 graph=builder(pk,deepcopy(graph),selection)
                 break
             except (KeyError, ValueError, TypeError, IndexError, b.r.ORG.ValidationError) as err:
@@ -185,7 +185,7 @@ def generate(iid, group):
         if group not in {"Q-A", "Q-B", "Q-C", "Q-D"}:
             raise ValueError("Unknown fixed pair arm")
         arm, treatment = "K", group[-1]
-    if local.VERSION in ("local-v327", "local-v330", "local-v330r2", "local-v331", "local-v333", "local-v333r1") and arm != "S":
+    if local.VERSION in ("local-v327", "local-v330", "local-v330r2", "local-v331", "local-v333", "local-v333r1", "local-v333r3") and arm != "S":
         treatment = "B"
     root = GEN / group / iid
     if arm == "S":
@@ -213,7 +213,7 @@ def generate(iid, group):
         strategy = team.Strategy(arm == "D")
         layer = local.runtime(b, strategy, spec, group)
         strategy.solo = False
-        if local.VERSION in ("local-v330", "local-v330r2", "local-v331", "local-v333", "local-v333r1"):
+        if local.VERSION in ("local-v330", "local-v330r2", "local-v331", "local-v333", "local-v333r1", "local-v333r3"):
             strategy.public=dict(issue=pk["issue"],obligations=pk["obligations"],behaviors=spec)
         stack = team.workflow(strategy, spec, treatment, TEAM)
         stack.organization_id = "FREE2"
@@ -228,7 +228,7 @@ def generate(iid, group):
             def send(wire, phase):
                 nonlocal previous_finish
                 outgoing = deepcopy(wire)
-                if local.VERSION in ("local-v330r2","local-v331", "local-v333", "local-v333r1"):
+                if local.VERSION in ("local-v330r2","local-v331", "local-v333", "local-v333r1", "local-v333r3"):
                     outgoing["max_tokens"] = team.policy.retry_tokens(phase, previous_finish)
                 elif local.VERSION in ("local-v327", "local-v330"):
                     outgoing["max_tokens"] = 4096
@@ -289,7 +289,7 @@ def generate(iid, group):
         status.update(
             logical_tokens=seed["tokens"] + meter.tokens,
             opening_tokens=seed["tokens"],
-            inherited_tokens=seed["tokens"] if local.VERSION in ("local-v331", "local-v333", "local-v333r1") else 0,
+            inherited_tokens=seed["tokens"] if local.VERSION in ("local-v331", "local-v333", "local-v333r1", "local-v333r3") else 0,
             termination=end.get("termination"),
             error=end.get("error"),
         )

@@ -91,7 +91,7 @@ def host_ok(count):
     cpus = os.cpu_count() or 1
     # v330 coordinator is capped at 16 cores. Allow 16 for grades, 8 spare,
     # and 9 per replica (six for inference and three for public tests).
-    load_ceiling = cpus - (40 + 9 * count) if VERSION in ("v330", "v330r2", "v331", "v333", "v333r1") else 0.5 * cpus
+    load_ceiling = cpus - (40 + 9 * count) if VERSION in ("v330", "v330r2", "v331", "v333", "v333r1", "v333r3") else 0.5 * cpus
     return (
         mem > 160 + 80 * count
         and os.getloadavg()[0] < load_ceiling
@@ -219,7 +219,7 @@ def run_if_available(candidates, shared=False):
             except (OSError, subprocess.SubprocessError, ValueError) as exc:
                 phase("capacity_probe_unavailable", reason=type(exc).__name__)
                 break
-            if not host_ok(len(cards) + 1 if VERSION in ("v330", "v330r2", "v331", "v333", "v333r1") else 1):
+            if not host_ok(len(cards) + 1 if VERSION in ("v330", "v330r2", "v331", "v333", "v333r1", "v333r3") else 1):
                 phase("host_capacity_changed")
                 break
             if card not in free:
@@ -254,7 +254,7 @@ def run_if_available(candidates, shared=False):
             for idx in slots.copy():
                 unit = f"proworksim-{VERSION}-q{idx}.service"
                 if invocation(unit) != started[unit]:
-                    if VERSION != "v333r1":
+                    if VERSION not in ("v333r1", "v333r3"):
                         raise RuntimeError("Replica exited")
                     phase("excluded_before_dispatch", card=cards[idx], slot=idx)
                     slots.remove(idx)
@@ -270,7 +270,7 @@ def run_if_available(candidates, shared=False):
             time.sleep(4)
         else:
             raise RuntimeError("Model warm-up timed out")
-        if VERSION == "v333r1":
+        if VERSION in ("v333r1", "v333r3"):
             # Only logical indices are used for task allocation and inference receipts.
             # The socket and service indices are physical. Do not rename a live endpoint.
             cards = [cards[i] for i in slots]

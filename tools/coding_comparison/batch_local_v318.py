@@ -24,7 +24,7 @@ if __name__ == "__main__" and sys.argv[1:]:
         ["v326r1"],
         ["v327"],
         ["v328"],
-        ["v328r2"],["v330"], ["v330r2"], ["v331"], ["v333"], ["v333r1"],
+        ["v328r2"],["v330"], ["v330r2"], ["v331"], ["v333"], ["v333r1"], ["v333r3"],
     ):
         raise SystemExit("Unknown batch")
     VERSION = sys.argv[1]
@@ -36,11 +36,11 @@ REPLICAS = P.get("replicas_per_model", 1)
 SERVICES = [
     f"proworksim-{VERSION}-{m}{i if REPLICAS > 1 or VERSION in ('v323', 'v324', 'v326', 'v326r1', 'v327', 'v328', 'v328r2', 'v330', 'v330r2', 'v331', 'v333', 'v333r1') else ''}.service"
     for m in (
-        "q" if VERSION in ("v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331", "v333", "v333r1") else "gq"
+        "q" if VERSION in ("v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331", "v333", "v333r1", "v333r3") else "gq"
     )
     for i in range(REPLICAS)
 ]
-if VERSION == "v333r1":
+if VERSION in ("v333r1", "v333r3"):
     from peer_trial_v326 import physical_slot
     SERVICES = [f"proworksim-{VERSION}-q{physical_slot(VERSION, i)}.service" for i in range(REPLICAS)]
 RUNNER = Path(__file__).with_name("run_local_" + VERSION + ".py")
@@ -144,7 +144,7 @@ def dispatch():
             for tasks in (
                 [P["pilot"]]
                 if n == 0
-                or VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331", "v333", "v333r1")
+                or VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331", "v333", "v333r1", "v333r3")
                 else [P["pilot"][:REPLICAS], P["pilot"][REPLICAS:]]
             ):
                 jobs = {
@@ -167,7 +167,7 @@ def dispatch():
                         failed.append((i, a, result))
                 if PAUSE.exists() or (
                     VERSION
-                    not in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331", "v333", "v333r1")
+                    not in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331", "v333", "v333r1", "v333r3")
                     and len(tasks) == REPLICAS
                     and failed
                 ):
@@ -181,7 +181,7 @@ def dispatch():
                 if result != "graded":
                     failed.append((i, a, result))
             if (
-                VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331", "v333", "v333r1")
+                VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331", "v333", "v333r1", "v333r3")
                 and failed
             ):
                 with (GEN / "exceptions.jsonl").open("a") as stream:
