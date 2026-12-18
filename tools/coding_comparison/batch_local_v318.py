@@ -40,6 +40,9 @@ SERVICES = [
     )
     for i in range(REPLICAS)
 ]
+if VERSION == "v333r1":
+    from peer_trial_v326 import physical_slot
+    SERVICES = [f"proworksim-{VERSION}-q{physical_slot(VERSION, i)}.service" for i in range(REPLICAS)]
 RUNNER = Path(__file__).with_name("run_local_" + VERSION + ".py")
 
 

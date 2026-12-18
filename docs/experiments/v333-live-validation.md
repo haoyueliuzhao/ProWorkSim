@@ -27,6 +27,10 @@ v333r1 让本地 Worker 传输直接读取当前策略的工具集合。固定�
 
 [传输核验记录](../../artifacts/local-v333r1/transport-check.json)还包含一个独立合成探针。修订后，本地模型可接收完整动态工具目录并返回符合参数规则的 read_task。它未选择提示指定的求助工具。探针没有执行工具，消耗 5,369 token，单列于任务之外，不能当作自主求助的正例。首次探针的原始 result.json 中 schema_valid 字段判断的是“是否选中指定工具且参数有效”。审计记录另按实际返回的工具校验参数，并区分工具选择与格式。
 
+### 预热期间的容量变化
+
+修订批次首次加载时，某个副本实测可用缓存为 2.69 GiB，低于本机该配置单个完整上下文需要的 4.11 GiB。启动器当时将其视为整批失败，四个副本均已退出，尚未启动任务。保留[预热时的方案](../../artifacts/local-v333r1/warmup-01-plan.json)，启动记录位于本机 `runs/local-v333r1/warmup-01`。新版调度器在任务分配前排除已退出的副本，将合格副本映射到连续的任务编号。推理、思考探针和释放服务使用同一张映射表。上下文、单题预算和开局保持不变。这项处理只覆盖预热阶段，不代表可以恢复已经发生推理的会话。
+
 ## 记录与复核
 
 [冻结条件](../../artifacts/local-v333r1/preregistration.json) · [执行入口](../../tools/coding_comparison/run_local_v333r1.py) · [逐题核对](../../tools/coding_comparison/audit_local_v333.py)
@@ -36,6 +40,7 @@ v333r1 让本地 Worker 传输直接读取当前策略的工具集合。固定�
 以下命令在仓库根目录读取进度和对比数据，不发起推理。
 
 ```bash
+python3 tools/coding_comparison/verify_live_v333.py
 python3 tools/coding_comparison/audit_local_v333.py
 python3 tools/coding_comparison/report_local_v318.py v333r1
 ```

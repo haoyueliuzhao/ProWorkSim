@@ -30,3 +30,13 @@ def concurrency(sizes):
     if not 1 <= len(sizes) <= 4 or any(n < MIN_CACHE for n in sizes):
         raise ValueError("Missing cache or no full context")
     return [min(4, n // MIN_CACHE) for n in sizes]
+
+
+def physical_slot(version, index):
+    if version != "v333r1":
+        return index
+    import json
+    slots = json.loads((folder(version) / "replica-map.json").read_bytes())
+    if not slots or not all(type(i) is int and 0 <= i < 4 for i in slots) or sorted(set(slots)) != slots:
+        raise ValueError("Invalid replica map")
+    return slots[index]

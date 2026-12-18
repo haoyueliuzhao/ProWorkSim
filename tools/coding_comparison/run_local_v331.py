@@ -114,6 +114,8 @@ def plan(p, run, team, files):
         ))
         files.extend(controls / x for x in ("pair-audit.json", "dependency-audit.json", "transfer-handover.json"))
     if p["version"] == "osa-local-v333r1":
+        if sys.argv[1] not in ("freeze", "verify"):
+            p["physical_slots"] = run.old.read(ROOT / "runs/local-v333r1/replica-map.json")
         control = run.ART / "transport-check.json"
         audit = run.old.read(control)
         if [r["task"] for r in audit["worker_replays"]] != list(run.TASKS) or audit["task_inference_calls"]:

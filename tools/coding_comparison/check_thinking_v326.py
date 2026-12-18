@@ -145,7 +145,8 @@ def main():
         if not 1 <= count <= 4:
             raise ValueError("replica count")
         for idx in range(count):
-            folder = local.WORK / f"runtime-Q-{idx}" / "thinking-probe"
+            slot = repeat.physical_slot(revision, idx)
+            folder = local.WORK / f"runtime-Q-{slot}" / "thinking-probe"
             folder.mkdir(mode=0o700)
             result = trial(idx, folder)
             local.dump(folder / "result.json", result)

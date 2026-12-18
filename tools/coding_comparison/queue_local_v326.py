@@ -247,12 +247,21 @@ def run_if_available(candidates, shared=False):
             phase("capacity_changed_before_launch", candidates=candidates)
             return False
         phase("loading", cards=cards, shared=shared)
+        slots = list(range(len(cards)))
         for _ in range(180):
             if (GEN / "PAUSE").exists():
                 return True
-            if not all(invocation(u) == uid for u, uid in started.items()):
-                raise RuntimeError("Replica exited")
-            logs = [WORK / f"runtime-Q-{i}" / "service.log" for i in range(len(cards))]
+            for idx in slots.copy():
+                unit = f"proworksim-{VERSION}-q{idx}.service"
+                if invocation(unit) != started[unit]:
+                    if VERSION != "v333r1":
+                        raise RuntimeError("Replica exited")
+                    phase("excluded_before_dispatch", card=cards[idx], slot=idx)
+                    slots.remove(idx)
+                    del started[unit]
+            if not slots:
+                raise RuntimeError("No live replica before dispatch")
+            logs = [WORK / f"runtime-Q-{i}" / "service.log" for i in slots]
             if all(
                 p.is_file() and "Application startup complete" in p.read_text(errors="replace")
                 for p in logs
@@ -261,6 +270,12 @@ def run_if_available(candidates, shared=False):
             time.sleep(4)
         else:
             raise RuntimeError("Model warm-up timed out")
+        if VERSION == "v333r1":
+            # Only logical indices are used for task allocation and inference receipts.
+            # The socket and service indices are physical. Do not rename a live endpoint.
+            cards = [cards[i] for i in slots]
+            (WORK / "replica-map.json").write_text(json.dumps(slots))
+            phase("admitted_replicas", physical_slots=slots, cards=cards)
         if REVISED:
             sizes = [repeat.cache_capacity(p.read_text(errors="replace")) for p in logs]
             lanes = repeat.concurrency(sizes)

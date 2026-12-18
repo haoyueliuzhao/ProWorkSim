@@ -110,7 +110,11 @@ def request(key, path, data=None):
     if path not in ("/v1/models", "/v1/chat/completions", "/tokenize"):
         raise ValueError(path)
     c = Connection("localhost", timeout=3600 if thinking(key) else 900)
-    suffix = "" if REPLICA is None else f"-{REPLICA}"
+    slot = REPLICA
+    if VERSION == "local-v333r1" and WORK.name == VERSION:
+        from peer_trial_v326 import physical_slot
+        slot = physical_slot("v333r1", REPLICA)
+    suffix = "" if slot is None else f"-{slot}"
     c.endpoint = WORK / ("runtime-" + key + suffix) / "inference.sock"
     try:
         c.request(

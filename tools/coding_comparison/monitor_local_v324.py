@@ -32,7 +32,7 @@ def main():
     cpu.GEN = GEN
     units = {}
     for idx in range(plan["replicas_per_model"]):
-        unit = f"proworksim-{VERSION}-q{idx}.service"
+        unit = f"proworksim-{VERSION}-q{repeat.physical_slot(VERSION, idx)}.service"
         paths = [
             GEN / arm / task / "generation-status.json"
             for task in plan["pilot"]
