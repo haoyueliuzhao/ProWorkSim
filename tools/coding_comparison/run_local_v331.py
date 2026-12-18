@@ -102,15 +102,26 @@ def plan(p, run, team, files):
             "benchmark_test_reset_v099",
         )
     ]
+    if p["version"] == "osa-local-v333":
+        p.update(
+            reference=run.old.digest(ROOT / "artifacts/local-v331/protocol.json"),
+            design="Eight Q-D episodes from original trees. Same frozen v330r2 openings as v331. Coding surface r4, no training, remote inference or experience.",
+            primary="Official code and signed delivery, adoption of exact publications, repeated integration, blocked edits, actual team and worker tokens, technical failures. Compare with v331 descriptively.",
+        )
+        files.extend(Path(__file__).with_name(x + ".py") for x in (
+            "run_local_v333", "run_local_v323", "peer_trial_v326", "queue_local_v326",
+            "monitor_local_v324", "check_thinking_v326", "report_local_v318",
+        ))
+        files.extend(controls / x for x in ("pair-audit.json", "dependency-audit.json", "transfer-handover.json"))
     for path in files:
         p["sources"][path.name] = run.old.digest(path)
     return p
 
 
-if __name__ == "__main__":
+def launch(version):
     os.umask(0o077)
     if sys.argv[1] in ("freeze", "verify"):
-        run = configure(VERSION)
+        run = configure(version)
         path = run.ART / "preregistration.json"
         frozen = fixed(run)
         if sys.argv[1] == "freeze":
@@ -119,4 +130,8 @@ if __name__ == "__main__":
         elif run.old.read(path) != frozen:
             raise ValueError("Prespecified source or panel drift")
     else:
-        main(VERSION)
+        main(version)
+
+
+if __name__ == "__main__":
+    launch(VERSION)

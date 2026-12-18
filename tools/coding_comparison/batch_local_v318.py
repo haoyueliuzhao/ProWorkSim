@@ -24,7 +24,7 @@ if __name__ == "__main__" and sys.argv[1:]:
         ["v326r1"],
         ["v327"],
         ["v328"],
-        ["v328r2"],["v330"], ["v330r2"], ["v331"],
+        ["v328r2"],["v330"], ["v330r2"], ["v331"], ["v333"],
     ):
         raise SystemExit("Unknown batch")
     VERSION = sys.argv[1]
@@ -34,9 +34,9 @@ P = json.loads((ART / "protocol.json").read_bytes())
 PAUSE = GEN / "PAUSE"
 REPLICAS = P.get("replicas_per_model", 1)
 SERVICES = [
-    f"proworksim-{VERSION}-{m}{i if REPLICAS > 1 or VERSION in ('v323', 'v324', 'v326', 'v326r1', 'v327', 'v328', 'v328r2', 'v330', 'v330r2', 'v331') else ''}.service"
+    f"proworksim-{VERSION}-{m}{i if REPLICAS > 1 or VERSION in ('v323', 'v324', 'v326', 'v326r1', 'v327', 'v328', 'v328r2', 'v330', 'v330r2', 'v331', 'v333') else ''}.service"
     for m in (
-        "q" if VERSION in ("v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331") else "gq"
+        "q" if VERSION in ("v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331", "v333") else "gq"
     )
     for i in range(REPLICAS)
 ]
@@ -141,7 +141,7 @@ def dispatch():
             for tasks in (
                 [P["pilot"]]
                 if n == 0
-                or VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331")
+                or VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331", "v333")
                 else [P["pilot"][:REPLICAS], P["pilot"][REPLICAS:]]
             ):
                 jobs = {
@@ -164,7 +164,7 @@ def dispatch():
                         failed.append((i, a, result))
                 if PAUSE.exists() or (
                     VERSION
-                    not in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331")
+                    not in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331", "v333")
                     and len(tasks) == REPLICAS
                     and failed
                 ):
@@ -178,7 +178,7 @@ def dispatch():
                 if result != "graded":
                     failed.append((i, a, result))
             if (
-                VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331")
+                VERSION in ("v321", "v323", "v324", "v326", "v326r1", "v327", "v328", "v328r2","v330", "v330r2","v331", "v333")
                 and failed
             ):
                 with (GEN / "exceptions.jsonl").open("a") as stream:

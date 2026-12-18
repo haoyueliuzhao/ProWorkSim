@@ -88,7 +88,7 @@ def pilot_protocol(p, run, intake, team, profile, count):
             ),
         ]
     )
-    if edition == "v331":
+    if edition in ("v331", "v333"):
         from run_local_v331 import plan
         return plan(p, run, team, files)
     if edition == "v330r2":
