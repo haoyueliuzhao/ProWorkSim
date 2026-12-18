@@ -218,9 +218,14 @@ def generate(iid, group):
         policy = fn.__globals__["policy"]
 
         def assess(state, ask):
+            previous_finish = None
+
             def send(wire, phase):
+                nonlocal previous_finish
                 outgoing = deepcopy(wire)
-                if local.VERSION in ("local-v327", "local-v330", "local-v330r2"):
+                if local.VERSION == "local-v330r2":
+                    outgoing["max_tokens"] = team.policy.retry_tokens(phase, previous_finish)
+                elif local.VERSION in ("local-v327", "local-v330"):
                     outgoing["max_tokens"] = 4096
                 body = json.loads(outgoing["messages"][-1]["content"])
                 body["public_anomaly_candidates"] = trail.ada_candidates[-3:]
@@ -233,6 +238,7 @@ def generate(iid, group):
                     raise ValueError("Unexpected OSA phase")
                 tool["name"] = "activate_organization"
                 answer = deepcopy(ask(outgoing, phase))
+                previous_finish = answer["choices"][0].get("finish_reason")
                 for call in answer["choices"][0]["message"].get("tool_calls") or []:
                     function = call["function"]
                     function["name"] = (

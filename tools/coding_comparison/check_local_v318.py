@@ -43,6 +43,8 @@ def test(key, *, submit=False, scenario=None):
 
     def control(w, rt, root):
         if scenario:
+            if hasattr(scenario, "control_dynamic"):
+                return scenario.control_dynamic(w, rt, result, actor, root)
             return scenario.control(w, rt, result)
         for _ in range(4):
             rt.select_next()

@@ -102,6 +102,7 @@ def menu(state, *, package_access=None):
     )[-4:]
     packet["project"]["public_coverage"] = state["project_graph"].get("public_coverage", {})
     feasible = {}
+    excluded = {}
     options = {}
     for key, c in packet["choices"].items():
         ops = c["operations"]
@@ -155,7 +156,11 @@ def menu(state, *, package_access=None):
                 )
                 try:
                     native.compile_choice(state, d)
-                except (ValueError, KeyError, TypeError, ValidationError):
+                except ValidationError as exc:
+                    excluded[key] = "schema: " + ".".join(map(str, exc.absolute_path))
+                    continue
+                except (ValueError, KeyError, TypeError) as exc:
+                    excluded.setdefault(key, type(exc).__name__ + ": " + str(exc)[:160])
                     continue
                 feasible[key] = d["product"]
                 options[key] = {
@@ -166,6 +171,9 @@ def menu(state, *, package_access=None):
                 break
             if key in feasible:
                 break
+    # Kept in the audit trace, removed before rendering the decision prompt.
+    packet["_excluded"] = {k: excluded.get(k, "no accessible route or first action")
+                            for k in packet["choices"] if k not in options}
     packet["choices"] = options
     return packet, feasible
 

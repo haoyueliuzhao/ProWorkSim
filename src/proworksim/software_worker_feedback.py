@@ -261,9 +261,18 @@ def signing_review(body, receipts, current):
         (r for r in receipts if r["worker_id"] == org["member"] and same_source(r, current)),
         key=lambda r: r["test_sequence"],
     )
-    counted = [r for r in exact if (r.get("executed_case_count") or 0) > 0]
+    from .software_coding_policy import test_fact
+
+    counted = [r for r in exact if test_fact(r)["behavior"] != "unconfirmed"]
     passing = [r for r in counted if r["execution_status"] == "PASSED"]
     gaps = []
+    if any(
+        (r.get("diagnostic") or {}).get("state") in ("SETUP_ERROR", "COLLECTION_ERROR")
+        for r in exact
+    ):
+        gaps.append(
+            "Setup or collection failed. Those errors do not establish the target behavior."
+        )
     if ws.get("path_types") == ["test"]:
         gaps.append("Only test paths changed. Check whether the implementation is still missing.")
     if ctx.get("regression_review", {}).get("total_risks"):

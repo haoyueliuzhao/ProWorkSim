@@ -7,6 +7,7 @@ import json
 from . import software_team_v324 as prior
 from . import software_team_v316 as evidence
 from . import software_peer_integrity as integrity
+from .software_coding_policy import protects_turn
 from .software_context_builder_v230 import compact, identity
 
 mid = prior.mid
@@ -38,6 +39,9 @@ def lifecycle(members, available):
 
 def feasible(candidate, states, trigger):
     active = {m for m, s in states.items() if s == "ACTIVE"}
+    waiting = trigger.get("awaiting_first_turn", {})
+    if waiting and protects_turn(candidate["operations"], waiting, active):
+        return False
     for op in candidate["operations"]:
         m = op.get("member")
         action = op["operation"]

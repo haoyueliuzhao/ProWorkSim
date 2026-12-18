@@ -3,6 +3,7 @@
 import re
 
 from .repository_sources_v054 import validate_path, is_readonly
+from .software_coding_policy import repairs_conflict
 from .software_collaboration_v030 import MAX_CREATED_TASKS
 from .software_organization_patch_v247 import PROJECT, sha
 from .software_organization_world_v211 import EDIT_TOOLS
@@ -199,6 +200,10 @@ def check_edit(world, actor, tool, args):
         )
     for tid, row in scoped.items():
         if tid != task and not row["completion"] and paths.intersection(row["file_scope"]):
+            # File ownership still governs implementation. The signer may resolve
+            # their own live, recorded text merge in an otherwise editable package.
+            if task not in scoped and repairs_conflict(world, actor, task, tool, args):
+                continue
             world.org_reject(
                 "An active package already owns this file.",
                 "file_scope_reserved",

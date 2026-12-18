@@ -65,6 +65,8 @@ def inspect_response(response, options, locked):
     """Keep accepted replies and untrusted hints in separate return positions."""
     try:
         (answer,) = response["choices"]
+        if answer.get("finish_reason") in ("length", "content_filter"):
+            return None, "incomplete_response", {}
         (call,) = answer["message"].get("tool_calls") or []
         fn = call["function"]
         if fn["name"] != "organization":
@@ -74,8 +76,6 @@ def inspect_response(response, options, locked):
         return None, "one_tool_call_required", {}
     if not isinstance(raw, str):
         return None, "arguments_must_be_json", {}
-    if answer.get("finish_reason") in ("length", "content_filter"):
-        return None, "incomplete_response", {}
     defect = None
     try:
         obj = shared._strict_json(raw)

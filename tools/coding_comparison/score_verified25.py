@@ -102,6 +102,8 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
     use_fixture = (revision != "r1" and iid in {"psf__requests-2317", "pylint-dev__pylint-4661"}) or (
         revision == generation == "osa-complement-v317" and iid == "psf__requests-2931"
     )
+    from verified_test_integrity import MARKER, protect
+    integrity_paths = protect(spec.eval_script_list, row["base_commit"]) if pred["model_patch"].strip() else []
     client = docker.DockerClient(base_url=socket, timeout=1800)
     owned = []
 
@@ -184,7 +186,13 @@ def score(iid, method, revision, generation=None, *, bounded_pylint_retry=False,
             except docker.errors.NotFound:
                 pass
         client.close()
+    if known is True:
+        logs = list(out.rglob("test_output.txt"))
+        if len(logs) != 1 or MARKER not in logs[0].read_text(errors="replace").splitlines():
+            known, reason = None, "test_reset_not_confirmed"
     record=dict(resolved=known,reason=reason)
+    if integrity_paths:
+        record["test_reset"] = dict(policy="independent-checkout-v1", paths=integrity_paths)
     if classified:
         record["evidence"]=classified
     (out / "score.json").write_text(json.dumps(record))

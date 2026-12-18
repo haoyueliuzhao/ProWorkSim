@@ -9,6 +9,7 @@ from . import software_assignment_policy as policy
 from . import software_live_fit_v310 as live
 from .software_context_builder_v230 import compact, identity
 from .software_team_v315 import BOUND
+from .software_coding_policy import test_fact
 from .software_evidence_v262 import same_source
 from .tool_outcomes import ToolRejection
 
@@ -83,6 +84,13 @@ def evidence(tests, journals, actor, current):
         failures = (counts.get("failed") or 0) + (counts.get("errors") or 0)
         nodes = old.journal_nodes(journal)
         failed = {k for k, v in nodes.items() if v == "failed"}
+        if (t.get("diagnostic") or {}).get("state") in {
+            "SETUP_ERROR",
+            "COLLECTION_ERROR",
+            "NOT_EXECUTED",
+            "TIMEOUT",
+        }:
+            continue  # Keep diagnostics, but never create or clear behavioral evidence.
         if zero_cases(t) or (not t.get("executed_case_count") and not failed and not failures):
             continue
         same = bool(content and content == old.source_id(t))
@@ -200,7 +208,12 @@ def zero_cases(t):
 def source_check(t):
     """A test command is not a verification claim."""
     count = t.get("executed_case_count")
-    return bool(count and count > 0 and t.get("execution_status") in ("PASSED", "FAILED"))
+    return bool(
+        count
+        and count > 0
+        and t.get("execution_status") in ("PASSED", "FAILED")
+        and test_fact(t)["behavior"] != "unconfirmed"
+    )
 
 
 def followups(state, targets, tests):

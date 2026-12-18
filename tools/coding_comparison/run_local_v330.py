@@ -89,7 +89,16 @@ def pilot_protocol(p, run, intake, team, profile, count):
         p["sources"]["check_native_local.py"] = run.old.digest(
             Path(__file__).with_name("check_native_local.py")
         )
-        team_controls = run.ART.with_name("coding-surface-r1")
+        team_controls = run.ART.with_name(team.coding.VERSION)
+        p["mid_length_retry_max_tokens"] = team.policy.retry_tokens("organization_repair", "length")
+        assert run.old.read(team_controls / "dynamic-mid-join.json")["close"] == 4
+        files.extend([
+            team_controls / "dynamic-mid-join.json",
+            Path(team.policy.__file__),
+            Path(__file__).with_name("verified_test_integrity.py"),
+            Path(__file__).with_name("score_verified25.py"),
+            Path(__file__).with_name("run_local_v318.py"),
+        ])
         p["managed_interface"] = team.coding.VERSION
         p["registered_worker_tools"] = sorted(team.coding.WORKER_TOOLS)
         assert (

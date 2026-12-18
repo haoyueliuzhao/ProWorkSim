@@ -14,7 +14,7 @@ import local_tools_v320 as tools
 from proworksim import software_team_v329 as team
 from proworksim import software_coding_surface as coding
 
-DEST = local.ROOT / "artifacts/coding-surface-r1"
+DEST = local.ROOT / "artifacts" / coding.VERSION
 
 
 def choose(wire, dynamic, name, args):
@@ -131,13 +131,129 @@ class Four(prior.Trial):
         return choose(wire, True, name, args)
 
 
+class AddFourth(Four):
+    """Exercise the real mid-task decision menu, validator, registry and scheduler."""
+
+    def control_dynamic(self, w, rt, result, strategy, root):
+        from check_adaptation_pilot_entry import Signals
+
+        self.acted = set()
+        pk = dict(
+            task=prior.b.TASKS[0],
+            issue="fixture",
+            base_commit="fixture",
+            code=[],
+            relations=[],
+            obligations=[
+                dict(id=k, exact_public_quote=k) for k in w.dynamic()["work"]["work_root"]["scope"]
+            ],
+            confirmed_prerequisites=[],
+            candidate_member={"eligible": True},
+            team_tokens=5000000,
+        )
+        plan = team.construct(
+            pk,
+            prior.b.r.base.graph(pk),
+            dict(
+                duty="independent_diagnosis",
+                scope="both",
+                first=team.A,
+                additional=[dict(role="entrypoint_reviewer", package="lead")],
+            ),
+        )
+        b = prior.b
+        trail = b.r.pilot.VersionTrail(root)
+        trail.ada_candidates = []
+        observer = b.old.bind(b.r.observer, scope=b.scope)
+        obs = observer(trail, pk, dict(status="fixture", graph=plan, tokens=0), b.r.policy.DYNAMIC)(
+            None, "coverage", "O2"
+        )
+        obs.attach(
+            w,
+            rt,
+            dict(instance_id=pk["task"], requirements=pk["obligations"]),
+            root,
+            Signals(),
+            dict(instance_id=pk["task"], problem_statement=pk["issue"], base_commit="fixture"),
+        )
+        assert set(rt.policies) == set(team.POOL[:3]) and strategy.world is w
+        strategy.public = pk["obligations"]
+        facts = dict(
+            coverage=obs.envelope("organization_fit"),
+            event_id="new-work",
+            trigger=dict(
+                id="new-work", type="organization_fit", possible_gaps=["uncovered obligation"]
+            ),
+        )
+        state = team.planning.native.public_state(w, rt, facts, "O-DYNAMIC")
+        state["exit_risks"] = {m: team.planning.exit_risks(w, m) for m in state["execution_access"]}
+        state = team.project_state(team.planning.extend_state(w, rt, state, "O-DYNAMIC"))
+        assert state["member_pool"] == list(team.POOL)
+
+        def ask(wire, phase):
+            assert wire["messages"][0]["content"] == team.policy.MID_PROMPT
+            body = json.loads(wire["messages"][-1]["content"])
+            choice = next(
+                k
+                for k, c in body["choices"].items()
+                if any(o["operation"] == "JOIN" and o["member"] == team.D for o in c["operations"])
+            )
+            fields = wire["tools"][0]["function"]["parameters"]["properties"]
+            assert choice in fields["choice"]["enum"]
+            reply = dict(
+                choice=choice, gap="uncovered obligation", review=fields["review"]["enum"][0]
+            )
+            return dict(
+                choices=[
+                    dict(
+                        finish_reason="tool_calls",
+                        message=dict(
+                            tool_calls=[
+                                dict(
+                                    function=dict(name="organization", arguments=json.dumps(reply))
+                                )
+                            ]
+                        ),
+                    )
+                ]
+            )
+
+        decision, trace = strategy.assess(state, ask)
+        rec = strategy.apply(w, rt, state, decision)
+        assert rec["status"] == "CHANGE" and set(rt.policies) == set(team.POOL)
+        for _ in range(18):
+            rt.select_next()
+            outcome = rt.step()
+            assert (outcome.get("response") or {}).get("ok"), str(outcome)[:440]
+            if w.protocol()["terminal"]:
+                break
+        assert (
+            self.received
+            and self.acted == set(team.POOL)
+            and w.protocol()["terminal"] == "DELIVERED"
+        )
+        local.dump(
+            DEST / "mid-join.json",
+            dict(
+                choice=decision["choice"],
+                operations=rec["completed"],
+                members=sorted(self.acted),
+                close=w.validate_closing_roster()["member_count"],
+                terminal=w.protocol()["terminal"],
+                scripted=True,
+            ),
+        )
+
+
 if __name__ == "__main__":
     DEST.mkdir(exist_ok=True)
     tools.install(local, 0, max_replicas=4)
     local.VERSION = "local-v330r2"
     local.configure("Q")
     dump = local.dump
-    for key, scenario in (("pair", Pair()), ("four", Four())):
+    for key, scenario in (("pair", Pair()), ("four", Four()), ("dynamic", AddFourth())):
+        if len(sys.argv) > 1 and key not in sys.argv[1:]:
+            continue
 
         def record(path, data):
             dump(DEST / (key + "-" + path.name), data)

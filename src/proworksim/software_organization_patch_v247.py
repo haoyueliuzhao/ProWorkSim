@@ -7,6 +7,7 @@ import json
 from jsonschema import Draft202012Validator
 from .software_graph_execution_v230 import CALL_BOUND
 from .software_membership_v247 import POOL, PROJECT
+from .software_coding_policy import same_duty
 
 DIMENSIONS = {
     "JOIN": "D0",
@@ -260,6 +261,7 @@ def public_state(w, rt, evidence, arm):
     g = snapshot(w)
     budget = rt.team_budget.snapshot()
     info = dict(
+        member_pool=list(getattr(w, "member_pool", POOL)),
         project_graph=evidence,
         obligation_graph={
             t: {"owner": v["owner"], "dependencies": v["dependencies"], "reviewer": v["reviewer"]}
@@ -501,7 +503,7 @@ def wire(state):
     def array(items):
         return dict(type="array", items=items, uniqueItems=True)
 
-    members = array(string(enum=list(POOL)))
+    members = array(string(enum=list(state.get("member_pool", POOL))))
     action = string(enum=["KEEP", "CHANGE", "ABSTAIN"])
     alternatives = [[], *[c["operations"] for c in state["candidates"].values()]]
     schema = obj(
@@ -541,7 +543,7 @@ def wire(state):
         ),
         resource_plan=obj(
             team_token_limit=dict(const=5000000),
-            reserved_worker_actions=array(string(enum=list(POOL))),
+            reserved_worker_actions=members,
             coordination_cost=obj(
                 estimated_input_tokens=dict(type="integer", minimum=0),
                 estimated_output_tokens=dict(type="integer", minimum=0),
@@ -735,6 +737,9 @@ def apply(w, rt, state, proposal):
                 raise ValueError("Closed or in flight")
             for x in c["operations"] if c else []:
                 if getattr(w, "feedback_control", False):
+                    if same_duty(w.control()["roles"], x):
+                        receipt.setdefault("already_present", []).append(x)
+                        continue
                     if x["operation"] == "LINK" and not x.get("request") and all(
                         [x["task"], a, b] in w.dynamic()["collaboration"]
                         for a, b in ((x["member"], x["peer"]), (x["peer"], x["member"]))

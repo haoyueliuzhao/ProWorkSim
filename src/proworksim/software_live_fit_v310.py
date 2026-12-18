@@ -6,6 +6,7 @@ from . import software_adaptive_team_v309 as prior
 from . import software_finish_v302 as finish
 from .software_fixed_organization_clone_v131 import clone_function
 from .software_organization_fit_v310 import access_route, shadow_guard
+from .software_coding_policy import same_duty
 
 DYNAMIC = prior.DYNAMIC
 UPDATE = (
@@ -89,15 +90,15 @@ class Fit(prior.Fit):
 
 def redundant(graph, ops):
     """Filter bundles which would only restate authority and append a turn."""
-    if not any(o["operation"] in {"ROLE", "LINK", "VERIFY"} for o in ops):
+    if not any(o["operation"] in {"ROLE", "INTEGRATE", "LINK", "VERIFY"} for o in ops):
         return False
     for op in ops:
         task, member = op.get("task"), op["member"]
         kind = op["operation"]
         if kind == "TURN":
             continue
-        if kind == "ROLE":
-            if graph["roles"].get(f"{task}/{member}/ROLE") != [task, member, op["role"]]:
+        if kind in ("ROLE", "INTEGRATE"):
+            if not same_duty(graph["roles"], op):
                 return False
         elif kind == "LINK":
             if not all(

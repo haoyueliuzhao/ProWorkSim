@@ -114,7 +114,7 @@ def construct(packet, baseline, selection):
 def legal_menu(state, *, package_access=None):
     packet, products = shared.menu(state, package_access=package_access)
     work = state["organization_graph"]["work"]
-    removed = {}
+    removed = packet.pop("_excluded", {})
     for key, c in list(packet["choices"].items()):
         for op in c["operations"]:
             if op["operation"] in ("DEPEND", "REMOVE_DEPENDENCY", "REORDER"):
