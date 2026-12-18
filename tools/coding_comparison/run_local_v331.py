@@ -1,0 +1,114 @@
+"""Re-evaluate dynamic teams from the original repositories with the locked v330r2 starts."""
+
+from pathlib import Path
+import os
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from run_local_v323 import configure, main
+from run_local_v326 import fixed
+
+VERSION = "v331"
+ROOT = Path(__file__).resolve().parents[2]
+PRIOR = ROOT / "runs/local-v330r2/generation"
+
+
+def locked(run, iid):
+    path = PRIOR / "openings/Q" / iid / "seed.json"
+    seed = run.old.read(path)
+    if seed != run.old.read(PRIOR / "Q-D" / iid / "opening.json"):
+        raise ValueError("Not the v330r2 D opening")
+    if seed["model"] != "Q" or seed["input_hash"] != run.old.identity(run.b.packet(run.ROWS[iid])):
+        raise ValueError("Opening is for a different model or issue")
+    if (
+        sum(r["total_tokens"] for r in run.old.read(path.with_name("local-calls.json")))
+        != seed["tokens"]
+    ):
+        raise ValueError("Opening debit mismatch")
+    return path, seed
+
+
+def plan(p, run, team, files):
+    base = ROOT / "artifacts/local-v330r2/protocol.json"
+    prior = run.old.read(base)
+    for k in (
+        "pilot",
+        "rows",
+        "models",
+        "seed",
+        "context",
+        "max_input",
+        "max_output",
+        "temperature",
+        "top_p",
+        "team_tokens",
+        "controls",
+        "behavior_scope",
+    ):
+        if prior[k] != p[k]:
+            raise ValueError("Unexpected panel change: " + k)
+    p.update(
+        stages=[["Q-D"]],
+        routes={"Q-D": ["Q", "Q"]},
+        reference=run.old.digest(base),
+        design="Eight independent dynamic reruns from the original trees with locked v330r2 openings. No training or experience. Historical D comparison only.",
+        sampling="Qwen BF16 thinking. Same seed and sampling as v330r2. Debit inherited opening tokens once per team. No resampling.",
+        primary="Official code and correct delivery. Review fourth-member access, ownership continuity, incomplete OSA decisions, tests, merges, signing and total cost.",
+        inherited={
+            iid: dict(sha256=run.old.digest(path), tokens=seed["tokens"])
+            for iid in run.TASKS
+            for path, seed in [locked(run, iid)]
+        },
+        managed_interface=team.coding.VERSION,
+        mid_length_retry_max_tokens=team.policy.retry_tokens("organization_repair", "length"),
+        grading="independent-checkout-v1",
+        single_agent=None,
+        project_delivery="Q-D",
+        graders=2,
+    )
+    p["thinking"]["roles"] = ["worker", "condenser", "osa"]
+    controls = ROOT / "artifacts" / team.coding.VERSION
+    assert run.old.read(controls / "dynamic-mid-join.json")["close"] == 4
+    files += [
+        controls / x for x in ("dynamic-mid-join.json", "dynamic-sdk-Q.json", "four-sdk-Q.json")
+    ]
+    files += [
+        Path(__file__),
+        Path(__file__).with_name("verified_test_integrity.py"),
+        ROOT / "tools/run_dynamic_panel_v248.py",
+        ROOT / "tools/run_managed_coding.py",
+    ]
+    files += [
+        ROOT / "src/proworksim" / ("software_" + name + ".py")
+        for name in (
+            "adaptive_team_v309",
+            "coding_surface",
+            "coding_policy",
+            "decision_fields_v315_2",
+            "factorial_v309",
+            "live_fit_v310",
+            "team_v325",
+            "team_v328_3",
+            "work_scope",
+            "worker_feedback",
+            "benchmark_test_reset_v099",
+        )
+    ]
+    for path in files:
+        p["sources"][path.name] = run.old.digest(path)
+    return p
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    if sys.argv[1] in ("freeze", "verify"):
+        run = configure(VERSION)
+        path = run.ART / "preregistration.json"
+        frozen = fixed(run)
+        if sys.argv[1] == "freeze":
+            run.ART.mkdir(exist_ok=True)
+            run.old.freeze_file(path, frozen)
+        elif run.old.read(path) != frozen:
+            raise ValueError("Prespecified source or panel drift")
+    else:
+        main(VERSION)

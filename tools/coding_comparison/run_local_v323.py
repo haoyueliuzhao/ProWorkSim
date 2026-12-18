@@ -11,7 +11,7 @@ import local_tools_v320 as policy
 
 
 def configure(version):
-    if version not in ("v323", "v324", "v326", "v326r1", "v327", "v330", "v330r2"):
+    if version not in ("v323", "v324", "v326", "v326r1", "v327", "v330", "v330r2", "v331"):
         raise ValueError("Unknown team version")
     PLAN = local.ROOT / f"artifacts/local-{version}/protocol.json"
     REPLICA = 0
@@ -34,7 +34,7 @@ def configure(version):
         from proworksim import software_team_v325 as team
 
         local.ROUTES = {arm: (None, "Q") for arm in intake.ARMS}
-    elif version in ("v330", "v330r2"):
+    elif version in ("v330", "v330r2", "v331"):
         import prepare_local_v330 as intake
         from proworksim import software_team_v329 as team
     elif version == "v327":
@@ -53,7 +53,7 @@ def configure(version):
     b, old = run.b, run.old
     run.team = team
     run.TASKS = intake.TASKS
-    run.STAGES = [tuple(intake.ARMS)]
+    run.STAGES = [("Q-D",)] if version == "v331" else [tuple(intake.ARMS)]
     run.ROWS = {r["instance_id"]: r for r in old.read(intake.PANEL)["rows"]}
     run.score = old.bind(run.score, TASKS=run.TASKS, ROWS=run.ROWS, ARMS=intake.ARMS)
     b.BASE = intake.DEST
@@ -72,7 +72,7 @@ def configure(version):
             return wire
 
         b.start_wire = start
-    if version in ("v330", "v330r2"):
+    if version in ("v330", "v330r2", "v331"):
         b.start_wire = lambda pk: team.start_wire(pk, b.scope(pk["task"]))
         from batch_local_v318 import invoke
         run.score = old.bind(run.score, invoke=old.bind(invoke, RUNNER=run.entry, GEN=run.GEN))
@@ -214,7 +214,7 @@ def configure(version):
             ):
                 if orig[field] != p[field]:
                     raise ValueError("Panel drift: " + field)
-        if version in ("v330", "v330r2"):
+        if version in ("v330", "v330r2", "v331"):
             from run_local_v330 import pilot_protocol
             return pilot_protocol(p,run,intake,team,repeat,count)
         if version == "v327":
@@ -247,11 +247,11 @@ def main(version="v323"):
                 "v324": "local-v324",
                 "v326": "local-v325",
                 "v326r1": "local-v325",
-                "v327": "local-v327", "v330":"local-v330", "v330r2":"coding-surface-r1",
+                "v327": "local-v327", "v330":"local-v330", "v330r2":"coding-surface-r2", "v331":"coding-surface-r2",
             }[version]
         )
-        for key in "Q" if version in ("v327", "v330", "v330r2") else "GQ":
-            name = "four-sdk-Q.json" if version == "v330r2" else f"sdk-{key}.json"
+        for key in "Q" if version in ("v327", "v330", "v330r2", "v331") else "GQ":
+            name = "four-sdk-Q.json" if version in ("v330r2","v331") else f"sdk-{key}.json"
             assert run.old.read(control / name)["submission_checked"]
     run.main()
 

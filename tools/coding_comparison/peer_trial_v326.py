@@ -7,7 +7,7 @@ VERSION = "v326r1"
 WORK = Path(__file__).resolve().parents[2] / "runs" / "local-v326r1"
 FRACTION = 0.44
 MIN_CACHE = 131072
-FRACTIONS = {VERSION: FRACTION, "v327": 0.50, "v328": 0.50, "v328r1": 0.50, "v328r2": 0.50, "v330": 0.50, "v330r2": 0.50}
+FRACTIONS = {VERSION: FRACTION, "v327": 0.50, "v328": 0.50, "v328r1": 0.50, "v328r2": 0.50, "v330": 0.50, "v330r2": 0.50, "v331": 0.50}
 
 
 def folder(version):

@@ -91,7 +91,7 @@ def host_ok(count):
     cpus = os.cpu_count() or 1
     # v330 coordinator is capped at 16 cores. Allow 16 for grades, 8 spare,
     # and 9 per replica (six for inference and three for public tests).
-    load_ceiling = cpus - (40 + 9 * count) if VERSION in ("v330", "v330r2") else 0.5 * cpus
+    load_ceiling = cpus - (40 + 9 * count) if VERSION in ("v330", "v330r2", "v331") else 0.5 * cpus
     return (
         mem > 160 + 80 * count
         and os.getloadavg()[0] < load_ceiling
@@ -219,7 +219,7 @@ def run_if_available(candidates, shared=False):
             except (OSError, subprocess.SubprocessError, ValueError) as exc:
                 phase("capacity_probe_unavailable", reason=type(exc).__name__)
                 break
-            if not host_ok(len(cards) + 1 if VERSION in ("v330", "v330r2") else 1):
+            if not host_ok(len(cards) + 1 if VERSION in ("v330", "v330r2", "v331") else 1):
                 phase("host_capacity_changed")
                 break
             if card not in free:

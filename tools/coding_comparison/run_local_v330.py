@@ -76,6 +76,9 @@ def pilot_protocol(p, run, intake, team, profile, count):
             ),
         ]
     )
+    if edition == "v331":
+        from run_local_v331 import plan
+        return plan(p, run, team, files)
     if edition == "v330r2":
         controls = run.ART.with_name("worker-feedback-r1")
         native = run.old.read(controls / "native.json")
