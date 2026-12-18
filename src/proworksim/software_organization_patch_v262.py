@@ -60,6 +60,20 @@ def alternatives(w, rt, arm):
                 owner,
                 "fixed patch on the assigned files",
             )
+    if getattr(w, "coding_products", False) and "member_001" in live:
+        from .software_candidate_history import unpublished, share_state
+
+        for actor in sorted(live - {"member_001"} - set(g["priority"])):
+            if unpublished(w, actor):
+                version = share_state(w, actor)["version"]
+                if rt.roles[actor].get("publication_request") == version:
+                    continue
+                offer(
+                    [op("TURN", member=actor, role="release_candidate", version=version)],
+                    actor,
+                    "member_001",
+                    f"Give author a turn to decide whether to publish {version} for signer review",
+                )
     pending = set(w.control().get("verification_jobs", {}))
     for key, (tid, m, role) in roles.items():
         if tid not in g["work"]:
@@ -86,8 +100,12 @@ def alternatives(w, rt, arm):
         owner = p["owner"]
         # A started but still unedited leaf can be released. Reversing the
         # direction would create a new prerequisite, so keep its tighter rule.
-        releasable = (getattr(w, "allow_active_release", False) and not p["children"]
-                      and not p["authors"] and not p["completed"])
+        releasable = (
+            getattr(w, "allow_active_release", False)
+            and not p["children"]
+            and not p["authors"]
+            and not p["completed"]
+        )
         if not open_leaf(t) and not releasable:
             continue
         for upstream in p["dependencies"]:
@@ -98,7 +116,8 @@ def alternatives(w, rt, arm):
                 "release an unnecessary prerequisite",
             )
             if (
-                open_leaf(t) and open_leaf(upstream)
+                open_leaf(t)
+                and open_leaf(upstream)
                 and not g["work"][upstream]["dependencies"]
                 and p["dependencies"] == [upstream]
             ):
@@ -165,6 +184,7 @@ def validate(w, rt, arm, c):
     operations = c["operations"]
     if getattr(w, "coding_products", False) and c.get("contract_edit"):
         from . import software_product_flow as flow
+
         if flow.would_block_own_input(snapshot(w)["work"], operations):
             raise ValueError(flow.BLOCKED)
     if c.get("contract_edit"):

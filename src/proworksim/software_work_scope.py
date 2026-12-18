@@ -80,6 +80,8 @@ def file_request(world, req):
 
 
 def scope_conflict(world, task, worker, paths):
+    if any(re.fullmatch(r"obj-[0-9a-fA-F]{24}(?:/v[0-9]+)?", path) for path in paths):
+        return "Workspace IDs are not files. Ask the author to publish the version."
     parent = world.dynamic()["work"].get(task)
     if not parent or parent["completion"] or parent["children"] or parent.get("file_scope"):
         return "Choose unfinished implementation work."
@@ -149,6 +151,8 @@ def offers(world):
 def create(world, operation, reason):
     worker, task, pkg = operation["member"], operation["task"], operation["package"]
     paths = operation["paths"]
+    if problem := scope_conflict(world, task, worker, paths):
+        world.org_reject(problem, "invalid_file_grant")
     owner = world._task(task)["owner"]
     # Keep the in-progress original leaf, its patches and authors intact. Both leaves close natively.
     world._action_create_task(

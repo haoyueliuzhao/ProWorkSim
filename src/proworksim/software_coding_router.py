@@ -46,6 +46,8 @@ def report_blocker(w, actor, args):
         )
         if requested and requested != task:
             detail["scope_status"] = "Unrecognized work package. Report retained for the team."
+        if args.get("version_access"):
+            detail["version_access"] = deepcopy(args["version_access"])
         if grant := args.get("file_scope"):
             worker = grant["worker"]
             rt = w.handoff_runtime
@@ -307,7 +309,11 @@ def dispatch(w, actor, project, tool, arguments, interface_profile=None):
             tool=tool,
             source_reference=w.org_current_identity(actor)["source_reference"],
         )
-    if tool in scope.EDIT_TOOLS or tool == "integrate_patch":
+    if (
+        tool in scope.EDIT_TOOLS
+        or tool in {"integrate_patch", "resolve_conflict"}
+        or (tool == "recover_candidate" and args["mode"] != "compare")
+    ):
         contract.findings.changed_version(w, actor)
         paths = result.get("paths") or result.get("changed_paths") or []
         if paths and (issues := parse_warnings(w._bundle(actor)[2]["files"], paths)):
@@ -317,7 +323,8 @@ def dispatch(w, actor, project, tool, arguments, interface_profile=None):
             )
     if tool == "integrate_patch" and result.get("conflict_count"):
         result["repair_instructions"] = (
-            "Resolve recorded merge markers and check the resulting version."
+            "Compare alternatives. Use resolve_conflict on each recorded path or recover_candidate "
+            "with mode=undo_merge immediately. Check the resulting version."
         )
     if tool == "send_message" and result.get("message_sequence"):
         ev = w.state["software_events"][result["message_sequence"] - 1]

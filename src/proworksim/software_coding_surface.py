@@ -4,9 +4,10 @@ from copy import deepcopy
 from .software_context_builder_v230 import compact, object_text
 from .software_team_v321 import routes
 from .software_coding_policy import edit_authority, signing_window
+from . import software_candidate_history as versions
 
 OSA = "organization_strategy"
-VERSION = "coding-surface-r4"
+VERSION = "coding-surface-r5"
 REQUEST = "request_organization"
 
 PROMPT = """Repair the public issue with your team. Use the latest organization_context for your duties,
@@ -19,7 +20,9 @@ version exercised. New edits can invalidate prior checks. Use distinct names for
 Form your own explanation where feasible. Share useful findings promptly via send_message. Use a Finding: line for a new claim.
 Include the source, uncertainty and any prior peer influence. Cite your own test_sequence=N.
 A support assignment calls for complementary evidence. Do not duplicate the whole repair.
-Use fix_patch to publish changes. Inspect a peer patch before integrating. Check the merged
+Protect useful changes before rewriting them. An old check is only a hint. When a repair is ready,
+use fix_patch promptly so the signer can compare it. Never wait for all tests to pass just to share.
+Inspect overlapping peer patches as alternatives before integrating. Check the merged
 version and resolve conflicts. Only the signer can submit the current workspace with
 submit_integration({}). Leave time to sign. Checks are advisory. Private notes and yielding never submit."""
 
@@ -58,7 +61,7 @@ WORKER_TOOLS = frozenset(
 list_files read_file search_file search_repository locate_work read_task diff_workspace
 replace_file write_file create_file delete_file rename_file
 run_tests read_test_result record_public_check open_patch_review run_patch_review_tests
-fix_patch integrate_patch send_message read_work_event submit_integration
+fix_patch integrate_patch recover_candidate resolve_conflict send_message read_work_event submit_integration
 begin_work complete_work complete_evidence reopen_work adopt_evidence review_evidence dynamic_status
 work_note work_history_search work_history_read staff_wait staff_done
 """.split()
@@ -68,7 +71,7 @@ work_note work_history_search work_history_read staff_wait staff_done
 def organization_tool():
     return dict(
         name=REQUEST,
-        description="Report a public blocker to OSA. Only blocker is required. Optional file_scope proposes a worker and paths. A report never grants access.",
+        description="Report a public blocker to OSA. Only blocker is required. Request a published version with version_access. file_scope is only for assigning repository files. A report never grants access.",
         parameters=dict(
             type="object",
             required=["blocker"],
@@ -78,6 +81,16 @@ def organization_tool():
                 task_id=dict(type="string", minLength=1),
                 needed_change=dict(type="string", minLength=1, maxLength=600),
                 expected_product=dict(type="string", minLength=1, maxLength=600),
+                version_access=dict(
+                    type="object",
+                    required=["author", "version"],
+                    additionalProperties=False,
+                    properties=dict(
+                        author=dict(type="string", minLength=1, maxLength=80),
+                        version=dict(type="string", pattern="^v[0-9]+$"),
+                    ),
+                    description="Request that the author share a private version. This cannot read it.",
+                ),
                 file_scope=dict(
                     type="object",
                     required=["worker", "paths"],
@@ -89,6 +102,7 @@ def organization_tool():
                             minItems=1,
                             maxItems=16,
                             uniqueItems=True,
+                            description="Repository filenames only. Never use object IDs or version references.",
                             items=dict(type="string", minLength=1, maxLength=512),
                         ),
                     ),
@@ -177,14 +191,18 @@ def state(w, actor, rt):
         for t in w._task(task)["depends_on"]
         if t in owned - completed
     }
+    editable = sorted(w._editable_packages(actor))
     return dict(
+        history=versions.inventory(w, actor, editable)
+        if getattr(w, "coding_products", False)
+        else {},
         products={
             tid: dict(kind=info["product_kind"], consumes=info["consumes"])
             for tid, info in work.items()
             if "product_kind" in info
         },
         authority=edit_authority(w, actor),
-        editable=sorted(w._editable_packages(actor)),
+        editable=editable,
         selected=raw["active_work"].get(actor),
         downstream=sorted(needed),
         reopen=sorted(completed),
@@ -208,6 +226,14 @@ def menu(tools, org, ctx, s):
         hidden.update({"adopt_evidence", "review_evidence"})
     if len(s["editable"]) <= 1 and s["selected"] in (None, *s["editable"]):
         hidden.add("begin_work")
+    history = s.get("history") or {}
+    conflicts = ctx.get("conflicts") or []
+    if not history.get("alternatives") and not (conflicts and history.get("undo_merge")):
+        hidden.add(versions.RECOVER)
+    if not conflicts or not history:
+        hidden.add(versions.RESOLVE)
+    if conflicts:
+        hidden.update({"submit_integration", "fix_patch", "integrate_patch"})
     if not ws["changed_count"]:
         hidden.add("fix_patch")
     if not ws["available_count"]:
@@ -226,6 +252,20 @@ def menu(tools, org, ctx, s):
             continue
         schema = f["parameters"]
         props = schema["properties"]
+        if name in (versions.RECOVER, versions.RESOLVE):
+            props["current"]["enum"] = [history["current"]]
+            if name == versions.RESOLVE:
+                props["path"]["enum"] = list(conflicts)
+            else:
+                modes = ["compare"]
+                candidates = [v["version"] for v in history["alternatives"]]
+                if conflicts and history.get("undo_merge"):
+                    candidates.append(history["undo_merge"])
+                    modes.append("undo_merge")
+                elif history.get("editable") and not conflicts:
+                    modes.append("restore")
+                props["mode"]["enum"] = modes
+                props["version"]["enum"] = list(dict.fromkeys(candidates))
         if name in ("staff_wait", "staff_done", "work_note"):
             f["description"] = DESCRIPTIONS[name]
         if name == "run_tests" and not s["evidence"]:
@@ -505,6 +545,40 @@ def project(shown, body, snapshots, s, limit):
             ctx.pop(key, None)
     if "current_delivery" in ctx:
         ctx["current_delivery"].pop("rule", None)
+    if history := s.get("history"):
+        ctx["candidate_history"] = history
+        if ctx.get("conflicts"):
+            ctx["next_choice"] = (
+                "Inspect marked files. resolve_conflict chooses a side for the conflict blocks."
+            )
+            if history.get("undo_merge"):
+                ctx["next_choice"] += " Or undo this merge with recover_candidate(mode=undo_merge)."
+        elif history["same_content_checks"]:
+            ctx["prior_content_warning"] = (
+                "Same file contents were tested earlier. Compare before repeating work."
+            )
+        if not ctx.get("conflicts"):
+            previous_pass = [
+                row["version"]
+                for row in history["alternatives"]
+                if any(c["result"] == "PASSED" for c in row["checks"])
+            ]
+            if previous_pass and any(c["result"] == "FAILED" for c in history["current_checks"]):
+                ctx["compare_versions"] = dict(
+                    prior_pass=previous_pass,
+                    rule="Compare the affected behavior and selection before discarding prior work. A passing check can miss requirements.",
+                )
+        versions.release_prompt(ctx, history, names)
+    changed_tests = [
+        r["sequence"]
+        for r in ctx.get("regression_review", {}).get("risks", [])
+        if r.get("test_change")
+    ]
+    if changed_tests:
+        ctx["test_contract_warning"] = dict(
+            prior=changed_tests,
+            reason="Test sources changed. Inspect the old failure against the original check. A changed assertion can hide a regression.",
+        )
     msgs[-1]["content"] = compact(body)
 
 

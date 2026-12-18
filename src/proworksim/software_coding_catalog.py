@@ -109,6 +109,22 @@ def definitions(pool):
             cursor=cursor,
         ),
         tool(
+            "recover_candidate",
+            "Compare an earlier version of YOUR workspace, restore it as a new version, or undo the last conflicting merge. Use current and version from candidate_history. Does not publish or submit.",
+            "current version mode",
+            current=text(64),
+            version=text(64),
+            mode=dict(type="string", enum=["compare", "restore", "undo_merge"]),
+        ),
+        tool(
+            "resolve_conflict",
+            "On one recorded conflict path keep either the local or incoming side of all marked blocks. Preserve all other lines. Inspect before choosing, then recheck.",
+            "current path side",
+            current=text(64),
+            path=text(512),
+            side=dict(type="string", enum=["local", "incoming"]),
+        ),
+        tool(
             "fix_patch",
             surface.DESCRIPTIONS["fix_patch"],
             "message",

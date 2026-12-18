@@ -12,6 +12,7 @@ from . import software_team_v324 as handoff
 from . import software_worker_feedback as feedback
 from . import software_coding_surface as coding
 from . import software_coding_catalog as catalog
+from . import software_candidate_history as versions
 from . import software_coding_observation as observation
 from . import software_product_flow as flow
 from . import software_coding_policy as policy
@@ -333,6 +334,13 @@ class Strategy(controller.Strategy):
     def worker_tool_names(self):
         return coding.worker_tools(self.organize)
 
+    def apply(self, w, rt, state, decision):
+        result = super().apply(w, rt, state, decision)
+        for op in result.get("completed", ()):
+            if op.get("role") == "release_candidate" and op["operation"] == "TURN":
+                rt.roles[op["member"]]["publication_request"] = op["version"]
+        return result
+
     def assess(self, state, ask):
         if not self.organize:
             raise ValueError("Frozen organization")
@@ -372,6 +380,9 @@ class Strategy(controller.Strategy):
             {m: r.get("opportunities") for m, r in getattr(w.handoff_runtime, "roles", {}).items()},
         )
 
+        candidate = versions.team_status(w, state["execution_access"], A)
+        data["candidate_status"] = candidate
+
         def offer(wire, phase):
             body = json.loads(wire["messages"][-1]["content"])
             if (body.get("repair") or {}).get("mode") != "confirm":
@@ -390,6 +401,7 @@ class Strategy(controller.Strategy):
                         for m in body["organization"].get("priority", [])
                         if state["member_lifecycle"].get(m) == "ACTIVE"
                     ]
+                versions.annotate_menu(body, candidate)
                 policy.compact_choices(body)
                 flow.present(body, state["organization_graph"]["work"])
                 wire["messages"][0]["content"] = policy.MID_PROMPT
@@ -442,6 +454,7 @@ def workflow(strategy, spec, arm, limit):
 
         class Profile(type(owner.membership_profile)):
             if not solo:
+                runtime_type = CandidateRuntime
                 port_type = observation.CodingPort
                 worker_tools = w.catalog.names
 
@@ -483,9 +496,36 @@ def workflow(strategy, spec, arm, limit):
                 w.org_current_identity(actor),
             )
             if not solo:
-                coding.project(
-                    shown, body, meta.get("snapshots", []), coding.state(w, actor, rt), limit
-                )
+                if actor == A:
+                    ctx = body["decision_context"]
+                    for row in ctx.get("handoff_status", {}).get("members", []):
+                        row["change_kind"] = versions.share_state(w, row["member"])["kind"]
+                    overlap = {}
+                    for item in ctx["workspace"].get("available", []):
+                        pid = item["id"]
+                        common = set(w._patch(pid)["changed_paths"]) & set(
+                            ctx["workspace"].get("paths", [])
+                        )
+                        if common:
+                            overlap[pid] = sorted(common)[:6]
+                    if overlap:
+                        ctx["merge_preview"] = dict(
+                            overlap=overlap,
+                            guide="Compare alternatives before merging. Shared paths may conflict.",
+                        )
+                surface_state = coding.state(w, actor, rt)
+                saved = surface_state.get("history") or {}
+                if (
+                    saved
+                    and rt.roles[actor].get("publication_request") == saved["current"]
+                    and versions.unpublished(w, actor)
+                ):
+                    body["decision_context"]["publication_request"] = dict(
+                        version=saved["current"],
+                        recipient=A,
+                        instruction="The signer is waiting. Choose whether to share this version via fix_patch(message) or explain a blocker. No automatic publication.",
+                    )
+                coding.project(shown, body, meta.get("snapshots", []), surface_state, limit)
             meta.update(
                 **base.old.base.prev.evidence.stamps(msgs, body["organization_context"], role),
                 shown_wire=identity(shown),
@@ -510,3 +550,66 @@ def workflow(strategy, spec, arm, limit):
             "public_test_pool": None if solo else POOL,
         }
     )
+
+
+class CandidateRuntime(base.Runtime):
+    """Offer a bounded handoff at the budget edge. A worker may decline it."""
+
+    def _release(self, budget):
+        if not 2 * base.BOUND < budget["available_tokens"] <= 4 * base.BOUND:
+            return None
+        if min(budget["remaining_attempts"], budget["remaining_decisions"]) < 3:
+            return None
+        w = self.prepared.world
+        active = set(w.organization_active_members()) - set(self.stopped) - set(self.work_ended)
+        if A not in active or w.protocol()["terminal"] or w._conflicts(A):
+            return None
+        signer = self.roles[A]
+        if signer.get("release_inbox") and not self.waiting.get(A):
+            return A
+        for actor in sorted(active - {A} - set(self.waiting)):
+            if not versions.unpublished(w, actor):
+                continue
+            v = versions.share_state(w, actor)["version"]
+            if self.roles[actor].get("release_offered") != v:
+                return actor
+        return None
+
+    def delivery_window(self, budget):
+        window = super().delivery_window(budget)
+        if window:
+            return window
+        author = self._release(budget)
+        if author:
+            return author, (2 if author == A else 3) * base.BOUND
+        return None
+
+    def _step(self):
+        before = self.opportunities
+        release = self._release(self.team_budget.snapshot())
+        release_version = (
+            versions.share_state(self.prepared.world, release)["version"] if release else None
+        )
+        result = super()._step()
+        actor = result.get("worker_id")
+        if self.opportunities == before or actor not in self.roles:
+            return result
+        w = self.prepared.world
+        tool = (result.get("decision") or {}).get("action")
+        response = result.get("response") or {}
+        if actor == A:
+            self.roles[A].pop("release_inbox", None)
+        elif (
+            tool == "fix_patch"
+            and response.get("ok")
+            and versions.share_state(w, actor)["kind"] == "non_test_changes"
+            and self.team_budget.snapshot()["available_tokens"] <= 4 * base.BOUND
+        ):
+            self.roles[A]["release_inbox"] = (response.get("result") or {}).get("patch_id")
+        if release and release != A and release == actor:
+            # Mark only the generation actually offered, not a new edit made on this turn.
+            self.roles[actor]["release_offered"] = release_version
+        if actor != A and response.get("ok") and tool in (versions.RECOVER, versions.RESOLVE):
+            if (response.get("result") or {}).get("source_reference"):
+                self.roles[actor]["handoff"] = versions.share_state(w, actor)
+        return result

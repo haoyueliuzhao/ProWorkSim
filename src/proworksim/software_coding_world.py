@@ -11,6 +11,7 @@ from .software_adaptive_opening import POOL as OPENING_POOL
 from .software_candidate_finish import SIGNER
 from .software_benchmark_state_cache_v054 import _identity
 from . import software_coding_router as router
+from . import software_candidate_history as versions
 from . import software_coding_observation as observation
 from . import software_coding_work as work
 from . import software_peer_integrity as peers
@@ -237,6 +238,12 @@ class World(live.World):
             row["diagnostic"] = history.test_status(event.get("public_execution") or {})
         row["diagnostic"] = diagnostic.diagnosis(row)
         base.clear_empty_check(self, row)
+        if "test_basis" not in row:
+            tree = self._bundle(event["actor_id"], reference=row["source_reference"])[2]
+            row["test_basis"] = versions.test_basis(
+                tree, self._bundle(event["actor_id"], baseline=True)[2], row.get("selected_files")
+            )
+            self.audit_state()["tests"][str(row["test_sequence"])]["test_basis"] = row["test_basis"]
         return annotate_receipt(self, event, report, row)
 
     def _check_arguments(self, actor, args):
@@ -280,9 +287,17 @@ class World(live.World):
                     for field in ("files", "entry_metadata")
                 )
             )
-        return super()._save_edit(
+        result = super()._save_edit(
             actor, artifact, version, before, after, operation=operation, paths=paths
         )
+        versions.record(self, actor, after, paths, result)
+        return result
+
+    def _action_recover_candidate(self, actor, project_id, current, version, mode):
+        return versions.recover(self, actor, current, version, mode)
+
+    def _action_resolve_conflict(self, actor, project_id, current, path, side):
+        return versions.resolve(self, actor, current, path, side)
 
     def _event(self, actor, kind, **facts):
         if kind == "work_message" and facts.get("recipient"):

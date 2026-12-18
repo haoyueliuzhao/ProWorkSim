@@ -71,6 +71,7 @@ def evidence(tests, journals, actor, current):
     ordered = sorted(tests, key=lambda t: t["test_sequence"])
     content = old.source_id(current)
     pending = {}
+    bases = {}
     comparisons = {}
     inherited = []
     visited = False
@@ -103,9 +104,16 @@ def evidence(tests, journals, actor, current):
         if contrast:
             comparisons[seq] = contrast
         selection = identity([t.get("test_command"), t.get("selection")])
+        bases[seq] = t.get("test_basis")
         if same and outcome == "PASSED" and not failures and not failed and t.get("test_command"):
             for k, (entry, prior) in list(pending.items()):
                 if k[0] != selection or not prior:
+                    continue
+                if bases.get(entry["sequence"]) != bases[seq]:
+                    if any(nodes.get(n) == "passed" for n in prior):
+                        entry["test_change"] = (
+                            "Test sources changed. Passing a changed check cannot clear the earlier failure. Recheck the original behavior."
+                        )
                     continue
                 remaining = prior.difference(n for n in prior if nodes.get(n) == "passed")
                 if not remaining:
