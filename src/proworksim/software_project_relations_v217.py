@@ -86,5 +86,11 @@ def synchronize(projection,world,requirements):
   if e['sequence'] not in projection.seen:
    visible=allowed_event(world,e,projection.actor)
    if visible is not None:projection.apply(visible)
- graph=world._action_dynamic_status(projection.actor,'SOFTWARE27')
- return projection.snapshot(graph['work'],requirements)
+ # Navigation consumes only the public task scopes and epochs. A rendered
+ # member view can omit old administrative fields or require navigation itself.
+ if getattr(world, "coding_products", False):
+  work = {tid: {"scope": list(job["scope"]), "work_epoch": world.epoch(tid)}
+          for tid, job in world.dynamic()["work"].items()}
+ else:
+  work = world._action_dynamic_status(projection.actor, 'SOFTWARE27')['work']
+ return projection.snapshot(work, requirements)
