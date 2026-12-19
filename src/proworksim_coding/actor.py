@@ -111,11 +111,16 @@ class Actor:
 
     def turn(self, request, complete):
         self.send(request)
+        responses = []
         while True:
             result = self.read(1800)
             if "request" not in result:
+                result["responses"] = responses
                 return result
-            self.send(complete(self.member, result["request"]))
+            response = complete(self.member, result["request"])
+            if response.get("id"):
+                responses.append(response["id"])
+            self.send(response)
 
     def export(self):
         self.send({"export": True})

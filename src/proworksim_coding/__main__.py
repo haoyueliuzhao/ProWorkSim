@@ -11,7 +11,7 @@ def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--panel", type=Path, required=True)
     parser.add_argument("--task", required=True)
-    parser.add_argument("--arm", choices="SKID", required=True)
+    parser.add_argument("--arm", choices=("S", "K", "I", "D", "K0", "K1"), required=True)
     parser.add_argument("--socket", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--tokens", type=int, default=5000000)

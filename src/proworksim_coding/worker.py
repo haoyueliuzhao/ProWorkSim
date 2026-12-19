@@ -82,6 +82,12 @@ def main():
         recipient: str
         message: str
         attach_patch: bool = False
+        requirement: str = ""
+        evidence: str = ""
+        alternative: str = ""
+        confidence: str = ""
+        reply_to: str = ""
+        disposition: str = ""
 
     class Receipt(Observation):
         pass
@@ -93,6 +99,20 @@ def main():
             item = dict(recipient=action.recipient, message=action.message)
             if action.attach_patch:
                 item.update(publication(base))
+            else:
+                item["tree"] = snapshot()
+            item["details"] = {
+                key: getattr(action, key)
+                for key in (
+                    "requirement",
+                    "evidence",
+                    "alternative",
+                    "confidence",
+                    "reply_to",
+                    "disposition",
+                )
+                if getattr(action, key)
+            }
             outbox.append(item)
             return Receipt.from_text(
                 text="Queued for "
@@ -105,7 +125,7 @@ def main():
         def create(cls, *args, **kwargs):
             return [
                 cls(
-                    description="Send a finding to a teammate. Set attach_patch=true to include a snapshot of your changes from the original repository. Later edits stay private.",
+                    description="Send a finding or hypothesis in message. Optional evidence should cite observed facts and the tested version. For a reply use reply_to (finding ID) and disposition (checked, adopted or rejected). Set attach_patch=true to include a snapshot of your changes from the original repository. Later edits stay private.",
                     action_type=ShareAction,
                     observation_type=Receipt,
                     executor=Share(),
@@ -138,10 +158,21 @@ def main():
     def record(event):
         obs = getattr(event, "observation", None)
         if obs is not None:
+            if capture and event.tool_name in ("terminal", "file_editor"):
+                text = getattr(obs, "text", "") or getattr(obs, "output", "")
+                observations.append(
+                    dict(
+                        tool=event.tool_name,
+                        output=str(text)[:3000],
+                        exit_code=getattr(obs, "exit_code", None),
+                    )
+                )
             actions.append(dict(tool=event.tool_name, exit_code=getattr(obs, "exit_code", None)))
         if getattr(event, "tool_name", None) == "finish" and hasattr(event, "action"):
             notes.append(event.action.message)
 
+    capture = False
+    observations = []
     session = Conversation(agent=agent, workspace=str(REPO), visualizer=None, callbacks=[record])
     inbox = Path(tempfile.mkdtemp(prefix="pws-share-"))
     actions, notes, outbox = [], [], []
@@ -153,14 +184,23 @@ def main():
             if turn.get("export"):
                 emit(candidate=publication(base))
                 return
+            capture = turn.get("capture", False)
+            observations.clear()
             peers = turn["peers"]
             actions.clear()
             notes.clear()
             outbox.clear()
             if turn.get("notice"):
                 session.send_message(turn["notice"])
+            if turn.get("private_note"):
+                session.send_message(
+                    "Your own provisional starting note, not a peer finding. Reconsider against actual evidence. "
+                    + json.dumps(turn["private_note"], ensure_ascii=False)
+                )
             for msg in turn["mail"]:
                 text = msg["message"]
+                if msg.get("details"):
+                    text += "\n" + json.dumps(msg["details"], ensure_ascii=False)
                 if msg.get("patch"):
                     raw = base64.b64decode(msg["patch"], validate=True)
                     digest = hashlib.sha256(raw).hexdigest()
@@ -172,7 +212,10 @@ def main():
                     if path.is_symlink() or path.read_bytes() != raw:
                         raise ValueError("Modified peer patch")
                     text += f"\nSnapshot {msg['tree']} in {path}. Inspect the diff and decide whether to use git apply from /testbed. No automatic merge."
-                session.send_message("Message from " + msg["author"] + " (peer evidence): " + text)
+                session.send_message(
+                    f"[Finding {msg['id']} from {msg['author']}, source tree {msg.get('tree')}] Peer claim, check before use. "
+                    + text
+                )
             before = snapshot()
             try:
                 session.run()
@@ -189,6 +232,7 @@ def main():
                     outbox.append(
                         dict(
                             recipient=turn["integrator"],
+                            mode="automatic_finish",
                             message=notes[-1] if notes else "Finished.",
                             **item,
                         )
@@ -198,6 +242,7 @@ def main():
                 before=before,
                 after=after,
                 actions=actions,
+                initial_observation=observations,
                 outbox=outbox,
                 received=[x["id"] for x in turn["mail"]],
             )

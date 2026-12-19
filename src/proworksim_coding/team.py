@@ -7,6 +7,7 @@ import base64
 from hashlib import sha256
 import json
 from .actor import Actor
+from .independent import analyze, ROLES, HANDOFF
 from .strategy import decide, fixed, notice
 
 
@@ -22,7 +23,7 @@ def store(folder, publication):
 
 
 def run(task, arm, model, folder, *, factory=Actor):
-    if arm not in ("S", "K", "I", "D"):
+    if arm not in ("S", "K", "I", "D", "K0", "K1"):
         raise ValueError(arm)
     folder.mkdir(parents=True, exist_ok=False, mode=0o700)
     (folder / "patches").mkdir()
@@ -34,6 +35,9 @@ def run(task, arm, model, folder, *, factory=Actor):
     last_notice = {}
     public = []
     reports = set()
+    sequence = 0
+    first = arm == "K1"
+    notes = {}
     priority = None
     version = 0
 
@@ -90,7 +94,11 @@ def run(task, arm, model, folder, *, factory=Actor):
             jobs = {}
             for m in batch:
                 briefing = notice(m, plan, task["requirements"], active) if arm != "S" else None
+                if arm == "K1":
+                    briefing += "\n" + ROLES[m] + " " + HANDOFF
                 request = dict(
+                    capture=first,
+                    private_note=notes.pop(m, None),
                     peers=[p for p in active if p != m],
                     integrator=leader,
                     notice=briefing if last_notice.get(m) != briefing else None,
@@ -101,6 +109,27 @@ def run(task, arm, model, folder, *, factory=Actor):
                 log("dispatch", member=m, queued=[i["id"] for i in request["mail"]])
             # Do not tear down a sibling while it is still using its own SDK session.
             wait(jobs.values())
+            if first:
+                # Same barrier as ordinary parallel turns. No outbox was routed yet.
+                briefs = {
+                    m: pool.submit(
+                        analyze, model, task, m, f.result().get("initial_observation", [])
+                    )
+                    for m, f in jobs.items()
+                }
+                for m, b in briefs.items():
+                    report = b.result()
+                    initial = jobs[m].result()
+                    log(
+                        "independent",
+                        member=m,
+                        tree=initial["after"],
+                        observation=initial.get("initial_observation", []),
+                        **report,
+                    )
+                    if report["status"] == "recorded":
+                        notes[m] = report["note"]
+                first = False
             trigger = []
             ending = None
             for m, f in jobs.items():
@@ -108,7 +137,15 @@ def run(task, arm, model, folder, *, factory=Actor):
                 status = result["status"]
                 if status not in ("finished", "paused", "stuck", "budget"):
                     raise RuntimeError(status)
-                log("step", member=m, **{k: v for k, v in result.items() if k != "outbox"})
+                log(
+                    "step",
+                    member=m,
+                    **{
+                        k: v
+                        for k, v in result.items()
+                        if k not in ("outbox", "initial_observation")
+                    },
+                )
                 for action in result["actions"]:
                     if action["tool"] == "terminal" and action["exit_code"] not in (None, -1):
                         failures[m] = failures[m] + 1 if action["exit_code"] else 0
@@ -136,11 +173,19 @@ def run(task, arm, model, folder, *, factory=Actor):
                         tree=item.get("tree"),
                         digest=item.get("digest"),
                     )
-                    message_id = sha256(json.dumps(event, sort_keys=True).encode()).hexdigest()
-                    log("share", id=message_id, **event)
+                    fingerprint = sha256(json.dumps(event, sort_keys=True).encode()).hexdigest()
+                    sequence += 1
+                    message_id = f"F{sequence}" if arm in ("K0", "K1") else fingerprint
+                    log(
+                        "share",
+                        id=message_id,
+                        mode=item.get("mode", "explicit"),
+                        details=item.get("details", {}),
+                        **event,
+                    )
                     mail[recipient].append(dict(item, id=message_id, author=m))
-                    if message_id not in reports:
-                        reports.add(message_id)
+                    if fingerprint not in reports:
+                        reports.add(fingerprint)
                         public.append(dict(event, message=event["message"][:1500]))
                         trigger.append("member report")
                 if status != "paused":
