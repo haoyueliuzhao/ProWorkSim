@@ -24,6 +24,11 @@ project_state = prior.project_state
 finalize_decision = prior.finalize_decision
 start_wire = prior.start_wire
 Fit = prior.Fit
+mid = prior.mid
+base = prior.base
+planning = prior.planning
+context = prior.context
+graph = prior.graph
 
 
 def recent(w, actor, ref):

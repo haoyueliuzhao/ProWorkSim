@@ -15,7 +15,7 @@ VERSION = next(
             "v328",
             "v328r2",
             "v330",
-            "v330r2", "v331", "v333", "v333r1", "v333r3", "v333r4",
+            "v330r2", "v331", "v333", "v333r1", "v333r3", "v333r4", "v333r5",
             "v326r1",
             "v326",
             "v324",
@@ -150,7 +150,7 @@ def report():
                     raise ValueError((group, i, "usage drift"))
                 for x in all_calls:
                     if (
-                        VERSION in ("v326", "v326r1", "v327", "v328", "v328r2", "v330", "v330r2", "v331", "v333", "v333r1", "v333r3", "v333r4")
+                        VERSION in ("v326", "v326r1", "v327", "v328", "v328r2", "v330", "v330r2", "v331", "v333", "v333r1", "v333r3", "v333r4", "v333r5")
                         and x.get("thinking") is not True
                     ):
                         raise ValueError("Mixed inference modes in v326")
@@ -162,7 +162,7 @@ def report():
                         or x["revision"] != p["models"][model]["revision"]
                     ):
                         raise ValueError("Role mismatch")
-                if VERSION in ("v331", "v333", "v333r1", "v333r3", "v333r4"):
+                if VERSION in ("v331", "v333", "v333r1", "v333r3", "v333r4", "v333r5"):
                     item.update(inherited_tokens=status["inherited_tokens"], team_tokens=status["logical_tokens"])
                 if VERSION in ("v328", "v328r2"):
                     item.update(
@@ -210,7 +210,7 @@ def report():
             code=sum(x["code"] for x in graded),
             delivery=None if native else sum(x["delivery"] for x in graded),
             framework="OpenHands-Single" if native else "ProWorkSim",
-            mean_closed_tokens=round(sum(x.get("team_tokens", x["usage"]["tokens"]) if VERSION in ("v331", "v333", "v333r1", "v333r3", "v333r4") else x["usage"]["tokens"] for x in closed) / len(closed))
+            mean_closed_tokens=round(sum(x.get("team_tokens", x["usage"]["tokens"]) if VERSION in ("v331", "v333", "v333r1", "v333r3", "v333r4", "v333r5") else x["usage"]["tokens"] for x in closed) / len(closed))
             if closed
             else None,
             openings=dict(Counter(x["opening"] for x in closed)),

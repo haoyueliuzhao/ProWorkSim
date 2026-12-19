@@ -91,8 +91,8 @@ def measures(ep):
     )
 
 
-def task(iid, plan):
-    base = GEN / "Q-D" / iid
+def task(iid, plan, *, gen=GEN, inspect_request=None):
+    base = gen / "Q-D" / iid
     ep = base / "episode"
     calls = load(base / "local-calls.json", [])
     end = load(base / "endpoints.json", {})
@@ -130,6 +130,8 @@ def task(iid, plan):
         path = ep / ("api" if worker else "osa-api") / c["request"]
         wire = load(path / "http_request.raw")
         body = json.loads(wire["messages"][-1]["content"])
+        if inspect_request:
+            inspect_request(r,worker,wire,body)
         if worker and "worker_prompt" not in r:
             r.update(
                 worker_prompt="A reproduction alone" in wire["messages"][0]["content"],

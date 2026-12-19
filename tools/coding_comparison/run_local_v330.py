@@ -88,7 +88,7 @@ def pilot_protocol(p, run, intake, team, profile, count):
             ),
         ]
     )
-    if edition in ("v331", "v333", "v333r1", "v333r3", "v333r4"):
+    if edition in ("v331", "v333", "v333r1", "v333r3", "v333r4", "v333r5"):
         from run_local_v331 import plan
         return plan(p, run, team, files)
     if edition == "v330r2":

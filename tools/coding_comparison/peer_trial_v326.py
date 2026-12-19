@@ -7,14 +7,14 @@ VERSION = "v326r1"
 WORK = Path(__file__).resolve().parents[2] / "runs" / "local-v326r1"
 FRACTION = 0.44
 MIN_CACHE = 131072
-FRACTIONS = {VERSION: FRACTION, "v327": 0.50, "v328": 0.50, "v328r1": 0.50, "v328r2": 0.50, "v330": 0.50, "v330r2": 0.50, "v331": 0.50, "v333": 0.50, "v333r1": 0.50, "v333r3": 0.50, "v333r4": 0.50}
+FRACTIONS = {VERSION: FRACTION, "v327": 0.50, "v328": 0.50, "v328r1": 0.50, "v328r2": 0.50, "v330": 0.50, "v330r2": 0.50, "v331": 0.50, "v333": 0.50, "v333r1": 0.50, "v333r3": 0.50, "v333r4": 0.50, "v333r5": 0.50}
 
 
 def folder(version):
     if version not in FRACTIONS:
         raise ValueError(version)
-    if version == "v333r4":
-        return Path("/data1/proworksim-zhuxinrui/local318/local-v333r4")
+    if version in ("v333r4", "v333r5"):
+        return Path("/data1/proworksim-zhuxinrui/local318") / ("local-" + version)
     return WORK.with_name("local-" + version)
 
 
@@ -35,7 +35,7 @@ def concurrency(sizes):
 
 
 def physical_slot(version, index):
-    if version not in ("v333r1", "v333r3", "v333r4"):
+    if version not in ("v333r1", "v333r3", "v333r4", "v333r5"):
         return index
     import json
     slots = json.loads((folder(version) / "replica-map.json").read_bytes())

@@ -169,6 +169,27 @@ def plan(p, run, team, files):
             "repair_cycle","evidence_v262","assignment_contract","assignment_policy",
             "coding_router","coding_surface","coding_catalog","coding_world",
         ))
+    if p["version"] == "osa-local-v333r5":
+        assert team.VERSION == team.coding.VERSION == "coding-surface-r7"
+        p.update(
+            reference=run.old.digest(ROOT / "artifacts/local-v333r3/outcomes/summary.json"),
+            design="Eight new Q-D episodes, original trees and v330r2 openings. Local Qwen only. No training, prior traces, experience or external model. r6 was stopped and is not a complete baseline.",
+            primary="Official code and correct delivery out of eight. Track the first rejection, bounded correction, product change, exact recheck and final publication per assignment. No automatic rerun.",
+            focus=["django__django-11179", "pydata__xarray-7233", "scikit-learn__scikit-learn-25232"],
+        )
+        if sys.argv[1] not in ("freeze", "verify"):
+            p["physical_slots"] = run.old.read(ROOT / "runs/local-v333r5/replica-map.json")
+        assert run.old.read(controls / "correction.json")["order"]["stage"]=="original_failures_rechecked"
+        assert run.old.read(controls / "transfer-handover.json")["terminal"]=="DELIVERED"
+        files.extend(controls / x for x in ("correction.json","four-rejections.json","transfer-handover.json"))
+        files.extend(Path(__file__).with_name(x + ".py") for x in (
+            "run_local_v333r5","check_panel_v333r5","check_repair_order","replay_repair_order",
+        ))
+        files.extend(ROOT / "src/proworksim" / f"software_{x}.py" for x in (
+            "team_v329","candidate_history","project_relations_v217","project_relations_v223_1",
+            "repair_cycle","evidence_v262","assignment_contract","assignment_policy",
+            "coding_router","coding_surface","coding_catalog","coding_world","repair_order","repair_tools",
+        ))
     for path in files:
         p["sources"][path.name] = run.old.digest(path)
     return p
