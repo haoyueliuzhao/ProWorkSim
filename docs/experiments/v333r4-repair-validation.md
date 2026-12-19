@@ -46,3 +46,11 @@
 [冻结方案](../../artifacts/local-v333r4/preregistration.json) · [SDK 组合测试程序](../../tools/coding_comparison/check_repair_cycle.py) · [回放程序](../../tools/coding_comparison/replay_repair_cycle.py) · [在线读取程序](../../tools/coding_comparison/audit_live_v333r4.py)
 
 在保存原始轨迹的项目中执行 `python3 tools/coding_comparison/audit_live_v333r4.py` 可只读检查当前结果。统计时以实际模型收到的首份决策请求和后续评估请求为单位，选项出现次数不等同于独立事件数。产品编辑沿用上轮 8 题的测试文件名识别口径，提交、合入及恢复分开记录。
+
+## 4. 正式启动记录
+
+北京时间 09:32:03 进入正式任务。四卡均已验证思考与工具调用，GPU 0、7、1、3 每卡两题。[实际部署配置](../../artifacts/local-v333r4/protocol.json)保留分配、模型版本、实测容量和文件摘要。
+
+[09:38 首次现场核验](../../artifacts/local-v333r4/live-start.json)记录了 133 次正式模型回执。8 题均复用了相同开局，收到新版成员提示，首次用量与原始回执相符，并已成功执行工具。已有 6 题确认 OSA 收到返修状态。Sphinx 与 SymPy 的模型请求中各 2 次出现返修选项，共有 27 次成员请求呈现相关状态。尚未取得正式评分，未结案任务的失败后修改指标尚未计算。
+
+本批已启动独立的只读汇总程序，等待队列结案后将同题 r5 与 r6 数据写到本机 `runs/local-v333r4/paired-audit.json`，记录首次有用例计数的失败、下次产品编辑、两者之间的行动及改组。若没有后续产品编辑，统计至回合结束。动作计数只表示发生过编辑，是否修复仍以复测及官方结果判断。

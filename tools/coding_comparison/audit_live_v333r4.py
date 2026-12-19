@@ -6,6 +6,7 @@ from hashlib import sha256
 from pathlib import Path
 import argparse
 import json
+import time
 
 from audit_local_v333 import load, EDITS
 from verify_live_v333 import first_effect
@@ -61,7 +62,26 @@ def measures(ep):
             counts[args["mode"]] += 1
         if v.get("structural_choices"):
             counts["structural_resolution"] += 1
+    next_edit = next((n for n in edits if first and n > first), None)
+    gap = None
+    if first:
+        stop = next_edit or len(events) + 1
+        interval = events[first : stop - 1]
+        gap = dict(
+            first_failure_member=events[first - 1]["worker_id"],
+            next_product_edit=next_edit,
+            next_editor=events[next_edit - 1]["worker_id"] if next_edit else None,
+            intervening_actions=Counter(
+                (e.get("decision") or {}).get("action") or e["status"]
+                for e in interval
+                if e["status"] not in {"team_budget_exhausted", "model_budget_exhausted"}
+            ),
+            intervening_changes=sum(
+                d["status"] == "CHANGE" and first <= d["opportunity"] < stop for d in decisions
+            ),
+        )
     return dict(
+        after_failure=gap,
         changes=sum(d["status"] == "CHANGE" for d in decisions),
         priority_roles=roles,
         actions=counts,
@@ -154,12 +174,38 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--snapshot", action="store_true")
     parser.add_argument("--final", action="store_true")
+    parser.add_argument(
+        "--watch",
+        action="store_true",
+        help="Wait for the queue summary, then save the comparison inside the run folder",
+    )
     args = parser.parse_args()
+    if args.watch:
+        while not load(GEN / "summary.json"):
+            time.sleep(60)
     plan = load(ART / "protocol.json")
     if not plan:
         raise SystemExit("Deployment pending")
     assert plan["managed_interface"] == "coding-surface-r6"
-    rows = [task(t, plan) for t in plan["pilot"]]
+    rows = []
+    for t in plan["pilot"]:
+        try:
+            row = task(t, plan)
+        except (ValueError, KeyError, TypeError, OSError, IndexError) as exc:
+            row = dict(
+                task=t, state="audit_error", error=str(exc)[:250], calls=0, code=None, delivery=None
+            )
+        if args.watch or args.final:
+            before = ROOT / "runs/local-v333r3/generation/Q-D" / t
+            historical = measures(before / "episode")
+            end = load(before / "endpoints.json")
+            row["r5"] = dict(
+                **historical,
+                code=end["code"]["resolved"],
+                delivery=end["delivery"]["resolved"],
+                tokens=load(before / "generation-status.json")["logical_tokens"],
+            )
+        rows.append(row)
     totals = dict(
         states=Counter(r["state"] for r in rows),
         calls=sum(r["calls"] for r in rows),
@@ -174,6 +220,12 @@ def main():
         repaired_after_failure=sum(r.get("product_edit_after_failure") is True for r in rows),
     )
     data = dict(time=datetime.now(timezone.utc).isoformat(), totals=totals, rows=rows)
+    if args.watch:
+        with (WORK / "paired-audit.json").open("x") as f:
+            json.dump(data, f, indent=2)
+            f.write("\n")
+        print(json.dumps(totals))
+        return
     if args.snapshot or args.final:
         if args.final:
             assert (GEN / "summary.json").is_file()
