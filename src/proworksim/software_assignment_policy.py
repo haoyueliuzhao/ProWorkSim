@@ -39,6 +39,12 @@ PROMPT += (
 
 def capability(w, rt, actor):
     patches = patch_refs(w, actor)
+    def scopes(patch):
+        if hasattr(w, "can_retest"):
+            from .software_repair_cycle import publication_tasks
+            return publication_tasks(w, patch)
+        return patch["task_snapshots"]
+
     artifact, version = w._object(actor, PROJECT, alias=actor)
     included = set(w._bundle(actor)[2]["included_patch_ids"]) if patches else set()
     current = w.org_current_identity(actor)
@@ -51,7 +57,7 @@ def capability(w, rt, actor):
         review_grants_by_patch={
             pid: [
                 t
-                for t in w._patch(pid)["task_snapshots"]
+                for t in scopes(w._patch(pid))
                 if actor not in w.dynamic()["work"][t]["authors"]
             ]
             for pid in patches
@@ -60,7 +66,7 @@ def capability(w, rt, actor):
         review_patches=[
             p
             for p in patches
-            if w._artifact_current(w._patch(p)) and w._review_scopes(actor, w._patch(p))
+            if w._artifact_current(w._patch(p)) and getattr(w, "can_retest", w._review_scopes)(actor, w._patch(p))
         ],
         opened_reviews=[
             p

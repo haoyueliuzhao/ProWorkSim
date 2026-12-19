@@ -110,7 +110,7 @@ def definitions(pool):
         ),
         tool(
             "recover_candidate",
-            "Compare an earlier version of YOUR workspace, restore it as a new version, or undo the last conflicting merge. Use current and version from candidate_history. Does not publish or submit.",
+            "Compare an earlier version of YOUR workspace, restore it as a new version, or undo the latest merge before another edit (including after a regression). Use current and version from candidate_history. Does not publish or submit.",
             "current version mode",
             current=text(64),
             version=text(64),
@@ -132,7 +132,30 @@ def definitions(pool):
             message=dict(type="string", maxLength=4000),
         ),
         tool(
-            "integrate_patch", surface.DESCRIPTIONS["integrate_patch"], "patch_id", patch_id=text()
+            "integrate_patch",
+            surface.DESCRIPTIONS["integrate_patch"],
+            "patch_id",
+            patch_id=text(),
+            structure=dict(
+                type="object",
+                additionalProperties=False,
+                required=["current", "choices"],
+                properties=dict(
+                    current=text(64),
+                    choices=dict(
+                        type="array",
+                        minItems=1,
+                        items=dict(
+                            type="object",
+                            additionalProperties=False,
+                            required=["path", "side"],
+                            properties=dict(
+                                path=text(), side=dict(type="string", enum=["local", "incoming"])
+                            ),
+                        ),
+                    ),
+                ),
+            ),
         ),
         tool(
             "run_tests",

@@ -409,6 +409,8 @@ class SoftwareCollaborationWorld(previous.SoftwareCollaborationWorld):
                 merged = text, local[1]
                 if conflict:
                     conflicts.append(path)
+            elif path in getattr(self, "_structural_resolution", {}):
+                merged = local if self._structural_resolution[path] == "local" else remote
             else:
                 raise ToolRejection("Conflicting structural or non-text changes require explicit file operations",
                                     code="structural_merge_conflict", category="business_constraint")

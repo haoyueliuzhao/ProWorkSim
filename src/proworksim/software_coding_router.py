@@ -4,6 +4,7 @@ from copy import deepcopy
 import ast
 
 from . import software_coding_surface as surface
+from . import software_repair_cycle as repair
 from . import software_worker_feedback as feedback
 from . import software_assignment_contract as contract
 from . import software_work_scope as scope
@@ -279,13 +280,22 @@ def dispatch(w, actor, project, tool, arguments, interface_profile=None):
                 executed=False,
             )
         if exc.rejection["code"] == "structural_merge_conflict":
+            ver, paths = repair.conflicts(w, actor, args["patch_id"])
             w.org_reject(
-                "No files changed. Compare both versions and reconcile the differences explicitly.",
+                "Nothing merged. Compare both versions. To skip this patch keep working. To merge, pass structure={current,choices:[{path,side}]} for all listed paths; side is local or incoming.",
                 "structural_merge_conflict",
-                patch_id=args.get("patch_id"),
+                patch_id=args["patch_id"],
+                current=ver,
+                conflicts=paths,
             )
         raise
     except ValueError as exc:
+        if tool == "create_file" and str(exc) == "Creation must not overwrite an existing path":
+            w.org_reject(
+                "Choose a new path or read the current file before editing it.",
+                "existing_source_path",
+                path=args["path"],
+            )
         if tool in READS and str(exc) in CURSOR_ERRORS:
             w.org_reject(
                 "Restart without cursor, then use next_cursor on the same version.",
@@ -332,6 +342,14 @@ def dispatch(w, actor, project, tool, arguments, interface_profile=None):
         contract.findings.record(w, actor, args, result)
     if tool in TESTS or tool == "read_test_result":
         post_test(w, actor, tool, args, result, before)
+        if tool in TESTS and result.get("case_status") in (
+            "ZERO_CASES",
+            "SETUP_ERROR",
+            "INCOMPLETE_REPORT",
+        ):
+            result["retry_guidance"] = (
+                "No behavioral verdict. Inspect the selected target, imports and test setup before retrying. Do not repeat an unchanged selection as confirmation."
+            )
     if tool in READS:
         lookup(w, actor, tool, args, result)
     if tool == "read_file":

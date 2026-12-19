@@ -145,6 +145,30 @@ def plan(p, run, team, files):
         files.extend(ROOT / "src/proworksim" / f"software_{x}.py" for x in (
             "candidate_history", "project_relations_v217", "project_relations_v223_1",
         ))
+    if p["version"] == "osa-local-v333r4":
+        assert team.coding.VERSION=="coding-surface-r6"
+        p.update(
+            reference=run.old.digest(ROOT / "artifacts/local-v333r3/outcomes/summary.json"),
+            design="Eight Q-D episodes from the original repositories. Same frozen v330r2 starts as r5. Local inference only, no experience or training.",
+            primary="Official final code and correct delivery on all eight. Inspect product edits after the first failed counted test, publication checks, rework turns, test-only changes, rollback and cost. No automatic rerun.",
+            focus=["django__django-11179", "pydata__xarray-7233", "scikit-learn__scikit-learn-25232"],
+        )
+        if sys.argv[1] not in ("freeze","verify"):
+            p["physical_slots"] = run.old.read(ROOT / "runs/local-v333r4/replica-map.json")
+        for action in ("restore","resolve","undo","release","review","rollback","structure","repair","negative"):
+            check=controls / f"{action}-checks.json"
+            assert run.old.read(check)["terminal"]=="DELIVERED"
+            files.append(check)
+        files.extend(controls / x for x in ("historical.json","transfer-handover.json","regression-replay.json"))
+        files.extend(Path(__file__).with_name(x + ".py") for x in (
+            "run_local_v333r4","run_local_v323","peer_trial_v326","queue_local_v326",
+            "monitor_local_v324","check_thinking_v326","report_local_v318","check_repair_cycle",
+        ))
+        files.extend(ROOT / "src/proworksim" / f"software_{x}.py" for x in (
+            "candidate_history","project_relations_v217","project_relations_v223_1",
+            "repair_cycle","evidence_v262","assignment_contract","assignment_policy",
+            "coding_router","coding_surface","coding_catalog","coding_world",
+        ))
     for path in files:
         p["sources"][path.name] = run.old.digest(path)
     return p

@@ -13,6 +13,7 @@ from . import software_worker_feedback as feedback
 from . import software_coding_surface as coding
 from . import software_coding_catalog as catalog
 from . import software_candidate_history as versions
+from . import software_repair_cycle as repair
 from . import software_coding_observation as observation
 from . import software_product_flow as flow
 from . import software_coding_policy as policy
@@ -337,6 +338,7 @@ class Strategy(controller.Strategy):
     def apply(self, w, rt, state, decision):
         result = super().apply(w, rt, state, decision)
         for op in result.get("completed", ()):
+            repair.remember(rt, op)
             if op.get("role") == "release_candidate" and op["operation"] == "TURN":
                 rt.roles[op["member"]]["publication_request"] = op["version"]
         return result
@@ -382,6 +384,7 @@ class Strategy(controller.Strategy):
 
         candidate = versions.team_status(w, state["execution_access"], A)
         data["candidate_status"] = candidate
+        data["repair_status"] = repair.repair_state(w, state["execution_access"])
 
         def offer(wire, phase):
             body = json.loads(wire["messages"][-1]["content"])

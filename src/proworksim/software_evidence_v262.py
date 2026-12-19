@@ -711,7 +711,7 @@ def worker_view(raw, actor, role, version, history, world, runtime):
         for t, p in world.dynamic()["work"].items()
     ):
         hidden.update({"complete_work", "complete_evidence", "reopen_work"})
-    if not any(world._review_scopes(actor, p) for p in world._software()["patches"].values()):
+    if not any(getattr(world, "can_retest", world._review_scopes)(actor, p) for p in world._software()["patches"].values()):
         hidden.update({"open_patch_review", "run_patch_review_tests", "org_review_patch"})
     catalog = [t for t in shown["tools"] if t["function"]["name"] not in hidden]
     send = next((t for t in catalog if t["function"]["name"] == "send_message"), None)

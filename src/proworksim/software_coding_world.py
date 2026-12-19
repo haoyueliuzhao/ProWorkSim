@@ -12,6 +12,7 @@ from .software_candidate_finish import SIGNER
 from .software_benchmark_state_cache_v054 import _identity
 from . import software_coding_router as router
 from . import software_candidate_history as versions
+from . import software_repair_cycle as repair
 from . import software_coding_observation as observation
 from . import software_coding_work as work
 from . import software_peer_integrity as peers
@@ -192,6 +193,20 @@ class World(live.World):
                 )
             yield from self._task(tid)["dependency_revisions"].items()
 
+    can_retest = repair.retest_allowed
+
+    def _require_patch_review_assignment(self, actor, patch):
+        if not self.can_retest(actor, patch):
+            self.org_reject(
+                "Choose an accessible current publication by a peer.", "dynamic_self_review"
+            )
+
+    def _action_open_patch_review(self, actor, project_id, patch_id):
+        result = super()._action_open_patch_review(actor, project_id, patch_id)
+        result["next_actions"] = ["read_file with patch_id", "run_patch_review_tests"]
+        result["purpose"] = "Read-only public check. No approval, merge or work completion."
+        return result
+
     def _action_fix_patch(self, actor, project_id, task_ids, message):
         source = self.org_current_identity(actor)["source_reference"]
         try:
@@ -208,6 +223,18 @@ class World(live.World):
         if not task_ids:
             work.published(self, actor, pid)
         result.update(binding="owned" if task_ids else "unbound", completes_work=False)
+        return result
+
+    def _action_integrate_patch(self, actor, project_id, patch_id, structure=None):
+        if structure is None:
+            return super()._action_integrate_patch(actor, project_id, patch_id)
+        choices = repair.resolve_structure(self, actor, patch_id, structure)
+        self._structural_resolution = choices
+        try:
+            result = super()._action_integrate_patch(actor, project_id, patch_id)
+        finally:
+            del self._structural_resolution
+        result.update(structural_choices=choices, requires_fresh_check=True)
         return result
 
     def _integration_base_reference(self, actor, patch):

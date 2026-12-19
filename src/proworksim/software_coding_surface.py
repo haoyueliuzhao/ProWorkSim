@@ -5,9 +5,10 @@ from .software_context_builder_v230 import compact, object_text
 from .software_team_v321 import routes
 from .software_coding_policy import edit_authority, signing_window
 from . import software_candidate_history as versions
+from . import software_repair_cycle as repair
 
 OSA = "organization_strategy"
-VERSION = "coding-surface-r5"
+VERSION = "coding-surface-r6"
 REQUEST = "request_organization"
 
 PROMPT = """Repair the public issue with your team. Use the latest organization_context for your duties,
@@ -20,6 +21,10 @@ version exercised. New edits can invalidate prior checks. Use distinct names for
 Form your own explanation where feasible. Share useful findings promptly via send_message. Use a Finding: line for a new claim.
 Include the source, uncertainty and any prior peer influence. Cite your own test_sequence=N.
 A support assignment calls for complementary evidence. Do not duplicate the whole repair.
+A reproduction alone does not change product behavior. When repair_status flags a failure,
+compare it with the original, revise the implementation if needed and recheck the same behavior.
+If you cannot edit it, send the evidence to an editor. Do not label a new regression pre-existing.
+Before merging a peer patch you may open_patch_review then run_patch_review_tests on its exact ID.
 Protect useful changes before rewriting them. An old check is only a hint. When a repair is ready,
 use fix_patch promptly so the signer can compare it. Never wait for all tests to pass just to share.
 Inspect overlapping peer patches as alternatives before integrating. Check the merged
@@ -46,7 +51,7 @@ DESCRIPTIONS = {
     "staff_done": "End your current work. This does not submit. A later event may wake you.",
     "read_test_result": "Read your saved public report by report_id. Omit cursor for page one or copy a cursor from this report. No rerun.",
     "dynamic_status": "Inspect a package or team status. Use view=package with task_id.",
-    "integrate_patch": "Merge a published patch from workspace.available into your workspace. Inspect first and check for conflicts afterwards.",
+    "integrate_patch": "Merge a published patch. Inspect first. Omit structure unless conflicting file creation/deletion was reported. Then specify the current version and one side per conflicting path. To keep all local content, skip the merge. Recheck afterwards.",
 }
 
 
@@ -164,6 +169,16 @@ def declarations(rows, *, worker=False, dynamic=True):
 
 def normalize(w, actor, name, args):
     """Fill only optional bookkeeping fields. Never change an explicit target or grant access."""
+    if name in {
+        "read_file",
+        "list_files",
+        "search_file",
+        "read_task",
+        "diff_workspace",
+        "search_repository",
+        "read_test_result",
+    } and args.get("cursor") in ("None", "null", None):
+        args = {k: v for k, v in args.items() if k != "cursor"}
     if name == "fix_patch" and "task_ids" not in args:
         return dict(args, task_ids=[])
     if name != "send_message" or "task_id" in args:
@@ -192,7 +207,31 @@ def state(w, actor, rt):
         if t in owned - completed
     }
     editable = sorted(w._editable_packages(actor))
+    extra = {}
+    if hasattr(w, "can_retest"):
+        active = set(w.available_workers()) - set(rt.stopped) - set(rt.work_ended)
+        role = rt.roles[actor]
+        opened = w.dynamic().get("review_views", {}).get(actor, {})
+        pid = role.get("review_request")
+        if pid and (
+            not w.can_retest(actor, w._patch(pid))
+            or any(
+                t["worker_id"] == actor
+                and t["source_reference"] == w._patch(pid)["source_reference"]
+                and t.get("executed_case_count")
+                for t in w.audit_state()["tests"].values()
+            )
+        ):
+            pid = None
+        extra = dict(
+            test_choices=repair.test_choices(w, actor),
+            repair=repair.repair_state(w, active),
+            opened=sorted(opened),
+            review_request=pid,
+            repair_assigned=role.get("repair_version") == versions.share_state(w, actor)["version"],
+        )
     return dict(
+        **extra,
         history=versions.inventory(w, actor, editable)
         if getattr(w, "coding_products", False)
         else {},
@@ -228,7 +267,7 @@ def menu(tools, org, ctx, s):
         hidden.add("begin_work")
     history = s.get("history") or {}
     conflicts = ctx.get("conflicts") or []
-    if not history.get("alternatives") and not (conflicts and history.get("undo_merge")):
+    if not history.get("alternatives") and not history.get("undo_merge"):
         hidden.add(versions.RECOVER)
     if not conflicts or not history:
         hidden.add(versions.RESOLVE)
@@ -259,10 +298,10 @@ def menu(tools, org, ctx, s):
             else:
                 modes = ["compare"]
                 candidates = [v["version"] for v in history["alternatives"]]
-                if conflicts and history.get("undo_merge"):
+                if history.get("undo_merge"):
                     candidates.append(history["undo_merge"])
                     modes.append("undo_merge")
-                elif history.get("editable") and not conflicts:
+                if history.get("alternatives") and history.get("editable") and not conflicts:
                     modes.append("restore")
                 props["mode"]["enum"] = modes
                 props["version"]["enum"] = list(dict.fromkeys(candidates))
@@ -493,6 +532,15 @@ def project(shown, body, snapshots, s, limit):
         ctx["organization_support"] = (
             "Use request_organization(blocker) for a staffing or access gap. Report facts even if no replacement is known."
         )
+    if s.get("test_choices") and "run_tests" in names:
+        ctx["public_selectors"] = dict(
+            selection_examples=s["test_choices"],
+            basis="Valid for this workspace. Matched by path only; check actual behavior and coverage.",
+        )
+    if "open_patch_review" in names:
+        ctx["peer_check"] = (
+            "Use open_patch_review with a listed patch_id then run_patch_review_tests. Your workspace will not change. No package binding or approval needed for a free publication."
+        )
     if not s["editable"]:
         ctx["edit_scope"] = "No ready code package. Check your duties and dependencies."
     elif "begin_work" in names:
@@ -569,6 +617,7 @@ def project(shown, body, snapshots, s, limit):
                     rule="Compare the affected behavior and selection before discarding prior work. A passing check can miss requirements.",
                 )
         versions.release_prompt(ctx, history, names)
+    repair.advise(ctx, names, s)
     changed_tests = [
         r["sequence"]
         for r in ctx.get("regression_review", {}).get("risks", [])

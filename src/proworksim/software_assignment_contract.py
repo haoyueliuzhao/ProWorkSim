@@ -675,7 +675,7 @@ def restrict_tools(tools, w, actor):
     reviewable = {
         pid
         for pid in patches
-        if w._artifact_current(w._patch(pid)) and w._review_scopes(actor, w._patch(pid))
+        if w._artifact_current(w._patch(pid)) and getattr(w, "can_retest", w._review_scopes)(actor, w._patch(pid))
     }
     opened = {
         pid

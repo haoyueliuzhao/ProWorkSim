@@ -74,6 +74,10 @@ def alternatives(w, rt, arm):
                     "member_001",
                     f"Give author a turn to decide whether to publish {version} for signer review",
                 )
+    if hasattr(w, "can_retest"):
+        from .software_repair_cycle import turns
+        for actor, detail, purpose in turns(w, rt, live, g["priority"]):
+            offer([op("TURN", member=actor, **detail)], actor, "member_001", purpose)
     pending = set(w.control().get("verification_jobs", {}))
     for key, (tid, m, role) in roles.items():
         if tid not in g["work"]:

@@ -122,6 +122,7 @@ def inventory(w, actor, editable):
         undo = e["previous_reference"]["version_id"]
     return dict(
         current=ref["version_id"],
+        operation=latest["operation"],
         kind=latest["kind"],
         current_checks=tests.get((ref["object_id"], ref["version_id"]), [])[-2:],
         alternatives=retained,
@@ -210,8 +211,8 @@ def recover(w, actor, current, version, mode):
         )
     task = None
     if mode == "undo_merge":
-        if not undo or not w._conflicts(actor):
-            w.org_reject("Only the last unresolved merge can be undone.", "not_conflict_parent")
+        if not undo:
+            w.org_reject("Only the immediate parent of your last merge can be restored.", "not_conflict_parent")
     elif mode == "restore":
         if before["included_patch_ids"] != after["included_patch_ids"] or w._conflicts(actor):
             w.org_reject(
@@ -324,6 +325,7 @@ def release_prompt(ctx, history, names):
     budget = ctx.get("budget") or {}
     if (
         history.get("kind") == "non_test_changes"
+        and history.get("operation") != "integrate"
         and not ctx.get("conflicts")
         and "fix_patch" in names
         and "submit_integration" not in names
@@ -373,9 +375,7 @@ def team_status(w, active, signer):
         signer_source=state["source_reference"],
         overlapping_publications=incoming[-6:],
         conflict_actions=["resolve_conflict"] if conflicts else [],
-        can_undo_last_merge=bool(
-            conflicts and versions and versions[-1]["operation"] == "integrate"
-        ),
+        can_undo_last_merge=bool(versions and versions[-1]["operation"] == "integrate"),
         signer_conflicts=conflicts[:10],
         conflict_count=len(conflicts),
         signer_exact_checks=[

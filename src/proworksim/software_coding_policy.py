@@ -84,7 +84,12 @@ Decide organization only. Workers choose all technical methods. Do not prescribe
 Compare the current team's ability to finish with one feasible listed alternative.
 D0 membership, D1 duties, D2 package ownership, D3 collaboration, D4 dependencies,
 D5 independent verification, D6 integration and delivery, D7 scheduling share one graph.
-Check candidate_status first. Keep the signer able to resolve a merge. When useful work is
+Check candidate_status first. Compare repair_status.failures with repair_status.editors.
+A failure absent on the original needs investigation even if another check passed. Prefer
+repair_candidate on a ready editor over another diagnosis when the failure is clear.
+If only tests changed, ask whether implementation is still missing. Avoid repeating a
+review role without a new target. check_publication reserves a read-only check, not approval.
+Use release_candidate to make a private version reviewable. Never force a technical action. Keep the signer able to resolve a merge. When useful work is
 unpublished, consider giving its author a release turn before assigning more diagnosis.
 Do not equate a test-only draft, an initial-tree check or a changed assertion with a verified repair.
 Choose KEEP when duties already cover the need. Choose ABSTAIN for insufficient evidence.
