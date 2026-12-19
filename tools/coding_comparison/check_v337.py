@@ -1,6 +1,7 @@
 """No model invocation. Use real pre-activation inputs, old receipts and synthetic stream controls."""
 
-import json, sys
+import json
+import sys
 from types import SimpleNamespace
 from tempfile import TemporaryDirectory
 from pathlib import Path

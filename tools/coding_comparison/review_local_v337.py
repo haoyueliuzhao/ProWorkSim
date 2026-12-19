@@ -100,6 +100,69 @@ def maybe(p):
     return read(p) if p.exists() else {}
 
 
+def transfer_facts(outcomes, producer, recipient):
+    """Conservative evidence trail. A merge alone says nothing about inclusion at signing."""
+    events = []
+    published = {}
+    for index, x in enumerate(outcomes, 1):
+        action = x.get("decision") or {}
+        op = action.get("action")
+        worker = x.get("worker_id")
+        response = x.get("response") or {}
+        data = response.get("result") or {}
+        if not response.get("ok"):
+            continue
+        event = dict(index=index, worker=worker, op=op)
+        patch = data.get("patch_id")
+        if op == "fix_patch" and patch:
+            published[patch] = worker
+            event.update(
+                patch=patch, source=data.get("source_reference"), diff=data.get("diff_sha256")
+            )
+        elif op == "integrate_patch":
+            event.update(
+                patch=patch,
+                author=published.get(patch),
+                source=data.get("source_reference"),
+                conflicts=data.get("conflict_count"),
+            )
+        elif op == "send_message":
+            event.update(
+                sequence=data.get("message_sequence"),
+                recipient=data.get("recipient"),
+                finding=bool(data.get("public_finding")),
+            )
+        elif op in {"run_patch_review_tests", "run_tests"}:
+            t = data.get("versioned_test") or {}
+            event.update(
+                patch=patch,
+                source=t.get("source_reference"),
+                tree=t.get("tree_hash"),
+                status=t.get("execution_status"),
+                receipt=t.get("test_sequence"),
+                named=t.get("executed_case_count"),
+                counts=t.get("count_evidence"),
+            )
+        elif op != "submit_integration":
+            continue
+        events.append(event)
+    return dict(
+        producer=producer,
+        recipient=recipient,
+        observations=events,
+        new_publications_seen_in_recipient_merges=[
+            e["patch"]
+            for e in events
+            if e["op"] == "integrate_patch"
+            and producer
+            and e["author"] == producer
+            and e["worker"] == recipient
+        ],
+        independent_contribution=None,
+        adopted_in_signed_candidate=None,
+    )
+
+
 def review():
     items = []
     for t in TASKS:
@@ -122,7 +185,8 @@ def review():
                 if events.exists()
                 else Counter()
             )
-            for x in maybe(ep / "boundary.json").get("outcomes", []):
+            outcomes = maybe(ep / "boundary.json").get("outcomes", [])
+            for x in outcomes:
                 result = (x.get("response") or {}).get("result") or {}
                 v = result.get("versioned_test")
                 if (
@@ -142,6 +206,7 @@ def review():
                 activation=maybe(ep / "activation.json").get("status"),
                 actor_actions=Counter(x["actor"] for x in actions),
                 first_actions=actions[:5],
+                transfer=transfer_facts(outcomes, r.get("producer"), r.get("recipient")),
                 events=activity,
                 final_candidate_checks=tests,
                 tree=code.get("tree"),
@@ -165,9 +230,210 @@ def review():
     save(ART / "continuations.json", items)
 
 
+def reflection_inputs():
+    """One bundle per original site. No raw private statements, teacher answers or hidden tests."""
+    source = read(experiment.ART / "decisions.json")["pairs"]
+    records = []
+    for s, pair in zip(read(experiment.PROTOCOL)["sites"], source, strict=True):
+        t = s["task"]
+        ep = experiment.PARENT / "generation/Q-D" / t / "episode"
+        req = read(ep / "osa-api" / s["request"] / "http_request.raw")
+        d = json.loads(req["messages"][-1]["content"])["decision_state"]
+        peer = d["independent_evidence"]
+        review = dict(
+            organization=dict(
+                checkpoint=s["checkpoint"],
+                obligations=list(d["work_obligations"]),
+                available=len(json.loads(req["messages"][-1]["content"])["choices"]),
+            ),
+            implementation=dict(
+                owners={k: v.get("owner") for k, v in d["work_obligations"].items()}
+            ),
+            diagnosis=dict(
+                findings=[
+                    {
+                        k: x.get(k)
+                        for k in (
+                            "sequence",
+                            "producer",
+                            "recipient",
+                            "work_package",
+                            "source_version",
+                        )
+                    }
+                    for x in peer["findings"]
+                ]
+            ),
+            verification=dict(
+                reviewers={k: v.get("reviewer") for k, v in d["work_obligations"].items()}
+            ),
+            integration=dict(
+                public_products=len(peer["products"]),
+                recipients={
+                    k: v.get("product_recipient") for k, v in d["work_obligations"].items()
+                },
+            ),
+            system=dict(
+                remaining=s["remaining"],
+                first_decision={a: pair[a]["status"] for a in ("R0", "R1")},
+            ),
+        )
+        assert set(review) == set(experiment.ROLES)
+        records.append(
+            dict(
+                task=t,
+                step=s["step"],
+                roles={
+                    k: dict(observation=x, judgment=None, contrary_evidence=[], reuse_enabled=False)
+                    for k, x in review.items()
+                },
+            )
+        )
+    save(experiment.ART / "reflection-inputs.json", records)
+
+
+def baseline_inventory():
+    """Audit the first worker request in each main arm, without replaying an episode."""
+    profile = read(experiment.ROOT / "artifacts/local-v335/protocol.json")
+    records = []
+    for a in "SKID":
+        gen = (
+            experiment.PARENT / ("generation-native-318" if a == "S" else "generation") / ("Q-" + a)
+        )
+        for task in profile["primary"]:
+            base = gen / task
+            first = next(c for c in read(base / "local-calls.json") if c["role"] == "worker")
+            raw = base / "episode/api" / first["request"] / "http_request.raw"
+            wire = read(raw)
+            assert first["revision"] == profile["revision"]
+            assert (
+                wire["model"] == profile["model"]
+                and wire["temperature"] == profile["temperature"]
+                and wire["top_p"] == profile["top_p"]
+            )
+            assert wire["chat_template_kwargs"]["enable_thinking"] and wire["seed"] == 318
+            assert wire["max_tokens"] == profile["max_output"]
+            records.append(
+                dict(
+                    task=task,
+                    arm=a,
+                    request=digest(raw),
+                    tools=[x["function"]["name"] for x in wire.get("tools", [])],
+                )
+            )
+    save(
+        experiment.ART / "baseline.json",
+        dict(
+            first_worker_requests=records,
+            shared_settings={
+                k: profile[k]
+                for k in [
+                    "model",
+                    "revision",
+                    "thinking",
+                    "context",
+                    "max_input",
+                    "max_output",
+                    "temperature",
+                    "top_p",
+                    "team_tokens",
+                ]
+            },
+            fully_equivalent_permissions=False,
+        ),
+    )
+
+
+def dimensions():
+    """Count menu bundles separately from selected dimensions and activations."""
+    pairs = read(ART / "decisions.json")["pairs"]
+    counts = []
+    for r in pairs:
+        folder = WORK / "decisions/R1" / r["task"]
+        rid = read(folder / "local-calls.json")[0]["request"]
+        req = read(folder / "api" / rid / "http_request.raw")
+        data = json.loads(req["messages"][-1]["content"])
+        menu = data["choices"]
+        options = Counter(
+            dim for c in menu.values() for dim in set(op["dimension"] for op in c["operations"])
+        )
+        row = dict(
+            task=r["task"],
+            choices=len(menu),
+            offered=options,
+            findings=len(data["independent_evidence"]),
+        )
+        for a in ["R0", "R1"]:
+            decision = r[a]
+            ops = decision.get("operations", [])
+            row[a] = sorted({op["dimension"] for op in ops})
+            if decision["status"] == "CHANGE":
+                assert ops == menu[decision["choice"]]["operations"]
+        counts.append(row)
+    totals = []
+    for j in range(8):
+        dim = f"D{j}"
+        totals.append(
+            dict(
+                dimension=dim,
+                sites=sum(bool(q["offered"][dim]) for q in counts),
+                bundles=sum(q["offered"][dim] for q in counts),
+                R0=sum(dim in q["R0"] for q in counts),
+                R1=sum(dim in q["R1"] for q in counts),
+            )
+        )
+    save(
+        ART / "dimensions.json",
+        dict(total_choices=sum(r["choices"] for r in counts), totals=totals, sites=counts),
+    )
+
+
+def paired_controls():
+    out = []
+    for s in read(experiment.PROTOCOL)["sites"][:4]:
+        t = s["task"]
+        r = read(WORK / "decisions/R1" / t / "decision.json")
+        row = dict(
+            task=t, step=s["step"], status=r["status"], decision_tokens=r["tokens"], admitted=False
+        )
+        if r["status"] in {"CHANGE", "ABSTAIN", "KEEP"}:
+            proof = WORK / "checks" / (t + ".json")
+            if not proof.exists():
+                if not (WORK / "summary.json").exists():
+                    return
+                row.update(reason="no paired proof")
+            else:
+                check = read(proof)
+                root = WORK / "dry/paired"
+                keep = read(root / "KEEP" / t / "episode/restored.json")
+                other = read(root / "ADAPT" / t / "episode/restored.json")
+                assert keep == other and keep["identity"] == s["checkpoint"]
+                assert keep["remaining"] == s["remaining"] - r["tokens"]
+                assert check["charge"] == r["tokens"]
+                activation = read(root / "ADAPT" / t / "episode/activation.json")
+                row.update(
+                    admitted=True,
+                    matched=check,
+                    remaining=keep["remaining"],
+                    members=len(keep["sessions"]),
+                    test_calls=keep["public_test_calls"],
+                    completed=activation["completed"],
+                    version_before=activation["version_before"],
+                    version_after=activation["version_after"],
+                )
+        else:
+            row.update(reason=r.get("error"))
+        out.append(row)
+    save(ART / "paired-controls.json", out)
+
+
 if __name__ == "__main__":
+    baseline_inventory()
     audit("v336", experiment.WORK, experiment.ART / "decisions.json")
+    reflection_inputs()
     if (WORK / "decisions/results.json").exists():
         audit("v336.1", WORK / "decisions", ART / "decisions.json")
+        dimensions()
+        paired_controls()
     if (WORK / "summary.json").exists():
         review()
