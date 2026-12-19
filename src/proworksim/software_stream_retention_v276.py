@@ -21,7 +21,54 @@ class Reader:
         self.last = 0
         self.problem = None
         self.count = 0
-        self.rootsize = -1
+        self.root_offset = 0
+        self.report_id = None
+        self.progress_id = None
+        self.report_size = 0
+        self.root_stamp = None
+
+    def scan_command(self, report, token, process):
+        # The runner appends one complete JSON line per event. Never rescan a
+        # large suite on each poll. Keep incomplete lines for the next read.
+        fd = os.open(report, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(fd)
+            ident = (info.st_dev, info.st_ino)
+            stamp = (info.st_mtime_ns, info.st_ctime_ns)
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_nlink != 1
+                or self.report_id not in (None, ident)
+                or info.st_size < self.report_size
+                or info.st_size > 128 * 1024**2
+                or (
+                    self.root_stamp
+                    and self.report_size == info.st_size
+                    and self.root_stamp != stamp
+                )
+            ):
+                raise ValueError("invalid command journal")
+            self.report_id, self.report_size, self.root_stamp = ident, info.st_size, stamp
+            stream.seek(self.root_offset)
+            while self.root_offset < info.st_size:
+                line = stream.readline(min(32 * 1024**2, info.st_size - self.root_offset))
+                if not line.endswith(b"\n"):
+                    if len(line) >= 32 * 1024**2:
+                        raise ValueError("command record over limit")
+                    break
+                row = json.loads(line)
+                self.root_offset += len(line)
+                if row.get("event") == "start" and row.get("parent_run_id") is None:
+                    if self.root is not None:
+                        raise ValueError("ambiguous command root")
+                    self.root = row
+        if self.root is not None and (
+            self.root["token"] != token
+            or self.root["pgid"] != process.pid
+            or self.root["version"] != "v141-session-bound-framework-observer-r1"
+            or self.root["framework"] not in {"pytest", "sympy", "django"}
+        ):
+            raise ValueError("invalid command binding")
 
     def poll(self, report, token, process, force=False):
         if self.problem or not force and time.monotonic() - self.last < 0.20:
@@ -31,44 +78,23 @@ class Reader:
         try:
             if not path.exists():
                 return
-            size = os.stat(report).st_size
-            if size != self.rootsize:
-                if size > 2 * 1024 * 1024:
-                    raise ValueError("root journal over limit")
-                root_rows = [
-                    json.loads(line)
-                    for line in Path(report).read_bytes().splitlines(keepends=True)
-                    if line.endswith(b"\n")
-                ]
-                roots = [
-                    v
-                    for v in root_rows
-                    if v.get("event") == "start" and v.get("parent_run_id") is None
-                ]
-                if len(roots) != 1:
-                    raise ValueError("ambiguous command root")
-                root = roots[0]
-                if (
-                    root["token"] != token
-                    or root["pgid"] != process.pid
-                    or root["version"] != "v141-session-bound-framework-observer-r1"
-                    or root["framework"] not in {"pytest", "sympy", "django"}
-                ):
-                    raise ValueError("invalid command binding")
-                if self.root and self.root["run_id"] != root["run_id"]:
-                    raise ValueError("root changed")
-                self.root = root
-                self.rootsize = size
+            self.scan_command(report, token, process)
+            if self.root is None:
+                if force:
+                    raise ValueError("no completed command root")
+                return
             fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             with os.fdopen(fd, "rb") as stream:
                 info = os.fstat(stream.fileno())
                 if (
                     not stat.S_ISREG(info.st_mode)
                     or info.st_nlink != 1
+                    or self.progress_id not in (None, (info.st_dev, info.st_ino))
                     or info.st_size < self.offset
                     or info.st_size > 16 * 1024 * 1024
                 ):
                     raise ValueError("invalid progress journal")
+                self.progress_id = (info.st_dev, info.st_ino)
                 stream.seek(self.offset)
                 while line := stream.readline(8192):
                     if not line.endswith(b"\n"):
