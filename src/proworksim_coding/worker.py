@@ -1,0 +1,209 @@
+"""Runs entirely inside one isolated benchmark actor, once per member."""
+
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+REPO = Path("/testbed")
+
+
+def git(*args, env=None):
+    return subprocess.check_output(["git", *args], cwd=REPO, env=env)
+
+
+def snapshot():
+    # Use the real index as input (including staged new files), never update it.
+    with tempfile.TemporaryDirectory() as d:
+        index = Path(d) / "index"
+        real = REPO / git("rev-parse", "--git-path", "index").decode().strip()
+        if real.is_file():
+            shutil.copyfile(real, index)
+        env = dict(os.environ, GIT_INDEX_FILE=str(index))
+        git("add", "-A", "--", ".", env=env)
+        return git("write-tree", env=env).decode().strip()
+
+
+def publication(base):
+    tree = snapshot()
+    raw = git(
+        "diff", "--no-ext-diff", "--no-textconv", "--full-index", "--binary", base, tree, "--"
+    )
+    return dict(
+        tree=tree, digest=hashlib.sha256(raw).hexdigest(), patch=base64.b64encode(raw).decode()
+    )
+
+
+def main():
+    # Keep model traffic off the task network. Agent stdout belongs in the log.
+    pipe = os.fdopen(os.dup(1), "w", encoding="utf-8")
+    os.dup2(2, 1)
+
+    def emit(**fields):
+        print(json.dumps(fields), file=pipe, flush=True)
+
+    cfg = json.loads(input())
+    base = snapshot()
+    if base != cfg["tree"] or git("rev-parse", "HEAD").decode().strip() != cfg["head"]:
+        raise ValueError("Image does not match pinned public task")
+
+    from openhands.sdk import Agent, Conversation, LLM
+    from openhands.sdk.tool import Tool, register_tool
+    from openhands.sdk.tool.tool import Action, Observation, ToolDefinition, ToolExecutor
+    from openhands.tools.preset.default import get_default_condenser, get_default_tools
+    from litellm import ModelResponse
+    import openhands.sdk.llm.llm as sdk_llm
+
+    class Boundary(BaseException):
+        pass
+
+    def complete(**kw):
+        request = {
+            k: kw[k]
+            for k in ("messages", "tools", "tool_choice", "max_tokens")
+            if kw.get(k) is not None
+        }
+        emit(
+            request=json.loads(
+                json.dumps(request, default=lambda x: x.model_dump(exclude_none=True))
+            )
+        )
+        response = json.loads(input())
+        if response.get("stop"):
+            raise Boundary()
+        return ModelResponse(**response)
+
+    class ShareAction(Action):
+        recipient: str
+        message: str
+        attach_patch: bool = False
+
+    class Receipt(Observation):
+        pass
+
+    class Share(ToolExecutor):
+        def __call__(self, action, conversation=None):
+            if action.recipient not in peers:
+                return Receipt.from_text(text=f"No delivery. Choose one of {peers}.")
+            item = dict(recipient=action.recipient, message=action.message)
+            if action.attach_patch:
+                item.update(publication(base))
+            outbox.append(item)
+            return Receipt.from_text(
+                text="Queued for "
+                + action.recipient
+                + (". Patch " + item["digest"] if action.attach_patch else "")
+            )
+
+    class ShareTool(ToolDefinition[ShareAction, Receipt]):
+        @classmethod
+        def create(cls, *args, **kwargs):
+            return [
+                cls(
+                    description="Send a finding to a teammate. Set attach_patch=true to include a snapshot of your changes from the original repository. Later edits stay private.",
+                    action_type=ShareAction,
+                    observation_type=Receipt,
+                    executor=Share(),
+                )
+            ]
+
+    class Member(Agent):
+        @property
+        def prompt_dir(self):
+            return str(Path(sys.modules[Agent.__module__].__file__).parent / "prompts")
+
+        def step(self, conversation, **kwargs):
+            super().step(conversation, **kwargs)
+            conversation.pause()  # At a completed SDK step, never during a tool call.
+
+    sdk_llm.litellm_completion = complete
+    llm = LLM(
+        model="openai/" + cfg["model"],
+        api_key="isolated",
+        num_retries=0,
+        max_input_tokens=98304,
+        max_output_tokens=32768,
+    )
+    tools = get_default_tools(enable_browser=False, enable_sub_agents=False)
+    if cfg["team"]:
+        register_tool("share", ShareTool.create()[0])
+        tools.append(Tool(name="share"))
+    agent = Member(llm=llm, tools=tools, condenser=get_default_condenser(llm))
+
+    def record(event):
+        obs = getattr(event, "observation", None)
+        if obs is not None:
+            actions.append(dict(tool=event.tool_name, exit_code=getattr(obs, "exit_code", None)))
+        if getattr(event, "tool_name", None) == "finish" and hasattr(event, "action"):
+            notes.append(event.action.message)
+
+    session = Conversation(agent=agent, workspace=str(REPO), visualizer=None, callbacks=[record])
+    inbox = Path(tempfile.mkdtemp(prefix="pws-share-"))
+    actions, notes, outbox = [], [], []
+    session.send_message(cfg["issue"])
+    emit(ready=base)
+    try:
+        for line in sys.stdin:
+            turn = json.loads(line)
+            if turn.get("export"):
+                emit(candidate=publication(base))
+                return
+            peers = turn["peers"]
+            actions.clear()
+            notes.clear()
+            outbox.clear()
+            if turn.get("notice"):
+                session.send_message(turn["notice"])
+            for msg in turn["mail"]:
+                text = msg["message"]
+                if msg.get("patch"):
+                    raw = base64.b64decode(msg["patch"], validate=True)
+                    digest = hashlib.sha256(raw).hexdigest()
+                    if digest != msg["digest"]:
+                        raise ValueError("Damaged peer patch")
+                    path = inbox / (digest + ".patch")
+                    if not path.exists():
+                        path.write_bytes(raw)
+                    if path.is_symlink() or path.read_bytes() != raw:
+                        raise ValueError("Modified peer patch")
+                    text += f"\nSnapshot {msg['tree']} in {path}. Inspect the diff and decide whether to use git apply from /testbed. No automatic merge."
+                session.send_message("Message from " + msg["author"] + " (peer evidence): " + text)
+            before = snapshot()
+            try:
+                session.run()
+                status = session.state.execution_status.value
+            except Boundary:
+                status = "budget"
+            after = snapshot()
+            if status == "finished" and cfg["team"] and turn["integrator"] != cfg["member"]:
+                item = publication(base)
+                if not any(
+                    m.get("digest") == item["digest"] and m["recipient"] == turn["integrator"]
+                    for m in outbox
+                ):
+                    outbox.append(
+                        dict(
+                            recipient=turn["integrator"],
+                            message=notes[-1] if notes else "Finished.",
+                            **item,
+                        )
+                    )
+            emit(
+                status=status,
+                before=before,
+                after=after,
+                actions=actions,
+                outbox=outbox,
+                received=[x["id"] for x in turn["mail"]],
+            )
+    finally:
+        session.close()
+
+
+if __name__ == "__main__":
+    main()

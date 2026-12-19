@@ -1,0 +1,166 @@
+"""A persistent, networkless SDK actor. No Docker handle or credential enters the image."""
+
+import json
+import os
+from pathlib import Path
+import re
+import select
+import subprocess
+import time
+from uuid import uuid4
+
+# Use the active checkout even when the console entry point is installed in a venv.
+ROOT = (
+    Path.cwd()
+    if (Path.cwd() / "runs/benchmark-intake-20261130").is_dir()
+    else Path(__file__).resolve().parents[2]
+)
+CACHE = ROOT / "runs/benchmark-intake-20261130"
+DOCKER = ["docker", "-H", "unix://" + str(ROOT / "runs/software-panel-v053/docker/docker.sock")]
+
+
+class Actor:
+    def __init__(self, task, member, team, folder, model):
+        if not re.fullmatch("sha256:[0-9a-f]{64}", task["actor_image"]):
+            raise ValueError("A pinned actor image is required")
+        self.member = member
+        self.name = "pws-native-" + uuid4().hex
+        self.pending = b""
+        args = [
+            *DOCKER,
+            "run",
+            "--name",
+            self.name,
+            "--rm",
+            "-i",
+            "--init",
+            "--pull=never",
+            "--network=none",
+            "--cap-drop=ALL",
+            "--security-opt=no-new-privileges",
+            "--pids-limit=512",
+            "--cpus=2",
+            "--memory=8g",
+            "--memory-swap=8g",
+            "-w",
+            "/testbed",
+            "-e",
+            "HF_HUB_OFFLINE=1",
+            "-e",
+            "LITELLM_LOCAL_MODEL_COST_MAP=True",
+            "-e",
+            "PYTHONDONTWRITEBYTECODE=1",
+            "-e",
+            "OPENAI_API_KEY=isolated",
+        ]
+        env = CACHE / "venvs/asyncode-sdk"
+        for p in (env, CACHE / "py312", CACHE / "src/asyncode-sdk"):
+            args.extend(["--mount", f"type=bind,src={p},dst={p},readonly"])
+        code = Path(__file__).with_name("worker.py").read_text()
+        with (folder / (member + ".log")).open("xb") as stderr:
+            self.proc = subprocess.Popen(
+                [
+                    *args,
+                    "--entrypoint",
+                    str(env / "bin/python"),
+                    task["actor_image"],
+                    "-I",
+                    "-c",
+                    code,
+                ],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=stderr,
+            )
+        try:
+            self.send(
+                dict(
+                    member=member,
+                    team=team,
+                    issue=task["issue"],
+                    model=model,
+                    tree=task["base_tree"],
+                    head=task["actor_head"],
+                )
+            )
+            if self.read(180)["ready"] != task["base_tree"]:
+                raise RuntimeError("Unexpected checkout")
+        except BaseException:
+            self.close()
+            raise
+
+    def send(self, msg):
+        self.proc.stdin.write(json.dumps(msg).encode() + b"\n")
+        self.proc.stdin.flush()
+
+    def read(self, timeout):
+        deadline = time.monotonic() + timeout
+        while b"\n" not in self.pending:
+            if not select.select([self.proc.stdout], [], [], max(0, deadline - time.monotonic()))[
+                0
+            ]:
+                raise TimeoutError(f"SDK stalled in {self.member}")
+            chunk = os.read(self.proc.stdout.fileno(), 1024 * 1024)
+            if not chunk:
+                raise RuntimeError(f"SDK exited in {self.member}. See member log.")
+            self.pending += chunk
+            if len(self.pending) > 128 * 1024**2:
+                raise ValueError("Invalid SDK response size")
+        line, self.pending = self.pending.split(b"\n", 1)
+        return json.loads(line)
+
+    def turn(self, request, complete):
+        self.send(request)
+        while True:
+            result = self.read(1800)
+            if "request" not in result:
+                return result
+            self.send(complete(self.member, result["request"]))
+
+    def export(self):
+        self.send({"export": True})
+        return self.read(120)["candidate"]
+
+    def close(self):
+        try:
+            self.proc.stdin.close()
+        except BrokenPipeError:
+            pass
+        try:
+            self.proc.wait(timeout=12)
+        except subprocess.TimeoutExpired:
+            subprocess.run([*DOCKER, "rm", "-f", self.name], capture_output=True, timeout=30)
+            self.proc.wait(timeout=10)
+        finally:
+            self.proc.stdout.close()
+
+
+def public_task(panel, task):
+    import hashlib
+
+    row = next(r for r in json.loads(Path(panel).read_bytes())["rows"] if r["instance_id"] == task)
+    if "issue" in row:
+        # A self-contained public panel needs no historical controller files.
+        return {
+            k: row[k]
+            for k in (
+                "instance_id",
+                "issue",
+                "requirements",
+                "actor_image",
+                "actor_head",
+                "base_tree",
+            )
+        }
+    spec = row["configuration"]
+    raw = Path(spec["path"]).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != spec["sha256"]:
+        raise ValueError("Changed task")
+    return dict(
+        instance_id=task,
+        issue=json.loads(raw)["public_task"]["problem_statement"],
+        requirements={x["id"]: x["exact_public_quote"] for x in row["requirements"]},
+        actor_image=row["actor_image"],
+        actor_head=row["actor_head"],
+        base_tree=row["base_tree"],
+    )

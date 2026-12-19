@@ -1,5 +1,15 @@
 # ProWorkSim
 
+## Coding 实验入口
+
+[原生 OpenHands 团队运行与验收](docs/experiments/native-coding.md) · [执行代码](src/proworksim_coding/) · [隔离容器验收记录](artifacts/native-coding/sdk-control.json)
+
+新 Coding 任务从仓库根目录使用 `PYTHONPATH=src python3 -m proworksim_coding --help`。每个成员独享原生终端、编辑器和持久工作区。多人只增加一个直接分享工具。OSA 负责组织，成员自行决定技术操作。历史组织模拟框架不参与新入口执行。已登记的旧实验继续使用各自冻结的版本。
+
+## 历史实验档案
+
+下列时间、资源占用和运行状态仅描述各记录发布时的情况。
+
 > 最新审计修订（2026-11-09）：[v179真实模型恢复验证](docs/experiments/software-benchmark-v179-recovery-validation-report.md)最终12例通过，三轮开发记录与费用均保留；[v180四条件完整任务协议](docs/experiments/software-benchmark-v180-context-task-pilot-protocol.md)已预选12题及重复子集，共60个预定回合，尚未派发。此前[v175压缩结果](docs/experiments/software-benchmark-v175-context-compression-results.md)保持原数值，M2明确为观察块筛选，单步输入节省不等于完整任务正确率。
 
 > 最新实验报告（2026-11-08）：[40题S1／FREE2／REVIEW2最终对照](docs/experiments/software-benchmark-v155-role-pilot-final-report.md)，包含恢复后的完整结果、实际token消耗、同题配对、协作与系统问题，以及全部尝试的费用。
