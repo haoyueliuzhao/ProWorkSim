@@ -33,11 +33,23 @@ def summary(work, plan):
         state = [e for e in progress if e["arm"] == arm]
         end = read(home / "terminal.json")
         score = read(scores / "score.json")
+        evidence = {}
+        reports = list(scores.rglob("report.json"))
+        if len(reports) == 1 and score and not score.get("reason"):
+            report = read(reports[0])[plan["task"]]
+            assert report["resolved"] is score["resolved"] and report["patch_successfully_applied"]
+            for group in ["FAIL_TO_PASS", "PASS_TO_PASS"]:
+                outcomes = report["tests_status"][group]
+                evidence[group] = dict(passed=len(outcomes["success"]), failed=outcomes["failure"])
         history = list(lines(home / "events.jsonl"))
         calls = Counter()
         usage = Counter()
         breakdown = Counter()
+        summary_usage = Counter()
+        finishes = Counter()
         initial = None
+        exposure = Counter()
+        edits = {}
         for f in sorted(home.glob("calls/*/*/response.json"), key=lambda f: f.stat().st_mtime_ns):
             r = read(f)
             if not r:
@@ -46,6 +58,37 @@ def summary(work, plan):
             c = r["usage"]
             calls[name] += 1
             breakdown[name] += c["total_tokens"]
+            wire = read(f.with_name("request.json"))
+            finishes[r["choices"][0]["finish_reason"]] += 1
+            if name != "OSA" and wire.get("tools"):
+                exposure["worker_requests"] += 1
+                exposure["share_offered"] += any(
+                    t["function"]["name"] == "share" for t in wire["tools"]
+                )
+                exposure["assignment_visible"] += any(
+                    "Assignments are guidance" in str(m["content"])
+                    for m in wire["messages"]
+                    if m.get("role") == "user"
+                )
+                for item in r["choices"][0]["message"].get("tool_calls") or []:
+                    fn = item["function"]
+                    if fn["name"] == "share":
+                        exposure["share_requested"] += 1
+                    if fn["name"] == "file_editor":
+                        try:
+                            args = json.loads(fn["arguments"])
+                            if args["command"] != "view":
+                                edits.setdefault(name, Counter())[args["path"]] += 1
+                        except (KeyError, ValueError, TypeError):
+                            exposure["unparsed_editor_action"] += 1
+            if name != "OSA" and not wire.get("tools"):
+                summary_usage.update(
+                    calls=1,
+                    tokens=c["total_tokens"],
+                    output=c["completion_tokens"],
+                    reasoning=(c.get("completion_tokens_details") or {}).get("reasoning_tokens")
+                    or 0,
+                )
             if name == "OSA" and initial is None:
                 initial = hashlib.sha256(f.with_name("request.json").read_bytes()).hexdigest()
             usage.update(
@@ -93,6 +136,13 @@ def summary(work, plan):
             steps=len(steps),
             calls=calls,
             tokens_by_member=breakdown,
+            worker_interface=exposure,
+            edit_targets_attempted=edits,
+            native_summary=summary_usage,
+            worker_without_summaries=usage["tokens"] - usage["osa"] - summary_usage["tokens"],
+            response_finishes=finishes,
+            first_edit_at=next((e["used"] for e in steps if e["before"] != e["after"]), None),
+            first_share_at=next((e["used"] for e in history if e["kind"] == "share"), None),
             osa_input_sha256=initial,
             code_changes=Counter(e["member"] for e in steps if e["before"] != e["after"]),
             organization=[
@@ -122,6 +172,16 @@ def summary(work, plan):
             termination=end and end["termination"],
             digest=end and end["digest"],
             code_pass=score and score["resolved"],
+            tests=evidence,
+            last_member_tree={e["member"]: e["after"] for e in steps},
+            changed_files=[
+                line[:200]
+                for line in pred["model_patch"].splitlines()
+                if line.startswith("diff --git ")
+            ]
+            if pred
+            else [],
+            final_tree=end and end["tree"],
             correct_delivery=bool(end["finished"] and score["resolved"])
             if end and score and type(score["resolved"]) is bool
             else None,
