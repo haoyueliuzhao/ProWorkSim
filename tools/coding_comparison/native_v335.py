@@ -135,7 +135,7 @@ def qualified(unit):
             count = batch.profile.concurrency([kv])[0]
             with (WORK / "probe-3.log").open("ab") as f:
                 subprocess.run(
-                    [*q.LAUNCH, str(run.HERE), "probe", "3"], stdout=f, stderr=f, check=True
+                    [*q.LAUNCH, str(batch.HERE), "probe", "3"], stdout=f, stderr=f, check=True
                 )
             log("native_admitted", slot=3, kv=kv, lanes=count)
             return count
@@ -185,15 +185,22 @@ def coordinate():
     import threading
 
     grade_lock = threading.Lock()
-    # One canary on an already qualified replica while r7 still holds GPU four.
+    # A completed S run already proves native transport. Never replay it or
+    # rely on the availability of a main replica during a queue recovery.
+    proved = any(
+        (folder(seed) / ARM / task / "endpoints.json").is_file()
+        for seed, key in [(318, "primary"), (319, "secondary")]
+        for task in run.read(run.PLAN)[key]
+    )
     with ThreadPoolExecutor(1) as single:
-        first = jobs.pop(0)
-        canary = single.submit(process, first, 0)
-        path = folder(first[1]) / ARM / first[0] / "local-calls.json"
-        while not path.exists() and not canary.done() and not batch.STOP.exists():
-            time.sleep(4)
-        if not path.exists():
-            raise RuntimeError("No native model receipt")
+        if not proved:
+            first = jobs.pop(0)
+            canary = single.submit(process, first, 0)
+            path = folder(first[1]) / ARM / first[0] / "local-calls.json"
+            while not path.exists() and not canary.done() and not batch.STOP.exists():
+                time.sleep(4)
+            if not path.exists():
+                raise RuntimeError("No native model receipt")
         if jobs:
             unit = fourth()
             try:
@@ -227,7 +234,7 @@ def main():
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             coordinate()
     else:
-        if sys.argv[3] != ARM:
+        if len(sys.argv) != 6 or sys.argv[3] != ARM:
             raise ValueError("Native arm only")
         run.HERE = SELF
         run.folder = folder
