@@ -146,7 +146,11 @@ class Applications(TestCase):
         path = "/tmp/pws-share-example/" + digest + ".patch"
         self.assertEqual(applied_snapshot("git apply " + path + " 2>&1"), digest)
         self.assertEqual(applied_snapshot("cd /testbed && git apply " + path), digest)
+        self.assertEqual(applied_snapshot("git apply " + path + " && git diff --stat"), digest)
         for command in [
+            "git apply " + path + " || git diff --stat",
+            "git apply " + path + " && git diff --stat && echo extra",
+            "git apply --check " + path + " && git diff --stat",
             "git apply --check " + path,
             "git apply " + path + " 2>&1 || true",
             "cat " + path,
