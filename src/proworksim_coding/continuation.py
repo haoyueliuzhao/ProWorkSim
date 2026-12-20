@@ -8,6 +8,7 @@ import json
 import time
 
 from .actor import Actor
+from .contracts import ready
 from .application import applied_snapshot
 from .evidence import share_status
 from .managed import capture_turn, deactivate
@@ -103,6 +104,7 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
     calls = []
 
     later_seen = {}
+    attachments_seen = {}
     graph_requests = []
 
     def invoke(member, wire):
@@ -110,6 +112,16 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         if not ans.get("stop") and wire.get("tools"):
             if wire["messages"][-1].get("content") == route["context"]:
                 graph_requests.append(ans["id"])
+                # A condensed SDK can drop a peer message yet still expose its
+                # verified attachment in LOCAL WORKSPACE. Track these separately.
+                if t.task.get("flow"):
+                    local = wire["messages"][-2].get("content")
+                    if isinstance(local, str) and local.startswith("LOCAL WORKSPACE\n"):
+                        for fid, info in (
+                            json.loads(local.split("\n", 1)[1]).get("received_patches", {}).items()
+                        ):
+                            if info.get("file") and fid in route["permitted"]:
+                                attachments_seen.setdefault(fid, ans["id"])
             # A condenser may defer presentation beyond the SDK enqueue turn.
             for f, x in t.messages.items():
                 if x["seen"] or x["recipient"] != member or "verbatim" not in x:
@@ -139,6 +151,16 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         return ans
 
     r = capture_turn(actor, req, invoke)
+    r["attachments_seen"] = attachments_seen
+    if t.task.get("flow") and len(calls) == 1 and len(r["actions"]) == 1:
+        tool, args = calls[0]
+        if (
+            tool == "file_editor"
+            and args.get("command") == "view"
+            and isinstance(args.get("path"), str)
+            and r["actions"][0].get("tool") == "file_editor"
+        ):
+            r["view_attempt"] = args["path"].removeprefix("/testbed/")[:300]
     for f, call in later_seen.items():
         if f not in r["received"]:
             r["visible"].setdefault(f, call)
@@ -194,6 +216,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
     """Use fresh private SDK workspaces or restore a complete inter-turn checkpoint."""
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     (folder / "patches").mkdir()
+    flow = t.task.get("flow", False)
     fresh = states is None
     if fresh:
         from .graph_window import initialize
@@ -203,6 +226,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
         states = {}
     if not fresh and not set(t.package) <= set(states):
         raise ValueError("missing actor state")
+    if flow and not fresh:
+        for state in states.values():
+            store(folder, state["candidate"])
     lead = t.plan["integrator"]
     t.clock = time.time()
     start = len(t.events)
@@ -255,14 +281,27 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 for m in t.package:
                     if m not in actors:
                         actors[m] = create(m)
+            if flow and not jobs:
+                t.registry.route(t, folder, inbox)
             t.queue = [m for m in t.queue if m in t.package]
+            while flow and t.queue and not ready(t, t.queue[0]):
+                # A blocked priority is not an instruction to starve the producer.
+                # Drop only this head start. Other ready members still run.
+                blocked = t.queue.pop(0)
+                t.emit("priority_deferred", blocked, status="blocked")
+                if coordinator and coordinator.state == "TRANSITIONING":
+                    coordinator.fail(t, "priority blocked by required output")
             recorded = getattr(model, "batches", None)
             if recorded and jobs:
                 active = recorded[0]["launch"]
             elif jobs and (t.queue or any(f.done() for f in jobs.values())):
                 active = []
             else:
-                active = [t.queue[0]] if t.queue else [m for m in t.package if m not in jobs]
+                active = (
+                    [t.queue[0]]
+                    if t.queue
+                    else [m for m in t.package if m not in jobs and ready(t, m)]
+                )
             if jobs and active:
                 t.emit("parallel_during_test", "controller", waiting=list(jobs), continued=active)
             before = deepcopy(t)
@@ -328,12 +367,22 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     script_commands=r.get("script_commands", []),
                     exit_codes=[a.get("exit_code") for a in r["actions"]],
                 )
+                if flow and r.get("view_attempt"):
+                    t.emit(
+                        "file_view_attempt",
+                        m,
+                        source=t.last_action[m],
+                        path=r["view_attempt"],
+                        tokens=r["turn_tokens"],
+                    )
                 if r["before"] != r["after"]:
                     actors[m].send({"save_point": True})
                     candidate = actors[m].read(120)["state"]["candidate"]
                     if candidate["tree"] != r["after"]:
                         raise RuntimeError("unstable snapshot")
                     store(folder, candidate)
+                    if flow:
+                        t.registry.create(t, m, candidate)
                     t.emit(
                         "private_snapshot",
                         m,
@@ -348,6 +397,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 if r["status"] != "paused":
                     ended.add(m)
             for m, r in results.items():
+                if flow:
+                    t.registry.record(t, m, r)
                 if r["tests"]:
                     t.receipts(m, r["after"], t.last_action[m], "verified", tests=r["tests"])
                 for item in r["outbox"]:
@@ -376,6 +427,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                             t.events[sent - 1]["integrator"] = lead
                     t.messages[fid]["verbatim"] = item["message"]
                     inbox[item["recipient"]].append(stamped)
+            if flow:
+                t.registry.route(t, folder, inbox)
             # No silent retirement if a peer posted in the same parallel batch.
             for m in sorted(ended - {lead}):
                 if (
@@ -468,6 +521,15 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     if final["tree"] != t.current[lead]:
                         raise ValueError("export drift")
                     raw = store(folder, final)
+                    if flow:
+                        t.registry.checkpoint(
+                            t,
+                            "final_candidate",
+                            lead,
+                            digest=final["digest"],
+                            empty=not bool(raw),
+                            explicit_finish=r["explicit_finish"],
+                        )
                     report = dict(
                         finished=r["status"] == "finished",
                         explicit_finish=r["explicit_finish"],
@@ -485,7 +547,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         json.dumps(
                             dict(
                                 instance_id=t.task["instance_id"],
-                                model_name_or_path="native-v344"
+                                model_name_or_path="native-flow"
+                                if flow
+                                else "native-v344"
                                 if t.task.get("unified")
                                 else "native-v342"
                                 if adaptive

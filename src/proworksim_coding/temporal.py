@@ -10,6 +10,10 @@ from .evidence import latest_checks
 class Timeline:
     def __init__(self, task):
         self.task = task
+        if task.get("flow"):
+            from .artifacts import Registry
+
+            self.registry = Registry()
         self.plan = None
         self.current = {}
         self.graph_version = 0
@@ -75,6 +79,8 @@ class Timeline:
                 requirements=p["scope"] or list(self.task["requirements"]),
                 check=p["check"],
             )
+            if plan.get("flow"):
+                assignment.update(deliver_to=p["deliver_to"], needs=p["needs"])
             if prev and all(self.work[prev][k] == v for k, v in assignment.items()):
                 continue
             if prev:
@@ -204,9 +210,14 @@ class Timeline:
             claimed_version=details.get("claimed_version"),
         )
         w["reports"].append(fid)
+        if self.task.get("flow"):
+            self.registry.register(self, fid, e)
         reply = details.get("reply_to")
         prior = self.messages.get(reply)
         if prior and prior["seen"] and (prior["author"], prior["recipient"]) == (dest, m):
+            if self.task.get("flow") and details.get("disposition") == "adopted":
+                prior["reported_use"] = event
+            self.events[event - 1]["reply_to"] = reply
             self.emit(
                 "reported_reply",
                 m,
@@ -235,7 +246,9 @@ class Timeline:
         return [
             f
             for f, v in self.messages.items()
-            if m in (v["recipient"], v["author"]) and not v["seen"]
+            if m in (v["recipient"], v["author"])
+            and not v["seen"]
+            and not (v.get("file_seen") and not v.get("report"))
         ]
 
     def unpublished(self, m):
@@ -466,4 +479,27 @@ class Timeline:
                 if x["recipient"] == m and x["seen"] and x.get("digest")
             },
         )
+        if self.task.get("flow"):
+            from .contracts import assignment
+
+            contract = assignment(self, m)
+            route.update(
+                flow=True,
+                finish_to=next(p["deliver_to"] for p in self.plan["team"] if p["member"] == m),
+                permitted=[
+                    f for f, x in self.messages.items() if x["recipient"] == m and x["patch"]
+                ],
+            )
+            if len(self.package) > 1:
+                state["output_contract"] = contract
+                state["next_action"] = (
+                    "Inspect incoming products. Integrate useful changes or return evidence to the named consumers."
+                )
+                common = common.replace(
+                    "Finish queues a note and any new nonempty diff for the integrator, without guaranteeing receipt.",
+                    "Source and test snapshots are routed to the specified consumers without modifying their checkouts. Standalone probe scripts need explicit share with attach_patch. Report conclusions via share.",
+                )
+                if not route["direct"]:
+                    common = common.replace(" Report conclusions via share.", "")
+                route["context"] = "\n".join((header, common, json.dumps(state), guidance))
         return route

@@ -30,6 +30,14 @@ def initialize(t, model, arm):
         plan = single() if arm == "S" else fixed()
         if arm == "O":
             t.emit("opening_fallback", "controller", status="fixed_pair")
+    if t.task.get("flow") and not plan.get("flow"):
+        from .contracts import compile_graph
+
+        if arm != "S":
+            plan["team"][1]["needs"] = [dict(producer="A", kind="patch", wait="soft")]
+        plan = compile_graph(
+            plan["team"], plan["integrator"], t.task["requirements"], set("ABCD"), "coverage"
+        )
     t.graph(plan, 1)
     t.queue = decision["order"].copy() if decision else []
     t.emit(
@@ -103,8 +111,16 @@ class GraphWindow(ValidationWindow):
         self.scope = self.target = None
 
     def assess(self, t, model):
-        if not self.dynamic or not t.last_action or self.state == "TRANSITIONING":
+        if not self.dynamic or not t.last_action:
             return
+        if self.state == "TRANSITIONING":
+            from .contracts import ready
+
+            blocked = any(
+                not ready(t, m) for m in self.affected - set(self.present) if m in t.package
+            )
+            if not t.task.get("flow") or not blocked:
+                return
         steps = sum(map(len, t.cost.values()))
         lead = t.plan["integrator"]
         if model.remaining < t.turnaround([lead, lead]) + 16384:
@@ -121,12 +137,30 @@ class GraphWindow(ValidationWindow):
             ),
             tuple(sorted(t.closed)),
         )
-        if signal == self.last_signal and steps - self.last_steps < 12:
+        if t.task.get("flow"):
+            # Buckets and actual productive states only. A graph write or a quiet turn
+            # is not a new checkpoint. Do not consume a change while throttled.
+            signal = (
+                *signal,
+                sum(c["kind"] != "tested" for c in t.registry["checkpoints"]),
+                sum(model.remaining <= limit for limit in (2500000, 1000000, 500000)),
+            )
+            if not self.last_signal and not (
+                t.registry["checkpoints"] or t.messages or t.closed or signal[2] or signal[-1]
+            ):
+                return
+            if signal == self.last_signal:
+                return
+        elif signal == self.last_signal and steps - self.last_steps < 12:
             return
-        if steps - self.last_steps < max(2, len(t.package)) and not any(
-            t.pending(m) for m in t.package
+        if (
+            not t.task.get("flow")
+            and steps - self.last_steps < max(2, len(t.package))
+            and not any(t.pending(m) for m in t.package)
         ):
             return
+        if self.state == "TRANSITIONING":
+            self.fail(t, "upstream blocked at new checkpoint")
         self.last_steps, self.last_signal = steps, signal
         info = monitor(t, model.remaining)
         d = decide(t, model, info)
@@ -161,7 +195,11 @@ class GraphWindow(ValidationWindow):
         peers = {v for a, v in edges(t.plan) if a == m} | {a for a, v in edges(t.plan) if v == m}
         history = recent(t)
         ctx["relevant_events"] = [x for x in history if x["member"] in peers | {m}][-5:]
-        ctx["selected_events"] = [x for x in history if x["id"] in refs]
+        ctx["selected_events"] = [
+            x
+            for x in history
+            if x["id"] in refs and (not t.task.get("flow") or x["member"] in peers | {m})
+        ]
         ctx["dependencies"] = [
             {k: v for k, v in r.items() if k not in ("findings",)}
             for r in dependencies(t)
@@ -189,6 +227,11 @@ class GraphWindow(ValidationWindow):
             )
         elif len(t.package) == 1:
             ctx.pop("interpretation", None)
+        if t.task.get("flow") and len(t.package) > 1:
+            ctx["activity"] = t.registry.view(t, m)
+            ctx["reporting"] = (
+                "Use the named consumers for reports. A draft is not verified. A published patch does not change your checkout."
+            )
         return ctx
 
     def record(self, t, m, r):
@@ -217,6 +260,7 @@ class GraphWindow(ValidationWindow):
 
     def final(self, t):
         return dict(
+            **(dict(registry=t.registry.final(t)) if t.task.get("flow") else {}),
             graph=t.plan,
             contributions=contribution(t),
             dependencies=dependencies(t),

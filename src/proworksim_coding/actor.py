@@ -88,6 +88,7 @@ class Actor:
                     issue=task["issue"],
                     public_tests=self.public_tests,
                     verification=enabled,
+                    flow=bool(task.get("flow")),
                     model=model,
                     tree=task["base_tree"],
                     head=task["actor_head"],

@@ -35,13 +35,117 @@ def snapshot():
         return git("write-tree", env=env).decode().strip()
 
 
+def manifest(base, tree):
+    """Versioned file identities including deletes and mode changes. Paths are data only."""
+    raw = git("diff-tree", "--no-renames", "--no-abbrev", "--raw", "-r", "-z", base, tree, "--")
+    fields = raw.split(b"\0")[:-1]
+    return {
+        os.fsdecode(path): f"{meta.split()[1].decode()}:{meta.split()[3].decode()}"
+        for meta, path in zip(fields[::2], fields[1::2])
+    }
+
+
+def apply_delivery(base, before, entry, inbox, previous=None):
+    """Preflight against both the immutable task base and the consumer's exact checkout."""
+    digest = entry["digest"]
+    if not re.fullmatch("[a-f0-9]{64}", digest):
+        raise ValueError("invalid artifact ID")
+    file = inbox / (digest + ".patch")
+    if file.is_symlink() or not file.is_file():
+        raise ValueError("attachment unavailable")
+    raw = file.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError("attachment changed")
+    with tempfile.TemporaryDirectory() as temp:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(temp) / "dry.index"))
+
+        def preview(tree):
+            git("read-tree", tree, env=env)
+            subprocess.run(
+                ["git", "apply", "--cached", "--binary", "-"],
+                input=raw,
+                cwd=REPO,
+                env=env,
+                check=True,
+                capture_output=True,
+            )
+            return git("write-tree", env=env).decode().strip()
+
+        target = preview(base)
+        if target != entry["tree"]:
+            raise ValueError("wrong origin or artifact version")
+        incoming = manifest(base, target)
+        local = manifest(base, before)
+        if not incoming or incoming.items() <= local.items():
+            raise ValueError("already present")
+        if incoming.keys() & local.keys():
+            # Fast update only when every overlapping file is exactly the
+            # last accepted version from this producer, including its mode.
+            if not previous:
+                raise ValueError("overlapping edits; inspect and reconcile manually")
+            prior = manifest(base, previous)
+            if (
+                not prior.keys() <= incoming.keys()
+                or not prior.items() <= local.items()
+                or (incoming.keys() & local.keys()) != prior.keys()
+            ):
+                raise ValueError("overlapping local edits; reconcile manually")
+            raw = git(
+                "diff",
+                "--no-textconv",
+                "--no-ext-diff",
+                "--full-index",
+                "--binary",
+                previous,
+                target,
+                "--",
+            )
+
+        expected = preview(before)
+        if manifest(base, expected) != local | incoming:
+            raise ValueError("unexpected staged changes")
+        if snapshot() != before:
+            raise ValueError("checkout changed; inspect it again")
+        subprocess.run(
+            ["git", "apply", "--check", "--binary", "-"],
+            cwd=REPO,
+            input=raw,
+            capture_output=True,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "apply", "--binary", "-"], cwd=REPO, input=raw, capture_output=True, check=True
+        )
+        if snapshot() != expected:
+            raise RuntimeError("application differed from preflight")
+        return expected
+
+
 def publication(base):
     tree = snapshot()
     raw = git(
         "diff", "--no-ext-diff", "--no-textconv", "--full-index", "--binary", base, tree, "--"
     )
     return dict(
-        tree=tree, digest=hashlib.sha256(raw).hexdigest(), patch=base64.b64encode(raw).decode()
+        tree=tree,
+        digest=hashlib.sha256(raw).hexdigest(),
+        patch=base64.b64encode(raw).decode(),
+        manifest=manifest(base, tree),
+        additions=[
+            os.fsdecode(p)
+            for p in git(
+                "diff-tree",
+                "--no-renames",
+                "--name-only",
+                "--diff-filter=A",
+                "-r",
+                "-z",
+                base,
+                tree,
+                "--",
+            ).split(b"\0")
+            if p
+        ],
     )
 
 
@@ -170,6 +274,21 @@ def project_wire(request, routing, materials=None):
     tools = []
     for tool in request["tools"]:
         fn = tool["function"]
+        if fn["name"] == "finish" and routing.get("flow"):
+            fn["parameters"]["additionalProperties"] = False
+            fn["description"] += (
+                " Use message (required) and optional summary only. Never pass timeout."
+            )
+        if fn["name"] == "apply_artifact":
+            keys = routing.get("available_artifacts", [])
+            if not keys:
+                continue
+            fn["parameters"]["properties"]["finding"] = dict(type="string", enum=keys)
+        if fn["name"] == "public_test" and routing.get("flow") and not routing["direct"]:
+            fn["description"] = fn["description"].replace(
+                "Report differences and limitations with share.",
+                "Record differences and limitations.",
+            )
         if fn["name"] == "public_test":
             props = fn["parameters"]["properties"]
             props["mode"] = dict(
@@ -316,6 +435,16 @@ def main():
                         suggested_public_targets=options()[1],
                         verification_guide="Candidates match filenames or issue words only. Prefer public_test(compare) with an exact target on the intended checkout. It runs the same target on base and local copies. Check what the tests cover. Share the first counterexample or blocker promptly. Do not silently repeat an invalid label or run a full suite for discovery.",
                     )
+                if cfg.get("flow"):
+                    routing["available_artifacts"] = [
+                        fid
+                        for fid, item in materials.get("received_patches", {}).items()
+                        if item["file"] and fid in routing.get("permitted", [])
+                    ]
+                    if "patch_note" in materials:
+                        materials["patch_note"] = (
+                            "Inspect local patches. To accept one call apply_artifact(finding=F number) on an unchanged or disjoint checkout. Conflicts require manual reconciliation. Recheck resulting behavior."
+                        )
                 request = project_wire(
                     request,
                     routing,
@@ -362,6 +491,43 @@ def main():
 
     class Receipt(Observation):
         pass
+
+    class ApplyAction(Action):
+        finding: str
+
+    class ApplyExecutor(ToolExecutor):
+        def __call__(self, action, conversation=None):
+            fid = action.finding
+            if not routing or fid not in routing.get("available_artifacts", []):
+                return Receipt.from_text(text="No current authorized attachment for that finding.")
+            entry = attachments[fid]
+            try:
+                result = apply_delivery(base, before, entry, inbox, accepted.get(entry["author"]))
+            except (OSError, ValueError, subprocess.CalledProcessError) as err:
+                reason = (
+                    str(err)
+                    if isinstance(err, ValueError)
+                    else "patch conflict or unavailable file"
+                )
+                applied.append(dict(finding=fid, status="rejected", reason=reason))
+                return Receipt.from_text(text=reason)
+            accepted[entry["author"]] = entry["tree"]
+            applied.append(dict(finding=fid, status="applied", digest=entry["digest"], tree=result))
+            return Receipt.from_text(
+                text="Applied " + fid + " to " + result + ". Not yet verified."
+            )
+
+    class ApplyArtifactTool(ToolDefinition[ApplyAction, Receipt]):
+        @classmethod
+        def create(cls, *args, **kwargs):
+            return [
+                cls(
+                    description="Optionally apply a delivered patch by finding ID. Checks origin, hash and local overlap. Does not overwrite conflicting edits or run tests.",
+                    action_type=ApplyAction,
+                    observation_type=Receipt,
+                    executor=ApplyExecutor(),
+                )
+            ]
 
     class PublicTestAction(Action):
         mode: str
@@ -490,6 +656,8 @@ def main():
 
     # The SDK restores tool descriptors by global class name in the isolated interpreter.
     for cls in (
+        ApplyAction,
+        ApplyArtifactTool,
         PublicTestAction,
         PublicTestTool,
         ShareAction,
@@ -514,6 +682,9 @@ def main():
         if cfg.get("verification"):
             register_tool("public_test", PublicTestTool.create()[0])
             tools.append(Tool(name="public_test"))
+        if cfg.get("flow") and cfg.get("team"):
+            register_tool("apply_artifact", ApplyArtifactTool.create()[0])
+            tools.append(Tool(name="apply_artifact"))
         register_tool("share", ShareTool.create()[0])
         tools.append(Tool(name="share"))
         register_tool("request_channel", RequestChannelTool.create()[0])
@@ -534,8 +705,10 @@ def main():
                     )
                 )
             actions.append(dict(tool=event.tool_name, exit_code=getattr(obs, "exit_code", None)))
-        if getattr(event, "tool_name", None) == "finish" and hasattr(event, "action"):
-            notes.append(event.action.message)
+        if getattr(event, "tool_name", None) == "finish":
+            message = getattr(getattr(event, "action", None), "message", None)
+            if message is not None:
+                notes.append(message)
 
     routing = None
     sent = set()
@@ -545,7 +718,8 @@ def main():
     session = Conversation(agent=agent, workspace=str(REPO), visualizer=None, callbacks=[record])
     inbox = Path(tempfile.mkdtemp(prefix="pws-share-"))
     attachments = {}
-    actions, notes, outbox, adapted = [], [], [], []
+    accepted = {}
+    actions, notes, outbox, adapted, applied = [], [], [], [], []
     fresh = True
     emit(ready=base)
     try:
@@ -566,6 +740,7 @@ def main():
                         sent=sorted(sent),
                         inbox=str(inbox),
                         attachments=attachments,
+                        accepted=accepted,
                         files={
                             p.name: base64.b64encode(p.read_bytes()).decode()
                             for p in inbox.glob("*.patch")
@@ -602,6 +777,11 @@ def main():
                         raise ValueError("Invalid archived snapshot")
                     (inbox / name).write_bytes(data)
                 attachments.update(state.get("attachments", {}))
+                # Past artifact trees may not exist in the new Git object store.
+                for author, tree in state.get("accepted", {}).items():
+                    if tree == candidate["tree"]:
+                        accepted[author] = tree
+
                 for event in state["events"]:
                     session.state.events.append(Event.model_validate(event))
                 session.state.rebuild_view()
@@ -623,6 +803,7 @@ def main():
             if routing:
                 assert routing["direct"] == peers
                 attachments.update(routing.get("received_patches", {}))
+            applied.clear()
             actions.clear()
             adapted.clear()
             notes.clear()
@@ -665,7 +846,19 @@ def main():
             except Boundary:
                 status = "budget"
             after = snapshot()
-            if status == "finished" and cfg["team"] and turn["integrator"] != cfg["member"]:
+            if cfg.get("flow"):
+                dest = routing.get("finish_to")
+                if status == "finished" and dest and dest in peers and notes:
+                    outbox.append(
+                        dict(
+                            recipient=dest,
+                            message=notes[-1],
+                            tree=after,
+                            mode="automatic_finish",
+                            sent_at=time.time(),
+                        )
+                    )
+            elif status == "finished" and cfg["team"] and turn["integrator"] != cfg["member"]:
                 item = publication(base)
                 if routing:
                     # Returning an unchanged attachment to its author is not a contribution.
@@ -692,6 +885,7 @@ def main():
                 after=after,
                 actions=actions,
                 script_commands=adapted,
+                applications=applied,
                 initial_observation=observations,
                 public_runs=public_runs,
                 outbox=outbox,
