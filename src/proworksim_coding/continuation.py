@@ -1,0 +1,339 @@
+"""Native continuation at a frozen inter-turn boundary. One intervention per branch."""
+
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+from copy import deepcopy
+import json
+import re
+import time
+
+from .actor import Actor
+from .managed import capture_turn, deactivate
+from .team import store
+from .timing_policy import alternatives, apply, OPENING, TIMING, opening_schema, compile_opening
+
+
+def open_team(model, task):
+    answer = model(
+        "OSA",
+        dict(
+            messages=[
+                dict(role="system", content=TIMING + " " + OPENING),
+                dict(
+                    role="user",
+                    content=json.dumps(
+                        dict(
+                            issue=task["issue"],
+                            requirements=task["requirements"],
+                            remaining=model.remaining,
+                        )
+                    ),
+                ),
+            ],
+            tools=[opening_schema(task["requirements"])],
+            tool_choice="required",
+            max_tokens=6144,
+        ),
+    )
+    (choice,) = answer["choices"]
+    (item,) = choice["message"]["tool_calls"]
+    if item["function"]["name"] != "build" or choice["finish_reason"] == "length":
+        raise ValueError("No complete team")
+    return compile_opening(json.loads(item["function"]["arguments"]), task["requirements"])
+
+
+def worker_turn(actor, t, m, mail, model, notice):
+    route = t.routing(m)
+    # The paired continuation isolates one intervention. No further channel
+    # request can be honoured. Hide the operation in both branches.
+    route["requestable"] = []
+    header, common, body, guide = route["context"].split("\n", 3)
+    state = json.loads(body)
+    state.update(
+        requestable=[],
+        current_tree=t.current[m],
+        active_products={
+            a: dict(
+                version=t.current[a],
+                changed=t.current[a] != t.task["base_tree"],
+                status=t.work[key]["status"],
+            )
+            for a, key in t.package.items()
+        },
+    )
+    guide = guide.split(" Use request_channel")[0]
+    route["context"] = "\n".join((header, common, json.dumps(state), guide))
+    route["reply_ids"] += [x["id"] for x in mail if x["id"] not in route["reply_ids"]]
+    req = dict(
+        peers=route["direct"],
+        routing=route,
+        mail=mail,
+        integrator=t.plan["integrator"],
+        capture=True,
+        notice=notice,
+    )
+    calls = []
+
+    later_seen = {}
+
+    def invoke(member, wire):
+        ans = model(member, wire)
+        if not ans.get("stop") and wire.get("tools"):
+            # A condenser may defer presentation beyond the SDK enqueue turn.
+            for f, x in t.messages.items():
+                if x["seen"] or x["recipient"] != member or "verbatim" not in x:
+                    continue
+                marker = (
+                    f"[Finding {f} from {x['author']}, source tree {x['tree']}] Peer claim, check before use. "
+                    + x["verbatim"]
+                )
+                for msg in wire["messages"]:
+                    if msg["role"] != "user":
+                        continue
+                    v = msg["content"]
+                    if marker in (
+                        v
+                        if isinstance(v, str)
+                        else "".join(o.get("text", "") for o in v if isinstance(o, dict))
+                    ):
+                        later_seen.setdefault(f, ans["id"])
+                        break
+            for item in ans["choices"][0]["message"].get("tool_calls") or []:
+                f = item["function"]
+                try:
+                    args = json.loads(f["arguments"])
+                except (TypeError, ValueError):
+                    args = {}
+                calls.append((f["name"], args if isinstance(args, dict) else {}))
+        return ans
+
+    r = capture_turn(actor, req, invoke)
+    for f, call in later_seen.items():
+        if f not in r["received"]:
+            r["visible"].setdefault(f, call)
+    r["sent"] = sum(x.get("mode", "explicit") == "explicit" for x in r["outbox"])
+    r["explicit_finish"] = any(name == "finish" for name, _ in calls)
+    r["apply_digest"] = None
+    r["tests"] = 0
+    # A success claim alone cannot establish adoption or validation. Count only
+    # a simple, completed command with unambiguous local evidence.
+    if (
+        len(calls) == len(r["actions"]) == 1
+        and calls[0][0] == "terminal"
+        and r["actions"][0].get("exit_code") == 0
+    ):
+        cmd = str(calls[0][1].get("command", "")).strip().removeprefix("cd /testbed && ").strip()
+        match = re.fullmatch(r"git apply (/tmp/pws-share-[a-z0-9_]+/([0-9a-f]{64})\.patch)", cmd)
+        if match:
+            r["apply_digest"] = match[2]
+        if (
+            re.fullmatch(r"(?:python3? -m )?pytest(?: [^|&;<>$\n`]+)?", cmd)
+            and r["before"] == r["after"]
+        ):
+            for obs in r["initial_observation"]:
+                text = re.sub(r"\x1b\[[0-9;]*m", "", obs["output"])
+                hit = re.search(r"\b([1-9]\d*) passed\b[^\n]* in [0-9.]+s", text)
+                if hit:
+                    r["tests"] = int(hit[1])
+    return r
+
+
+def resume(t, states, mail, model, folder, option=None, *, factory=Actor):
+    """Both arms start with identical private SDK events, Git trees and outstanding mail."""
+    folder.mkdir(mode=0o700, parents=True, exist_ok=False)
+    (folder / "patches").mkdir()
+    if set(states) != set(t.package):
+        raise ValueError("missing actor state")
+    lead = t.plan["integrator"]
+    t.clock = time.time()
+    start = len(t.events)
+    t.emit("resume", "controller", lead, remaining=model.remaining)
+    if option:
+        dims = apply(t, alternatives(t, model.remaining)[option])
+        if not dims:
+            raise ValueError("structural change required")
+    inbox = defaultdict(list)
+    for item in mail:
+        t.messages[item["id"]]["verbatim"] = item["message"]
+        inbox[item["recipient"]].append(item)
+
+    def save():
+        tmp = folder / "timeline.tmp"
+        tmp.write_text(json.dumps(t.events))
+        tmp.replace(folder / "timeline.json")
+
+    actors = {}
+    notices = {}
+    windows = set()
+    with ExitStack() as stack:
+        pool = stack.enter_context(ThreadPoolExecutor(4))
+
+        def create(m):
+            a = factory(t.task, m, True, folder, model.model)
+            stack.callback(a.close)
+            if m in states:
+                state = states[m]
+                a.send({"restore": state})
+                if a.read(120) != dict(restored=t.current[m], events=len(state["events"])):
+                    raise ValueError("resume mismatch")
+            return a
+
+        futures = {m: pool.submit(create, m) for m in t.package}
+        from concurrent.futures import wait
+
+        wait(futures.values())
+        for m, f in futures.items():
+            actors[m] = f.result()
+        while True:
+            t.queue = [m for m in t.queue if m in t.package]
+            active = [t.queue[0]] if t.queue else list(t.package)
+            before = deepcopy(t)
+            if t.queue:
+                t.queue.pop(0)
+            jobs = {
+                m: pool.submit(
+                    worker_turn, actors[m], before, m, inbox.pop(m, []), model, notices.pop(m, None)
+                )
+                for m in active
+            }
+            wait(jobs.values())
+            results = {m: f.result() for m, f in jobs.items()}
+            t.clock = time.time()
+            ended = set()
+            for m, r in results.items():
+                if r["status"] not in ("finished", "stuck", "paused", "budget"):
+                    raise RuntimeError(r["status"])
+                if m in states and r["before"] != t.current[m]:
+                    raise ValueError("workspace drift")
+                t.step(
+                    dict(
+                        r,
+                        member=m,
+                        status="finish_intent" if r["status"] == "finished" else r["status"],
+                    )
+                )
+                t.events[t.last_action[m] - 1].update(
+                    requests=r["responses"], tokens=r["turn_tokens"]
+                )
+                if r["before"] != r["after"]:
+                    actors[m].send({"save_point": True})
+                    candidate = actors[m].read(120)["state"]["candidate"]
+                    if candidate["tree"] != r["after"]:
+                        raise RuntimeError("unstable snapshot")
+                    store(folder, candidate)
+                    t.emit(
+                        "private_snapshot",
+                        m,
+                        source=t.products[m, r["after"]],
+                        digest=candidate["digest"],
+                    )
+                    if r["apply_digest"] == candidate["digest"] and any(
+                        msg.get("matched") and msg["recipient"] == m and msg["tree"] == r["after"]
+                        for msg in t.messages.values()
+                    ):
+                        t.receipts(m, r["after"], t.last_action[m], "adopted")
+                if r["status"] != "paused":
+                    ended.add(m)
+            for m, r in results.items():
+                if r["tests"]:
+                    t.receipts(m, r["after"], t.last_action[m], "verified", tests=r["tests"])
+                for item in r["outbox"]:
+                    if item.get("patch"):
+                        store(folder, item)
+                    fid = f"F{len(t.messages) + 1}"
+                    stamped = dict(
+                        item,
+                        id=fid,
+                        author=m,
+                        workspace=t.task["instance_id"] + "/" + m,
+                        organization_version=t.graph_version,
+                    )
+                    t.send(stamped)
+                    t.messages[fid]["verbatim"] = item["message"]
+                    inbox[item["recipient"]].append(stamped)
+            # No silent retirement if a peer posted in the same parallel batch.
+            for m in sorted(ended - {lead}):
+                if (
+                    inbox[m]
+                    and model.remaining >= t.turnaround([m, lead])
+                    and results[m]["status"] == "finished"
+                    and (m, t.current[m]) not in windows
+                ):
+                    windows.add((m, t.current[m]))
+                    notices[m] = (
+                        "Your prior finish coincided with a new message. Review it before leaving."
+                    )
+                    t.queue = [m, lead]
+                    continue
+                for msg in inbox[m]:
+                    t.emit("unread_at_exit", m, msg["id"], status="abandoned")
+                t.closed.add(m)
+                t.emit("session_end", m, status=results[m]["status"])
+            if set(t.package) & t.closed:
+                t.graph(deactivate(t.plan, t.closed), t.graph_version + 1)
+            if lead in ended:
+                r = results[lead]
+                order = t.before_finish(model.remaining, record=False)
+                pending_peers = [
+                    a for a in t.package if a != lead and (inbox[a] or t.unpublished(a))
+                ]
+                order = list(dict.fromkeys(pending_peers + order))
+                if order and lead not in order:
+                    order.append(lead)
+                if order and t.turnaround(order) > model.remaining:
+                    t.emit(
+                        "finish_window",
+                        lead,
+                        status="abandoned",
+                        required=t.turnaround(order),
+                        remaining=model.remaining,
+                    )
+                    order = []
+                key = (lead, t.current[lead])
+                if r["status"] == "finished" and order and key not in windows:
+                    windows.add(key)
+                    t.emit(
+                        "finish_window",
+                        lead,
+                        status="reserved",
+                        order=order.copy(),
+                        estimate=t.turnaround(order),
+                    )
+                    t.queue = order
+                    for m in order:
+                        notices[m] = (
+                            "A finish was requested. Report any pending version-specific evidence to the integrator now."
+                            if m != lead
+                            else "Review outstanding handoffs and decide whether to finish again."
+                        )
+                else:
+                    if order:
+                        t.emit("unresolved_at_export", lead, status="abandoned", order=order)
+                    final = actors[lead].export()
+                    if final["tree"] != t.current[lead]:
+                        raise ValueError("export drift")
+                    raw = store(folder, final)
+                    report = dict(
+                        finished=r["status"] == "finished",
+                        explicit_finish=r["explicit_finish"],
+                        termination=r["status"],
+                        tree=final["tree"],
+                        digest=final["digest"],
+                        tokens=model.used,
+                        branch_events=len(t.events) - start,
+                        unread=[k for k, v in t.messages.items() if not v["seen"]],
+                    )
+                    t.emit("export", lead, status=r["status"], digest=final["digest"])
+                    (folder / "prediction.json").write_text(
+                        json.dumps(
+                            dict(
+                                instance_id=t.task["instance_id"],
+                                model_name_or_path="native-v340",
+                                model_patch=raw.decode("utf-8", "surrogateescape"),
+                            )
+                        )
+                    )
+                    save()
+                    return report
+            save()
