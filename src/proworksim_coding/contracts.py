@@ -14,8 +14,11 @@ def compile_graph(team, lead, requirements, allowed, focus):
     rows = deepcopy(team)
     names = {p["member"] for p in rows}
     specs = {}
+    angles = {}
     for p in rows:
         m = p["member"]
+        if "angle" in p:
+            angles[m] = p.pop("angle")
         dest = p.pop("deliver_to", "none")
         if dest == "none":
             dest = lead
@@ -50,6 +53,8 @@ def compile_graph(team, lead, requirements, allowed, focus):
         if set(p["scope"]) == set(requirements):
             p["scope"] = []
         p.update(specs[p["member"]])
+        if p["member"] in angles:
+            p["angle"] = angles[p["member"]]
     try:
         list(
             TopologicalSorter(
@@ -83,6 +88,8 @@ def recipients(plan, m, kind=None):
 
 def contract_dims(plan):
     dims = dimensions(plan)
+    if any("angle" in p for p in plan["team"]):
+        dims["D1"] = {p["member"]: (p["role"], p.get("angle")) for p in plan["team"]}
     dims["D2"] = {p["member"]: (p["scope"], p["deliver_to"]) for p in plan["team"]}
     dims["D4"] = {p["member"]: p["needs"] for p in plan["team"]}
     return dims

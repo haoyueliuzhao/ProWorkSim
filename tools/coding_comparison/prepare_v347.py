@@ -124,7 +124,7 @@ def scorer():
     return sc
 
 
-def controls():
+def controls(primary=10):
     rows = json.loads(PANEL.read_bytes())["rows"]
     logs = RUN / "generation" / LABEL
     logs.mkdir(exist_ok=True)
@@ -143,8 +143,8 @@ def controls():
     def repo(row):
         return row["instance_id"].split("__")[0]
 
-    batch = rows[:10]
-    reserves = rows[10:]
+    batch = rows[:primary]
+    reserves = rows[primary:]
     done = []
     while batch:
         with ThreadPoolExecutor(6) as pool:
@@ -176,7 +176,7 @@ def controls():
             r = same or reserves[0]
             reserves.remove(r)
             batch.append(r)
-    assert len([v for v in done if v["ok"]]) == 10
+    assert len([v for v in done if v["ok"]]) == primary
 
 
 if __name__ == "__main__":

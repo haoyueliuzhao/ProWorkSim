@@ -139,7 +139,7 @@ def main(key, index, profile="v318", replica="0", admission="idle", *, kv_bytes=
     if profile in ("v326", *repeat.FRACTIONS) and key == "Q":
         args += ["--reasoning-parser", "qwen3"]
     if kv_bytes is not None:
-        if profile in ("v347", "v348"):
+        if profile in ("v347", "v348", "v351", "v351m"):
             sizes = {13*1024**3:4, 9*1024**3:2, 4608*1024**2:1}
             if key != "Q" or kv_bytes not in sizes:
                 raise ValueError("Unregistered cache size")

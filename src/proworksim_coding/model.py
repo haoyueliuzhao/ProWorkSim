@@ -51,6 +51,32 @@ class Local:
         if wire.get("tools"):
             prompt.update(tools=wire["tools"])
         n = self.post("/tokenize", prompt)["count"]
+        if n > 98304 and getattr(self, "fit_history", False):
+            # Only shorten tool observations, never issue text, actions, tool result IDs or graph.
+            from copy import deepcopy
+
+            prompt = deepcopy(prompt)
+            trace = [n]
+            (directory / "oversize.json").write_text(json.dumps(prompt))
+            for width in (4096, 1024, 256):
+                for msg in prompt["messages"]:
+                    if msg["role"] != "tool":
+                        continue
+                    parts = msg["content"] if isinstance(msg["content"], list) else [msg]
+                    for part in parts:
+                        key = "text" if "text" in part else "content"
+                        v = part.get(key)
+                        if isinstance(v, str) and len(v) > width:
+                            part[key] = (
+                                v[: width // 2]
+                                + "\n[observation shortened for context; inspect again if needed]\n"
+                                + v[-width // 2 :]
+                            )
+                n = self.post("/tokenize", prompt)["count"]
+                trace.append(n)
+                if n <= 98304:
+                    break
+            (directory / "resize.json").write_text(json.dumps(trace))
         if n > 98304:
             raise ValueError("Native input exceeds 98,304 tokens")
         with self.lock:

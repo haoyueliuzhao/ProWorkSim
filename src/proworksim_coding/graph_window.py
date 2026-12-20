@@ -22,7 +22,21 @@ def single():
 
 def initialize(t, model, arm):
     decision = None
-    if arm == "O":
+    if arm == "O" and t.task.get("adaptive"):
+        from .adaptive import decide as build
+
+        decision = build(
+            t,
+            model,
+            dict(
+                issue=t.task["issue"],
+                anchors=t.task["requirements"],
+                repository=t.task.get("repo", []),
+                organization=None,
+                recent=[],
+            ),
+        )
+    elif arm == "O":
         decision = decide(t, model, monitor(t, model.remaining))
     if decision:
         plan = decision["plan"]
@@ -38,6 +52,11 @@ def initialize(t, model, arm):
         plan = compile_graph(
             plan["team"], plan["integrator"], t.task["requirements"], set("ABCD"), "coverage"
         )
+    if t.task.get("adaptive"):
+        from .adaptive import purpose
+
+        for p in plan["team"]:
+            p.setdefault("angle", purpose(p))
     t.graph(plan, 1)
     t.queue = decision["order"].copy() if decision else []
     t.emit(
@@ -62,6 +81,7 @@ class GraphWindow(ValidationWindow):
         self.transition = None
 
     def start(self, t, name, left):
+        self.started = t.clock
         self.index = len(t.events)
         if name:
             self.apply(t, name)
@@ -111,6 +131,10 @@ class GraphWindow(ValidationWindow):
         self.scope = self.target = None
 
     def assess(self, t, model):
+        if t.task.get("adaptive"):
+            from .adaptive import assess
+
+            return assess(self, t, model)
         if not self.dynamic or not t.last_action:
             return
         if self.state == "TRANSITIONING":
@@ -237,7 +261,8 @@ class GraphWindow(ValidationWindow):
     def record(self, t, m, r):
         super().record(t, m, r)
         if r.get("graph_request"):
-            self.focal.pop(m, None)
+            if r.get("phase") != "independent":
+                self.focal.pop(m, None)
             if r.get("shown_checks"):
                 t.emit(
                     "evidence_presented",
@@ -259,7 +284,12 @@ class GraphWindow(ValidationWindow):
         self.new_evidence = []
 
     def final(self, t):
+        if t.task.get("adaptive"):
+            from .adaptive import observe
+
+            observe(t, 0)
         return dict(
+            **(dict(open_gaps=t.open_gaps) if t.task.get("adaptive") else {}),
             **(dict(registry=t.registry.final(t)) if t.task.get("flow") else {}),
             graph=t.plan,
             contributions=contribution(t),

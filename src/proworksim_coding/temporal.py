@@ -81,6 +81,8 @@ class Timeline:
             )
             if plan.get("flow"):
                 assignment.update(deliver_to=p["deliver_to"], needs=p["needs"])
+            if "angle" in p:
+                assignment["angle"] = p["angle"]
             if prev and all(self.work[prev][k] == v for k, v in assignment.items()):
                 continue
             if prev:

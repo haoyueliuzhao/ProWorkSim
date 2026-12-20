@@ -88,6 +88,24 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         if len(t.package) == 1:
             common = "Work independently in your persistent /testbed checkout. Edit and test freely with native tools. No network or approval needed. Finish exports your checkout. Use the full issue as the specification. Verify actual behavior, case counts and possible regressions."
             guide = "You are responsible for the complete issue, including implementation, testing and delivery."
+    if t.task.get("adaptive") and len(t.package) > 1:
+        from .adaptive import assignment
+
+        state["independent_question"] = assignment(t, m)
+        stage = (timing or {}).get("phase", "collaboration")
+        if stage == "independent":
+            for k in ("assignments", "public_versions", "pending_handoffs", "active_products"):
+                state.pop(k, None)
+            state["next_action"] = (
+                "Develop your own answer from public evidence first. Peer materials are queued. Share evidence or uncertainty when ready."
+            )
+        else:
+            state["next_action"] = (
+                "Compare relevant findings with your evidence. Use reply_to and a disposition to report use or disagreement. Check the integrated version before relying on a result."
+            )
+        guide += (
+            " Decide the technical approach yourself. Distinguish your new evidence from a repeat."
+        )
     route["context"] = "\n".join((header, common, json.dumps(state), guide))
     route["reply_authors"].update(
         {x["id"]: x["author"] for x in mail if x["author"] in route["direct"]}
@@ -151,6 +169,12 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         return ans
 
     r = capture_turn(actor, req, invoke)
+    if t.task.get("adaptive"):
+        r.update(
+            phase=(timing or {}).get("phase", "solo"),
+            presented_focus=[x["id"] for x in (timing or {}).get("selected_events", [])],
+            presented_mail=list(r["visible"]),
+        )
     r["attachments_seen"] = attachments_seen
     if t.task.get("flow") and len(calls) == 1 and len(r["actions"]) == 1:
         tool, args = calls[0]
@@ -249,6 +273,27 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
         tmp.write_text(json.dumps(t.events))
         tmp.replace(folder / "timeline.json")
 
+    def dispatch(m):
+        ctx = coordinator.context(before, m, left) if coordinator else None
+        if t.task.get("adaptive"):
+            from .adaptive import independent
+
+            if (
+                independent(before, m)
+                and not notices.get(m)
+                and not t.closed
+                and left > t.turnaround(list(t.package))
+            ):
+                ctx = {
+                    k: ctx[k]
+                    for k in ("convention", "your_last_observation", "remaining_team_tokens")
+                    if k in ctx
+                }
+                ctx["phase"] = "independent"
+                return [], ctx
+            ctx["phase"] = "collaboration" if len(t.package) > 1 else "solo"
+        return inbox.pop(m, []), ctx
+
     actors = {}
     notices = getattr(coordinator, "restored_notices", {})
     windows = getattr(coordinator, "restored_windows", set())
@@ -308,6 +353,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             if t.queue and active:
                 t.queue.pop(0)
             left = model.remaining
+            dispatches = {m: dispatch(m) for m in active}
             jobs.update(
                 {
                     m: pool.submit(
@@ -315,10 +361,10 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         actors[m],
                         before,
                         m,
-                        inbox.pop(m, []),
+                        dispatches[m][0],
                         model,
                         notices.pop(m, None),
-                        coordinator.context(before, m, left) if coordinator else None,
+                        dispatches[m][1],
                     )
                     for m in active
                 }
@@ -352,6 +398,15 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                             source=t.messages[fid]["sent"],
                             status="sdk_receipt",
                             tree=t.messages[fid]["tree"],
+                        )
+                    if t.task.get("adaptive") and r.get("graph_request"):
+                        t.emit(
+                            "context_presented",
+                            m,
+                            request=r["graph_request"],
+                            status=r["phase"],
+                            focus=r["presented_focus"],
+                            mail=r["presented_mail"],
                         )
                     coordinator.record(t, m, r)
                 t.step(

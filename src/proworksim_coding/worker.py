@@ -729,6 +729,9 @@ def main():
                 emit(candidate=publication(base))
                 return
             if turn.get("save_point"):
+                if fresh and turn.get("prime_issue"):
+                    session.send_message(cfg["issue"])
+                    fresh=False
                 emit(
                     state=dict(
                         candidate=publication(base),
