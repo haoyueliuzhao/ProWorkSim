@@ -128,16 +128,16 @@ def generate(plan, iid, arm, slot):
     )
 
 
-if __name__ == "__main__":
+def dispatch(entry, profile, protocol, prepare):
     os.umask(0o077)
     if not os.getuid():
         raise RuntimeError("ordinary user only")
-    configure("v341p", HERE)
+    configure(profile, entry)
     op, *args = sys.argv[1:]
     if op == "freeze":
-        freeze()
-        sys.exit()
-    plan = read(PROTOCOL)
+        prepare()
+        return
+    plan = read(protocol)
     for p, h in plan["files"].items():
         if digest(ROOT / p) != h:
             raise ValueError(p)
@@ -152,7 +152,7 @@ if __name__ == "__main__":
     elif op == "serve":
         import serve_local_v318
 
-        serve_local_v318.main("Q", args[0], "v341p", args[1], "shared", kv_bytes=13 * 1024**3)
+        serve_local_v318.main("Q", args[0], profile, args[1], "shared", kv_bytes=13 * 1024**3)
     elif op in ("generate", "score") and args[:2] in plan["jobs"]:
         iid, arm, slot = args
         if op == "generate":
@@ -163,3 +163,7 @@ if __name__ == "__main__":
             install_scorer().score(iid, arm, pilot.LABEL, pilot.LABEL, frozen_panel=old.PANEL)
     else:
         raise ValueError(op)
+
+
+if __name__ == "__main__":
+    dispatch(HERE, "v341p", PROTOCOL, freeze)

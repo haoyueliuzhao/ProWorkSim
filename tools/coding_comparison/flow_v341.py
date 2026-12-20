@@ -96,10 +96,10 @@ def application_audit(path, events, seen):
     return proofs
 
 
-def report(arm):
-    plan = load(ART / "paired-protocol.json")
+def report(arm, *, protocol=ART / "paired-protocol.json", work=WORK):
+    plan = load(protocol)
     iid = plan["jobs"][0][0]
-    path = WORK / "generation" / arm / iid
+    path = work / "generation" / arm / iid
     totals = Counter()
     for f in path.glob("calls/*/*/response.json"):
         try:
@@ -270,12 +270,12 @@ def report(arm):
                 for e in events
             ),
         )
-        score = WORK / "scores" / arm / iid / "score.json"
+        score = work / "scores" / arm / iid / "score.json"
         if score.exists():
             stats["official"] = load(score).get("resolved")
             if type(stats["official"]) is bool:
                 stats["correct_delivery"] = bool(stats["official"] and final["finished"])
-    score_dir = WORK / "scores" / arm / iid
+    score_dir = work / "scores" / arm / iid
     reports = list(score_dir.rglob("report.json"))
     if len(reports) == 1:
         raw = load(reports[0])[iid]
