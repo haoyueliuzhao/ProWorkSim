@@ -136,3 +136,21 @@ class Activation(TestCase):
         )
         self.assertTrue(ctrl.due(t, 200000))
         self.assertFalse(ctrl.due(t, 200000))
+
+
+class Applications(TestCase):
+    def test_application_only(self):
+        from proworksim_coding.application import applied_snapshot
+
+        digest = "a" * 64
+        path = "/tmp/pws-share-example/" + digest + ".patch"
+        self.assertEqual(applied_snapshot("git apply " + path + " 2>&1"), digest)
+        self.assertEqual(applied_snapshot("cd /testbed && git apply " + path), digest)
+        for command in [
+            "git apply --check " + path,
+            "git apply " + path + " 2>&1 || true",
+            "cat " + path,
+            "echo git apply " + path,
+            "git apply " + path + "\nexit 0",
+        ]:
+            self.assertIsNone(applied_snapshot(command))

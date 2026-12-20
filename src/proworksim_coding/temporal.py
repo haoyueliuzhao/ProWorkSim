@@ -369,16 +369,17 @@ class Timeline:
         state = json.loads(body)
         state.update(
             work_package=self.package[m],
-            pending_handoffs=self.pending(m),
+            pending_handoffs=[f for f in self.pending(m) if self.messages[f]["recipient"] == m],
             public_versions={
                 f: dict(
                     source=x["author"],
+                    recipient=x["recipient"],
                     tree=x["tree"],
                     snapshot=x["patch"],
                     presented=bool(x["seen"]),
                 )
                 for f, x in self.messages.items()
-                if m in (x["author"], x["recipient"])
+                if x["recipient"] == m or (x["author"] == m and x["recipient"] in self.package)
             },
             next_action=self.queue
             or "Continue current work. Share outstanding products before finishing.",
@@ -394,8 +395,14 @@ class Timeline:
                 guidance,
             )
         )
+        replies = {
+            f: x["author"]
+            for f, x in self.messages.items()
+            if x["recipient"] == m and x["seen"] and x["author"] in route["direct"]
+        }
         route.update(
             requirements=list(self.task["requirements"]),
-            reply_ids=[f for f, x in self.messages.items() if x["recipient"] == m and x["seen"]],
+            reply_ids=list(replies),
+            reply_authors=replies,
         )
         return route

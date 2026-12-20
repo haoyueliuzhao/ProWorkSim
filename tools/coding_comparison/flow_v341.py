@@ -13,6 +13,89 @@ def load(p):
     return json.loads(p.read_bytes())
 
 
+def application_audit(path, events, seen):
+    """Reconcile the frozen log separately. No heuristic rewriting of source events."""
+    import hashlib
+    from proworksim_coding.application import applied_snapshot
+
+    matches = [e for e in events if e["event_type"] == "tree_match"]
+    proofs = []
+    for match in matches:
+        actor = match["actor"]
+        snapshot = next(
+            (
+                x
+                for x in events
+                if x["event_type"] == "private_snapshot"
+                and x["actor"] == actor
+                and x["project_version"] == match["project_version"]
+                and x["event_id"] > match["event_id"]
+            ),
+            None,
+        )
+        if not snapshot:
+            continue
+        digest = snapshot["digest"]
+        if (
+            hashlib.sha256((path / "patches" / (digest + ".diff")).read_bytes()).hexdigest()
+            != digest
+        ):
+            continue
+        operation = next(x for x in events if x["event_id"] == match["action"])
+        if operation["tools"] != ["terminal"]:
+            continue
+        calls = path / "calls" / actor
+        for f in calls.glob("*/response.json"):
+            try:
+                res = load(f)
+            except json.JSONDecodeError:
+                continue
+            if res["id"] not in operation["requests"]:
+                continue
+            commands = res["choices"][0]["message"].get("tool_calls") or []
+            if len(commands) != 1 or commands[0]["function"]["name"] != "terminal":
+                continue
+            cmd = json.loads(commands[0]["function"]["arguments"])["command"]
+            if applied_snapshot(cmd) != digest:
+                continue
+            tool_id = commands[0]["id"]
+            confirmed = False
+            for q in calls.glob("*/request.json"):
+                try:
+                    messages = load(q)["messages"]
+                except json.JSONDecodeError:
+                    continue
+                if any(
+                    m["role"] == "tool"
+                    and m.get("tool_call_id") == tool_id
+                    and "[Command finished with exit code 0]" in str(m["content"])
+                    for m in messages
+                ):
+                    confirmed = True
+                    break
+            if confirmed:
+                proofs.append(
+                    dict(
+                        member=actor,
+                        fid=match["target"],
+                        action=match["action"],
+                        receipt=seen[match["target"]]["event_id"],
+                        tree=match["project_version"],
+                        digest=digest,
+                        tool_id=tool_id,
+                        stderr_redirect=cmd.endswith("2>&1"),
+                        turns_after_cut=sum(
+                            1
+                            for e in events
+                            if e["event_type"] == "action"
+                            and e["actor"] == actor
+                            and e["event_id"] <= match["action"]
+                        ),
+                    )
+                )
+    return proofs
+
+
 def report(arm):
     plan = load(ART / "paired-protocol.json")
     iid = plan["jobs"][0][0]
@@ -32,7 +115,17 @@ def report(arm):
     cut = next(e["event_id"] for e in all_events if e["event_type"] == "resume")
     lead = all_events[cut - 1]["target"]
     events = all_events[cut:]
-    actions = [e for e in events if e["event_type"] == "action" and e.get("requests")]
+    actionable = {e["request"] for e in events if e["event_type"] == "assignment_presented"}
+    actions = [
+        e
+        for e in events
+        if e["event_type"] == "action" and actionable.intersection(e.get("requests", []))
+    ]
+    stats["turns_with_visible_assignment"] = len(actions)
+    stats["first_finish_intent"] = next(
+        (e["event_id"] for e in actions if e["actor"] == lead and e["status"] == "finish_intent"),
+        None,
+    )
     stats.update(
         actions=dict(Counter(e["actor"] for e in actions)),
         events=dict(Counter(e["event_type"] for e in events)),
@@ -55,6 +148,23 @@ def report(arm):
         for e in messages
         if e.get("reply_to") and e["finding"] in seen
     ]
+    stats["peer_returns"] = []
+    for e in messages:
+        if e["target"] != lead or e["finding"] not in seen:
+            continue
+        seq = seen[e["finding"]]["event_id"]
+        stats["peer_returns"].append(
+            dict(
+                actor=e["actor"],
+                fid=e["finding"],
+                event=seq,
+                reply_to=e.get("reply_to"),
+                before_first_finish=seq < (stats["first_finish_intent"] or float("inf")),
+                sender_action_number=sum(
+                    a["actor"] == e["actor"] and a["event_id"] < e["event_id"] for a in actions
+                ),
+            )
+        )
     stats["applications"] = []
     for e in events:
         if e["event_type"] != "adopted":
@@ -87,6 +197,7 @@ def report(arm):
     from points_v341 import point
 
     t, _ = point(plan["point"])
+    stats["confirmed_applications"] = application_audit(path, events, seen)
     targets = {
         (x["recipient"], x["tree"]): f
         for f, x in t.messages.items()
@@ -164,6 +275,16 @@ def report(arm):
             stats["official"] = load(score).get("resolved")
             if type(stats["official"]) is bool:
                 stats["correct_delivery"] = bool(stats["official"] and final["finished"])
+    score_dir = WORK / "scores" / arm / iid
+    reports = list(score_dir.rglob("report.json"))
+    if len(reports) == 1:
+        raw = load(reports[0])[iid]
+        stats["infra_failure"] = raw["infra_failure"]
+        stats["checks"] = {
+            k: dict(passed=len(v["success"]), failed=v["failure"])
+            for k, v in raw["tests_status"].items()
+            if k in ("FAIL_TO_PASS", "PASS_TO_PASS")
+        }
     return stats
 
 

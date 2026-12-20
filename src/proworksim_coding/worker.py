@@ -88,7 +88,7 @@ def project_wire(request, routing):
                     props["reply_to"] = dict(
                         type="string",
                         enum=routing["reply_ids"],
-                        description="Finding received in a prior request. Omit if unrelated.",
+                        description="Only reply to a finding from this recipient. Omit if unrelated.",
                     )
                 else:
                     props.pop("reply_to", None)
@@ -171,6 +171,18 @@ def main():
                     text=f"No delivery. Use a current ID from {peers}."
                     if peers
                     else "No delivery. No active direct recipient."
+                )
+            if (
+                action.reply_to
+                and routing
+                and "reply_authors" in routing
+                and routing["reply_authors"].get(action.reply_to) != recipient
+            ):
+                allowed = [
+                    f for f, author in routing["reply_authors"].items() if author == recipient
+                ]
+                return Receipt.from_text(
+                    text=f"No delivery. reply_to must refer to a finding from {recipient}: {allowed}. For a new message omit reply_to and disposition."
                 )
             item = dict(recipient=recipient, message=action.message)
             if routing:

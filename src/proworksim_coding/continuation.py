@@ -9,6 +9,7 @@ import re
 import time
 
 from .actor import Actor
+from .application import applied_snapshot
 from .managed import capture_turn, deactivate
 from .team import store
 from .timing_policy import alternatives, apply, OPENING, TIMING, opening_schema, compile_opening
@@ -66,7 +67,10 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         state["coordination"] = timing
     guide = guide.split(" Use request_channel")[0]
     route["context"] = "\n".join((header, common, json.dumps(state), guide))
-    route["reply_ids"] += [x["id"] for x in mail if x["id"] not in route["reply_ids"]]
+    route["reply_authors"].update(
+        {x["id"]: x["author"] for x in mail if x["author"] in route["direct"]}
+    )
+    route["reply_ids"] = list(route["reply_authors"])
     req = dict(
         peers=route["direct"],
         routing=route,
@@ -130,9 +134,7 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         and r["actions"][0].get("exit_code") == 0
     ):
         cmd = str(calls[0][1].get("command", "")).strip().removeprefix("cd /testbed && ").strip()
-        match = re.fullmatch(r"git apply (/tmp/pws-share-[a-z0-9_]+/([0-9a-f]{64})\.patch)", cmd)
-        if match:
-            r["apply_digest"] = match[2]
+        r["apply_digest"] = applied_snapshot(cmd)
         if (
             re.fullmatch(r"(?:python3? -m )?pytest(?: [^|&;<>$\n`]+)?", cmd)
             and r["before"] == r["after"]
