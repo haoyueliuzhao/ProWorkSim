@@ -4,6 +4,7 @@ from collections import Counter
 from copy import deepcopy
 import json
 from .evidence import latest_checks
+from . import contracts
 from .coordination import IDS, FOCUS, CHECKS, ROLES, normalize, dimensions
 from .timing_policy import enum, fields, tool
 
@@ -12,7 +13,7 @@ Opening: build a team of one to four. Choose one worker if coordination adds lit
 D0 use eligible member IDs. For a patch, omit unchanged members and explicitly pause departures. For rebuild, list all desired active members. Retain holders of unpublished work and pending messages. D1 choose each role. D2 assign work by public quote IDs (empty = whole issue). Quotes are partial anchors, the full issue governs. Include an implementer and cover all anchors. D3 contacts are outgoing active peers, never self. Everyone can reach the integrator. D4 after is one advisory predecessor, not a hard gate. No cycles. D5 check is verification responsibility, not evidence. D6 appoint one active integrator. A new integrator must already hold the current candidate. D7 next is a single head start, not a change in ownership. Use focus_events only for relevant public event IDs. No free text. Call exactly one tool."""
 
 
-def menu(reqs, eligible, opening, events):
+def menu(reqs, eligible, opening, events, flow=False):
     person = fields(
         member=enum(eligible),
         role=enum(ROLES),
@@ -21,6 +22,18 @@ def menu(reqs, eligible, opening, events):
         after=enum(["none", *eligible]),
         check=enum(CHECKS),
     )
+    if flow:
+        props = person["properties"]
+        del props["after"]
+        props["deliver_to"] = enum(["none", *eligible])
+        props["needs"] = dict(
+            type="array",
+            maxItems=6,
+            items=fields(
+                producer=enum(eligible), kind=enum(["patch", "report"]), wait=enum(["hard", "soft"])
+            ),
+        )
+        person["required"] = list(props)
     common = dict(
         focus=enum(FOCUS),
         next=enum(["none", *eligible]),
@@ -59,6 +72,11 @@ def menu(reqs, eligible, opening, events):
 
 def validate(answer, t, events):
     opening = t.plan is None
+    if (
+        len(answer.get("choices", [])) != 1
+        or len(answer["choices"][0].get("message", {}).get("tool_calls") or []) != 1
+    ):
+        raise ValueError("return exactly one tool call")
     (c,) = answer["choices"]
     (call,) = c["message"]["tool_calls"]
     fn = call["function"]
@@ -85,14 +103,16 @@ def validate(answer, t, events):
     if name != "KEEP":
         required.update(("mode", "team", "pause", "integrator"))
     if set(data) != required or data["focus"] not in FOCUS:
-        raise ValueError("check decision fields")
+        raise ValueError(
+            f"missing {sorted(required - set(data))}, extra {sorted(set(data) - required)}; focus must be one of {FOCUS}"
+        )
     refs = data["focus_events"]
     if (
         not isinstance(refs, list)
         or len(refs) > 4
         or any(type(i) is not int or i not in [0, *events] for i in refs)
     ):
-        raise ValueError("unknown event")
+        raise ValueError(f"focus_events: choose up to four IDs from {events}, or []")
     available = set(IDS) - t.closed
     old = {} if opening else {p["member"]: p for p in t.plan["team"]}
     if name == "KEEP":
@@ -126,17 +146,26 @@ def validate(answer, t, events):
             not opening
             and newlead != t.plan["integrator"]
             and t.current.get(newlead, t.task["base_tree"]) != t.current[t.plan["integrator"]]
+            and not (t.task.get("flow") and t.registry.safe_transfer(t, newlead))
         ):
             raise ValueError("new integrator must have the same candidate first")
-        result = normalize(
-            dict(
-                choice="CHANGE", team=list(team.values()), integrator=newlead, focus=data["focus"]
-            ),
-            t.task["requirements"],
-            available,
-            False,
-        )
-        plan = result["plan"]
+        if t.task.get("flow"):
+            plan = contracts.compile_graph(
+                list(team.values()), newlead, t.task["requirements"], available, data["focus"]
+            )
+        else:
+            plan = normalize(
+                dict(
+                    choice="CHANGE",
+                    team=list(team.values()),
+                    integrator=newlead,
+                    focus=data["focus"],
+                ),
+                t.task["requirements"],
+                available,
+                False,
+            )
+            plan = plan["plan"]
         if not any(p["role"] == "implement" for p in plan["team"]):
             raise ValueError("missing implementation owner")
         if set(t.task["requirements"]) - {
@@ -147,7 +176,8 @@ def validate(answer, t, events):
     first = data["next"]
     if first != "none" and first not in members:
         raise ValueError("next must be active")
-    dims = [k for k, v in dimensions(plan).items() if opening or dimensions(t.plan)[k] != v]
+    signature = contracts.contract_dims if t.task.get("flow") else dimensions
+    dims = [k for k, v in signature(plan).items() if opening or signature(t.plan)[k] != v]
     if name == "CHANGE" and not dims:
         raise ValueError("no structural change, use KEEP")
     order = []
@@ -155,6 +185,8 @@ def validate(answer, t, events):
     def add(m):
         if m in order:
             return
+        # Readiness gates producer outputs in the scheduler, not a redundant
+        # priority turn for a producer whose artifact is already available.
         if "after" in members[m]:
             add(members[m]["after"])
         order.append(m)
@@ -186,13 +218,19 @@ def decide(t, model, facts):
             "OSA",
             dict(
                 messages=[
-                    dict(role="system", content=PROMPT),
+                    dict(role="system", content=contracts.POLICY if t.task.get("flow") else PROMPT),
                     dict(
                         role="user",
                         content=json.dumps(payload, separators=(",", ":"), ensure_ascii=False),
                     ),
                 ],
-                tools=menu(t.task["requirements"], payload["eligible"], t.plan is None, ids),
+                tools=menu(
+                    t.task["requirements"],
+                    payload["eligible"],
+                    t.plan is None,
+                    ids,
+                    t.task.get("flow", False),
+                ),
                 tool_choice="required",
                 max_tokens=6144,
             ),
@@ -271,6 +309,9 @@ def dependencies(t):
             ),
             None,
         )
+        if t.task.get("flow"):
+            applied = [x["applied"] for _, x in items if x.get("applied")]
+            adopted = min(applied, default=None)
         resolved = (
             adopted
             if kind == "integrate"
@@ -300,6 +341,8 @@ def dependencies(t):
 
 def recent(t):
     kinds = {
+        "artifact_checkpoint",
+        "attachment_presented",
         "produced",
         "send",
         "presented",
@@ -367,6 +410,12 @@ def monitor(t, left):
         issue_characters=len(task["issue"]),
         remaining=left,
     )
+    if t.task.get("flow"):
+        info["products_by_role"] = contracts.OUTPUTS
+        info["checkpoints"] = t.registry.view(t)
+        if t.plan:
+            info["contracts"] = {m: contracts.assignment(t, m) for m in t.package}
+            info["team_activity"] = t.registry.activity(t)
     if not t.plan:
         return info
     tree = t.current[t.plan["integrator"]]

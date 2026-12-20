@@ -152,16 +152,22 @@ def cards():
     return sorted(eligible, key=lambda c: -eligible[c])
 
 
-def launch():
+def entry():
+    return [str(HERE), PROFILE] if PROFILE in ("v347", "v348") else [str(HERE)]
+
+
+def launch(*, lifetime=43200):
     WORK.mkdir(mode=0o700)
     for alias, dest in [(ROOT / "runs" / LABEL, WORK)] + [
         (RUN / k / LABEL, WORK / k) for k in ("generation", "scores")
     ]:
         dest.mkdir(exist_ok=True)
+        if PROFILE=="v347" and alias.is_symlink() and alias.readlink()==dest:
+            continue
         alias.symlink_to(dest, target_is_directory=True)
     print(
         host.unit_start(
-            UNIT + ".service", ["/usr/bin/python3", str(HERE), "queue"], 1800, 96, 43200
+            UNIT + ".service", ["/usr/bin/python3", *entry(), "queue"], 1800, 96, lifetime
         )
     )
 
@@ -178,7 +184,7 @@ def execute(job, slot, phase):
         launch = host.LAUNCH if phase == "score" else ["/usr/bin/python3"]
         with (WORK / f"{iid}-{arm}-{phase}.log").open("xb") as out:
             rc = subprocess.run(
-                [*launch, str(HERE), phase, iid, arm, str(slot)], stdout=out, stderr=out, cwd=ROOT
+                [*launch, *entry(), phase, iid, arm, str(slot)], stdout=out, stderr=out, cwd=ROOT
             ).returncode
     except Exception:
         log("exception", task=iid, arm=arm, error=traceback.format_exc())
@@ -187,11 +193,12 @@ def execute(job, slot, phase):
     return rc
 
 
-def queue(plan, *, decision_summary=None):
+def queue(plan, *, decision_summary=None, admission=None, lifetime=43000):
     pending = deque(plan["jobs"])
     busy = {}
     units = {}
     failed = set()
+    cooldown = {}
     next_scan = 0
 
     def release(i):
@@ -218,11 +225,11 @@ def queue(plan, *, decision_summary=None):
                     and (not units or len(pending) >= 3)
                 ):
                     next_scan = now + 60
-                    available = cards()
+                    available = cards() if admission is None else admission(units)
                     if not units and not available:
                         log("waiting_for_capacity")
                     for card in available:
-                        if card in failed or any(u["card"] == card for u in units.values()):
+                        if now < cooldown.get(card,0) or card in failed or any(u["card"] == card for u in units.values()):
                             continue
                         if len(units) >= 4 or not host.host_ok(len(units) + 1):
                             break
@@ -239,10 +246,10 @@ def queue(plan, *, decision_summary=None):
                         name = f"{UNIT}-q{i}.service"
                         uid = host.unit_start(
                             name,
-                            [*host.LAUNCH, str(HERE), "serve", str(card), str(i)],
+                            [*host.LAUNCH, *entry(), "serve", str(card), str(i)],
                             600,
                             48,
-                            43000,
+                            lifetime,
                         )
                         units[i] = dict(name=name, uid=uid, card=card, capacity=0, start=now)
                         log("loading", slot=i, card=card, uid=uid)
@@ -254,9 +261,16 @@ def queue(plan, *, decision_summary=None):
                     if host.invocation(u["name"]) != u["uid"] or (
                         not u["capacity"] and now - u["start"] > 900
                     ):
-                        failed.add(u["card"])
                         log("replica_unavailable", slot=i, card=u["card"])
                         release(i)
+                        runtime=WORK / f"runtime-Q-{i}"
+                        if admission is not None and not u["capacity"] and not (runtime/"launch.json").exists():
+                            # Capacity changed before a model was launched. No job was assigned.
+                            if runtime.is_dir():
+                                runtime.rename(WORK/f"prelaunch-{i}-{u['uid']}")
+                            cooldown[u["card"]] = now + 120
+                        else:
+                            failed.add(u["card"])
                         continue
                     if not u["capacity"]:
                         path = WORK / f"runtime-Q-{i}/service.log"

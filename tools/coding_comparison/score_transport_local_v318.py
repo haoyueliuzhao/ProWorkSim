@@ -23,10 +23,20 @@ def copy_readable(container, src, dst):
             raise RuntimeError("Evaluation upload failed")
 
 
+class PatchPath(type(Path())):
+    """The SDK JSON maps undecodable bytes to surrogate escapes. Reverse that only for the patch."""
+
+    def write_text(self, data, *args, **kwargs):
+        if self.name == "patch.diff":
+            self.write_bytes(data.encode("utf-8", "surrogateescape"))
+            return len(data)
+        return super().write_text(data, *args, **kwargs)
+
+
 def with_readable_inputs(run):
     return FunctionType(
         run.__code__,
-        {**run.__globals__, "copy_to_container": copy_readable},
+        {**run.__globals__, "copy_to_container": copy_readable, "Path": PatchPath},
         run.__name__,
         run.__defaults__,
         run.__closure__,

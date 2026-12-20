@@ -50,6 +50,14 @@ def fixed():
 
 
 def edges(plan):
+    if plan.get("flow"):
+        from .contracts import recipients
+
+        return {
+            (p["member"], dest)
+            for p in plan["team"]
+            for dest in p["contacts"] + recipients(plan, p["member"])
+        }
     return {
         (p["member"], t)
         for p in plan["team"]
@@ -249,7 +257,11 @@ def view(plan, member, version, requirements, managed, generic=False):
     )
     if lead == member:
         guidance += " You own integration and finish. Resolve counterexamples on your current candidate. Check the relevant behavior and regression risk yourself. Distinguish verified results from unsupported peer claims and state residual risks."
-    if direct and lead != member:
+    if plan.get("flow") and len(roster) > 1:
+        guidance += " Read your output contract. Changes are checkpointed and routed to authorized consumers. Check the exact version before using a patch. Applying is optional. Verify the result in your own checkout."
+        if direct:
+            guidance += " Use share for findings and limits."
+    elif direct and lead != member:
         guidance += " Use share for handoffs. Send a suspected defect or counterexample to the integrator immediately, even if a check is incomplete. Label uncertainty. Do not wait for finish."
         if not generic:
             guidance += " Send a decisive fact before the recipient commits to a direction if possible. Prefer evidence over repeating a solution. Cite finding IDs for checked, adopted or rejected claims."
