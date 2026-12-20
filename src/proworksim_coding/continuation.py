@@ -72,6 +72,21 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
                 if a != m and v["status"] in ("verified", "check_failed"):
                     v["status"] = "started"
     guide = guide.split(" Use request_channel")[0]
+    if t.task.get("unified"):
+        relevant = set(route["direct"]) | {m, t.plan["integrator"]}
+        state["assignments"] = [p for p in state["assignments"] if p["member"] in relevant]
+        state["active_products"] = {
+            a: v for a, v in state["active_products"].items() if a in relevant
+        }
+        state["public_versions"] = dict(list(state["public_versions"].items())[-6:])
+        state["public_quotes"] = {
+            k: v
+            for k, v in state["public_quotes"].items()
+            if k in t.work[t.package[m]]["requirements"]
+        }
+        if len(t.package) == 1:
+            common = "Work independently in your persistent /testbed checkout. Edit and test freely with native tools. No network or approval needed. Finish exports your checkout. Use the full issue as the specification. Verify actual behavior, case counts and possible regressions."
+            guide = "You are responsible for the complete issue, including implementation, testing and delivery."
     route["context"] = "\n".join((header, common, json.dumps(state), guide))
     route["reply_authors"].update(
         {x["id"]: x["author"] for x in mail if x["author"] in route["direct"]}
@@ -128,6 +143,12 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         if f not in r["received"]:
             r["visible"].setdefault(f, call)
     r.update(graph_request=next(iter(graph_requests), None), graph_version=t.graph_version)
+    if t.task.get("unified") and graph_requests:
+        r["shown_checks"] = [
+            x["event"]
+            for rs in (timing or {}).get("automatic_peer_checks", {}).values()
+            for x in rs
+        ]
     r["sent"] = sum(x.get("mode", "explicit") == "explicit" for x in r["outbox"])
     r["explicit_finish"] = any(name == "finish" for name, _ in calls)
     r["apply_digest"] = None
@@ -170,10 +191,17 @@ def harvest(jobs, actors, overlap):
 
 
 def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordinator=None):
-    """Both arms start with identical private SDK events, Git trees and outstanding mail."""
+    """Use fresh private SDK workspaces or restore a complete inter-turn checkpoint."""
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     (folder / "patches").mkdir()
-    if set(states) != set(t.package):
+    fresh = states is None
+    if fresh:
+        from .graph_window import initialize
+
+        t.clock = time.time()
+        initialize(t, model, t.task["arm"])
+        states = {}
+    if not fresh and not set(t.package) <= set(states):
         raise ValueError("missing actor state")
     lead = t.plan["integrator"]
     t.clock = time.time()
@@ -196,8 +224,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
         tmp.replace(folder / "timeline.json")
 
     actors = {}
-    notices = {}
-    windows = set()
+    notices = getattr(coordinator, "restored_notices", {})
+    windows = getattr(coordinator, "restored_windows", set())
     with ExitStack() as stack:
         pool = stack.enter_context(ThreadPoolExecutor(4))
 
@@ -220,7 +248,10 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
         adaptive = bool(t.task.get("verification"))
         while True:
             if adaptive and not jobs and coordinator and not t.queue:
+                if t.task.get("unified"):
+                    coordinator.runtime = (actors, inbox, notices, windows)
                 coordinator.assess(t, model)
+                lead = t.plan["integrator"]
                 for m in t.package:
                     if m not in actors:
                         actors[m] = create(m)
@@ -271,7 +302,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             for m, r in results.items():
                 if r["status"] not in ("finished", "stuck", "paused", "budget"):
                     raise RuntimeError(r["status"])
-                if m in states and r["before"] != t.current[m]:
+                if (m in states or t.task.get("unified")) and r["before"] != t.current[m]:
                     raise ValueError("workspace drift")
                 if coordinator:
                     for fid in r["received"]:
@@ -341,6 +372,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     if coordinator:
                         sent = t.messages[fid]["sent"]
                         t.events[sent - 1]["has_patch"] = t.messages[fid]["patch"]
+                        if t.task.get("unified"):
+                            t.events[sent - 1]["integrator"] = lead
                     t.messages[fid]["verbatim"] = item["message"]
                     inbox[item["recipient"]].append(stamped)
             # No silent retirement if a peer posted in the same parallel batch.
@@ -452,7 +485,11 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         json.dumps(
                             dict(
                                 instance_id=t.task["instance_id"],
-                                model_name_or_path="native-v342" if adaptive else "native-v340",
+                                model_name_or_path="native-v344"
+                                if t.task.get("unified")
+                                else "native-v342"
+                                if adaptive
+                                else "native-v340",
                                 model_patch=raw.decode("utf-8", "surrogateescape"),
                             )
                         )

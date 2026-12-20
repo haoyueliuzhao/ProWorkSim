@@ -321,6 +321,12 @@ def main():
                     routing,
                     materials,
                 )
+                if not routing["direct"] and cfg.get("verification"):
+                    for msg in request["messages"][-2:-1]:
+                        msg["content"] = msg["content"].replace(
+                            "Share the first counterexample or blocker promptly.",
+                            "Record any counterexample or blocker.",
+                        )
         elif request.get("tools"):
             request["tools"] = [
                 t for t in request["tools"] if t["function"]["name"] != "request_channel"
