@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -47,6 +48,82 @@ def target(value, peers):
     return value if value in peers else None
 
 
+def script_command(command):
+    """Compile one literal script creation + its invocation into a Bash AND-list."""
+    if not isinstance(command, str) or "<<" not in command or "\n" not in command:
+        return None
+    command = command.strip()
+    if "\n" not in command:
+        return None
+    head, body = command.split("\n", 1)
+    path = r"""(?P<path>["']?(?:[./a-zA-Z0-9_+-]+)["']?)"""
+    marker = r"""<<[ \t]*(?P<quote>['"]?)(?P<tag>[a-zA-Z_][a-zA-Z_0-9]*)(?P=quote)"""
+    output = r">[ \t]*" + path
+    match = re.fullmatch(r"cat[ \t]+" + output + r"[ \t]+" + marker, head)
+    if not match:
+        match = re.fullmatch(r"cat[ \t]+" + marker + r"[ \t]+" + output, head)
+    if not match:
+        return None
+    filename = match["path"].strip("'\"")
+    if (
+        not filename
+        or filename.startswith("-")
+        or match["path"] not in (filename, "'" + filename + "'", '"' + filename + '"')
+    ):
+        return None
+    lines = body.split("\n")
+    if len(lines) < 2 or lines[-2] != match["tag"] or match["tag"] in lines[:-2]:
+        return None
+    run = lines[-1].strip()
+    args = run.split()
+    if len(args) != 2 or not re.fullmatch(
+        r"(?:python(?:[23](?:[.]\d+)?)?|bash|sh|node|ruby)", args[0]
+    ):
+        return None
+    if args[1] not in (filename, "'" + filename + "'", '"' + filename + '"'):
+        return None
+    # Bash consumes the heredoc after the complete command line. Do not run
+    # a stale file if redirection or writing fails. Never edit the body.
+    return head + " && " + run + "\n" + "\n".join(lines[:-1])
+
+
+def prepare_scripts(response, changes):
+    for choice in response.get("choices", []):
+        if choice.get("finish_reason") == "length":
+            continue
+        for call in choice["message"].get("tool_calls") or []:
+            fn = call["function"]
+            if fn["name"] != "terminal":
+                continue
+            try:
+                args = json.loads(fn["arguments"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not isinstance(args, dict) or args.get("is_input") or args.get("reset"):
+                continue
+            raw = args.get("command")
+            joined = script_command(raw)
+            if joined is None:
+                continue
+            from openhands.tools.terminal.utils.command import split_bash_commands, parse
+
+            if (
+                parse(raw).has_error
+                or len(split_bash_commands(raw)) != 2
+                or parse(joined).has_error
+                or len(split_bash_commands(joined)) != 1
+            ):
+                continue
+            fn["arguments"] = json.dumps(dict(args, command=joined), ensure_ascii=False)
+            changes.append(
+                dict(
+                    call=call.get("id"),
+                    original=hashlib.sha256(raw.encode()).hexdigest(),
+                    executed=hashlib.sha256(joined.encode()).hexdigest(),
+                )
+            )
+
+
 def project_wire(request, routing):
     """Operate on the serialized request only. Do not mutate SDK history or cached tools."""
     if not request.get("tools"):
@@ -54,6 +131,10 @@ def project_wire(request, routing):
     tools = []
     for tool in request["tools"]:
         fn = tool["function"]
+        if fn["name"] == "terminal" and routing.get("requirements"):
+            fn["description"] += (
+                " Use one command per call. To create and run a script, use file_editor then terminal, or a literal cat heredoc followed by its interpreter and the same filename. If creation fails the file may not exist. Prefer the repository's public test runner and test settings. A setup failure or file inspection does not verify behavior. Report blockers and actual outcomes to the recipient while they can still act."
+            )
         if fn["name"] in ("share", "request_channel"):
             direct = fn["name"] == "share"
             choices = routing["direct" if direct else "requestable"]
@@ -74,6 +155,10 @@ def project_wire(request, routing):
                 )
             if direct and routing.get("requirements"):
                 props = params["properties"]
+                props["version"] = dict(
+                    type="string",
+                    description="Optional version you examined, as a claim only. The system stamps the sending checkout independently.",
+                )
                 props["requirement"] = dict(
                     type="string",
                     enum=routing["requirements"],
@@ -147,6 +232,8 @@ def main():
         response = json.loads(input())
         if response.get("stop"):
             raise Boundary()
+        if routing and routing.get("requirements"):
+            prepare_scripts(response, adapted)
         return ModelResponse(**response)
 
     class ShareAction(Action):
@@ -154,6 +241,7 @@ def main():
         message: str
         attach_patch: bool = False
         requirement: str = ""
+        version: str = ""
         evidence: str = ""
         alternative: str = ""
         confidence: str = ""
@@ -203,6 +291,8 @@ def main():
                 )
                 if getattr(action, key)
             }
+            if action.version:
+                item["details"]["claimed_version"] = action.version
             if routing and item.get("patch"):
                 sent.add((recipient, item["digest"]))
             outbox.append(item)
@@ -286,6 +376,7 @@ def main():
                     dict(
                         tool=event.tool_name,
                         output=str(text)[:3000],
+                        output_tail=str(text)[-1800:] if adapted else "",
                         exit_code=getattr(obs, "exit_code", None),
                     )
                 )
@@ -300,7 +391,7 @@ def main():
     observations = []
     session = Conversation(agent=agent, workspace=str(REPO), visualizer=None, callbacks=[record])
     inbox = Path(tempfile.mkdtemp(prefix="pws-share-"))
-    actions, notes, outbox = [], [], []
+    actions, notes, outbox, adapted = [], [], [], []
     fresh = True
     emit(ready=base)
     try:
@@ -376,6 +467,7 @@ def main():
             if routing:
                 assert routing["direct"] == peers
             actions.clear()
+            adapted.clear()
             notes.clear()
             outbox.clear()
             if turn.get("notice"):
@@ -437,6 +529,7 @@ def main():
                 before=before,
                 after=after,
                 actions=actions,
+                script_commands=adapted,
                 initial_observation=observations,
                 outbox=outbox,
                 received=[x["id"] for x in turn["mail"]],

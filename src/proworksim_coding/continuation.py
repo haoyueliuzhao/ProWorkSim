@@ -243,7 +243,10 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     )
                 )
                 t.events[t.last_action[m] - 1].update(
-                    requests=r["responses"], tokens=r["turn_tokens"]
+                    requests=r["responses"],
+                    tokens=r["turn_tokens"],
+                    script_commands=r.get("script_commands", []),
+                    exit_codes=[a.get("exit_code") for a in r["actions"]],
                 )
                 if r["before"] != r["after"]:
                     actors[m].send({"save_point": True})
