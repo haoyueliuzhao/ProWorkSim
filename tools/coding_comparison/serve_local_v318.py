@@ -15,7 +15,7 @@ from fetch_local_v318 import WORK, MODELS
 import peer_trial_v326 as repeat
 
 
-def main(key, index, profile="v318", replica="0", admission="idle"):
+def main(key, index, profile="v318", replica="0", admission="idle", *, kv_bytes=None):
     if profile not in (
         "v318",
         "v319",
@@ -138,6 +138,10 @@ def main(key, index, profile="v318", replica="0", admission="idle"):
         args += ["--language-model-only"]
     if profile in ("v326", *repeat.FRACTIONS) and key == "Q":
         args += ["--reasoning-parser", "qwen3"]
+    if kv_bytes is not None:
+        if profile != "v339" or key != "Q" or kv_bytes != 13 * 1024**3:
+            raise ValueError("Unregistered KV configuration")
+        args += ["--kv-cache-memory-bytes", str(kv_bytes)]
     cmd, env = launch_spec(args, gpu_uuid=uuid)
     env.update(
         TMPDIR=str(cache),

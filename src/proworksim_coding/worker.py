@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 REPO = Path("/testbed")
 
@@ -37,6 +38,52 @@ def publication(base):
     return dict(
         tree=tree, digest=hashlib.sha256(raw).hexdigest(), patch=base64.b64encode(raw).decode()
     )
+
+
+def target(value, peers):
+    # Never redirect an explicit wrong address, even on two-person teams.
+    if not value and len(peers) == 1:
+        return peers[0]
+    return value if value in peers else None
+
+
+def project_wire(request, routing):
+    """Operate on the serialized request only. Do not mutate SDK history or cached tools."""
+    if not request.get("tools"):
+        return request
+    tools = []
+    for tool in request["tools"]:
+        fn = tool["function"]
+        if fn["name"] in ("share", "request_channel"):
+            direct = fn["name"] == "share"
+            choices = routing["direct" if direct else "requestable"]
+            if not choices:
+                continue
+            params = fn["parameters"]
+            params["properties"]["recipient"] = dict(
+                type="string",
+                enum=choices,
+                description="Current member ID, never a role or yourself.",
+            )
+            required = [key for key in params.get("required", []) if key != "recipient"]
+            if not direct or len(choices) > 1:
+                required.append("recipient")
+            else:
+                fn["description"] += (
+                    " Omit recipient for the only available destination " + choices[0] + "."
+                )
+            params["required"] = required
+        tools.append(tool)
+    request["tools"] = tools
+    request["messages"].append(dict(role="user", content=routing["context"]))
+    return request
+
+
+def finish_item(item, recipient, sent):
+    # Reuse a previously transferred snapshot. Preserve new explanatory text.
+    if not item["patch"] or (recipient, item["digest"]) in sent:
+        return {"tree": item["tree"]}
+    return item
 
 
 def main():
@@ -68,18 +115,21 @@ def main():
             for k in ("messages", "tools", "tool_choice", "max_tokens")
             if kw.get(k) is not None
         }
-        emit(
-            request=json.loads(
-                json.dumps(request, default=lambda x: x.model_dump(exclude_none=True))
-            )
-        )
+        request = json.loads(json.dumps(request, default=lambda x: x.model_dump(exclude_none=True)))
+        if routing:
+            request = project_wire(request, routing)
+        elif request.get("tools"):
+            request["tools"] = [
+                t for t in request["tools"] if t["function"]["name"] != "request_channel"
+            ]
+        emit(request=request)
         response = json.loads(input())
         if response.get("stop"):
             raise Boundary()
         return ModelResponse(**response)
 
     class ShareAction(Action):
-        recipient: str
+        recipient: str = ""
         message: str
         attach_patch: bool = False
         requirement: str = ""
@@ -94,9 +144,16 @@ def main():
 
     class Share(ToolExecutor):
         def __call__(self, action, conversation=None):
-            if action.recipient not in peers:
-                return Receipt.from_text(text=f"No delivery. Choose one of {peers}.")
-            item = dict(recipient=action.recipient, message=action.message)
+            recipient = target(action.recipient, peers)
+            if not recipient:
+                return Receipt.from_text(
+                    text=f"No delivery. Use a current ID from {peers}."
+                    if peers
+                    else "No delivery. No active direct recipient."
+                )
+            item = dict(recipient=recipient, message=action.message)
+            if routing:
+                item["sent_at"] = time.time()
             if action.attach_patch:
                 item.update(publication(base))
             else:
@@ -113,10 +170,12 @@ def main():
                 )
                 if getattr(action, key)
             }
+            if routing and item.get("patch"):
+                sent.add((recipient, item["digest"]))
             outbox.append(item)
             return Receipt.from_text(
                 text="Queued for "
-                + action.recipient
+                + recipient
                 + (". Patch " + item["digest"] if action.attach_patch else "")
             )
 
@@ -129,6 +188,30 @@ def main():
                     action_type=ShareAction,
                     observation_type=Receipt,
                     executor=Share(),
+                )
+            ]
+
+    class ConnectAction(Action):
+        recipient: str
+
+    class Connect(ToolExecutor):
+        def __call__(self, action, conversation=None):
+            if not routing or action.recipient not in routing["requestable"]:
+                return Receipt.from_text(text="No request. Check current active peers.")
+            links.append(action.recipient)
+            return Receipt.from_text(
+                text="Channel request sent to OSA. No message sent. Continue working."
+            )
+
+    class RequestChannelTool(ToolDefinition[ConnectAction, Receipt]):
+        @classmethod
+        def create(cls, *args, **kwargs):
+            return [
+                cls(
+                    description="Ask OSA for an outgoing channel to an active member without a direct route. No content is delivered.",
+                    action_type=ConnectAction,
+                    observation_type=Receipt,
+                    executor=Connect(),
                 )
             ]
 
@@ -153,6 +236,8 @@ def main():
     if cfg["team"]:
         register_tool("share", ShareTool.create()[0])
         tools.append(Tool(name="share"))
+        register_tool("request_channel", RequestChannelTool.create()[0])
+        tools.append(Tool(name="request_channel"))
     agent = Member(llm=llm, tools=tools, condenser=get_default_condenser(llm))
 
     def record(event):
@@ -171,6 +256,9 @@ def main():
         if getattr(event, "tool_name", None) == "finish" and hasattr(event, "action"):
             notes.append(event.action.message)
 
+    routing = None
+    sent = set()
+    links = []
     capture = False
     observations = []
     session = Conversation(agent=agent, workspace=str(REPO), visualizer=None, callbacks=[record])
@@ -186,7 +274,11 @@ def main():
                 return
             capture = turn.get("capture", False)
             observations.clear()
+            routing = turn.get("routing")
+            links.clear()
             peers = turn["peers"]
+            if routing:
+                assert routing["direct"] == peers
             actions.clear()
             notes.clear()
             outbox.clear()
@@ -199,6 +291,8 @@ def main():
                 )
             for msg in turn["mail"]:
                 text = msg["message"]
+                if routing:
+                    text += f"\nSent from {msg['workspace']} under organization {msg['organization_version']}. Sender tree at publication only. Check the tested version."
                 if msg.get("details"):
                     text += "\n" + json.dumps(msg["details"], ensure_ascii=False)
                 if msg.get("patch"):
@@ -225,8 +319,13 @@ def main():
             after = snapshot()
             if status == "finished" and cfg["team"] and turn["integrator"] != cfg["member"]:
                 item = publication(base)
+                if routing:
+                    item = finish_item(item, turn["integrator"], sent)
+                    item["sent_at"] = time.time()
                 if not any(
-                    m.get("digest") == item["digest"] and m["recipient"] == turn["integrator"]
+                    "digest" in item
+                    and m.get("digest") == item["digest"]
+                    and m["recipient"] == turn["integrator"]
                     for m in outbox
                 ):
                     outbox.append(
@@ -245,6 +344,7 @@ def main():
                 initial_observation=observations,
                 outbox=outbox,
                 received=[x["id"] for x in turn["mail"]],
+                channel_requests=links,
             )
     finally:
         session.close()

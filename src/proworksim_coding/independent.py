@@ -18,7 +18,7 @@ BRIEF = """Write a private factual starting note using only the public issue and
 HANDOFF = """Use share for useful, grounded findings while the recipient can still act. Include the relevant requirement, observed evidence, alternative and confidence when known. Cite the finding ID in a reply if you check, adopt or reject it. Decide independently. Do not wait for approval."""
 
 
-def analyze(model, task, member, observation):
+def analyze(model, task, member, observation, *, role=None):
     tool = dict(
         type="function",
         function=dict(
@@ -34,7 +34,7 @@ def analyze(model, task, member, observation):
     )
     wire = dict(
         messages=[
-            dict(role="system", content=BRIEF + " " + ROLES[member]),
+            dict(role="system", content=BRIEF + " " + (role or ROLES[member])),
             dict(
                 role="user",
                 content=json.dumps(
