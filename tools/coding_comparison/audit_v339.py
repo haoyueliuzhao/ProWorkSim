@@ -8,10 +8,10 @@ from report_native_trial import ROOT, read, lines
 HOME = ROOT / "runs/local-v339"
 
 
-def audit(task, arm, state, detail):
-    base = HOME / "generation" / arm / task
+def audit(task, arm, state, detail, home=HOME):
+    base = home / "generation" / arm / task
     end = read(base / "terminal.json")
-    score = read(HOME / "scores" / arm / task / "score.json")
+    score = read(home / "scores" / arm / task / "score.json")
     status = state.get("event", "waiting")
     if state.get("rc"):
         status = "error"
@@ -87,7 +87,8 @@ def audit(task, arm, state, detail):
                     )
         except (ValueError, KeyError, AttributeError, AssertionError, IndexError, TypeError):
             mismatches.append(raw["id"])
-    if end and end["tokens"] != usage["total_tokens"]:
+    inherited = next((e["used"] for e in records if e["kind"] == "start"), 0)
+    if end and end["tokens"] != usage["total_tokens"] + inherited:
         raise ValueError("Missing usage for " + task + arm)
     changes = [e for e in decisions if not e["opening"] and e["result"]["status"] == "change"]
     out = dict(
@@ -95,6 +96,7 @@ def audit(task, arm, state, detail):
         arm=arm,
         status=status,
         usage=usage,
+        inherited_charged_in_main=inherited,
         calls=calls,
         spent=spent,
         steps=len(steps),
@@ -139,7 +141,7 @@ def audit(task, arm, state, detail):
         ]
         out["decisions"] = decisions
         out["tests"] = {}
-        for report in (HOME / "scores" / arm / task).rglob("report.json"):
+        for report in (home / "scores" / arm / task).rglob("report.json"):
             evidence = (read(report) or {}).get(task, {}).get("tests_status", {})
             for k in ("FAIL_TO_PASS", "PASS_TO_PASS"):
                 if k in evidence:
@@ -188,6 +190,9 @@ if __name__ == "__main__":
     plan = read(ROOT / "artifacts/local-v339/protocol.json")
     stage = {(r["task"], r["arm"]): r for r in lines(HOME / "progress.jsonl") if "task" in r}
     rows = [audit(t, a, stage.get((t, a), {}), args.detail) for t, a in plan["jobs"]]
+    extra = ROOT / "runs/local-v339r1"
+    admitted = read(extra / "admitted.json")
+    supplement = {(x["task"], x["arm"]): x for x in lines(extra / "progress.jsonl") if "task" in x}
     print(
         json.dumps(
             dict(
@@ -199,6 +204,11 @@ if __name__ == "__main__":
                     for a in ("K", "K0")
                 },
                 branches=rows,
+                supplemental_status="admitted" if admitted is not None else "pending",
+                supplemental_only=[
+                    audit(t, "O", supplement.get((t, "O"), {}), args.detail, extra)
+                    for t in (admitted or {})
+                ],
             ),
             indent=2,
         )
