@@ -324,7 +324,7 @@ class Timeline:
 
     def turnaround(self, order):
         # Estimate recent request + completion costs. This is a forecast, not a reservation.
-        return sum(max(self.cost[m][-3:] or [32768]) for m in order)
+        return sum(max(self.cost.get(m, [])[-3:] or [32768]) for m in order)
 
     def before_finish(self, left, *, record=True):
         lead = self.plan["integrator"]
