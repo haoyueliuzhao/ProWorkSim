@@ -85,3 +85,54 @@ class Windows(TestCase):
         decision["option"] = "pause_B"
         with self.assertRaises(ValueError):
             parse(answer(), w)
+
+
+class Activation(TestCase):
+    def test_late_request_does_not_activate(self):
+        from proworksim_coding.coordination_window import Window
+
+        t = Timeline(dict(issue="public", base_tree="old", requirements={"R1": "behavior"}))
+        t.graph(fixed(), 1)
+        ctrl = Window()
+        self.assertTrue(ctrl.due(t, 200000))
+        ctrl.start(t, "sequence_B_A", 200000)
+        self.assertEqual(ctrl.state, "TRANSITIONING")
+        self.assertFalse(ctrl.due(t, 200000))
+        ctrl.record(t, "B", dict(graph_request=None))
+        self.assertEqual(ctrl.order, ["B", "A"])
+        ctrl.record(t, "B", dict(graph_request="request", graph_version=1))
+        ctrl.record(t, "A", dict(graph_request="request2", graph_version=2))
+        self.assertEqual(ctrl.state, "INCOMPLETE")
+
+    def test_ordinary_work_does_not_repeat_osa(self):
+        from proworksim_coding.coordination_window import Window
+
+        t = Timeline(dict(issue="public", base_tree="old", requirements={"R1": "behavior"}))
+        t.graph(fixed(), 1)
+        ctrl = Window()
+        ctrl.start(t, "none", 200000)
+        t.step(
+            dict(
+                member="A",
+                actions=[dict(tool="terminal")],
+                before="old",
+                after="old",
+                turn_tokens=100,
+                status="paused",
+                visible={},
+            )
+        )
+        self.assertFalse(ctrl.due(t, 200000))
+        t.step(
+            dict(
+                member="A",
+                actions=[dict(tool="terminal")],
+                before="old",
+                after="new",
+                turn_tokens=100,
+                status="paused",
+                visible={},
+            )
+        )
+        self.assertTrue(ctrl.due(t, 200000))
+        self.assertFalse(ctrl.due(t, 200000))

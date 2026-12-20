@@ -43,7 +43,7 @@ def open_team(model, task):
     return compile_opening(json.loads(item["function"]["arguments"]), task["requirements"])
 
 
-def worker_turn(actor, t, m, mail, model, notice):
+def worker_turn(actor, t, m, mail, model, notice, timing=None):
     route = t.routing(m)
     # The paired continuation isolates one intervention. No further channel
     # request can be honoured. Hide the operation in both branches.
@@ -62,6 +62,8 @@ def worker_turn(actor, t, m, mail, model, notice):
             for a, key in t.package.items()
         },
     )
+    if timing is not None:
+        state["coordination"] = timing
     guide = guide.split(" Use request_channel")[0]
     route["context"] = "\n".join((header, common, json.dumps(state), guide))
     route["reply_ids"] += [x["id"] for x in mail if x["id"] not in route["reply_ids"]]
@@ -76,10 +78,13 @@ def worker_turn(actor, t, m, mail, model, notice):
     calls = []
 
     later_seen = {}
+    graph_requests = []
 
     def invoke(member, wire):
         ans = model(member, wire)
         if not ans.get("stop") and wire.get("tools"):
+            if wire["messages"][-1].get("content") == route["context"]:
+                graph_requests.append(ans["id"])
             # A condenser may defer presentation beyond the SDK enqueue turn.
             for f, x in t.messages.items():
                 if x["seen"] or x["recipient"] != member or "verbatim" not in x:
@@ -112,6 +117,7 @@ def worker_turn(actor, t, m, mail, model, notice):
     for f, call in later_seen.items():
         if f not in r["received"]:
             r["visible"].setdefault(f, call)
+    r.update(graph_request=next(iter(graph_requests), None), graph_version=t.graph_version)
     r["sent"] = sum(x.get("mode", "explicit") == "explicit" for x in r["outbox"])
     r["explicit_finish"] = any(name == "finish" for name, _ in calls)
     r["apply_digest"] = None
@@ -139,7 +145,7 @@ def worker_turn(actor, t, m, mail, model, notice):
     return r
 
 
-def resume(t, states, mail, model, folder, option=None, *, factory=Actor):
+def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordinator=None):
     """Both arms start with identical private SDK events, Git trees and outstanding mail."""
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     (folder / "patches").mkdir()
@@ -149,7 +155,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor):
     t.clock = time.time()
     start = len(t.events)
     t.emit("resume", "controller", lead, remaining=model.remaining)
-    if option:
+    if coordinator:
+        coordinator.start(t, option, model.remaining)
+    elif option:
         dims = apply(t, alternatives(t, model.remaining)[option])
         if not dims:
             raise ValueError("structural change required")
@@ -191,9 +199,17 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor):
             before = deepcopy(t)
             if t.queue:
                 t.queue.pop(0)
+            left = model.remaining
             jobs = {
                 m: pool.submit(
-                    worker_turn, actors[m], before, m, inbox.pop(m, []), model, notices.pop(m, None)
+                    worker_turn,
+                    actors[m],
+                    before,
+                    m,
+                    inbox.pop(m, []),
+                    model,
+                    notices.pop(m, None),
+                    coordinator.context(before, m, left) if coordinator else None,
                 )
                 for m in active
             }
@@ -206,6 +222,17 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor):
                     raise RuntimeError(r["status"])
                 if m in states and r["before"] != t.current[m]:
                     raise ValueError("workspace drift")
+                if coordinator:
+                    for fid in r["received"]:
+                        t.emit(
+                            "sdk_delivery",
+                            m,
+                            fid,
+                            source=t.messages[fid]["sent"],
+                            status="sdk_receipt",
+                            tree=t.messages[fid]["tree"],
+                        )
+                    coordinator.record(t, m, r)
                 t.step(
                     dict(
                         r,
@@ -250,6 +277,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor):
                         organization_version=t.graph_version,
                     )
                     t.send(stamped)
+                    if coordinator:
+                        sent = t.messages[fid]["sent"]
+                        t.events[sent - 1]["has_patch"] = t.messages[fid]["patch"]
                     t.messages[fid]["verbatim"] = item["message"]
                     inbox[item["recipient"]].append(stamped)
             # No silent retirement if a peer posted in the same parallel batch.
@@ -272,6 +302,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor):
                 t.emit("session_end", m, status=results[m]["status"])
             if set(t.package) & t.closed:
                 t.graph(deactivate(t.plan, t.closed), t.graph_version + 1)
+            if coordinator:
+                coordinator.observe(t)
             if lead in ended:
                 r = results[lead]
                 order = t.before_finish(model.remaining, record=False)
@@ -279,6 +311,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor):
                     a for a in t.package if a != lead and (inbox[a] or t.unpublished(a))
                 ]
                 order = list(dict.fromkeys(pending_peers + order))
+                if coordinator:
+                    order = coordinator.finish(t, order)
                 if order and lead not in order:
                     order.append(lead)
                 if order and t.turnaround(order) > model.remaining:
@@ -310,6 +344,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor):
                 else:
                     if order:
                         t.emit("unresolved_at_export", lead, status="abandoned", order=order)
+                    if coordinator:
+                        coordinator.fail(t, "export before execution")
                     final = actors[lead].export()
                     if final["tree"] != t.current[lead]:
                         raise ValueError("export drift")
@@ -325,6 +361,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor):
                         unread=[k for k, v in t.messages.items() if not v["seen"]],
                     )
                     t.emit("export", lead, status=r["status"], digest=final["digest"])
+                    if coordinator:
+                        report["branch_events"] = len(t.events) - start
                     (folder / "prediction.json").write_text(
                         json.dumps(
                             dict(
