@@ -72,6 +72,27 @@ def project_wire(request, routing):
                 fn["description"] += (
                     " Omit recipient for the only available destination " + choices[0] + "."
                 )
+            if direct and routing.get("requirements"):
+                props = params["properties"]
+                props["requirement"] = dict(
+                    type="string",
+                    enum=routing["requirements"],
+                    description="Exact public ID when known. Otherwise omit.",
+                )
+                props["disposition"] = dict(
+                    type="string",
+                    enum=["checked", "adopted", "rejected"],
+                    description="Your claim about reply_to. Omit without a reply.",
+                )
+                if routing["reply_ids"]:
+                    props["reply_to"] = dict(
+                        type="string",
+                        enum=routing["reply_ids"],
+                        description="Finding received in a prior request. Omit if unrelated.",
+                    )
+                else:
+                    props.pop("reply_to", None)
+                    props.pop("disposition", None)
             params["required"] = required
         tools.append(tool)
     request["tools"] = tools
@@ -224,6 +245,10 @@ def main():
             super().step(conversation, **kwargs)
             conversation.pause()  # At a completed SDK step, never during a tool call.
 
+    # The SDK restores tool descriptors by global class name in the isolated interpreter.
+    for cls in (ShareAction, Receipt, ShareTool, ConnectAction, RequestChannelTool, Member):
+        cls.__qualname__ = cls.__name__
+        globals()[cls.__name__] = cls
     sdk_llm.litellm_completion = complete
     llm = LLM(
         model="openai/" + cfg["model"],
@@ -264,7 +289,7 @@ def main():
     session = Conversation(agent=agent, workspace=str(REPO), visualizer=None, callbacks=[record])
     inbox = Path(tempfile.mkdtemp(prefix="pws-share-"))
     actions, notes, outbox = [], [], []
-    session.send_message(cfg["issue"])
+    fresh = True
     emit(ready=base)
     try:
         for line in sys.stdin:
@@ -272,6 +297,65 @@ def main():
             if turn.get("export"):
                 emit(candidate=publication(base))
                 return
+            if turn.get("save_point"):
+                emit(
+                    state=dict(
+                        candidate=publication(base),
+                        member=cfg["member"],
+                        base=base,
+                        events=[e.model_dump(mode="json") for e in session.state.events],
+                        knowledge=session.state.activated_knowledge_skills,
+                        agent_state=session.state.agent_state,
+                        sent=sorted(sent),
+                        inbox=str(inbox),
+                        files={
+                            p.name: base64.b64encode(p.read_bytes()).decode()
+                            for p in inbox.glob("*.patch")
+                            if p.is_file()
+                            and not p.is_symlink()
+                            and p.stat().st_size < 16 * 1024**2
+                        },
+                    )
+                )
+                continue
+            if turn.get("restore"):
+                import re
+                from openhands.sdk.event.base import Event
+
+                state = turn["restore"]
+                if not fresh or state["member"] != cfg["member"] or state["base"] != base:
+                    raise ValueError("Invalid restore destination")
+                candidate = state["candidate"]
+                raw = base64.b64decode(candidate["patch"], validate=True)
+                if hashlib.sha256(raw).hexdigest() != candidate["digest"]:
+                    raise ValueError("Invalid saved patch")
+                if raw:
+                    subprocess.run(
+                        ["git", "apply", "--binary", "-"], cwd=REPO, input=raw, check=True
+                    )
+                if snapshot() != candidate["tree"]:
+                    raise ValueError("Cannot reconstruct frozen tree")
+                if not re.fullmatch(r"/tmp/pws-share-[a-z0-9_]+", state["inbox"]):
+                    raise ValueError("Invalid inbox")
+                inbox = Path(state["inbox"])
+                inbox.mkdir(mode=0o700)
+                for name, blob in state["files"].items():
+                    data = base64.b64decode(blob, validate=True)
+                    if name != hashlib.sha256(data).hexdigest() + ".patch":
+                        raise ValueError("Invalid archived snapshot")
+                    (inbox / name).write_bytes(data)
+                for event in state["events"]:
+                    session.state.events.append(Event.model_validate(event))
+                session.state.rebuild_view()
+                session.state.activated_knowledge_skills = state["knowledge"]
+                session.state.agent_state = state["agent_state"]
+                sent.update(map(tuple, state["sent"]))
+                fresh = False
+                emit(restored=candidate["tree"], events=len(state["events"]))
+                continue
+            if fresh:
+                session.send_message(cfg["issue"])
+                fresh = False
             capture = turn.get("capture", False)
             observations.clear()
             routing = turn.get("routing")

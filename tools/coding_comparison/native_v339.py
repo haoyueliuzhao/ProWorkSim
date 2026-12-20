@@ -187,7 +187,7 @@ def execute(job, slot, phase):
     return rc
 
 
-def queue(plan):
+def queue(plan, *, decision_summary=None):
     pending = deque(plan["jobs"])
     busy = {}
     units = {}
@@ -205,7 +205,7 @@ def queue(plan):
             while pending or busy:
                 for f, (job, slot) in list(busy.items()):
                     if f.done():
-                        if f.result() == 0:
+                        if f.result() == 0 and decision_summary is None:
                             scoring.submit(execute, job, slot, "score")
                         del busy[f]
                 if (WORK / "PAUSE").exists():
@@ -287,6 +287,8 @@ def queue(plan):
     finally:
         for i in list(units):
             release(i)
+    if decision_summary is not None:
+        return decision_summary(plan)
     results = []
     for iid, arm in plan["jobs"]:
         end = WORK / "generation" / arm / iid / "terminal.json"
