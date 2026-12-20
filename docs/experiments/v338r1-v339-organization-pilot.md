@@ -157,3 +157,11 @@ Work in your private persistent /testbed. All workers can edit and test freely. 
 {"organization_version": 1, "you": "A", "active_members": ["A"], "integrator": "A", "package": {"member": "A", "role": "implement", "scope": [], "contacts": [], "check": "none"}, "expected_output": "candidate", "verification": "none", "direct": [], "requestable": [], "assignments": [{"member": "A", "role": "implement", "scope": [], "contacts": [], "check": "none"}], "public_quotes": {"R1": "django.utils.http.parse_http_date two digit year check is incorrect", "R2": "Recipients of a timestamp value in rfc850-date format, which uses a"}, "next_action": "Continue your assigned work. Dependencies are advisory, do not wait idly."}
 Build the main repair. Check assumptions against public behavior. Use relevant counterexamples from peers. You integrate and finish. Inspect useful changes and verify the final candidate yourself.
 ````
+
+## 五、12 月 20 日主队列结束后的恢复记录
+
+主队列于 10 时 41 分退出。原始汇总含五项未定，包括四项未进入成员执行的 O 开局，以及一项已有候选的 K 评分。原始汇总保留，以下为独立补充记录。
+
+- **K 组 Sphinx-9602** 的候选含文档构建文件 `objects.inv`。原评分器在写入 UTF-8 文本时中止。[补评脚本](../../tools/coding_comparison/rescore_v339_sphinx.py)只在单次评分进程内为该补丁恢复原始字节，保留所有文件。实际上传材料共 589,343 字节，与原始候选 SHA-256 一致。官方应用成功，目标 `test_parse_annotation_Literal` 未通过，指定回归 45/45 通过。[补评凭证](../../artifacts/local-v339/transport-rescore.json)由复核脚本分开标注。没有重跑生成。
+- **O 组恢复** 在前述三题之外，还按相同规则纳入 SymPy-18763，补列被明确点名的集成人 A。四题共继承 23,936 token。原补充队列在隔离解释器里找不到 `native_v339`，导致三个模型副本均未加载；协调进程仍处于等待状态。当时没有成员调用。已保留故障记录，用[独立启动入口](../../tools/coding_comparison/bootstrap_v339r1.py)修正子进程模块路径。仍按原入组清单首次运行成员，不重采开局，补充成绩与主实验分开。
+- 补评后 S 与 K 均为 2/6 正确交付，相同四道诊断题中 K 与 K0 均为 2/4。O 的原始六个开局中四个无效，另两题有一题正确交付。两题合计 14 次中途评估为 11 次无效、3 次维持，无实际改组，不能将其解读为一次完整的动态组织收益检验。

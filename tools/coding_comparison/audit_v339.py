@@ -2,6 +2,7 @@
 
 from collections import Counter
 import argparse
+from hashlib import sha256
 import json
 from report_native_trial import ROOT, read, lines
 
@@ -11,7 +12,28 @@ HOME = ROOT / "runs/local-v339"
 def audit(task, arm, state, detail, home=HOME):
     base = home / "generation" / arm / task
     end = read(base / "terminal.json")
-    score = read(home / "scores" / arm / task / "score.json")
+    score_dir = home / "scores" / arm / task
+    score = read(score_dir / "score.json")
+    corrected = False
+    if (
+        home == HOME
+        and (arm, task) == ("K", "sphinx-doc__sphinx-9602")
+        and end
+        and score
+        and score["resolved"] is None
+    ):
+        new = (
+            ROOT
+            / "runs/coding-baselines-25-20261130/scores/local-v339-k-byte-recovery"
+            / arm
+            / task
+        )
+        receipt = read(new / "score.json")
+        if receipt and type(receipt["resolved"]) is bool:
+            (patch,) = new.rglob("patch.diff")
+            if sha256(patch.read_bytes()).hexdigest() != end["digest"]:
+                raise ValueError("changed candidate")
+            score_dir, score, corrected = new, receipt, True
     status = state.get("event", "waiting")
     if state.get("rc"):
         status = "error"
@@ -115,6 +137,7 @@ def audit(task, arm, state, detail, home=HOME):
         checked_requests=checked,
         inconsistent_requests=mismatches,
         score_reason=score and score.get("reason"),
+        transport_rescore=corrected,
         termination=end and end["termination"],
         resolved=score and score["resolved"],
         correct_delivery=end["finished"] and score["resolved"]
@@ -141,7 +164,7 @@ def audit(task, arm, state, detail, home=HOME):
         ]
         out["decisions"] = decisions
         out["tests"] = {}
-        for report in (home / "scores" / arm / task).rglob("report.json"):
+        for report in score_dir.rglob("report.json"):
             evidence = (read(report) or {}).get(task, {}).get("tests_status", {})
             for k in ("FAIL_TO_PASS", "PASS_TO_PASS"):
                 if k in evidence:
