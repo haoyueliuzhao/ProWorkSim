@@ -139,7 +139,12 @@ def main(key, index, profile="v318", replica="0", admission="idle", *, kv_bytes=
     if profile in ("v326", *repeat.FRACTIONS) and key == "Q":
         args += ["--reasoning-parser", "qwen3"]
     if kv_bytes is not None:
-        if profile not in ("v339", "v340", "v340c", "v341", "v341p", "v341r1", "v341r2", "v341r3a", "v342", "v342r1", "v344", "v345") or key != "Q" or kv_bytes != 13 * 1024**3:
+        if profile in ("v347", "v348"):
+            sizes = {13*1024**3:4, 9*1024**3:2, 4608*1024**2:1}
+            if key != "Q" or kv_bytes not in sizes:
+                raise ValueError("Unregistered cache size")
+            args[args.index("--max-num-seqs")+1] = str(sizes[kv_bytes])
+        elif profile not in ("v339", "v340", "v340c", "v341", "v341p", "v341r1", "v341r2", "v341r3a", "v342", "v342r1", "v344", "v345") or key != "Q" or kv_bytes != 13 * 1024**3:
             raise ValueError("Unregistered KV configuration")
         args += ["--kv-cache-memory-bytes", str(kv_bytes)]
     cmd, env = launch_spec(args, gpu_uuid=uuid)

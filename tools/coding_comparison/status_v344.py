@@ -16,13 +16,16 @@ def read(path):
 
 
 def status(version):
-    root = ROOT / "runs" / ("local-" + version)
+    data = Path.cwd() if (Path.cwd() / "runs/benchmark-intake-20261130").is_dir() else ROOT
+    root = data / "runs" / ("local-" + version)
     plan = read(ROOT / "artifacts" / ("local-" + version) / "protocol.json")
+    if not plan and data != ROOT:
+        plan = read(data / "artifacts" / ("local-" + version) / "protocol.json")
     if not plan:
         return dict(
             stage=version,
             status="no pairs"
-            if (ROOT / "artifacts/local-v345/no-eligible-pairs.json").exists()
+            if (ROOT / "artifacts" / ("local-" + version) / "no-eligible-pairs.json").exists()
             else "not frozen",
         )
     f = root / "progress.jsonl"
@@ -56,7 +59,7 @@ def status(version):
         if tokens is None:
             tokens = sum(read(p).get("usage", {}).get("total_tokens", 0) for p in calls)
         if "generate" not in job:
-            phase = "queued"
+            phase = "paused" if (root / "PAUSE").exists() else "queued"
         elif not end:
             phase = "interrupted" if "generate_end" in job else "generating"
         elif type(score.get("resolved")) is bool:
@@ -70,7 +73,16 @@ def status(version):
         counts["code"] += score.get("resolved") is True
         counts["finished"] += end.get("finished") is True
         counts["correct"] += bool(end.get("finished") and score.get("resolved") is True)
-        if phase != "queued":
+        if phase not in {"queued", "paused"}:
+            actions = (
+                timeline[
+                    max(
+                        (x["event_id"] for x in timeline if x["event_type"] == "resume"), default=0
+                    ) :
+                ]
+                if version in ("v345", "v348")
+                else timeline
+            )
             opening = next((e for e in timeline if e["event_type"] == "opening"), None)
             rows.append(
                 dict(
@@ -84,14 +96,23 @@ def status(version):
                     boundary=(d / "boundary.json").exists(),
                     decisions=Counter(
                         e.get("decision", {}).get("action", "invalid")
-                        for e in timeline
+                        for e in actions
                         if e["event_type"] == "assessment"
                     ),
                     resolved=score.get("resolved"),
+                    applied=sum(
+                        e["event_type"] == "artifact_checkpoint" and e["status"] == "applied"
+                        for e in actions
+                    ),
+                    integrated=sum(
+                        e["event_type"] == "artifact_checkpoint" and e["status"] == "integrated"
+                        for e in actions
+                    ),
                 )
             )
     return dict(
         stage=version,
+        dispatch_paused=(root / "PAUSE").exists(),
         slots=slots,
         groups=groups,
         rows=rows,
@@ -100,7 +121,7 @@ def status(version):
 
 
 if __name__ == "__main__":
-    for v in sys.argv[1:] or ["v344", "v345"]:
-        if v not in {"v344", "v345"}:
+    for v in sys.argv[1:] or ["v347", "v348"]:
+        if v not in {"v344", "v345", "v347", "v348"}:
             raise SystemExit("unknown stage")
         print(json.dumps(status(v), indent=2))
