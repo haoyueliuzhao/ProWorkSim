@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from .windows import execute, selection, validity
+from .evidence import latest_checks, summarize_check
 
 
 def opportunity(t):
@@ -15,6 +16,7 @@ def opportunity(t):
             for e in t.events
             if e["event_type"] in {"verified", "reported_reply", "session_end", "adopted"}
             or e["status"] == "finish_intent"
+            or (e["event_type"] == "check_result" and e["status"] == "failed")
         ),
     )
 
@@ -32,6 +34,9 @@ class Window:
         self.index = 0
         self.version = None
         self.state = None
+        self.handled = set()
+        self.alerts = {}
+        self.new_evidence = []
 
     def due(self, t, left):
         fresh = opportunity(t)
@@ -82,13 +87,17 @@ class Window:
         handovers = {}
         replies = {e["target"] for e in t.events if e["event_type"] == "reported_reply"}
         for fid, x in t.messages.items():
-            if not x["patch"] or m not in (x["author"], x["recipient"]):
+            if (
+                not x["patch"]
+                or m not in (x["author"], x["recipient"])
+                or (m == x["author"] and x["recipient"] not in t.package)
+            ):
                 continue
             handovers[fid] = dict(
                 sender=x["author"],
                 recipient=x["recipient"],
                 candidate=x["tree"],
-                in_request=bool(x["seen"]),
+                previously_presented=bool(x["seen"]),
                 recipient_on_snapshot=t.current[x["recipient"]] == x["tree"],
                 author_still_on_snapshot=t.current[x["author"]] == x["tree"],
                 reported_reply=fid in replies,
@@ -97,8 +106,52 @@ class Window:
             integrator=lead,
             remaining_team_tokens=left,
             published_snapshots=handovers,
-            convention="A snapshot is a separate diff. Seeing it never changes your checkout. For a review, return evidence or a limitation to the integrator with reply_to and the version actually examined. Integrators consider replies on the current candidate before finishing. Do not represent another checkout as your own.",
+            convention="Tree equality means identical checkout content only. A claim, a disposition or a clean diff does not prove a test passed. A recorded pass covers only the selected cases. A missing receipt leaves the result unknown. For reviews report the actual target, evidence and limits. Use reply_to only for a message from the recipient.",
         )
+        current = t.current[lead]
+        status["candidate"] = current
+        if t.checks.get(m):
+            status["your_last_observation"] = summarize_check(t.checks[m][-1], current)
+        # Only aggregates of public runs on a version actually shared with this
+        # reviewer may reach the integrator without a voluntary message.
+        if m == lead:
+            status["candidate_checks"] = {
+                a: [
+                    check
+                    for check in latest_checks(records, current)
+                    if check["status"] in ("passed", "failed")
+                ]
+                for a, records in t.checks.items()
+                if a == lead
+                or any(
+                    x["patch"]
+                    and x["author"] == lead
+                    and x["recipient"] == a
+                    and x["tree"] == current
+                    and x["seen"]
+                    for x in t.messages.values()
+                )
+            }
+            status["candidate_checks"] = {
+                a: rs for a, rs in status["candidate_checks"].items() if rs
+            }
+            recent = [
+                (fid, x)
+                for fid, x in t.messages.items()
+                if x["recipient"] == m and x.get("execution")
+            ]
+            status["peer_reports"] = {
+                f: dict(
+                    author=r["author"],
+                    sending_tree=r["tree"],
+                    claimed_version=r.get("claimed_version"),
+                    evidence=r.get("execution"),
+                    sending_tree_matches_candidate=r["tree"] == current,
+                )
+                for f, r in recent[-4:]
+            }
+        if m in self.alerts and self.alerts[m]["candidate"] == current:
+            status["priority"] = self.alerts[m]
         if self.scope and m in self.scope:
             reviewer, receiver = self.scope
             status["review"] = dict(
@@ -107,7 +160,7 @@ class Window:
                 target=self.target,
                 applicable=t.current[receiver] == self.target,
                 deadline="before final integration or version change",
-                product="versioned finding or limitation; notify the recipient. Producer shares the target if still private.",
+                product="Report the version examined and any finding or limitation to the recipient. Producer shares the target if still private.",
             )
         return status
 
@@ -157,9 +210,74 @@ class Window:
                 outstanding=self.order.copy(),
             )
 
+    def prioritize(self, t, left):
+        """One bounded opportunity per actor, candidate and signal. No invented message."""
+        lead = t.plan["integrator"]
+        current = t.current[lead]
+        reserved = []
+        for member in t.package:
+            if member == lead or not t.checks.get(member):
+                continue
+            result = t.checks[member][-1]
+            kind = result["status"]
+            if kind not in ("possible_error", "failed", "runner_error", "no_cases", "not_run"):
+                continue
+            # Limit private reminders to delivered versions still under review.
+            target = next(
+                (
+                    fid
+                    for fid, x in reversed(t.messages.items())
+                    if x["patch"]
+                    and x["recipient"] == member
+                    and x["author"] == lead
+                    and x["tree"] == current
+                    and x["seen"]
+                    and x["seen"] < result["event"]
+                ),
+                None,
+            )
+            if not target:
+                continue
+            if any(
+                x["author"] == member and x["recipient"] == lead and x["sent"] > result["event"]
+                for x in t.messages.values()
+            ):
+                continue
+            key = (member, current, kind)
+            if key in self.handled:
+                continue
+            self.handled.add(key)
+            if t.turnaround([*reserved, member, lead]) > left:
+                t.emit(
+                    "feedback_priority",
+                    member,
+                    lead,
+                    source=result["event"],
+                    status="insufficient_budget",
+                )
+                continue
+            self.alerts[member] = dict(
+                candidate=current,
+                finding=target,
+                action="Share any suspected defect or blocker with the integrator now. Include observed versus expected behavior and the actual checkout. If this was a simulation or setup error, say so. Do not repeat a report without new evidence.",
+            )
+            reserved.append(member)
+            t.emit("feedback_priority", member, lead, source=result["event"], status="scheduled")
+        self.new_evidence = reserved
+        if reserved:
+            # A new finding can advance the feedback round, never drop other work.
+            order = reserved + [lead]
+            rest = t.queue.copy()
+            for member in order:
+                if member in rest:
+                    rest.remove(member)
+            t.queue = order + rest
+
     def observe(self, t):
         # Reconstruct links with metadata only; actual observation is the model request.
         for e in list(t.events[self.index :]):
+            if e["event_type"] == "assignment_presented" and e["actor"] in self.alerts:
+                self.alerts.pop(e["actor"])
             if e["event_type"] == "send":
                 self.delivery[e["finding"]] = e["event_id"]
             elif e["event_type"] == "reported_reply":

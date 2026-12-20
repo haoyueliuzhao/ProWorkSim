@@ -36,7 +36,7 @@ PROMPT = """You are the independent organization strategy agent. Optimize the wh
 At opening build a team of two to four from scratch. Choose a useful division, one integrator, an implementation owner, complementary roles and who needs which results. Later compare KEEP with CHANGE. Prefer KEEP when covered or evidence is weak. Use the smallest useful change. Select the main organizational concern. A failed command, silence or idle time alone never requires a change. Consider unowned requirements, overlapping perspectives, undelivered information, unmet responsibilities, waiting, unverified assumptions, unintegrated products and remaining budget. File hints are opaque IDs of paths mentioned in commands. Overlap suggests a shared target, never proof of duplicate work. Sending, seeing, accepting, checking and integrating differ. A member's own tree is not another member's version.
 CHANGE replaces the active roster. D0 list members to activate or resume, omit to pause, retire only if no further work or handoff is needed. Never reuse finished or retired IDs. D1 assign a role. D2 one package per member with public requirement IDs (empty covers the issue). D3 contacts are outgoing channels. All members can send to the integrator. Grant useful requested channels by adding the target to contacts. D4 after gives another member a head start, with no cycles or hard wait. D5 check assigns independent verification focus. D6 choose who integrates and finishes. D7 priority grants a single first turn. Omit optional edges or use empty lists when not needed. Retain owners of useful unsent work. No additional budget.
 For KEEP omit the plan fields. For CHANGE return a complete team and integrator. Use only the provided identifiers."""
-COMMON = """Work in your private persistent /testbed. All workers can edit and test freely. No approval required. The integrator's finish exports that checkout immediately. Another member's finish forwards a snapshot to the integrator. Treat messages as claims. Observations must distinguish issue statements, local checks and actual service responses. A shell exit is not test evidence. No network. Use the latest organization below over historical assignments."""
+COMMON = """Work in your private persistent /testbed. All workers can edit and test freely. No approval required. Tree IDs identify content, not commits. Use the latest LOCAL WORKSPACE when present. The integrator's finish exports that checkout immediately. Other members should share findings before finish. Finish queues a note and any new nonempty diff for the integrator, without guaranteeing receipt. Treat messages as claims. Observations must distinguish issue statements, local checks and actual service responses. A zero exit alone proves nothing. Check the actual case count, failures and setup. Reading a patch or running a simulation cannot verify repository behavior. No network. Use the latest organization below over historical assignments."""
 
 
 def fixed():
@@ -248,9 +248,9 @@ def view(plan, member, version, requirements, managed, generic=False):
         ROLES[me["role"]] if not generic else "Pursue the public issue under your assignment."
     )
     if lead == member:
-        guidance += " You integrate and finish. Inspect useful changes and verify the final candidate yourself."
-    if direct:
-        guidance += " Share useful findings via share. attach_patch=true sends a fixed diff. Inspect and apply snapshots manually."
+        guidance += " You own integration and finish. Resolve counterexamples on your current candidate. Check the relevant behavior and regression risk yourself. Distinguish verified results from unsupported peer claims and state residual risks."
+    if direct and lead != member:
+        guidance += " Use share for handoffs. Send a suspected defect or counterexample to the integrator immediately, even if a check is incomplete. Label uncertainty. Do not wait for finish."
         if not generic:
             guidance += " Send a decisive fact before the recipient commits to a direction if possible. Prefer evidence over repeating a solution. Cite finding IDs for checked, adopted or rejected claims."
     if requestable:

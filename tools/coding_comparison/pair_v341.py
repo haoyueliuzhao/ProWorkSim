@@ -43,6 +43,9 @@ def boundary(k):
     }
     for m, s in states.items():
         assert s["candidate"]["tree"] == t.current[m] and s["member"] == m
+    # Launcher metadata is derived from the pinned panel at presentation time.
+    # It was not part of the archived state. Bind the current code separately.
+    task = {k: v for k, v in task.items() if k != "public_tests"}
     identity = hashlib.sha256(
         json.dumps([task, events, states, mail, left], sort_keys=True).encode()
     ).hexdigest()

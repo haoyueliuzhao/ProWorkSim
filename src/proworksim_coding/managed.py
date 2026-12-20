@@ -9,6 +9,7 @@ import re
 from hashlib import sha256
 
 from .actor import Actor
+from .evidence import check_result, share_status
 from .coordination import decide, dimensions, fixed, view
 from .independent import analyze
 from .team import store, run as single
@@ -80,6 +81,7 @@ def capture_turn(actor, request, model):
     units = 0
     attempts = 0
     targets = set()
+    tools = []
 
     def invoke(member, wire):
         nonlocal units, attempts
@@ -105,6 +107,7 @@ def capture_turn(actor, request, model):
                     if any(marker in t for t in texts):
                         visible.setdefault(message["id"], ans.get("id"))
             for t in ans["choices"][0]["message"].get("tool_calls") or []:
+                tools.append(t["function"])
                 if t["function"]["name"] == "share":
                     attempts += 1
                 if t["function"]["name"] in ("terminal", "file_editor"):
@@ -122,6 +125,25 @@ def capture_turn(actor, request, model):
         return ans
 
     result = actor.turn(request, invoke)
+    result["check"] = None
+    if (
+        len(tools) == len(result["actions"]) == 1
+        and tools[0]["name"] == "terminal"
+        and result["actions"][0]["tool"] == "terminal"
+        and len(result.get("initial_observation", [])) == 1
+    ):
+        try:
+            args = json.loads(tools[0]["arguments"])
+        except (TypeError, ValueError, KeyError):
+            args = {}
+        if isinstance(args, dict) and not args.get("is_input"):
+            result["check"] = check_result(
+                args.get("command"),
+                result["initial_observation"][0],
+                result["before"],
+                result["after"],
+                getattr(actor, "public_tests", None),
+            )
     result.update(
         visible=visible, turn_tokens=units, share_attempts=attempts, target_hints=sorted(targets)
     )
@@ -146,6 +168,7 @@ def run(task, arm, model, folder, *, factory=Actor):
     notes = {}
     mail = defaultdict(list)
     findings = {}
+    checks = defaultdict(list)
     stats = {}
     links = set()
     version = 0
@@ -254,7 +277,7 @@ def run(task, arm, model, folder, *, factory=Actor):
                 routing = routes[m]
                 first = arm != "K0" and m not in initialized
                 request = dict(
-                    capture=first,
+                    capture=True,
                     private_note=notes.pop(m, None),
                     peers=routing["direct"],
                     routing=routing,
@@ -324,6 +347,11 @@ def run(task, arm, model, folder, *, factory=Actor):
                 st["recent_file_hints"] = list(
                     dict.fromkeys(st.get("recent_file_hints", []) + r["target_hints"])
                 )[-12:]
+                if r.get("check"):
+                    checks[m].append(r["check"])
+                    st["last_check"] = r["check"]
+                    if r["check"]["status"] == "failed":
+                        signals.add("public check failed")
                 sent = sum(x.get("mode", "explicit") == "explicit" for x in r["outbox"])
                 if r["share_attempts"] > sent:
                     st["undispatched_attempts"] = (
@@ -356,7 +384,9 @@ def run(task, arm, model, folder, *, factory=Actor):
                         raise ValueError("Outbox bypassed graph")
                     if "patch" in item:
                         store(folder, item)
-                    fields = item.get("details", {})
+                    fields = item["details"] = dict(
+                        item.get("details", {}), execution=share_status(item, checks[m])
+                    )
                     fid = f"F{len(findings) + 1}"
                     stamped = dict(
                         item,
@@ -394,6 +424,7 @@ def run(task, arm, model, folder, *, factory=Actor):
                         delivery_status="queued",
                         adoption_status="unknown",
                         validation_status="unknown",
+                        execution=fields["execution"],
                     )
                     prev = findings.get(fields.get("reply_to"))
                     if (

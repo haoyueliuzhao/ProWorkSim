@@ -124,16 +124,51 @@ def prepare_scripts(response, changes):
             )
 
 
-def project_wire(request, routing):
+def local_materials(inbox, received, tree, public_tests):
+    """Rebuild the recipient's own references even after history condensation."""
+    data = dict(checkout_tree=tree, public_tests=public_tests)
+    if not public_tests:
+        data["runner_note"] = (
+            "No pinned public launcher. Inspect the repository's test instructions."
+        )
+    patches = {}
+    for fid, item in received.items():
+        digest = item.get("digest")
+        if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
+            continue
+        path = inbox / (digest + ".patch")
+        try:
+            available = (
+                not path.is_symlink()
+                and path.is_file()
+                and hashlib.sha256(path.read_bytes()).hexdigest() == digest
+            )
+        except OSError:
+            available = False
+        patches[fid] = dict(
+            author=item["author"],
+            tree=item["tree"],
+            matches_checkout=tree == item["tree"],
+            file=str(path) if available else None,
+        )
+    if patches:
+        data.update(
+            received_patches=patches,
+            patch_note="Tree IDs identify content, not commits to fetch or look up. Use the local .patch directly, without copying it into the repository. If the tree already matches, do not reapply. Otherwise inspect it, protect your own edits, and use git apply --check then git apply from /testbed when safe. A null file means unavailable. Request another copy if needed.",
+        )
+    return data
+
+
+def project_wire(request, routing, materials=None):
     """Operate on the serialized request only. Do not mutate SDK history or cached tools."""
     if not request.get("tools"):
         return request
     tools = []
     for tool in request["tools"]:
         fn = tool["function"]
-        if fn["name"] == "terminal" and routing.get("requirements"):
+        if fn["name"] == "terminal":
             fn["description"] += (
-                " Use one command per call. To create and run a script, use file_editor then terminal, or a literal cat heredoc followed by its interpreter and the same filename. If creation fails the file may not exist. Prefer the repository's public test runner and test settings. A setup failure or file inspection does not verify behavior. Report blockers and actual outcomes to the recipient while they can still act."
+                " One command per call. Use file_editor then terminal for scripts. For public checks use the launcher if available with a focused repository target. Run it directly to preserve exit status and the summary. Do not mask failure with a pipe or || true."
             )
         if fn["name"] in ("share", "request_channel"):
             direct = fn["name"] == "share"
@@ -155,6 +190,27 @@ def project_wire(request, routing):
                 )
             if direct and routing.get("requirements"):
                 props = params["properties"]
+                fn["description"] = (
+                    "When you find a defect or blocker, send it promptly before extra investigation. State the observed behavior, basis and limits. Reference the original finding only when replying to its author. attach_patch=true sends the current diff, not your private history or a test certificate."
+                    + (
+                        " Recipient may be omitted for the sole destination " + choices[0] + "."
+                        if len(choices) == 1
+                        else ""
+                    )
+                )
+                descriptions = {
+                    "message": "Required. What did you find, what was expected, and what remains uncertain?",
+                    "attach_patch": "Optional boolean (default false). Attach the current diff from the original base. Omit for a report alone.",
+                    "alternative": "Optional competing explanation or other approach, explicitly a hypothesis.",
+                    "confidence": "Optional text. Explain how certain you are and why.",
+                }
+                for key, description in descriptions.items():
+                    if key in props:
+                        props[key]["description"] = description
+                props["evidence"] = dict(
+                    type="string",
+                    description="Actual command or inspection, observed result, counterexample or setup error. Distinguish a simulation from a repository test.",
+                )
                 props["version"] = dict(
                     type="string",
                     description="Optional version you examined, as a claim only. The system stamps the sending checkout independently.",
@@ -167,7 +223,7 @@ def project_wire(request, routing):
                 props["disposition"] = dict(
                     type="string",
                     enum=["checked", "adopted", "rejected"],
-                    description="Your claim about reply_to. Omit without a reply.",
+                    description="Report your own action only. checked means examined, not passed. adopted means incorporated into your checkout. rejected means declined. Omit without reply_to.",
                 )
                 if routing["reply_ids"]:
                     props["reply_to"] = dict(
@@ -181,6 +237,12 @@ def project_wire(request, routing):
             params["required"] = required
         tools.append(tool)
     request["tools"] = tools
+    if materials is not None:
+        request["messages"].append(
+            dict(
+                role="user", content="LOCAL WORKSPACE\n" + json.dumps(materials, ensure_ascii=False)
+            )
+        )
     request["messages"].append(dict(role="user", content=routing["context"]))
     return request
 
@@ -223,7 +285,12 @@ def main():
         }
         request = json.loads(json.dumps(request, default=lambda x: x.model_dump(exclude_none=True)))
         if routing:
-            request = project_wire(request, routing)
+            if request.get("tools"):
+                request = project_wire(
+                    request,
+                    routing,
+                    local_materials(inbox, attachments, before, cfg.get("public_tests")),
+                )
         elif request.get("tools"):
             request["tools"] = [
                 t for t in request["tools"] if t["function"]["name"] != "request_channel"
@@ -376,7 +443,7 @@ def main():
                     dict(
                         tool=event.tool_name,
                         output=str(text)[:3000],
-                        output_tail=str(text)[-1800:] if adapted else "",
+                        output_tail=str(text)[-3000:] if event.tool_name == "terminal" else "",
                         exit_code=getattr(obs, "exit_code", None),
                     )
                 )
@@ -391,6 +458,7 @@ def main():
     observations = []
     session = Conversation(agent=agent, workspace=str(REPO), visualizer=None, callbacks=[record])
     inbox = Path(tempfile.mkdtemp(prefix="pws-share-"))
+    attachments = {}
     actions, notes, outbox, adapted = [], [], [], []
     fresh = True
     emit(ready=base)
@@ -411,6 +479,7 @@ def main():
                         agent_state=session.state.agent_state,
                         sent=sorted(sent),
                         inbox=str(inbox),
+                        attachments=attachments,
                         files={
                             p.name: base64.b64encode(p.read_bytes()).decode()
                             for p in inbox.glob("*.patch")
@@ -422,7 +491,6 @@ def main():
                 )
                 continue
             if turn.get("restore"):
-                import re
                 from openhands.sdk.event.base import Event
 
                 state = turn["restore"]
@@ -447,6 +515,7 @@ def main():
                     if name != hashlib.sha256(data).hexdigest() + ".patch":
                         raise ValueError("Invalid archived snapshot")
                     (inbox / name).write_bytes(data)
+                attachments.update(state.get("attachments", {}))
                 for event in state["events"]:
                     session.state.events.append(Event.model_validate(event))
                 session.state.rebuild_view()
@@ -466,6 +535,7 @@ def main():
             peers = turn["peers"]
             if routing:
                 assert routing["direct"] == peers
+                attachments.update(routing.get("received_patches", {}))
             actions.clear()
             adapted.clear()
             notes.clear()
@@ -493,7 +563,10 @@ def main():
                         path.write_bytes(raw)
                     if path.is_symlink() or path.read_bytes() != raw:
                         raise ValueError("Modified peer patch")
-                    text += f"\nSnapshot {msg['tree']} in {path}. Inspect the diff and decide whether to use git apply from /testbed. No automatic merge."
+                    attachments[msg["id"]] = dict(
+                        tree=msg["tree"], author=msg["author"], digest=digest
+                    )
+                    text += f"\nLocal patch {path} for tree {msg['tree']}. Check the current workspace before applying."
                 session.send_message(
                     f"[Finding {msg['id']} from {msg['author']}, source tree {msg.get('tree')}] Peer claim, check before use. "
                     + text
@@ -508,7 +581,9 @@ def main():
             if status == "finished" and cfg["team"] and turn["integrator"] != cfg["member"]:
                 item = publication(base)
                 if routing:
-                    item = finish_item(item, turn["integrator"], sent)
+                    # Returning an unchanged attachment to its author is not a contribution.
+                    original = {(a["author"], a["digest"]) for a in attachments.values()}
+                    item = finish_item(item, turn["integrator"], sent | original)
                     item["sent_at"] = time.time()
                 if not any(
                     "digest" in item

@@ -5,11 +5,11 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from copy import deepcopy
 import json
-import re
 import time
 
 from .actor import Actor
 from .application import applied_snapshot
+from .evidence import share_status
 from .managed import capture_turn, deactivate
 from .team import store
 from .timing_policy import alternatives, apply, OPENING, TIMING, opening_schema, compile_opening
@@ -65,6 +65,8 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
     )
     if timing is not None:
         state["coordination"] = timing
+        if timing.get("priority"):
+            state["next_action"] = timing["priority"]["action"]
     guide = guide.split(" Use request_channel")[0]
     route["context"] = "\n".join((header, common, json.dumps(state), guide))
     route["reply_authors"].update(
@@ -135,15 +137,8 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
     ):
         cmd = str(calls[0][1].get("command", "")).strip().removeprefix("cd /testbed && ").strip()
         r["apply_digest"] = applied_snapshot(cmd)
-        if (
-            re.fullmatch(r"(?:python3? -m )?pytest(?: [^|&;<>$\n`]+)?", cmd)
-            and r["before"] == r["after"]
-        ):
-            for obs in r["initial_observation"]:
-                text = re.sub(r"\x1b\[[0-9;]*m", "", obs["output"])
-                hit = re.search(r"\b([1-9]\d*) passed\b[^\n]* in [0-9.]+s", text)
-                if hit:
-                    r["tests"] = int(hit[1])
+        if r.get("check") and r["check"]["status"] == "passed":
+            r["tests"] = r["check"]["tests"]
     return r
 
 
@@ -274,6 +269,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     if item.get("patch"):
                         store(folder, item)
                     fid = f"F{len(t.messages) + 1}"
+                    item["details"] = dict(
+                        item.get("details", {}), execution=share_status(item, t.checks.get(m, []))
+                    )
                     stamped = dict(
                         item,
                         id=fid,
@@ -282,6 +280,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         organization_version=t.graph_version,
                     )
                     t.send(stamped)
+                    t.events[t.messages[fid]["sent"] - 1]["execution"] = item["details"][
+                        "execution"
+                    ]
                     if coordinator:
                         sent = t.messages[fid]["sent"]
                         t.events[sent - 1]["has_patch"] = t.messages[fid]["patch"]
@@ -309,6 +310,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 t.graph(deactivate(t.plan, t.closed), t.graph_version + 1)
             if coordinator:
                 coordinator.observe(t)
+                coordinator.prioritize(t, model.remaining)
             if lead in ended:
                 r = results[lead]
                 order = t.before_finish(model.remaining, record=False)
@@ -318,6 +320,12 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 order = list(dict.fromkeys(pending_peers + order))
                 if coordinator:
                     order = coordinator.finish(t, order)
+                    if coordinator.new_evidence:
+                        order = list(
+                            dict.fromkeys(
+                                [*coordinator.new_evidence, *(m for m in order if m != lead), lead]
+                            )
+                        )
                 if order and lead not in order:
                     order.append(lead)
                 if order and t.turnaround(order) > model.remaining:
@@ -330,7 +338,24 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     )
                     order = []
                 key = (lead, t.current[lead])
-                if r["status"] == "finished" and order and key not in windows:
+                late_mail = bool(inbox[lead]) and ("late_mail", *key) not in windows
+                if (
+                    late_mail
+                    and key in windows
+                    and model.remaining >= t.turnaround([lead])
+                    and not (coordinator and coordinator.new_evidence)
+                ):
+                    order = [lead]
+                    windows.add(("late_mail", *key))
+                if (
+                    r["status"] == "finished"
+                    and order
+                    and (
+                        key not in windows
+                        or late_mail
+                        or (coordinator and coordinator.new_evidence)
+                    )
+                ):
                     windows.add(key)
                     t.emit(
                         "finish_window",

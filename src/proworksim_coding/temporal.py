@@ -4,6 +4,7 @@ from copy import deepcopy
 from collections import defaultdict
 import json
 from .coordination import OUTPUTS, view, edges
+from .evidence import latest_checks
 
 
 class Timeline:
@@ -19,6 +20,7 @@ class Timeline:
         self.messages = {}
         self.last_action = {}
         self.cost = defaultdict(list)
+        self.checks = defaultdict(list)
         self.products = {}
         self.suspended = set()
         self.closed = set()
@@ -118,6 +120,26 @@ class Timeline:
             tools=[a["tool"] for a in e["actions"]],
             status=e["status"],
         )
+        if e.get("check"):
+            check = e["check"]
+            if check["tree"] != e["before"]:
+                raise ValueError("foreign check")
+            marker = self.emit(
+                "check_result",
+                m,
+                tree=check["tree"],
+                source=self.last_action[m],
+                status=check["status"],
+                runner=check["runner"],
+                tests=check["tests"],
+                errors=check.get("errors"),
+                failures=check.get("failures"),
+                exit_code=check["exit_code"],
+                invocation=check.get("invocation"),
+            )
+            self.checks[m].append(dict(check, event=marker))
+            if check["status"] == "failed" and w["status"] == "verified":
+                w["status"] = "check_failed"
         if e["before"] != e["after"]:
             if w["status"] == "closed":
                 self.emit("reopened", m, source=self.last_action[m])
@@ -167,6 +189,7 @@ class Timeline:
             recipient=dest,
             tree=e["tree"],
             patch=patch,
+            digest=e.get("digest") if patch else None,
             package=key,
             requirements=reqs,
             binding="explicit" if ref in self.task["requirements"] else "assigned_scope_only",
@@ -174,6 +197,8 @@ class Timeline:
             seen=None,
             claim=e["message"][:500],
             evidence_claim=str(details.get("evidence", ""))[:300],
+            execution=details.get("execution"),
+            claimed_version=details.get("claimed_version"),
         )
         w["reports"].append(fid)
         reply = details.get("reply_to")
@@ -269,7 +294,12 @@ class Timeline:
             kind, m, tree=tree, source=source, status="current" if valid else "stale", tests=tests
         )
         if valid:
-            self.work[self.package[m]]["status"] = kind
+            failed = any(
+                x["status"] == "failed" for x in latest_checks(self.checks.get(m, []), tree)
+            )
+            self.work[self.package[m]]["status"] = (
+                "check_failed" if kind == "verified" and failed else kind
+            )
         return valid
 
     def stage(self, m, dest, fid):
@@ -341,7 +371,10 @@ class Timeline:
                     and r["tree"] == self.current[lead]
                     and (p["check"] != "none" or p["role"] == "verify")
                 ):
-                    if not any(
+                    if any(
+                        x["status"] == "failed"
+                        for x in latest_checks(self.checks.get(m, []), r["tree"])
+                    ) or not any(
                         x["event_type"] == "verified"
                         and x["actor"] == m
                         and x["project_version"] == r["tree"]
@@ -369,6 +402,7 @@ class Timeline:
         state = json.loads(body)
         state.update(
             work_package=self.package[m],
+            expected_output=self.work[self.package[m]]["expected"],
             pending_handoffs=[f for f in self.pending(m) if self.messages[f]["recipient"] == m],
             public_versions={
                 f: dict(
@@ -389,7 +423,7 @@ class Timeline:
                 header,
                 common.replace(
                     "exports that checkout immediately",
-                    "signals readiness to export after pending handoffs",
+                    "requests export of its checkout. Pending feedback may allow another turn but a reply is not guaranteed",
                 ),
                 json.dumps(state),
                 guidance,
@@ -404,5 +438,10 @@ class Timeline:
             requirements=list(self.task["requirements"]),
             reply_ids=list(replies),
             reply_authors=replies,
+            received_patches={
+                f: dict(author=x["author"], tree=x["tree"], digest=x["digest"])
+                for f, x in self.messages.items()
+                if x["recipient"] == m and x["seen"] and x.get("digest")
+            },
         )
         return route

@@ -9,6 +9,8 @@ import subprocess
 import time
 from uuid import uuid4
 
+from .evidence import public_entry
+
 # Use the active checkout even when the console entry point is installed in a venv.
 ROOT = (
     Path.cwd()
@@ -24,6 +26,7 @@ class Actor:
         if not re.fullmatch("sha256:[0-9a-f]{64}", task["actor_image"]):
             raise ValueError("A pinned actor image is required")
         self.member = member
+        self.public_tests = task.get("public_tests")
         self.name = "pws-native-" + uuid4().hex
         self.pending = b""
         args = [
@@ -78,6 +81,7 @@ class Actor:
                     member=member,
                     team=team,
                     issue=task["issue"],
+                    public_tests=self.public_tests,
                     model=model,
                     tree=task["base_tree"],
                     head=task["actor_head"],
@@ -117,7 +121,15 @@ class Actor:
             if "request" not in result:
                 result["responses"] = responses
                 return result
-            response = complete(self.member, result["request"])
+            try:
+                response = complete(self.member, result["request"])
+            except BaseException:
+                # Unblock the SDK read before the enclosing context closes this actor.
+                try:
+                    self.send({"stop": True})
+                except BrokenPipeError:
+                    pass
+                raise
             if response.get("id"):
                 responses.append(response["id"])
             self.send(response)
@@ -146,7 +158,7 @@ def public_task(panel, task):
     row = next(r for r in json.loads(Path(panel).read_bytes())["rows"] if r["instance_id"] == task)
     if "issue" in row:
         # A self-contained public panel needs no historical controller files.
-        return {
+        result = {
             k: row[k]
             for k in (
                 "instance_id",
@@ -157,13 +169,16 @@ def public_task(panel, task):
                 "base_tree",
             )
         }
+        return dict(result, public_tests=public_entry(row, row.get("public_test_entry")))
     spec = row["configuration"]
     raw = Path(spec["path"]).read_bytes()
     if hashlib.sha256(raw).hexdigest() != spec["sha256"]:
         raise ValueError("Changed task")
+    config = json.loads(raw)
     return dict(
         instance_id=task,
-        issue=json.loads(raw)["public_task"]["problem_statement"],
+        public_tests=public_entry(row, config.get("public_test_entry")),
+        issue=config["public_task"]["problem_statement"],
         requirements={x["id"]: x["exact_public_quote"] for x in row["requirements"]},
         actor_image=row["actor_image"],
         actor_head=row["actor_head"],
