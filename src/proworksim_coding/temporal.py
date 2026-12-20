@@ -282,7 +282,23 @@ class Timeline:
         ):
             raise ValueError("not this member's action")
         if kind == "verified":
-            if tests <= 0 or "terminal" not in e["tools"]:
+            if "public_test" in e["tools"]:
+                # The registered observation must belong to this exact tool action.
+                matched = any(
+                    x["event_type"] == "check_result"
+                    and x["source_event"] == source
+                    and x["actor"] == m
+                    and x["project_version"] == tree
+                    and x["status"] == "passed"
+                    and x["tests"] == tests
+                    and x["method"] in ("run", "compare")
+                    for x in self.events[source:]
+                )
+                if not matched:
+                    raise ValueError("unmatched structured test")
+            elif "terminal" not in e["tools"]:
+                raise ValueError("no tests")
+            if tests <= 0:
                 raise ValueError("no tests")
         elif kind == "adopted":
             if not any(

@@ -12,6 +12,10 @@ import sys
 import tempfile
 import time
 
+# Inside the isolated SDK this file is executed with the helper prepended.
+if __name__ != "__main__":
+    from .public_checks import check_public, test_index
+
 REPO = Path("/testbed")
 
 

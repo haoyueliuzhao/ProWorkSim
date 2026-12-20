@@ -225,7 +225,10 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     if m not in actors:
                         actors[m] = create(m)
             t.queue = [m for m in t.queue if m in t.package]
-            if jobs and (t.queue or any(f.done() for f in jobs.values())):
+            recorded = getattr(model, "batches", None)
+            if recorded and jobs:
+                active = recorded[0]["launch"]
+            elif jobs and (t.queue or any(f.done() for f in jobs.values())):
                 active = []
             else:
                 active = [t.queue[0]] if t.queue else [m for m in t.package if m not in jobs]
@@ -250,7 +253,19 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     for m in active
                 }
             )
-            results = harvest(jobs, actors, adaptive and bool(active))
+            if recorded and jobs:
+                batch = recorded.pop(0)
+                results = {m: jobs.pop(m).result() for m in batch["complete"]}
+                for member, r in results.items():
+                    old = batch["complete"][member]
+                    if old and (
+                        old["requests"] != r["responses"]
+                        or old["project_version"] != r["after"]
+                        or old["tools"] != [a["tool"] for a in r["actions"]]
+                    ):
+                        raise RuntimeError(f"replay divergence on event {old['event_id']}")
+            else:
+                results = harvest(jobs, actors, adaptive and bool(active))
             t.clock = time.time()
             ended = set()
             for m, r in results.items():

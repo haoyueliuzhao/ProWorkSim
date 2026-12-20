@@ -115,6 +115,10 @@ def generate(plan, iid, arm, slot):
         plan["model"],
         plan["seed"],
     )
+    if plan.get("recovery"):
+        from recover_v342 import Continuation
+
+        model = Continuation(model, plan, arm, iid)
     if plan.get("conditions"):
         from proworksim_coding.validation_window import ValidationWindow
 
@@ -154,7 +158,9 @@ def dispatch(entry, profile, protocol, prepare):
         pilot.launch()
     elif op == "queue":
         devices = pilot.cards
-        pilot.cards = lambda: devices()[: 4 if plan.get("conditions") else 2]
+        pilot.cards = lambda: [c for c in devices() if c not in plan.get("exclude", [])][
+            : min(len(plan["jobs"]), 4 if plan.get("conditions") else 2)
+        ]
         checked = pilot.resources.concurrency
         limit = 2 if plan.get("conditions") and len(devices()) < 4 else 1
         pilot.resources.concurrency = lambda sizes: [min(n, limit) for n in checked(sizes)]
