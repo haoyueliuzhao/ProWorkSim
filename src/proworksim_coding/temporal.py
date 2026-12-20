@@ -132,6 +132,9 @@ class Timeline:
                 status=check["status"],
                 runner=check["runner"],
                 tests=check["tests"],
+                method=check.get("method"),
+                test_target=check.get("target"),
+                reference=check.get("reference"),
                 errors=check.get("errors"),
                 failures=check.get("failures"),
                 exit_code=check["exit_code"],
@@ -238,7 +241,10 @@ class Timeline:
     def unpublished(self, m):
         t = self.current[m]
         return t != self.task["base_tree"] and not any(
-            x["author"] == m and x["patch"] and x["tree"] == t and x["seen"]
+            (x["author"] == m or (self.task.get("verification") and x["recipient"] == m))
+            and x["patch"]
+            and x["tree"] == t
+            and x["seen"]
             for x in self.messages.values()
         )
 

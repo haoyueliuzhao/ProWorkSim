@@ -43,6 +43,11 @@ def selection(t, left):
                 or w["status"] == "closed"
                 or t.unpublished(m)
                 or w["role"] == "implement"
+                or (
+                    t.task.get("verification")
+                    and w.get("target") == tree
+                    and w.get("recipient") == lead
+                )
             ):
                 continue
             received = any(

@@ -1,7 +1,7 @@
 """Native continuation at a frozen inter-turn boundary. One intervention per branch."""
 
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from contextlib import ExitStack
 from copy import deepcopy
 import json
@@ -67,6 +67,10 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         state["coordination"] = timing
         if timing.get("priority"):
             state["next_action"] = timing["priority"]["action"]
+        if t.task.get("verification"):
+            for a, v in state["active_products"].items():
+                if a != m and v["status"] in ("verified", "check_failed"):
+                    v["status"] = "started"
     guide = guide.split(" Use request_channel")[0]
     route["context"] = "\n".join((header, common, json.dumps(state), guide))
     route["reply_authors"].update(
@@ -139,7 +143,30 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         r["apply_digest"] = applied_snapshot(cmd)
         if r.get("check") and r["check"]["status"] == "passed":
             r["tests"] = r["check"]["tests"]
+    if (
+        r.get("check")
+        and r["check"].get("method") in ("run", "compare")
+        and r["check"]["status"] == "passed"
+    ):
+        r["tests"] = r["check"]["tests"]
     return r
+
+
+def harvest(jobs, actors, overlap):
+    """Keep one in-flight step per member. Never change roster or export across a pending step."""
+    if overlap and len(jobs) > 1:
+        pending = set(jobs.values())
+        while pending:
+            _, pending = wait(pending, timeout=0.25, return_when=FIRST_COMPLETED)
+            ready = {m for m, f in jobs.items() if f not in pending}
+            if not ready:
+                continue
+            if any(jobs[m].result()["status"] != "paused" for m in ready):
+                break
+            if all(getattr(actors[m], "testing", False) for m in jobs if m not in ready):
+                return {m: jobs.pop(m).result() for m in list(jobs) if m in ready}
+    wait(jobs.values())
+    return {m: jobs.pop(m).result() for m in list(jobs)}
 
 
 def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordinator=None):
@@ -185,33 +212,45 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             return a
 
         futures = {m: pool.submit(create, m) for m in t.package}
-        from concurrent.futures import wait
 
         wait(futures.values())
         for m, f in futures.items():
             actors[m] = f.result()
+        jobs = {}
+        adaptive = bool(t.task.get("verification"))
         while True:
+            if adaptive and not jobs and coordinator and not t.queue:
+                coordinator.assess(t, model)
+                for m in t.package:
+                    if m not in actors:
+                        actors[m] = create(m)
             t.queue = [m for m in t.queue if m in t.package]
-            active = [t.queue[0]] if t.queue else list(t.package)
+            if jobs and (t.queue or any(f.done() for f in jobs.values())):
+                active = []
+            else:
+                active = [t.queue[0]] if t.queue else [m for m in t.package if m not in jobs]
+            if jobs and active:
+                t.emit("parallel_during_test", "controller", waiting=list(jobs), continued=active)
             before = deepcopy(t)
-            if t.queue:
+            if t.queue and active:
                 t.queue.pop(0)
             left = model.remaining
-            jobs = {
-                m: pool.submit(
-                    worker_turn,
-                    actors[m],
-                    before,
-                    m,
-                    inbox.pop(m, []),
-                    model,
-                    notices.pop(m, None),
-                    coordinator.context(before, m, left) if coordinator else None,
-                )
-                for m in active
-            }
-            wait(jobs.values())
-            results = {m: f.result() for m, f in jobs.items()}
+            jobs.update(
+                {
+                    m: pool.submit(
+                        worker_turn,
+                        actors[m],
+                        before,
+                        m,
+                        inbox.pop(m, []),
+                        model,
+                        notices.pop(m, None),
+                        coordinator.context(before, m, left) if coordinator else None,
+                    )
+                    for m in active
+                }
+            )
+            results = harvest(jobs, actors, adaptive and bool(active))
             t.clock = time.time()
             ended = set()
             for m, r in results.items():
@@ -283,6 +322,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     t.events[t.messages[fid]["sent"] - 1]["execution"] = item["details"][
                         "execution"
                     ]
+                    t.events[t.messages[fid]["sent"] - 1]["mode"] = item.get("mode", "explicit")
                     if coordinator:
                         sent = t.messages[fid]["sent"]
                         t.events[sent - 1]["has_patch"] = t.messages[fid]["patch"]
@@ -397,7 +437,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         json.dumps(
                             dict(
                                 instance_id=t.task["instance_id"],
-                                model_name_or_path="native-v340",
+                                model_name_or_path="native-v342" if adaptive else "native-v340",
                                 model_patch=raw.decode("utf-8", "surrogateescape"),
                             )
                         )

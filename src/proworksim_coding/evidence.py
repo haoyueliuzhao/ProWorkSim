@@ -209,3 +209,65 @@ def share_status(item, checks):
     status["latest"] = checks[-1]
     status["matches_sending_tree"] = checks[-1]["tree"] == item["tree"]
     return status
+
+
+def structured_check(record, entry, before, after):
+    target = record["target"]
+    command = entry["command"] + " " + target
+    if record.get("invalid"):
+        return dict(
+            runner=entry["runner"],
+            status="invalid_target",
+            tree=before,
+            tests=None,
+            exit_code=None,
+            invocation=sha256(command.encode()).hexdigest()[:16],
+            method="selection",
+        )
+    rows = []
+    for item in record["runs"]:
+        tree = item["tree"]
+        x = check_result(command, item, tree, tree, entry)
+        if item["exit_code"] == -1:
+            x["status"] = "timeout"
+        elif "unittest.loader._FailedTest" in item["output"]:
+            x["status"] = "invalid_target"
+        elif item["exit_code"] is None:
+            x["status"] = "runner_error"
+        rows.append(x)
+    result = rows[-1]
+    if result["tree"] != before or before != after:
+        result.update(tree=before, status="tree_changed")
+    result.update(target=target, method=record["mode"])
+    if len(rows) == 2:
+        result["reference"] = rows[0]
+    return result
+
+
+def terminal_blocker(result, command, obs, entry):
+    """A piped invocation can show a blocker, but can never certify success."""
+    if not result or not entry or not isinstance(command, str):
+        return result
+    primary = command.split("|", 1)[0].strip().removesuffix("2>&1").strip()
+    runner = runner_of(primary, entry)
+    if not runner:
+        return result
+    text = obs.get("output_tail") or obs.get("output", "")
+    if obs.get("exit_code") == -1 or "command timed out after" in text:
+        status = "timeout"
+    elif "unittest.loader._FailedTest" in text or "ERROR: file or directory not found" in text:
+        status = "invalid_target"
+    elif re.search(r"Ran 0 tests? in |no tests ran|collected 0 items", text):
+        status = "no_cases"
+    elif result["runner"] == "probe":
+        status = "runner_error" if "Traceback (most recent call last)" in text else "unconfirmed"
+    else:
+        return result
+    return dict(
+        result,
+        runner=runner,
+        status=status,
+        method="terminal",
+        invocation=sha256(primary.encode()).hexdigest()[:16],
+        tests=0 if status == "no_cases" else None,
+    )

@@ -220,7 +220,16 @@ class Window:
                 continue
             result = t.checks[member][-1]
             kind = result["status"]
-            if kind not in ("possible_error", "failed", "runner_error", "no_cases", "not_run"):
+            if kind not in (
+                "possible_error",
+                "failed",
+                "runner_error",
+                "no_cases",
+                "not_run",
+                "invalid_target",
+                "timeout",
+                "unconfirmed",
+            ):
                 continue
             # Limit private reminders to delivered versions still under review.
             target = next(

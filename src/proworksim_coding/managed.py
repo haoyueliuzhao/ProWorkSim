@@ -126,6 +126,13 @@ def capture_turn(actor, request, model):
 
     result = actor.turn(request, invoke)
     result["check"] = None
+    records = result.pop("public_runs", [])
+    if records:
+        from .evidence import structured_check
+
+        result["check"] = structured_check(
+            records[-1], actor.public_tests, result["before"], result["after"]
+        )
     if (
         len(tools) == len(result["actions"]) == 1
         and tools[0]["name"] == "terminal"
@@ -144,6 +151,15 @@ def capture_turn(actor, request, model):
                 result["after"],
                 getattr(actor, "public_tests", None),
             )
+            if getattr(actor, "verification", False):
+                from .evidence import terminal_blocker
+
+                result["check"] = terminal_blocker(
+                    result["check"],
+                    args.get("command"),
+                    result["initial_observation"][0],
+                    actor.public_tests,
+                )
     result.update(
         visible=visible, turn_tokens=units, share_attempts=attempts, target_hints=sorted(targets)
     )

@@ -27,6 +27,9 @@ class Actor:
             raise ValueError("A pinned actor image is required")
         self.member = member
         self.public_tests = task.get("public_tests")
+        self.testing = False
+        self.verification = bool(task.get("verification"))
+        enabled = bool(team and task.get("verification") and self.public_tests)
         self.name = "pws-native-" + uuid4().hex
         self.pending = b""
         args = [
@@ -60,6 +63,8 @@ class Actor:
         for p in (env, CACHE / "py312", CACHE / "src/asyncode-sdk"):
             args.extend(["--mount", f"type=bind,src={p},dst={p},readonly"])
         code = Path(__file__).with_name("worker.py").read_text()
+        if enabled:
+            code = Path(__file__).with_name("public_checks.py").read_text() + "\n" + code
         with (folder / (member + ".log")).open("xb") as stderr:
             self.proc = subprocess.Popen(
                 [
@@ -82,6 +87,7 @@ class Actor:
                     team=team,
                     issue=task["issue"],
                     public_tests=self.public_tests,
+                    verification=enabled,
                     model=model,
                     tree=task["base_tree"],
                     head=task["actor_head"],
@@ -118,6 +124,10 @@ class Actor:
         responses = []
         while True:
             result = self.read(1800)
+            if "testing" in result:
+                self.testing = result["testing"]
+                continue
+            self.testing = False
             if "request" not in result:
                 result["responses"] = responses
                 return result

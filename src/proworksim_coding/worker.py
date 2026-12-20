@@ -166,6 +166,17 @@ def project_wire(request, routing, materials=None):
     tools = []
     for tool in request["tools"]:
         fn = tool["function"]
+        if fn["name"] == "public_test":
+            props = fn["parameters"]["properties"]
+            props["mode"] = dict(
+                type="string",
+                enum=["find", "run", "compare"],
+                description="find lists names only, run checks local, compare runs base then local (once if identical).",
+            )
+            props["target"] = dict(
+                type="string",
+                description="For find use search words. For run or compare supply a single exact target from suggested_public_targets or find, without flags.",
+            )
         if fn["name"] == "terminal":
             fn["description"] += (
                 " One command per call. Use file_editor then terminal for scripts. For public checks use the launcher if available with a focused repository target. Run it directly to preserve exit status and the summary. Do not mask failure with a pipe or || true."
@@ -277,6 +288,15 @@ def main():
     class Boundary(BaseException):
         pass
 
+    catalog = {}
+    public_runs = []
+
+    def options():
+        if before not in catalog:
+            catalog.clear()
+            catalog[before] = test_index(base, before, cfg["public_tests"], cfg["issue"])
+        return catalog[before]
+
     def complete(**kw):
         request = {
             k: kw[k]
@@ -286,10 +306,16 @@ def main():
         request = json.loads(json.dumps(request, default=lambda x: x.model_dump(exclude_none=True)))
         if routing:
             if request.get("tools"):
+                materials = local_materials(inbox, attachments, before, cfg.get("public_tests"))
+                if cfg.get("verification"):
+                    materials.update(
+                        suggested_public_targets=options()[1],
+                        verification_guide="Candidates match filenames or issue words only. Prefer public_test(compare) with an exact target on the intended checkout. It runs the same target on base and local copies. Check what the tests cover. Share the first counterexample or blocker promptly. Do not silently repeat an invalid label or run a full suite for discovery.",
+                    )
                 request = project_wire(
                     request,
                     routing,
-                    local_materials(inbox, attachments, before, cfg.get("public_tests")),
+                    materials,
                 )
         elif request.get("tools"):
             request["tools"] = [
@@ -301,6 +327,15 @@ def main():
             raise Boundary()
         if routing and routing.get("requirements"):
             prepare_scripts(response, adapted)
+        if cfg.get("verification"):
+            for c in response["choices"][0]["message"].get("tool_calls") or []:
+                fn = c["function"]
+                if fn["name"] == "public_test" or (
+                    fn["name"] == "terminal"
+                    and re.search(r"runtests[.]py|pytest|bin/test", fn["arguments"])
+                ):
+                    emit(testing=True)
+                    break
         return ModelResponse(**response)
 
     class ShareAction(Action):
@@ -317,6 +352,35 @@ def main():
 
     class Receipt(Observation):
         pass
+
+    class PublicTestAction(Action):
+        mode: str
+        target: str
+
+    class PublicTestExecutor(ToolExecutor):
+        def __call__(self, action, conversation=None):
+            if snapshot() != before:
+                return Receipt.from_text(
+                    text="Workspace changed in this step. Call public_test separately."
+                )
+            record, display = check_public(
+                cfg["public_tests"], base, before, action.mode, action.target, options()[0]
+            )
+            if record:
+                public_runs.append(record)
+            return Receipt.from_text(text=json.dumps(display, ensure_ascii=False))
+
+    class PublicTestTool(ToolDefinition[PublicTestAction, Receipt]):
+        @classmethod
+        def create(cls, *args, **kwargs):
+            return [
+                cls(
+                    description="Find or run public repository tests. Use mode compare and one exact suggested target to check the base and your current checkout in separate copies. No shell or pipes. Run on the intended tree. Report differences and limitations with share.",
+                    action_type=PublicTestAction,
+                    observation_type=Receipt,
+                    executor=PublicTestExecutor(),
+                )
+            ]
 
     class Share(ToolExecutor):
         def __call__(self, action, conversation=None):
@@ -415,7 +479,16 @@ def main():
             conversation.pause()  # At a completed SDK step, never during a tool call.
 
     # The SDK restores tool descriptors by global class name in the isolated interpreter.
-    for cls in (ShareAction, Receipt, ShareTool, ConnectAction, RequestChannelTool, Member):
+    for cls in (
+        PublicTestAction,
+        PublicTestTool,
+        ShareAction,
+        Receipt,
+        ShareTool,
+        ConnectAction,
+        RequestChannelTool,
+        Member,
+    ):
         cls.__qualname__ = cls.__name__
         globals()[cls.__name__] = cls
     sdk_llm.litellm_completion = complete
@@ -428,6 +501,9 @@ def main():
     )
     tools = get_default_tools(enable_browser=False, enable_sub_agents=False)
     if cfg["team"]:
+        if cfg.get("verification"):
+            register_tool("public_test", PublicTestTool.create()[0])
+            tools.append(Tool(name="public_test"))
         register_tool("share", ShareTool.create()[0])
         tools.append(Tool(name="share"))
         register_tool("request_channel", RequestChannelTool.create()[0])
@@ -530,6 +606,7 @@ def main():
                 fresh = False
             capture = turn.get("capture", False)
             observations.clear()
+            public_runs.clear()
             routing = turn.get("routing")
             links.clear()
             peers = turn["peers"]
@@ -606,6 +683,7 @@ def main():
                 actions=actions,
                 script_commands=adapted,
                 initial_observation=observations,
+                public_runs=public_runs,
                 outbox=outbox,
                 received=[x["id"] for x in turn["mail"]],
                 channel_requests=links,

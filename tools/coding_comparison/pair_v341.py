@@ -115,7 +115,13 @@ def generate(plan, iid, arm, slot):
         plan["model"],
         plan["seed"],
     )
-    ctrl = Window()
+    if plan.get("conditions"):
+        from proworksim_coding.validation_window import ValidationWindow
+
+        t.task["verification"] = True
+        ctrl = ValidationWindow(**plan["conditions"][arm])
+    else:
+        ctrl = Window()
     result = resume(
         t,
         states,
@@ -148,9 +154,10 @@ def dispatch(entry, profile, protocol, prepare):
         pilot.launch()
     elif op == "queue":
         devices = pilot.cards
-        pilot.cards = lambda: devices()[:2]
+        pilot.cards = lambda: devices()[: 4 if plan.get("conditions") else 2]
         checked = pilot.resources.concurrency
-        pilot.resources.concurrency = lambda sizes: [min(n, 1) for n in checked(sizes)]
+        limit = 2 if plan.get("conditions") and len(devices()) < 4 else 1
+        pilot.resources.concurrency = lambda sizes: [min(n, limit) for n in checked(sizes)]
         pilot.queue(plan)
     elif op == "serve":
         import serve_local_v318
