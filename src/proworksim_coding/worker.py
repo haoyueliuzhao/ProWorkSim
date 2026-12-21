@@ -468,7 +468,7 @@ def main():
                             "Share the first counterexample or blocker promptly.",
                             "Record any counterexample or blocker.",
                         )
-        elif request.get("tools"):
+        elif request.get("tools") and not cfg.get("native_single"):
             request["tools"] = [
                 t for t in request["tools"] if t["function"]["name"] != "request_channel"
             ]
@@ -709,7 +709,8 @@ def main():
         tools.append(Tool(name="share"))
         register_tool("request_channel", RequestChannelTool.create()[0])
         tools.append(Tool(name="request_channel"))
-    agent = Member(llm=llm, tools=tools, condenser=get_default_condenser(llm))
+    agent_cls = Agent if cfg.get("native_single") else Member
+    agent = agent_cls(llm=llm, tools=tools, condenser=get_default_condenser(llm))
 
     def record(event):
         obs = getattr(event, "observation", None)
@@ -813,6 +814,18 @@ def main():
                 sent.update(map(tuple, state["sent"]))
                 fresh = False
                 emit(restored=candidate["tree"], events=len(state["events"]))
+                continue
+            if cfg.get("native_single"):
+                if not fresh or turn != {"run_native": True} or cfg["team"] or cfg["flow"]:
+                    raise ValueError("native session only accepts the original issue")
+                session.send_message(cfg["issue"])
+                fresh = False
+                try:
+                    session.run()
+                    status = session.state.execution_status.value
+                except Boundary:
+                    status = "budget"
+                emit(status=status, actions=actions, explicit_finish=bool(notes))
                 continue
             if fresh:
                 session.send_message(cfg["issue"])

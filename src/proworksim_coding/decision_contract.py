@@ -253,7 +253,22 @@ def decode(answer, t, roster=None):
 
 
 def ticket(t, req, stage):
+    versions = {}
+    if t.task.get("trial356"):
+        versions = dict(
+            worker_contract="v356.0",
+            state_hash=digest(
+                dict(
+                    task=t.task["instance_id"],
+                    plan=t.plan,
+                    current=t.current,
+                    delivery=getattr(t, "delivery", None),
+                    event=len(t.events),
+                )
+            ),
+        )
     return dict(
+        **versions,
         stage=stage,
         contract_version=VERSION,
         prompt_version=VERSION,

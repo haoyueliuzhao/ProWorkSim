@@ -90,6 +90,7 @@ class Actor:
                 dict(
                     member=member,
                     team=team,
+                    native_single=bool(task.get("native_single") and not team),
                     issue=task["issue"],
                     public_tests=self.public_tests,
                     verification=enabled,

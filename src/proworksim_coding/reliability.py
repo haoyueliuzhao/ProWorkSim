@@ -235,7 +235,8 @@ def commit(window, t, decision):
 
 def protect(t, remaining):
     # Enough room for a full simultaneous batch and a subsequent dedicated owner request.
-    return remaining <= (len(t.package) + 1) * TURN
+    # v356 reserves an owner review AND a submission opportunity after a full batch.
+    return remaining <= (len(t.package) + (2 if t.task.get("trial356") else 1)) * TURN
 
 
 def lifecycle(t, state, **detail):

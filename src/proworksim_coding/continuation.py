@@ -356,6 +356,14 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             ctx["owner_window"] = m == before.plan["integrator"] and reliability.protect(
                 before, left
             )
+        if t.task.get("trial356") and m == before.plan["integrator"]:
+            ctx["delivery_phase"] = (
+                "last_opportunity"
+                if left <= 2 * reliability.TURN
+                else "owner_review"
+                if ctx["owner_window"]
+                else "working"
+            )
         return inbox.pop(m, []), ctx
 
     actors = {}

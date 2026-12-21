@@ -113,6 +113,15 @@ def bind_surface(routing, functions, materials):
         else:
             props.pop("reply_to", None)
             props.pop("disposition", None)
+    phase = ctx.get("delivery_phase")
+    if phase in ("last_opportunity", "owner_review"):
+        guide = (
+            "Your next request might not fit. If the checkout is ready call finish now with an honest summary. "
+            "No automatic submission. Do not claim tests you did not run."
+            if phase == "last_opportunity"
+            else "Only you are scheduled now. Review the actual checkout and outstanding issues, then submit with finish before the budget expires."
+        )
+        state["next_action"] = guide
     routing["capabilities"] = cap
     return "\n".join((header, common, json.dumps(state, ensure_ascii=False), guide))
 

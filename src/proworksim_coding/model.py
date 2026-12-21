@@ -122,7 +122,7 @@ class Local:
                     json.dumps(
                         dict(
                             request=result["id"],
-                            contract_version=VERSION,
+                            contract_version=getattr(self, "transport_profile", VERSION),
                             actor=member,
                             capabilities=[x["function"]["name"] for x in request.get("tools", [])],
                             prompt_hash=digest(request["messages"]),
