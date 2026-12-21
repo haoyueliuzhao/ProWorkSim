@@ -29,7 +29,13 @@ def restore(data):
 
 
 def execute(task, arm, model, folder, *, boundary=None):
+    if task.get("contract_v354"):
+        if not task.get("reliable"):
+            raise ValueError("v354 requires reliable mode")
+        model.audit_contract = True
     if boundary is None:
+        if task.get("contract_v354") and arm == "O":
+            task = dict(task, adaptive=True)
         if arm not in {"S", "K", "O"}:
             raise ValueError("unknown arm")
         t = Timeline(dict(task, flow=True, verification=True, unified=True, arm=arm))
@@ -47,6 +53,21 @@ def execute(task, arm, model, folder, *, boundary=None):
         ):
             raise ValueError("invalid paired arm or budget")
         t, states, mail = restore(boundary)
+        if bool(task.get("contract_v354")) != bool(t.task.get("contract_v354")):
+            raise ValueError("different opening and continuation contracts")
+        if t.task.get("contract_v354"):
+            from .decision_contract import VERSION
+
+            if t.task.get("contract_version") != VERSION:
+                raise ValueError("stale opening contract")
+            if not factor:
+                raise ValueError("v354 requires an explicit factorial arm")
+            from .decision_contract import SELECTION
+
+            selection = task.get("selection", "S3")
+            if selection not in SELECTION or (selection != "S3" and not FACTORS[factor][1]):
+                raise ValueError("unsupported selection intervention")
+            t.task["selection"] = selection
         if factor:
             if not t.task.get("reliable"):
                 raise ValueError("missing reliability gate")
@@ -84,7 +105,19 @@ def execute(task, arm, model, folder, *, boundary=None):
             if t.task.get("reliable") and t.plan:
                 from .reliability import lifecycle
 
-                lifecycle(t, "INTERRUPTED", error=type(exc).__name__)
+                from .coordination_evidence import classify_failure
+
+                if getattr(t, "delivery", {}).get("state") in {"BUDGET_EXHAUSTED", "DELIVERED"}:
+                    t.emit(
+                        "archive_failed",
+                        "controller",
+                        status="incomplete",
+                        error=type(exc).__name__,
+                    )
+                else:
+                    lifecycle(
+                        t, "INTERRUPTED", error=type(exc).__name__, failure=classify_failure(exc)
+                    )
                 (folder / "timeline.json").write_text(json.dumps(t.events))
             (folder / "interruption.json").write_text(
                 json.dumps(dict(error=type(exc).__name__, tokens=model.used, events=len(t.events)))
@@ -103,8 +136,16 @@ def opening(task, model, folder):
     from contextlib import ExitStack
     from time import time
 
+    if task.get("contract_v354"):
+        if not task.get("reliable"):
+            raise ValueError("v354 requires reliable mode")
+        model.audit_contract = True
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     t = Timeline(dict(task, adaptive=True, flow=True, verification=True, unified=True, arm="O"))
+    if task.get("contract_v354"):
+        from .decision_contract import VERSION
+
+        t.task["contract_version"] = VERSION
     t.clock = time()
     initialize(t, model, "O")
     with ExitStack() as cleanup:

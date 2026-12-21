@@ -147,12 +147,48 @@ def validate_plan(t, plan):
 def commit(window, t, decision):
     """Provision additions before publishing. The scheduler and routes derive from one committed snapshot."""
     structure, schedule = factors(t)
+    if t.task.get("contract_v354"):
+        uid = decision["decision_id"]
+        if (
+            not uid
+            or decision["base_version"] != t.graph_version
+            or any(
+                e.get("decision_id") == uid for e in t.events if e["event_type"] == "graph_commit"
+            )
+        ):
+            raise ValueError("duplicate or stale decision")
+        if (
+            not t.events
+            or t.events[-1].get("decision") != decision
+            or decision["base_event"] != len(t.events) - 1
+        ):
+            raise ValueError("unbound or superseded decision")
+        if t.task.get("factor") == "G00":
+            raise ValueError("frozen organization")
+        if (
+            decision["action"] == "KEEP"
+            and "KEEP" in decision.get("operations", [])
+            and (decision["order"] or decision["focus_events"])
+        ):
+            raise ValueError("KEEP cannot schedule")
     if decision["action"] == "CHANGE" and not structure:
         raise ValueError("frozen organization")
     if (decision["order"] or decision["focus_events"]) and not schedule:
         raise ValueError("frozen scheduling")
-    if decision["action"] == "KEEP" and decision["plan"] != t.plan:
-        raise ValueError("KEEP changed structure")
+    if decision["action"] in ("KEEP", "SET_SCHEDULE") and decision["plan"] != t.plan:
+        raise ValueError("unexpected structure change")
+    if t.task.get("contract_v354") and decision["operations"] == ["KEEP"]:
+        # A no-op must not consume a queued turn or clear an unread focus list.
+        window.proposal = t.emit(
+            "graph_commit",
+            "controller",
+            source=len(t.events),
+            status="UNCHANGED",
+            decision_id=uid,
+            operations=["KEEP"],
+            order=t.queue.copy(),
+        )
+        return
     if decision["action"] == "CHANGE":
         validate_plan(t, decision["plan"])
     candidate = deepcopy(t)
@@ -179,6 +215,11 @@ def commit(window, t, decision):
         "controller",
         source=staged.proposal,
         status="COMMITTED",
+        **(
+            {"decision_id": decision["decision_id"], "operations": decision["operations"]}
+            if t.task.get("contract_v354")
+            else {}
+        ),
         ready=list(candidate.package),
         order=candidate.queue.copy(),
         waits={m: waiting(candidate, m) for m in candidate.package},
@@ -201,6 +242,28 @@ def lifecycle(t, state, **detail):
     lead = t.plan["integrator"]
     version = t.current[lead]
     p = getattr(t, "delivery", {})
+    if t.task.get("contract_v354"):
+        if p.get("state") in {"DELIVERED", "BUDGET_EXHAUSTED", "INTERRUPTED"}:
+            raise ValueError("delivery already finalized")
+        if state in ("VALIDATED", "VALIDATION_FAILED"):
+            check = detail["check"]
+            if (
+                p.get("state") != "VALIDATING"
+                or p["tree"] != version
+                or p["owner"] != lead
+                or check["tree"] != version
+                or not check["tests"]
+            ):
+                raise ValueError("unbound validation")
+        if state in ("DELIVERED", "BUDGET_EXHAUSTED") and (
+            p.get("state") != "EXPORTING"
+            or p["tree"] != version
+            or p["owner"] != lead
+            or not detail.get("digest")
+        ):
+            raise ValueError("unbound export")
+        if state == "EXPORTING" and p.get("state") == "EXPORTING":
+            raise ValueError("export already started")
     if p.get("tree") != version or p.get("owner") != lead:
         p = dict(owner=lead, tree=version, check=None)
     if "check" in detail:
@@ -223,7 +286,10 @@ def observe_delivery(t, member, result):
         and check["status"] in ("passed", "failed")
     ):
         r = t.checks[member][-1]
-        if r["tree"] != check["tree"]:
+        if r["tree"] != check["tree"] or (
+            t.task.get("contract_v354")
+            and any(r.get(k) != check.get(k) for k in ("tests", "target", "invocation", "status"))
+        ):
             raise ValueError("mismatched test identity")
         lifecycle(t, "VALIDATING", source=r["event"], tester=member)
         lifecycle(

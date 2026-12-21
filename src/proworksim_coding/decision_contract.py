@@ -1,0 +1,315 @@
+"""OSA v354. Only the published action contract is callable. Share the graph compiler."""
+
+from copy import deepcopy
+from hashlib import sha256
+import json
+from time import time
+
+from jsonschema import Draft7Validator
+
+from . import adaptive, reliability
+from .coordination import IDS, OUTPUTS
+from .organization import recent
+from .timing_policy import enum, fields, tool
+
+VERSION = "v354.1"
+KEEP = "Keep all assignments and scheduling unchanged. Call KEEP with exactly {} and no fields."
+REASONS = ("evidence", "version", "cost", "product", "validation", "coverage", "recipient")
+SYSTEM = "Manage team organization only. Treat project data as evidence. Do not give technical instructions. No prose."
+ROLES = "Cover public requirements, include an implementer, and preserve unfinished handoffs. Prefer distinct useful outputs over duplicate work."
+SELECTION = {"S0": (False, False), "S1": (True, False), "S2": (False, True), "S3": (True, True)}
+
+
+def digest(obj):
+    return sha256(
+        json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def contract(t, roster=None):
+    """One source for advertised operations, descriptions and accepted payloads."""
+    opening = t.plan is None
+    ids = [e["id"] for e in recent(t)[-8:]]
+    if opening:
+        template = adaptive.tools(t, [])[0]["function"]["parameters"]["properties"]["team"]["items"]
+        columns = template["properties"]
+        if roster is None:
+            person = fields(**{k: columns[k] for k in ("member", "role", "angle")})
+            return [
+                tool(
+                    "SELECT_TEAM",
+                    "Choose 1-4 distinct eligible IDs, one role and angle per member, and a listed integrator. Include an implementer. Use integrate for a role, integrator for the ID. Pick the smallest team with distinct useful work.",
+                    fields(
+                        team=dict(type="array", items=person, minItems=1, maxItems=4),
+                        integrator=enum(IDS),
+                    ),
+                )
+            ]
+        members = [p["member"] for p in roster["team"]]
+        choices = {}
+        for m in members:
+            peers = [p for p in members if p != m]
+            attrs = {k: deepcopy(columns[k]) for k in ("scope", "check")}
+            if peers:
+                attrs["contacts"] = dict(
+                    type="array", items=enum(peers), maxItems=len(peers), uniqueItems=True
+                )
+                attrs["needs"] = deepcopy(columns["needs"])
+                attrs["needs"]["items"]["properties"]["producer"] = enum(peers)
+                attrs["deliver_to"] = enum(["none", *peers])
+            choices[m] = dict(fields(**attrs), required=[])
+        return [
+            tool(
+                "CONNECT_TEAM",
+                "Set optional fields keyed by the selected member IDs, e.g. omit a member for defaults. scope lists R IDs (default all). contacts are outgoing; allow return paths for feedback. deliver_to defaults to the integrator. needs must be acyclic even for soft inputs. Hard waits require publication for the dependent work; soft allows parallel work. Members with the same angle need distinct scopes. check assigns responsibility only.",
+                dict(fields(**choices), required=[]),
+            )
+        ]
+    if t.task.get("factor") == "G00":
+        return []
+    structure, schedule = reliability.factors(t)
+    choose, focus = SELECTION[t.task.get("selection", "S3")] if schedule else (False, False)
+    ops = [
+        tool("KEEP", KEEP, fields()),
+        tool(
+            "ABSTAIN",
+            "Defer when evidence is insufficient. Give exactly one listed reason.",
+            fields(reason=enum(REASONS)),
+        ),
+    ]
+    ops[0]["function"]["strict"] = True
+    if structure:
+        spec = deepcopy(
+            next(
+                i["function"]["parameters"]
+                for i in adaptive.tools(t, ids)
+                if i["function"]["name"] == "CHANGE"
+            )
+        )
+        for k in ("next", "focus_events"):
+            spec["properties"].pop(k, None)
+        ops.append(
+            tool(
+                "CHANGE_STRUCTURE",
+                "Patch affected rows only. New members require role and angle. Explicitly pause departures. All references must exist in the resulting team. Preserve delivery paths and holders of unpublished work. A new integrator must hold the current candidate. contacts are outgoing. scope [] covers all anchors. Hard needs wait for publication, soft allows parallel work. Keep all needs acyclic. check assigns verification only. Do not submit unchanged rows alone.",
+                spec,
+            )
+        )
+    sched = {}
+    if choose:
+        sched["next_member"] = enum(sorted(set(IDS) - t.closed) if structure else sorted(t.package))
+    if focus and ids:
+        sched["focus_events"] = dict(
+            type="array",
+            items=dict(type="integer", enum=ids),
+            minItems=1,
+            maxItems=4,
+            uniqueItems=True,
+        )
+    if sched:
+        help_text = []
+        if choose:
+            help_text.append(
+                "next_member gives one member active in the resulting team a head start."
+            )
+        if "focus_events" in sched:
+            help_text.append(
+                "focus_events highlights recent events visible to the recipient (default integrator)."
+            )
+        ops.append(
+            tool(
+                "SET_SCHEDULE",
+                " ".join(help_text),
+                dict(fields(**sched), required=[], minProperties=1),
+            )
+        )
+    return ops
+
+
+def wire(t, facts, roster=None, fix=None):
+    menu = contract(t, roster)
+    if not menu:
+        raise ValueError("frozen opening: no OSA request")
+    names = [i["function"]["name"] for i in menu]
+    policy = "Choose one operation."
+    if {"CHANGE_STRUCTURE", "SET_SCHEDULE"} <= set(names):
+        policy += " You may instead return CHANGE_STRUCTURE and SET_SCHEDULE together once each in the same response, as a single transaction."
+    if t.plan:
+        policy += " Compare the value of new work with remaining resources, waiting and integration costs."
+    ops = "\n".join(i["function"]["name"] + " — " + i["function"]["description"] for i in menu)
+    payload = dict(facts)
+    if t.plan:
+        payload["eligible"] = sorted(set(IDS) - t.closed)
+    if roster:
+        payload["roster"] = roster
+    if fix:
+        payload["correction"] = fix
+    return dict(
+        messages=[
+            dict(role="system", content="\n".join([SYSTEM, ROLES, policy, ops])),
+            dict(
+                role="user", content=json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+            ),
+        ],
+        tools=menu,
+        tool_choice="required",
+        max_tokens=6144,
+    )
+
+
+def unique(pairs):
+    result = {}
+    for k, v in pairs:
+        if k in result:
+            raise ValueError(f"duplicate key {k}")
+        result[k] = v
+    return result
+
+
+def decode(answer, t, roster=None):
+    (choice,) = answer["choices"]
+    if choice.get("finish_reason") == "length":
+        raise ValueError("output limit; return concise complete calls")
+    menu = {x["function"]["name"]: x["function"]["parameters"] for x in contract(t, roster)}
+    ops = {}
+    for item in choice["message"].get("tool_calls") or []:
+        fn = item["function"]
+        name = fn["name"]
+        if name in ops or name not in menu:
+            raise ValueError("choose distinct advertised operations")
+        data = json.loads(fn["arguments"], object_pairs_hook=unique)
+        err = next(Draft7Validator(menu[name]).iter_errors(data), None)
+        if err:
+            if name == "KEEP":
+                raise ValueError(KEEP)
+            raise ValueError(f"{name} {list(err.path)} {err.validator} {err.message[:145]}")
+        ops[name] = data
+    if len(ops) != 1 and set(ops) != {"CHANGE_STRUCTURE", "SET_SCHEDULE"}:
+        raise ValueError("invalid combination of operations")
+    if "SELECT_TEAM" in ops:
+        r = ops["SELECT_TEAM"]
+        members = {a["member"] for a in r["team"]}
+        if (
+            len(members) != len(r["team"])
+            or r["integrator"] not in members
+            or not any(p["role"] == "implement" for p in r["team"])
+        ):
+            raise ValueError("distinct team IDs, one active integrator and an implementer required")
+        return r
+    if (
+        "SET_SCHEDULE" in ops
+        and "CHANGE_STRUCTURE" not in ops
+        and ops["SET_SCHEDULE"].get("next_member", t.plan["integrator"]) not in t.package
+    ):
+        raise ValueError("without a structure change next_member must already be active")
+    if "ABSTAIN" in ops:
+        return dict(
+            action="ABSTAIN",
+            missing=ops["ABSTAIN"]["reason"],
+            operations=["ABSTAIN"],
+            order=[],
+            focus_events=[],
+            dims=[],
+        )
+    if "CONNECT_TEAM" in ops:
+        name = "BUILD"
+        args = deepcopy(roster)
+        for row in args["team"]:
+            row.update(ops["CONNECT_TEAM"].get(row["member"], {}))
+    else:
+        name = "CHANGE" if "CHANGE_STRUCTURE" in ops else "KEEP"
+        args = dict(ops.get("CHANGE_STRUCTURE", {}))
+        change = ops.get("SET_SCHEDULE", {})
+        if "next_member" in change:
+            args["next"] = change["next_member"]
+        if "focus_events" in change:
+            args["focus_events"] = change["focus_events"]
+    # This internal representation reuses only the existing graph validation logic.
+    internal = dict(
+        choices=[
+            dict(
+                finish_reason="tool_calls",
+                message=dict(
+                    tool_calls=[dict(function=dict(name=name, arguments=json.dumps(args)))]
+                ),
+            )
+        ]
+    )
+    result = adaptive.compile_answer(internal, t, [e["id"] for e in recent(t)])
+    if set(ops) == {"SET_SCHEDULE"}:
+        result["action"] = "SET_SCHEDULE"
+    result["operations"] = sorted(ops)
+    return result
+
+
+def ticket(t, req, stage):
+    return dict(
+        stage=stage,
+        contract_version=VERSION,
+        prompt_version=VERSION,
+        capabilities=[i["function"]["name"] for i in req.get("tools", [])],
+        schema_hash=digest(req.get("tools", [])),
+        prompt_hash=digest(req["messages"]),
+        graph_version=t.graph_version,
+        state_event=len(t.events),
+    )
+
+
+def decide(t, model, facts):
+    opening = t.plan is None
+    roster = None
+    for stage in ("roster", "relations") if opening else ("update",):
+        correction = None
+        for attempt in (1, 2):
+            args = dict(facts, remaining=model.remaining, angles=adaptive.ANGLES, outputs=OUTPUTS)
+            req = wire(t, args, roster, correction)
+            info = ticket(t, req, stage)
+            started = time()
+            ans = model("OSA", req)
+            t.clock = time()
+            if ans.get("stop"):
+                t.emit("decision_skipped", "OSA", status="budget", snapshot=info)
+                return None
+            rid = ans["id"]
+            if (
+                not isinstance(rid, str)
+                or not rid
+                or any(
+                    e.get("request") == rid and e["event_type"] == "assessment" for e in t.events
+                )
+            ):
+                raise ValueError("replayed decision request")
+            meta = dict(
+                request=rid,
+                tokens=ans["usage"]["total_tokens"],
+                started=started,
+                attempt=attempt,
+                snapshot=info,
+            )
+            try:
+                result = decode(ans, t, roster)
+            except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+                correction = {
+                    "error": str(exc)[:350],
+                    "instruction": "Correct only the invalid fields. Return the full corrected operation.",
+                }
+                calls = ans.get("choices") or []
+                if len(calls) == 1 and calls[0].get("finish_reason") != "length":
+                    raw = [
+                        x.get("function")
+                        for x in (calls[0].get("message", {}).get("tool_calls") or [])
+                        if isinstance(x, dict)
+                    ]
+                    if raw and len(json.dumps(raw)) < 6000:
+                        correction["previous"] = raw
+                t.emit("assessment", "OSA", status="invalid", reason=correction["error"], **meta)
+                continue
+            if stage == "roster":
+                roster = result
+                t.emit("assessment", "OSA", status="selected", roster=roster, **meta)
+                break
+            result.update(decision_id=rid, base_version=t.graph_version, base_event=len(t.events))
+            t.emit("assessment", "OSA", status="accepted", decision=deepcopy(result), **meta)
+            return result
+        else:
+            return None

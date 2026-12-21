@@ -135,6 +135,9 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         notice=notice,
     )
     calls = []
+    snapshots = []
+    timed = t.task.get("contract_v354")
+    turn_start = time.monotonic()
 
     later_seen = {}
     attachments_seen = {}
@@ -145,9 +148,20 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
             from .runtime_contract import check_surface
 
             delivered = check_surface(wire)
+            if timed and delivered["coordination"].get("peer_activity", []) != (timing or {}).get(
+                "peer_activity", []
+            ):
+                raise ValueError("missing peer activity in final worker request")
             if delivered["you"] != m or delivered["organization_version"] != t.graph_version:
                 raise ValueError("stale member assignment")
+        if timed:
+            from .decision_contract import ticket
+
+            info = ticket(t, wire, "worker" if wire.get("tools") else "summary")
+            start = time.monotonic()
         ans = model(member, wire)
+        if timed and not ans.get("stop"):
+            snapshots.append(dict(**info, request=ans["id"], elapsed=time.monotonic() - start))
         if not ans.get("stop") and wire.get("tools"):
             if route["reliable"] or wire["messages"][-1].get("content") == route["context"]:
                 graph_requests.append(ans["id"])
@@ -197,6 +211,10 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
             presented_mail=list(r["visible"]),
         )
     r["attachments_seen"] = attachments_seen
+    if timed:
+        r["snapshots"] = snapshots
+        r["turn_seconds"] = time.monotonic() - turn_start
+        r["feed"] = timing.get("peer_activity", []) if timing else []
     if t.task.get("flow") and len(calls) == 1 and len(r["actions"]) == 1:
         tool, args = calls[0]
         if (
@@ -320,6 +338,20 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 ctx["phase"] = "independent"
                 return [], ctx
             ctx["phase"] = "collaboration" if len(t.package) > 1 else "solo"
+        if t.task.get("contract_v354"):
+            from .coordination_evidence import feed, candidate
+
+            ctx["peer_activity"] = feed(before, m)
+            # The delta carries the initial presentation. Keep later adoption state separately.
+            fresh_ids = {x["finding"] for x in ctx["peer_activity"]}
+            if "activity" in ctx:
+                ctx["activity"]["transfers"] = [
+                    row
+                    for row in ctx["activity"]["transfers"]
+                    if row["id"] not in fresh_ids or row["applied"] or row["reported_use"]
+                ]
+            if m == before.plan["integrator"]:
+                ctx["export_state"] = candidate(before, m)
         if reliable:
             ctx["owner_window"] = m == before.plan["integrator"] and reliability.protect(
                 before, left
@@ -391,6 +423,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             before = deepcopy(t)
             if t.queue and active:
                 t.queue.pop(0)
+            if timed_batch := t.task.get("contract_v354"):
+                batch_start = time.monotonic()
             left = model.remaining
             dispatches = {m: dispatch(m) for m in active}
             jobs.update(
@@ -422,6 +456,16 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             else:
                 results = harvest(jobs, actors, adaptive and bool(active))
             t.clock = time.time()
+            if timed_batch:
+                t.emit(
+                    "scheduler_batch",
+                    "controller",
+                    started_members=list(active),
+                    returned=list(results),
+                    pending=list(jobs),
+                    duration=time.monotonic() - batch_start,
+                    waiting_for_inputs={m: waiting(before, m) for m in active},
+                )
             ended = set()
             for m, r in results.items():
                 if r["status"] not in ("finished", "stuck", "paused", "budget"):
@@ -461,6 +505,13 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     script_commands=r.get("script_commands", []),
                     exit_codes=[a.get("exit_code") for a in r["actions"]],
                 )
+                if t.task.get("contract_v354"):
+                    from .coordination_evidence import acknowledge
+
+                    t.events[t.last_action[m] - 1].update(
+                        snapshots=r["snapshots"], turn_seconds=r["turn_seconds"]
+                    )
+                    acknowledge(t, m, r["feed"], r.get("graph_request"))
                 if flow and r.get("view_attempt"):
                     t.emit(
                         "file_view_attempt",
@@ -583,6 +634,17 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     )
                     order = []
                 key = (lead, t.current[lead])
+                clarify = bool(
+                    t.task.get("contract_v354")
+                    and r["status"] == "finished"
+                    and not r["explicit_finish"]
+                    and ("clarified_finish",) not in windows
+                    and model.remaining >= t.turnaround([lead])
+                )
+                if clarify:
+                    windows.add(("clarified_finish",))
+                    if not order:
+                        order = [lead]
                 late_mail = bool(inbox[lead]) and ("late_mail", *key) not in windows
                 if (
                     late_mail
@@ -597,6 +659,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     and order
                     and (
                         key not in windows
+                        or clarify
                         or late_mail
                         or (coordinator and coordinator.new_evidence)
                     )
@@ -616,6 +679,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         notices[m] = (
                             "A finish was requested. Report any pending version-specific evidence to the integrator now."
                             if m != lead
+                            else "Your text did not submit. Check the candidate and call finish explicitly when ready."
+                            if clarify
                             else "Review outstanding handoffs and decide whether to finish again."
                         )
                 else:
@@ -624,7 +689,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     if coordinator:
                         coordinator.fail(t, "export before execution")
                     if reliable:
-                        reliability.lifecycle(t, "FINALIZING")
+                        reliability.lifecycle(
+                            t, "EXPORTING" if t.task.get("contract_v354") else "FINALIZING"
+                        )
                     final = actors[lead].export()
                     if final["tree"] != t.current[lead]:
                         raise ValueError("export drift")

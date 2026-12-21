@@ -76,13 +76,16 @@ class Actor:
                     task["actor_image"],
                     "-I",
                     "-c",
-                    code,
+                    # A process-name cleanup inside the sandbox must not match the
+                    # entire SDK source (including test runner names) in argv.
+                    "import json,sys;exec(compile(json.loads(sys.stdin.readline()),'<worker>','exec'))",
                 ],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=stderr,
             )
         try:
+            self.send(code)
             self.send(
                 dict(
                     member=member,

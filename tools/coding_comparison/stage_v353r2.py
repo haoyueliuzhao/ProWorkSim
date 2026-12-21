@@ -3,7 +3,6 @@
 import hashlib
 import json
 from pathlib import Path
-import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
@@ -22,7 +21,10 @@ def stage(target):
         src.mkdir(parents=True)
         for name in files:
             if name.startswith("src/proworksim_coding/"):
-                shutil.copyfile(ROOT / name, work / name)
+                # Rebuild the sealed pre-patch tree even after the active runtime evolves.
+                rev = "7f8f07b81a288700d382f90b7ee7136ff90015d3"
+                blob = subprocess.check_output(["git", "show", f"{rev}:{name}"], cwd=ROOT)
+                (work / name).write_bytes(blob)
         subprocess.run(["git", "apply", "--no-index", str(ART / "sdk.patch")], cwd=work, check=True)
         for file in src.glob("*.py"):
             if hashlib.sha256(file.read_bytes()).hexdigest() != files[str(file.relative_to(work))]:

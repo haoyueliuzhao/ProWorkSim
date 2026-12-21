@@ -5,6 +5,7 @@ import socket
 import json
 from threading import Condition
 from uuid import uuid4
+from time import monotonic
 
 DEFAULT_MODEL = "Qwen/Qwen3.5-9B"
 
@@ -50,6 +51,7 @@ class Local:
         )
         if wire.get("tools"):
             prompt.update(tools=wire["tools"])
+        begin = monotonic()
         n = self.post("/tokenize", prompt)["count"]
         if n > 98304 and getattr(self, "fit_history", False):
             # Only shorten tool observations, never issue text, actions, tool result IDs or graph.
@@ -79,6 +81,7 @@ class Local:
             (directory / "resize.json").write_text(json.dumps(trace))
         if n > 98304:
             raise ValueError("Native input exceeds 98,304 tokens")
+        tokenized = monotonic()
         with self.lock:
             while self.held and self.remaining < n + 64 + min(wire.get("max_tokens", 32768), 32768):
                 self.lock.wait()
@@ -98,10 +101,13 @@ class Local:
         )
         if wire.get("tools"):
             request.update(tool_choice=wire.get("tool_choice", "auto"))
+        admitted = monotonic()
         charge = hold
         try:
             (directory / "request.json").write_text(json.dumps(request))
+            sent = monotonic()
             result = self.post("/v1/chat/completions", request)
+            returned = monotonic()
             (directory / "response.json").write_text(json.dumps(result))
             if result["model"] != self.model:
                 raise ValueError("Unexpected local model")
@@ -109,6 +115,26 @@ class Local:
             if type(charge) is not int or not 0 < charge <= hold:
                 charge = hold
                 raise RuntimeError("Usage differs from reserved allowance")
+            if getattr(self, "audit_contract", False):
+                from .decision_contract import digest, VERSION
+
+                (directory / "snapshot.json").write_text(
+                    json.dumps(
+                        dict(
+                            request=result["id"],
+                            contract_version=VERSION,
+                            actor=member,
+                            capabilities=[x["function"]["name"] for x in request.get("tools", [])],
+                            prompt_hash=digest(request["messages"]),
+                            schema_hash=digest(request.get("tools", [])),
+                            tokenize=tokenized - begin,
+                            budget_wait=admitted - tokenized,
+                            service_roundtrip=returned - sent,
+                            server_queue=None,
+                            server_inference=None,
+                        )
+                    )
+                )
             return result
         finally:
             with self.lock:

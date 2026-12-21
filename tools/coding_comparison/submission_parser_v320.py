@@ -1,4 +1,4 @@
-"""Process-local vLLM plugin. Only the argumentless signing branch has an exact body."""
+"""Process-local vLLM plugin. Exact XML bodies for explicitly argumentless operations."""
 
 from vllm.tool_parsers.abstract_tool_parser import ToolParserManager
 from vllm.tool_parsers.qwen3_engine_tool_parser import Qwen3EngineToolParser
@@ -9,12 +9,12 @@ PREFIX = "<tool_call>\n<function=submit_integration>\n"
 END = "\n</function>\n</tool_call>"
 
 
-def pin_submission(tag):
+def pin_submission(tag, prefix=PREFIX):
     found = 0
 
     def visit(node):
         nonlocal found
-        if isinstance(node, TagFormat) and node.begin == PREFIX:
+        if isinstance(node, TagFormat) and node.begin == prefix:
             schema = getattr(node.content, "json_schema", None)
             if not (
                 isinstance(schema, dict)
@@ -24,7 +24,7 @@ def pin_submission(tag):
                 and not schema.get("required")
                 and node.end == END
             ):
-                raise ValueError("Unexpected signing schema")
+                raise ValueError("Unexpected nullary schema")
             # One fixed newline rather than unconstrained whitespace inside an empty object.
             node.content = ConstStringFormat(value="\n")
             node.end = END[1:]
@@ -38,7 +38,7 @@ def pin_submission(tag):
 
     visit(tag)
     if found != 1:
-        raise ValueError("No unique native submit tag")
+        raise ValueError("No unique nullary tag")
     return tag
 
 
@@ -50,6 +50,20 @@ class SubmissionParser(Qwen3EngineToolParser):
             for t in request.tools or []
         ):
             return pin_submission(tag)
+        for t in request.tools or []:
+            fn = getattr(t, "function", None)
+            if (
+                getattr(fn, "name", None) == "KEEP"
+                and getattr(fn, "strict", None) is True
+                and fn.parameters
+                == {
+                    "type": "object",
+                    "properties": {},
+                    "required": [],
+                    "additionalProperties": False,
+                }
+            ):
+                return pin_submission(tag, "<tool_call>\n<function=KEEP>\n")
         return tag
 
 

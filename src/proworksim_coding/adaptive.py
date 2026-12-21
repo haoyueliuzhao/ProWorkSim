@@ -81,6 +81,9 @@ def tools(t, refs):
         schema["required"] = []
         props["next"]["description"] = "Optional single head start. Omit for normal scheduling."
         if f["name"] == "KEEP":
+            # KEEP and CHANGE originally share the nested enum in the menu.
+            if t.task.get("contract_v354"):
+                props["next"] = deepcopy(props["next"])
             props["next"]["enum"] = ["none", *sorted(t.package)]
             continue
         del props["mode"]
@@ -317,6 +320,10 @@ def snapshot(t, left):
 
 
 def decide(t, model, facts):
+    if t.task.get("contract_v354"):
+        from .decision_contract import decide as decide_v354
+
+        return decide_v354(t, model, facts)
     ids = [r["id"] for r in facts["recent"]]
     payload = dict(facts, eligible=sorted(set(IDS) - t.closed), angles=ANGLES, outputs=OUTPUTS)
     for attempt in (1, 2):
@@ -438,6 +445,10 @@ def assess(window, t, model):
     facts = snapshot(t, model.remaining)
     if t.task.get("reliable"):
         facts["delivery"] = getattr(t, "delivery", None)
+        if t.task.get("contract_v354"):
+            from .coordination_evidence import candidate
+
+            facts["export_state"] = candidate(t, t.plan["integrator"])
         facts["estimated_turn_tokens"] = {m: t.turnaround([m]) for m in t.package}
         facts["hard_waits"] = {m: contracts.waiting(t, m) for m in t.package}
         facts["coding_scopes"] = t.task.get("coding_scopes", [])

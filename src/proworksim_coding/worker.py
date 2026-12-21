@@ -157,7 +157,7 @@ def target(value, peers):
     return value if value in peers else None
 
 
-def script_command(command):
+def script_command(command, *, seconds=None):
     """Compile one literal script creation + its invocation into a Bash AND-list."""
     if not isinstance(command, str) or "<<" not in command or "\n" not in command:
         return None
@@ -193,10 +193,16 @@ def script_command(command):
         return None
     # Bash consumes the heredoc after the complete command line. Do not run
     # a stale file if redirection or writing fails. Never edit the body.
+    # Only bound the newly written script, never the persistent shell.
+    # Keep the original bytes, signal failure and let the SDK take another turn.
+    if seconds is not None:
+        if type(seconds) is not int or seconds < 1:
+            raise ValueError("invalid script timeout")
+        run = f"timeout -k 5s {seconds}s " + run
     return head + " && " + run + "\n" + "\n".join(lines[:-1])
 
 
-def prepare_scripts(response, changes):
+def prepare_scripts(response, changes, *, seconds=120):
     for choice in response.get("choices", []):
         if choice.get("finish_reason") == "length":
             continue
@@ -211,7 +217,7 @@ def prepare_scripts(response, changes):
             if not isinstance(args, dict) or args.get("is_input") or args.get("reset"):
                 continue
             raw = args.get("command")
-            joined = script_command(raw)
+            joined = script_command(raw, seconds=seconds)
             if joined is None:
                 continue
             from openhands.tools.terminal.utils.command import split_bash_commands, parse
@@ -228,6 +234,7 @@ def prepare_scripts(response, changes):
                 dict(
                     call=call.get("id"),
                     original=hashlib.sha256(raw.encode()).hexdigest(),
+                    timeout_seconds=seconds,
                     executed=hashlib.sha256(joined.encode()).hexdigest(),
                 )
             )
@@ -470,7 +477,7 @@ def main():
         if response.get("stop"):
             raise Boundary()
         if routing and routing.get("requirements"):
-            prepare_scripts(response, adapted)
+            prepare_scripts(response, adapted, seconds=cfg.get("script_timeout", 120))
         if cfg.get("verification"):
             for c in response["choices"][0]["message"].get("tool_calls") or []:
                 fn = c["function"]
