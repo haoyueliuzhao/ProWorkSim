@@ -30,7 +30,7 @@ def verify(slot):
     ]
     task = case["task"]
     src = DIAG / task
-    path = ROOT / "runs/v353r1-no-draft-check" / task
+    path = ROOT / "runs/v353r1-no-draft-fields" / task
     (response,) = [
         p
         for p in src.glob("calls/OSA/*/response.json")
@@ -75,7 +75,7 @@ def verify(slot):
         routes=sorted(edges(t["plan"])),
         removed=read(path / "opening-review.jsonl")["removed_contacts"],
     )
-    write(ART / "retry.json", note)
+    write(ART / "fields.json", note)
     print(note)
 
 

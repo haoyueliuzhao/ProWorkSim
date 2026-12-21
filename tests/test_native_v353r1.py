@@ -86,11 +86,12 @@ class Openings(TestCase):
                         self.assertIn(k, msg)
         self.assertEqual(accepted, 4)
 
-    def test_missing_draft_example_compiles(self):
+    def test_missing_draft_distinguishes_integrator(self):
         t, spec, _ = next(fixture())
         correction = feedback(None, spec, "output limit")
         self.assertNotIn("previous_build", correction)
-        compile_answer(reply(correction["syntax_example"]), t, [])
+        self.assertIn("integrator ID", correction["instruction"])
+        self.assertIn("integrate for", correction["instruction"])
 
     def test_never_infer_ownership(self):
         t, spec, row = next(fixture())
