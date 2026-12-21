@@ -79,7 +79,21 @@ def feedback(data, spec, rejection):
         instruction="Correct the listed errors. Preserve unaffected choices. Return one complete BUILD."
     )
     if data is None:
-        return dict(result, errors=[rejection])
+        return dict(
+            instruction=(
+                "No complete draft. Return a concise BUILD. Every row requires member, role and angle."
+                " integrator is a top-level ID, never a role. The integration role is integrate."
+                " Example of syntax only. Choose your own roster and responsibilities."
+            ),
+            errors=[rejection],
+            syntax_example={
+                "team": [
+                    {"member": "A", "role": "implement", "angle": "behavior", "contacts": ["B"]},
+                    {"member": "B", "role": "verify", "angle": "regression", "contacts": ["A"]},
+                ],
+                "integrator": "A",
+            },
+        )
     errors = []
     for error in Draft7Validator(spec).iter_errors(data):
         field = ".".join(map(str, error.path)) or "BUILD"
