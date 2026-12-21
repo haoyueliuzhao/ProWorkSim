@@ -121,7 +121,8 @@ def bind_surface(routing, functions, materials):
             if phase == "last_opportunity"
             else "Only you are scheduled now. Review the actual checkout and outstanding issues, then submit with finish before the budget expires."
         )
-        state["next_action"] = guide
+        # Closing changes the priority, not the reply or attachment capabilities.
+        # Keep next_action from instruction() alongside the owner-only reminder.
     routing["capabilities"] = cap
     return "\n".join((header, common, json.dumps(state, ensure_ascii=False), guide))
 
