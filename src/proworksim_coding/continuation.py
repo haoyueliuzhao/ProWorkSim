@@ -8,7 +8,8 @@ import json
 import time
 
 from .actor import Actor
-from .contracts import ready
+from . import reliability
+from .contracts import ready, waiting
 from .application import applied_snapshot
 from .evidence import share_status
 from .managed import capture_turn, deactivate
@@ -50,6 +51,7 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
     # The paired continuation isolates one intervention. No further channel
     # request can be honoured. Hide the operation in both branches.
     route["requestable"] = []
+    route["reliable"] = bool(t.task.get("reliable"))
     header, common, body, guide = route["context"].split("\n", 3)
     state = json.loads(body)
     state.update(
@@ -99,13 +101,26 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
             state["next_action"] = (
                 "Develop your own answer from public evidence first. Peer materials are queued. Share evidence or uncertainty when ready."
             )
-        else:
+        elif not route["reliable"]:
             state["next_action"] = (
                 "Compare relevant findings with your evidence. Use reply_to and a disposition to report use or disagreement. Check the integrated version before relying on a result."
             )
         guide += (
             " Decide the technical approach yourself. Distinguish your new evidence from a repeat."
         )
+    if route["reliable"]:
+        state["delivery"] = getattr(t, "delivery", None)
+        if m != t.plan["integrator"] and timing.get("phase") == "independent":
+            state["delivery"] = None
+        state["coordination"]["remaining_team_tokens"] = timing["remaining_team_tokens"]
+        state["dependency_status"] = reliability.progress(t, m, mail)
+        state["waiting_for"] = waiting(t, m)
+        if state["waiting_for"]:
+            guide += " The listed input is still missing. Handle incoming materials or independent work now. Do not claim completion of the dependent work."
+        if state.get("independent_question", {}).get("required_reports"):
+            guide += " Send required reports to all listed required_reports recipients first."
+        if timing.get("owner_window"):
+            guide += " Final owner window. Decide whether to finish the current version now. Another request may not fit."
     route["context"] = "\n".join((header, common, json.dumps(state), guide))
     route["reply_authors"].update(
         {x["id"]: x["author"] for x in mail if x["author"] in route["direct"]}
@@ -126,9 +141,15 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
     graph_requests = []
 
     def invoke(member, wire):
+        if route["reliable"] and wire.get("tools"):
+            from .runtime_contract import check_surface
+
+            delivered = check_surface(wire)
+            if delivered["you"] != m or delivered["organization_version"] != t.graph_version:
+                raise ValueError("stale member assignment")
         ans = model(member, wire)
         if not ans.get("stop") and wire.get("tools"):
-            if wire["messages"][-1].get("content") == route["context"]:
+            if route["reliable"] or wire["messages"][-1].get("content") == route["context"]:
                 graph_requests.append(ans["id"])
                 # A condensed SDK can drop a peer message yet still expose its
                 # verified attachment in LOCAL WORKSPACE. Track these separately.
@@ -241,6 +262,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     (folder / "patches").mkdir()
     flow = t.task.get("flow", False)
+    reliable = bool(t.task.get("reliable"))
     fresh = states is None
     if fresh:
         from .graph_window import initialize
@@ -257,6 +279,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
     t.clock = time.time()
     start = len(t.events)
     t.emit("resume", "controller", lead, remaining=model.remaining)
+    if reliable:
+        reliability.lifecycle(t, "ACTIVE")
     if coordinator:
         coordinator.start(t, option, model.remaining)
     elif option:
@@ -280,6 +304,10 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
 
             if (
                 independent(before, m)
+                and not (
+                    reliable
+                    and (reliability.protect(before, left) or (inbox.get(m) and waiting(before, m)))
+                )
                 and not notices.get(m)
                 and not t.closed
                 and left > t.turnaround(list(t.package))
@@ -292,6 +320,10 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 ctx["phase"] = "independent"
                 return [], ctx
             ctx["phase"] = "collaboration" if len(t.package) > 1 else "solo"
+        if reliable:
+            ctx["owner_window"] = m == before.plan["integrator"] and reliability.protect(
+                before, left
+            )
         return inbox.pop(m, []), ctx
 
     actors = {}
@@ -310,6 +342,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     raise ValueError("resume mismatch")
             return a
 
+        if reliable:
+            coordinator.provision = create
         futures = {m: pool.submit(create, m) for m in t.package}
 
         wait(futures.values())
@@ -329,7 +363,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             if flow and not jobs:
                 t.registry.route(t, folder, inbox)
             t.queue = [m for m in t.queue if m in t.package]
-            while flow and t.queue and not ready(t, t.queue[0]):
+            while flow and not reliable and t.queue and not ready(t, t.queue[0]):
                 # A blocked priority is not an instruction to starve the producer.
                 # Drop only this head start. Other ready members still run.
                 blocked = t.queue.pop(0)
@@ -345,8 +379,13 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 active = (
                     [t.queue[0]]
                     if t.queue
-                    else [m for m in t.package if m not in jobs and ready(t, m)]
+                    else [m for m in t.package if m not in jobs and (reliable or ready(t, m))]
                 )
+            if reliable and reliability.protect(t, model.remaining):
+                active = [] if jobs else [lead]
+                if active:
+                    t.queue.clear()
+                    t.emit("owner_window", lead, remaining=model.remaining)
             if jobs and active:
                 t.emit("parallel_during_test", "controller", waiting=list(jobs), continued=active)
             before = deepcopy(t)
@@ -454,6 +493,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             for m, r in results.items():
                 if flow:
                     t.registry.record(t, m, r)
+                if reliable:
+                    reliability.observe_delivery(t, m, r)
                 if r["tests"]:
                     t.receipts(m, r["after"], t.last_action[m], "verified", tests=r["tests"])
                 for item in r["outbox"]:
@@ -504,6 +545,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 t.emit("session_end", m, status=results[m]["status"])
             if set(t.package) & t.closed:
                 t.graph(deactivate(t.plan, t.closed), t.graph_version + 1)
+            if reliable and getattr(t, "delivery", {}).get("owner") != t.plan["integrator"]:
+                reliability.lifecycle(t, "ACTIVE")
             if coordinator:
                 coordinator.observe(t)
                 coordinator.prioritize(t, model.remaining)
@@ -522,6 +565,12 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                                 [*coordinator.new_evidence, *(m for m in order if m != lead), lead]
                             )
                         )
+                if (
+                    reliable
+                    and reliability.protect(t, model.remaining)
+                    and r["status"] == "finished"
+                ):
+                    order = []
                 if order and lead not in order:
                     order.append(lead)
                 if order and t.turnaround(order) > model.remaining:
@@ -553,6 +602,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     )
                 ):
                     windows.add(key)
+                    if reliable:
+                        reliability.lifecycle(t, "DELIVERY_BLOCKED")
                     t.emit(
                         "finish_window",
                         lead,
@@ -572,6 +623,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         t.emit("unresolved_at_export", lead, status="abandoned", order=order)
                     if coordinator:
                         coordinator.fail(t, "export before execution")
+                    if reliable:
+                        reliability.lifecycle(t, "FINALIZING")
                     final = actors[lead].export()
                     if final["tree"] != t.current[lead]:
                         raise ValueError("export drift")
@@ -596,6 +649,11 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         unread=[k for k, v in t.messages.items() if not v["seen"]],
                     )
                     t.emit("export", lead, status=r["status"], digest=final["digest"])
+                    if reliable:
+                        report["sdk_finished"] = report["finished"]
+                        report["delivery_status"] = reliability.final_state(report)
+                        report["finished"] = report["delivery_status"] == "DELIVERED"
+                        reliability.lifecycle(t, report["delivery_status"], digest=final["digest"])
                     if coordinator:
                         report["branch_events"] = len(t.events) - start
                     (folder / "prediction.json").write_text(

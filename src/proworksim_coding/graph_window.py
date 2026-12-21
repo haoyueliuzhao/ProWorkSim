@@ -87,6 +87,13 @@ class GraphWindow(ValidationWindow):
             self.apply(t, name)
 
     def apply(self, t, d):
+        if t.task.get("reliable") and d["action"] != "ABSTAIN":
+            from .reliability import commit
+
+            return commit(self, t, d)
+        return self._apply(t, d)
+
+    def _apply(self, t, d):
         if d["action"] == "ABSTAIN":
             return
         old = set(t.package)

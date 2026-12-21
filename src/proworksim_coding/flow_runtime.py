@@ -36,12 +36,21 @@ def execute(task, arm, model, folder, *, boundary=None):
         coordinator = GraphWindow(arm, folder)
         states, mail, option = None, [], None
     else:
+        from .reliability import FACTORS
+
+        factor = arm if arm in FACTORS else None
+        if factor:
+            arm = "I" if factor == "G00" else "D"
         if (
             arm not in {"KEEP", "ADAPT", "I", "D", "D7", "FULL"}
             or boundary["remaining"] != model.remaining
         ):
             raise ValueError("invalid paired arm or budget")
         t, states, mail = restore(boundary)
+        if factor:
+            if not t.task.get("reliable"):
+                raise ValueError("missing reliability gate")
+            t.task["factor"] = factor
         if t.task["instance_id"] != task["instance_id"] or task["base_tree"] != t.task["base_tree"]:
             raise ValueError("cross-task continuation")
         shared = arm in ("I", "D")
@@ -72,6 +81,11 @@ def execute(task, arm, model, folder, *, boundary=None):
         result = resume(t, states, mail, model, folder, option, coordinator=coordinator)
     except Exception as exc:
         if folder.is_dir() and not isinstance(exc, FileExistsError):
+            if t.task.get("reliable") and t.plan:
+                from .reliability import lifecycle
+
+                lifecycle(t, "INTERRUPTED", error=type(exc).__name__)
+                (folder / "timeline.json").write_text(json.dumps(t.events))
             (folder / "interruption.json").write_text(
                 json.dumps(dict(error=type(exc).__name__, tokens=model.used, events=len(t.events)))
             )

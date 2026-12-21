@@ -63,6 +63,8 @@ class Actor:
         for p in (env, CACHE / "py312", CACHE / "src/asyncode-sdk"):
             args.extend(["--mount", f"type=bind,src={p},dst={p},readonly"])
         code = Path(__file__).with_name("worker.py").read_text()
+        if task.get("reliable"):
+            code = Path(__file__).with_name("runtime_contract.py").read_text() + "\n" + code
         if enabled:
             code = Path(__file__).with_name("public_checks.py").read_text() + "\n" + code
         with (folder / (member + ".log")).open("xb") as stderr:

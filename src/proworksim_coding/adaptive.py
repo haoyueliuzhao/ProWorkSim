@@ -4,7 +4,7 @@ from copy import deepcopy
 import json
 from time import time
 
-from . import contracts
+from . import contracts, reliability
 from .coordination import IDS, OUTPUTS
 from .organization import menu, validate, recent
 from .timing_policy import enum
@@ -39,13 +39,16 @@ def purpose(p):
 def assignment(t, m):
     p = next(x for x in t.plan["team"] if x["member"] == m)
     w = t.work[t.package[m]]
+    required = reliability.required_reports(t, m) if t.task.get("reliable") else []
+    primary = required[0] if required else p["deliver_to"]
     return dict(
+        required_reports=required,
         question=ANGLES[purpose(p)],
         scope=w["requirements"],
         produce=w["expected"],
-        consumer=p["deliver_to"],
-        use_for=t.package[p["deliver_to"]],
-        target_tree=t.current[p["deliver_to"]][:12],
+        consumer=primary,
+        use_for=t.package[primary],
+        target_tree=t.current[primary][:12],
     )
 
 
@@ -98,13 +101,17 @@ def tools(t, refs):
             )
             row["required"] = ["member"]
             props["pause"]["items"] = enum(t.package)
-    return result
+    return reliability.specialize(t, result) if t.task.get("reliable") else result
 
 
 def compile_answer(answer, t, refs):
     # Expand only documented defaults. No inferred reassignment or relabelling as KEEP.
     ans = deepcopy(answer)
     (choice,) = ans["choices"]
+    if choice.get("finish_reason") == "length":
+        raise ValueError("output limit reached; return one concise tool call")
+    if len(choice.get("message", {}).get("tool_calls") or []) != 1:
+        raise ValueError("one tool call required")
     (call,) = choice["message"]["tool_calls"]
     f = call["function"]
     name = f["name"]
@@ -123,6 +130,12 @@ def compile_answer(answer, t, refs):
         if extra or missing:
             raise ValueError(f"missing {sorted(missing)}, unknown {sorted(extra)}")
 
+    if t.task.get("reliable"):
+        from jsonschema import Draft7Validator
+
+        error = next(Draft7Validator(spec).iter_errors(data), None)
+        if error:
+            raise ValueError(f"{list(error.path)} {error.message[:240]}")
     fields(spec, data)
     if name == "ABSTAIN":
         return validate(ans, t, refs)
@@ -157,6 +170,20 @@ def compile_answer(answer, t, refs):
         q = [(purpose(p), tuple(p["scope"])) for p in rows]
         if len(q) != len(set(q)):
             raise ValueError("duplicate question: vary angle or scope, or use fewer people")
+    if t.task.get("reliable"):
+        if name != "KEEP":
+            reliability.validate_plan(t, decision["plan"])
+        if decision["focus_events"]:
+            from .coordination import edges
+
+            receiver = (decision["order"] or [decision["plan"]["integrator"]])[0]
+            peers = {receiver}
+            for a, b in edges(decision["plan"]):
+                if receiver in (a, b):
+                    peers.update([a, b])
+            eligible = {e["id"] for e in recent(t) if e["member"] in peers}
+            if not set(decision["focus_events"]) <= eligible:
+                raise ValueError(f"for {receiver} select events from {sorted(eligible)}")
     return decision
 
 
@@ -166,7 +193,11 @@ def risks(t):
     team = t.plan["team"]
     active = set(t.package)
     gaps = {}
-    for anchor in t.task["requirements"]:
+    if t.task.get("reliable"):
+        gaps.update(
+            reliability.coverage(team, t.task["requirements"], t.task.get("coding_scopes", []))
+        )
+    for anchor in [] if t.task.get("reliable") else t.task["requirements"]:
         if not any(
             p["role"] == "implement" and (not p["scope"] or anchor in p["scope"]) for p in team
         ):
@@ -194,6 +225,13 @@ def risks(t):
         if set(row["kinds"]) == {"possible_probe"}:
             continue
         if t.registry.retained(t, {"artifact": key}, lead):
+            continue
+        if t.task.get("reliable"):
+            stage = reliability.product_state(t, row, lead)
+            if stage not in ("auxiliary", "already_present"):
+                gaps[f"outside_export/{m}"] = dict(
+                    product=key, stage=stage, producer_active=m in active
+                )
             continue
         handoffs = [t.messages[f] for f in row["deliveries"]]
         stage = (
@@ -288,7 +326,10 @@ def decide(t, model, facts):
             "OSA",
             dict(
                 messages=[
-                    dict(role="system", content=POLICY),
+                    dict(
+                        role="system",
+                        content=reliability.policy(t) if t.task.get("reliable") else POLICY,
+                    ),
                     dict(
                         role="user",
                         content=json.dumps(payload, separators=(",", ":"), ensure_ascii=False),
@@ -369,6 +410,8 @@ def assess(window, t, model):
     gaps, real, files, bucket = observe(t, model.remaining)
     if not window.dynamic or not t.last_action:
         return
+    if t.task.get("reliable") and reliability.protect(t, model.remaining):
+        return
     if model.remaining < t.turnaround([t.plan["integrator"]] * 2) + 16384:
         return
     steps = sum(map(len, t.cost.values()))
@@ -383,6 +426,8 @@ def assess(window, t, model):
     if window.last_signal and window.last_signal[0] == real and window.last_signal[2] == bucket:
         if not gaps or steps - window.last_steps < max(6, len(t.package) * 3):
             return
+    if t.task.get("reliable") and window.state == "TRANSITIONING":
+        return
     if window.state == "TRANSITIONING":
         if all(
             contracts.ready(t, m) for m in window.affected - set(window.present) if m in t.package
@@ -391,6 +436,11 @@ def assess(window, t, model):
         window.fail(t, "required upstream still outstanding at changed evidence")
     window.last_signal, window.last_steps = signal, steps
     facts = snapshot(t, model.remaining)
+    if t.task.get("reliable"):
+        facts["delivery"] = getattr(t, "delivery", None)
+        facts["estimated_turn_tokens"] = {m: t.turnaround([m]) for m in t.package}
+        facts["hard_waits"] = {m: contracts.waiting(t, m) for m in t.package}
+        facts["coding_scopes"] = t.task.get("coding_scopes", [])
     facts["issue"] = t.task["issue"]
     previous = getattr(t, "prior_review", None)
     facts.update(
@@ -416,6 +466,7 @@ def assess(window, t, model):
         return
     if (
         decision["action"] == "CHANGE"
+        and not t.task.get("reliable")
         and not window.attempted_save
         and model.remaining >= 250000
         and gaps
@@ -440,5 +491,12 @@ def assess(window, t, model):
             t.emit("checkpoint", "controller", status="saved", remaining=model.remaining)
         except (ValueError, TypeError, OSError) as err:
             t.emit("checkpoint", "controller", status="unavailable", reason=str(err)[:160])
-    window.apply(t, decision)
+    try:
+        window.apply(t, decision)
+    except (OSError, RuntimeError, ValueError) as err:
+        if not t.task.get("reliable"):
+            raise
+        t.emit("commit_failed", "controller", status="old_state_retained", reason=str(err)[:180])
+        t.prior_review["decision"] = "commit_failed"
+        return
     t.prior_review.update(proposal=window.proposal, dimensions=decision["dims"])

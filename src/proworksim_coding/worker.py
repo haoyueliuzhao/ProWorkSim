@@ -15,6 +15,7 @@ import time
 # Inside the isolated SDK this file is executed with the helper prepended.
 if __name__ != "__main__":
     from .public_checks import check_public, test_index
+    from .runtime_contract import bind_surface, check_surface, share_error
 
 REPO = Path("/testbed")
 
@@ -371,6 +372,8 @@ def project_wire(request, routing, materials=None):
             params["required"] = required
         tools.append(tool)
     request["tools"] = tools
+    if routing.get("reliable"):
+        routing["context"] = bind_surface(routing, tools, materials)
     if materials is not None:
         request["messages"].append(
             dict(
@@ -378,6 +381,8 @@ def project_wire(request, routing, materials=None):
             )
         )
     request["messages"].append(dict(role="user", content=routing["context"]))
+    if routing.get("reliable"):
+        check_surface(request)
     return request
 
 
@@ -561,6 +566,14 @@ def main():
     class Share(ToolExecutor):
         def __call__(self, action, conversation=None):
             recipient = target(action.recipient, peers)
+            if routing and routing.get("reliable"):
+                problem = share_error(
+                    routing["capabilities"], recipient, action.reply_to, action.disposition
+                )
+                if problem or not action.message.strip():
+                    return Receipt.from_text(
+                        text=problem or "No delivery. Provide a nonempty message."
+                    )
             if not recipient:
                 return Receipt.from_text(
                     text=f"No delivery. Use a current ID from {peers}."
@@ -731,7 +744,7 @@ def main():
             if turn.get("save_point"):
                 if fresh and turn.get("prime_issue"):
                     session.send_message(cfg["issue"])
-                    fresh=False
+                    fresh = False
                 emit(
                     state=dict(
                         candidate=publication(base),

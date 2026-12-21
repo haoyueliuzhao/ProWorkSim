@@ -1,0 +1,154 @@
+"""v352-R. Pure functions shared by the host and the isolated SDK worker."""
+
+import json
+
+FINISH_OWNER = (
+    "finish requests export of your current checkout. Pending feedback may reopen a turn. "
+    "Only a confirmed export completes delivery. Budget exhaustion is not delivery."
+)
+FINISH_PEER = (
+    "finish requests closure of your work. The final owner exports their own checkout. "
+    "Pending messages may reopen your turn."
+)
+DISPOSITIONS = ("checked", "adopted", "rejected")
+
+
+def surface(routing):
+    peers = routing["direct"]
+    replies = {
+        key: author
+        for key, author in routing["reply_authors"].items()
+        if author in peers and key in routing["reply_ids"]
+    }
+    return dict(
+        share=bool(peers),
+        recipients=peers,
+        replies=replies,
+        apply_artifact=list(routing.get("available_artifacts", [])),
+        finish=True,
+    )
+
+
+def share_error(cap, recipient, reply, disposition):
+    if not cap["share"] or recipient not in cap["recipients"]:
+        return "No delivery. Select an active contact."
+    if reply and cap["replies"].get(reply) != recipient:
+        return (
+            "No delivery. Use an available finding from the chosen recipient or send a new message."
+        )
+    if disposition and (not reply or disposition not in DISPOSITIONS):
+        return "No delivery. A disposition requires a reply to an available finding."
+    return None
+
+
+def instruction(cap, phase):
+    guidance = (
+        "Work from public evidence first. Peer material is queued."
+        if phase == "independent"
+        else "Compare the current candidate with relevant evidence. Check the exact version."
+    )
+    if cap["share"]:
+        guidance += " Use share for a new finding or blocker."
+        if cap["replies"]:
+            guidance += (
+                " Only for a reply to the original author, use reply_to and optionally disposition."
+            )
+    if cap["apply_artifact"]:
+        guidance += " Inspect the supplied files before choosing apply_artifact. Verify changes after adoption."
+    return guidance
+
+
+def bind_surface(routing, functions, materials):
+    """Single final rendering pass, after visibility of delivered files is known."""
+    header, _, payload, guide = routing["context"].split("\n", 3)
+    state = json.loads(payload)
+    cap = surface(routing)
+    available = {x["function"]["name"]: x["function"] for x in functions}
+    cap["finish"] = "finish" in available
+    if "share" not in available:
+        cap.update(share=False, recipients=[], replies={})
+    if "apply_artifact" not in available:
+        cap["apply_artifact"] = []
+    phase = state["coordination"]["phase"]
+    owner = state["you"] == state["integrator"]
+    msg = FINISH_OWNER if owner else FINISH_PEER
+    state["capabilities"] = cap
+    state["next_action"] = instruction(cap, phase)
+    ctx = state["coordination"]
+    if cap["share"]:
+        ctx["reporting"] = (
+            "Use the assigned consumer. Prioritize any required report recipients. State evidence and limits."
+        )
+    else:
+        ctx.pop("reporting", None)
+        guide = guide.replace("Use share for findings and limits.", "")
+    if materials is not None:
+        if not cap["apply_artifact"]:
+            materials.pop("patch_note", None)
+        if "public_test" not in available:
+            materials.pop("verification_guide", None)
+        elif not cap["share"] and "verification_guide" in materials:
+            materials["verification_guide"] = materials["verification_guide"].replace(
+                "Share the first counterexample or blocker promptly.",
+                "Record any counterexample or blocker.",
+            )
+    common = (
+        "Use your private persistent /testbed. No network. Tree IDs refer to content. "
+        "Use current assignments over history. Tool results and peer reports may be incomplete. "
+        "A delivered file is not integrated until applied. A probe does not certify the candidate. "
+    )
+    if cap["finish"]:
+        common += msg
+        available["finish"]["description"] = msg + " Supply message and optional summary."
+    if cap["share"]:
+        common += " Published snapshots go to their consumers. Use share with attach_patch for standalone probes."
+        params = available["share"]["parameters"]
+        params["additionalProperties"] = False
+        props = params["properties"]
+        props["recipient"]["enum"] = cap["recipients"]
+        props["message"]["minLength"] = 1
+        if cap["replies"]:
+            props["reply_to"]["enum"] = list(cap["replies"])
+            props["disposition"]["enum"] = list(DISPOSITIONS)
+        else:
+            props.pop("reply_to", None)
+            props.pop("disposition", None)
+    routing["capabilities"] = cap
+    return "\n".join((header, common, json.dumps(state, ensure_ascii=False), guide))
+
+
+def check_surface(wire):
+    """Check controlled text only. The issue and file contents are untrusted data."""
+    functions = {v["function"]["name"]: v["function"] for v in wire["tools"]}
+    header, common, body, guide = wire["messages"][-1]["content"].split("\n", 3)
+    state = json.loads(body)
+    cap = state["capabilities"]
+    prose = " ".join(
+        [common, guide, state["next_action"], state["coordination"].get("reporting", "")]
+    )
+    if header != "CURRENT ORGANIZATION" or "exports that checkout immediately" in prose:
+        raise ValueError("invalid finish contract")
+    if cap["finish"] != ("finish" in functions) or cap["share"] != ("share" in functions):
+        raise ValueError("tool availability drift")
+    if cap["finish"]:
+        fp = functions["finish"]["parameters"]
+        if not {"message", "summary"} <= fp["properties"].keys() or "message" not in fp["required"]:
+            raise ValueError("finish capability drift")
+    props = functions.get("share", {}).get("parameters", {}).get("properties", {})
+    if (
+        ("reply_to" in prose) != bool(cap["replies"])
+        or ("reply_to" in props) != bool(cap["replies"])
+        or ("disposition" in props) != bool(cap["replies"])
+        or props.get("reply_to", {}).get("enum", []) != list(cap["replies"])
+        or props.get("recipient", {}).get("enum", []) != cap["recipients"]
+        or not set(cap["replies"].values()) <= set(cap["recipients"])
+    ):
+        raise ValueError("reply capability drift")
+    if not cap["share"] and ("Use share" in prose or "via share" in prose):
+        raise ValueError("unavailable share")
+    args = functions.get("apply_artifact", {}).get("parameters", {}).get("properties", {})
+    if args.get("finding", {}).get("enum", []) != cap["apply_artifact"] or (
+        "apply_artifact" in prose
+    ) != bool(cap["apply_artifact"]):
+        raise ValueError("attachment capability drift")
+    return state

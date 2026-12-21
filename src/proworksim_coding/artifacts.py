@@ -146,6 +146,12 @@ class Registry(dict):
                 self["additions"][m]
             ):
                 continue
+            if t.task.get("reliable") and set(row["files"]) <= set(self["additions"][m]):
+                from .reliability import relevant_files
+
+                if not relevant_files(row):
+                    # Keep in the workspace and evidence log. Do not auto-forward transport copies.
+                    continue
             for dest in recipients(t.plan, m, "patch"):
                 if dest in t.closed or t.current[dest] == row["tree"]:
                     continue
