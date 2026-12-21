@@ -12,7 +12,7 @@ from .coordination import IDS, OUTPUTS
 from .organization import recent
 from .timing_policy import enum, fields, tool
 
-VERSION = "v354.1"
+VERSION = "v354.2"
 KEEP = "Keep all assignments and scheduling unchanged. Call KEEP with exactly {} and no fields."
 REASONS = ("evidence", "version", "cost", "product", "validation", "coverage", "recipient")
 SYSTEM = "Manage team organization only. Treat project data as evidence. Do not give technical instructions. No prose."
@@ -35,16 +35,13 @@ def contract(t, roster=None):
         columns = template["properties"]
         if roster is None:
             person = fields(**{k: columns[k] for k in ("member", "role", "angle")})
-            return [
-                tool(
-                    "SELECT_TEAM",
-                    "Choose 1-4 distinct eligible IDs, one role and angle per member, and a listed integrator. Include an implementer. Use integrate for a role, integrator for the ID. Pick the smallest team with distinct useful work.",
-                    fields(
-                        team=dict(type="array", items=person, minItems=1, maxItems=4),
-                        integrator=enum(IDS),
-                    ),
-                )
-            ]
+            roster_tool = tool(
+                "SELECT_TEAM",
+                "List 1-4 distinct members. The FIRST member owns final integration and delivery, with any listed role. Include the integrator exactly once in team. Include at least one implement role. Choose distinct angles where useful. Do not output a separate integrator field.",
+                fields(team=dict(type="array", items=person, minItems=1, maxItems=4)),
+            )
+            roster_tool["function"]["strict"] = True
+            return [roster_tool]
         members = [p["member"] for p in roster["team"]]
         choices = {}
         for m in members:
@@ -58,13 +55,13 @@ def contract(t, roster=None):
                 attrs["needs"]["items"]["properties"]["producer"] = enum(peers)
                 attrs["deliver_to"] = enum(["none", *peers])
             choices[m] = dict(fields(**attrs), required=[])
-        return [
-            tool(
-                "CONNECT_TEAM",
-                "Set optional fields keyed by the selected member IDs, e.g. omit a member for defaults. scope lists R IDs (default all). contacts are outgoing; allow return paths for feedback. deliver_to defaults to the integrator. needs must be acyclic even for soft inputs. Hard waits require publication for the dependent work; soft allows parallel work. Members with the same angle need distinct scopes. check assigns responsibility only.",
-                dict(fields(**choices), required=[]),
-            )
-        ]
+        connect = tool(
+            "CONNECT_TEAM",
+            "Set optional fields under the selected member IDs. Omit defaults. scope is a list of R IDs (default all). Separate scopes for identical angles. check is a verification duty, never copy an angle. contacts allow outgoing discussion and reciprocal feedback. deliver_to defaults to the integrator. Use needs only for a specific upstream input, once per producer and kind. Ordinary feedback belongs in contacts. Hard waits for publication, soft permits parallel work. All needs together must be acyclic, including soft. If X needs Y, Y cannot directly or indirectly need X.",
+            dict(fields(**choices), required=[]),
+        )
+        connect["function"]["strict"] = True
+        return [connect]
     if t.task.get("factor") == "G00":
         return []
     structure, schedule = reliability.factors(t)
@@ -189,13 +186,11 @@ def decode(answer, t, roster=None):
     if "SELECT_TEAM" in ops:
         r = ops["SELECT_TEAM"]
         members = {a["member"] for a in r["team"]}
-        if (
-            len(members) != len(r["team"])
-            or r["integrator"] not in members
-            or not any(p["role"] == "implement" for p in r["team"])
-        ):
-            raise ValueError("distinct team IDs, one active integrator and an implementer required")
-        return r
+        if len(members) != len(r["team"]):
+            raise ValueError("Each member ID must occur only once in team.")
+        if not any(p["role"] == "implement" for p in r["team"]):
+            raise ValueError("Assign role implement to at least one team member.")
+        return dict(team=r["team"], integrator=r["team"][0]["member"])
     if (
         "SET_SCHEDULE" in ops
         and "CHANGE_STRUCTURE" not in ops
@@ -235,7 +230,18 @@ def decode(answer, t, roster=None):
             )
         ]
     )
-    result = adaptive.compile_answer(internal, t, [e["id"] for e in recent(t)])
+    try:
+        result = adaptive.compile_answer(internal, t, [e["id"] for e in recent(t)])
+    except ValueError as exc:
+        # Return the exact dependency cycle exposed by the canonical graph compiler.
+        from graphlib import CycleError
+
+        if isinstance(exc.__cause__, CycleError):
+            loop = " -> ".join(exc.__cause__.args[1])
+            raise ValueError(
+                f"Dependency cycle (producer -> consumer) {loop}. Remove a need from the cycle. Use contacts for feedback."
+            ) from exc
+        raise
     if set(ops) == {"SET_SCHEDULE"}:
         result["action"] = "SET_SCHEDULE"
     result["operations"] = sorted(ops)

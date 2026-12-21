@@ -50,11 +50,7 @@ def graph(a="A", arm="G11"):
         )
     )
     m = Script(
-        answer(
-            SELECT_TEAM=dict(
-                team=[dict(member=a, role="implement", angle="behavior")], integrator=a
-            )
-        ),
+        answer(SELECT_TEAM=dict(team=[dict(member=a, role="implement", angle="behavior")])),
         answer(CONNECT_TEAM={}),
     )
     initialize(t, m, "O")
@@ -267,7 +263,11 @@ class Contract(TestCase):
             integrator="A",
         )
         bad = answer(CONNECT_TEAM={"A": {"contacts": ["C"]}})
-        m = Script(answer(SELECT_TEAM=roster), bad, answer(CONNECT_TEAM={"A": {"contacts": ["B"]}}))
+        m = Script(
+            answer(SELECT_TEAM=dict(team=roster["team"])),
+            bad,
+            answer(CONNECT_TEAM={"A": {"contacts": ["B"]}}),
+        )
         initialize(t, m, "O")
         self.assertEqual(
             [
@@ -295,6 +295,28 @@ class Contract(TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate key"):
             decode(duplicate, t)
         self.assertIsNone(t.plan)
+
+    def test_owner_is_selected_and_cycle_is_explained(self):
+        t = Timeline(graph().task.copy())
+        people = [
+            dict(member="C", role="verify", angle="entry"),
+            dict(member="A", role="implement", angle="behavior"),
+        ]
+        with self.assertRaises(ValueError):
+            decode(answer(SELECT_TEAM=dict(team=people, integrator="D")), t)
+        selection = decode(answer(SELECT_TEAM=dict(team=people)), t)
+        self.assertEqual(selection["integrator"], "C")
+        cycle = {
+            x: dict(needs=[dict(producer=y, kind="report", wait="soft")])
+            for x, y in [("A", "C"), ("C", "A")]
+        }
+        with self.assertRaisesRegex(ValueError, "A -> C -> A|C -> A -> C"):
+            decode(answer(CONNECT_TEAM=cycle), t, selection)
+        result = decode(
+            answer(CONNECT_TEAM={"A": {"contacts": ["C"]}, "C": {"contacts": ["A"]}}), t, selection
+        )
+        self.assertEqual(result["plan"]["integrator"], "C")
+        self.assertEqual(result["plan"]["team"][0]["member"], "A")
 
     def test_request_snapshot_after_history_resize(self):
         from tempfile import TemporaryDirectory

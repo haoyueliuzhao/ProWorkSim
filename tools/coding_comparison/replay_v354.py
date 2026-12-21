@@ -13,7 +13,7 @@ from proworksim_coding.flow_runtime import restore
 from proworksim_coding.temporal import Timeline
 from proworksim_coding.decision_contract import decode, wire, ticket, VERSION
 
-OUT = ROOT / "artifacts/local-v354r"
+OUT = ROOT / "artifacts/local-v354b"
 
 
 def ans(name, data):
@@ -44,7 +44,12 @@ def replay():
         fresh = Timeline(t.task.copy())
         core = ("member", "role", "angle")
         team = t.plan["team"]
-        roster = dict(team=[{k: p[k] for k in core} for p in team], integrator=t.plan["integrator"])
+        roster = dict(
+            team=[
+                {k: p[k] for k in core}
+                for p in sorted(team, key=lambda r: r["member"] != t.plan["integrator"])
+            ]
+        )
         links = {
             p["member"]: {
                 k: v

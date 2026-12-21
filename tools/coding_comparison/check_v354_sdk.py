@@ -15,8 +15,10 @@ def split(graph, name):
         return answer(
             name,
             dict(
-                team=[{k: p[k] for k in core} for p in graph["team"]],
-                integrator=graph["integrator"],
+                team=[
+                    {k: p[k] for k in core}
+                    for p in sorted(graph["team"], key=lambda r: r["member"] != graph["integrator"])
+                ],
             ),
         )
     assert name == "CONNECT_TEAM"
