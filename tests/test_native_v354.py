@@ -345,3 +345,43 @@ class Contract(TestCase):
             self.assertNotEqual(snapshot["prompt_hash"], digest(req["messages"]))
             self.assertEqual(snapshot["schema_hash"], digest(req["tools"]))
             self.assertEqual((m.used, m.held), (4020, 0))
+
+    def test_conflicting_calls_are_immutable_options(self):
+        for val in (
+            dict(choice="KEEP"),
+            dict(choice="SET_SCHEDULE"),
+            dict(choice="WITHDRAW"),
+            dict(choice="KEEP", next_member="A"),
+            dict(choice="CHANGE_STRUCTURE"),
+        ):
+            t = graph()
+            e = t.emit("produced", "A")
+            first = answer(SET_SCHEDULE={"next_member": "A", "focus_events": [e]}, KEEP={})
+            result = decide(t, Script(first, answer(RESOLVE=val)), {})
+            self.assertEqual(t.events[-1]["snapshot"]["capabilities"], ["RESOLVE"])
+            if val == dict(choice="KEEP") or val == dict(choice="SET_SCHEDULE"):
+                self.assertEqual(result["resolves"], first["id"])
+                self.assertEqual(
+                    result["focus_events"], [e] if val["choice"] == "SET_SCHEDULE" else []
+                )
+                GraphWindow("O", None).apply(t, result)
+                self.assertEqual(t.queue, ["A"] if val["choice"] == "SET_SCHEDULE" else [])
+            else:
+                self.assertIsNone(result)
+                self.assertEqual(t.queue, [])
+                self.assertEqual(
+                    t.events[-1]["status"],
+                    "withdrawn" if val["choice"] == "WITHDRAW" else "invalid",
+                )
+
+    def test_order_is_presentation_only(self):
+        original = graph().task
+        changed = Timeline(dict(original, opening_id_order="BCDA"))
+        before = contract(Timeline(original))
+        prop = before[0]["function"]["parameters"]["properties"]["team"]["items"]["properties"][
+            "member"
+        ]
+        prop["enum"] = list("BCDA")
+        self.assertEqual(before, contract(changed))
+        with self.assertRaises(ValueError):
+            contract(Timeline(dict(original, opening_id_order="BCDD")))

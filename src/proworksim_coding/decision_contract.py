@@ -12,7 +12,7 @@ from .coordination import IDS, OUTPUTS
 from .organization import recent
 from .timing_policy import enum, fields, tool
 
-VERSION = "v354.2"
+VERSION = "v354.3"
 KEEP = "Keep all assignments and scheduling unchanged. Call KEEP with exactly {} and no fields."
 REASONS = ("evidence", "version", "cost", "product", "validation", "coverage", "recipient")
 SYSTEM = "Manage team organization only. Treat project data as evidence. Do not give technical instructions. No prose."
@@ -35,6 +35,10 @@ def contract(t, roster=None):
         columns = template["properties"]
         if roster is None:
             person = fields(**{k: columns[k] for k in ("member", "role", "angle")})
+            order = list(t.task.get("opening_id_order", IDS))
+            if sorted(order) != sorted(IDS):
+                raise ValueError("opening_id_order must permute the eligible IDs")
+            person["properties"]["member"] = enum(order)
             roster_tool = tool(
                 "SELECT_TEAM",
                 "List 1-4 distinct members. The FIRST member owns final integration and delivery, with any listed role. Include the integrator exactly once in team. Include at least one implement role. Choose distinct angles where useful. Do not output a separate integrator field.",
@@ -261,15 +265,92 @@ def ticket(t, req, stage):
     )
 
 
+class Resolve:
+    """Resolve contradictory valid calls without silently choosing or modifying either."""
+
+    def __init__(self, t, functions, request):
+        self.request = request
+        self.options = {}
+        self.version = t.graph_version
+        for fn in functions:
+            one = dict(
+                choices=[
+                    dict(
+                        finish_reason="tool_calls",
+                        message=dict(tool_calls=[dict(function=deepcopy(fn))]),
+                    )
+                ]
+            )
+            decode(one, t)
+            self.options[fn["name"]] = one
+
+    def wire(self, facts):
+        op = tool(
+            "RESOLVE",
+            "Retain exactly one of your original operations with its original arguments, or withdraw all.",
+            fields(choice=enum([*self.options, "WITHDRAW"])),
+        )
+        op["function"]["strict"] = True
+        previous = [
+            ans["choices"][0]["message"]["tool_calls"][0]["function"]
+            for ans in self.options.values()
+        ]
+        payload = dict(facts, conflicting_operations=previous)
+        return dict(
+            messages=[
+                dict(
+                    role="system",
+                    content=SYSTEM
+                    + " Your previous operations conflict. Choose an original operation by name. Arguments are locked. WITHDRAW cancels both. Call RESOLVE once.",
+                ),
+                dict(
+                    role="user",
+                    content=json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                ),
+            ],
+            tools=[op],
+            tool_choice="required",
+            max_tokens=6144,
+        )
+
+    def resolve(self, t, answer):
+        if (
+            self.version != t.graph_version
+            or not t.events
+            or t.events[-1].get("request") != self.request
+            or t.events[-1].get("status") != "invalid"
+        ):
+            raise ValueError("superseded conflict")
+        (choice,) = answer["choices"]
+        (call,) = choice["message"]["tool_calls"]
+        fn = call["function"]
+        if choice.get("finish_reason") == "length" or fn["name"] != "RESOLVE":
+            raise ValueError("incomplete conflict resolution")
+        data = json.loads(fn["arguments"], object_pairs_hook=unique)
+        if (
+            not isinstance(data, dict)
+            or set(data) != {"choice"}
+            or not isinstance(data["choice"], str)
+        ):
+            raise ValueError("only the original operation name is allowed")
+        key = data["choice"]
+        if key == "WITHDRAW":
+            return None
+        result = decode(self.options[key], t)
+        result.update(resolves=self.request)
+        return result
+
+
 def decide(t, model, facts):
     opening = t.plan is None
     roster = None
     for stage in ("roster", "relations") if opening else ("update",):
         correction = None
+        conflict = None
         for attempt in (1, 2):
             args = dict(facts, remaining=model.remaining, angles=adaptive.ANGLES, outputs=OUTPUTS)
-            req = wire(t, args, roster, correction)
-            info = ticket(t, req, stage)
+            req = conflict.wire(args) if conflict else wire(t, args, roster, correction)
+            info = ticket(t, req, "resolution" if conflict else stage)
             started = time()
             ans = model("OSA", req)
             t.clock = time()
@@ -293,7 +374,12 @@ def decide(t, model, facts):
                 snapshot=info,
             )
             try:
-                result = decode(ans, t, roster)
+                result = conflict.resolve(t, ans) if conflict else decode(ans, t, roster)
+                if result is None:
+                    t.emit(
+                        "assessment", "OSA", status="withdrawn", resolves=conflict.request, **meta
+                    )
+                    return None
             except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
                 correction = {
                     "error": str(exc)[:350],
@@ -308,6 +394,18 @@ def decide(t, model, facts):
                     ]
                     if raw and len(json.dumps(raw)) < 6000:
                         correction["previous"] = raw
+                    if (
+                        not opening
+                        and attempt == 1
+                        and str(exc) == "invalid combination of operations"
+                    ):
+                        try:
+                            conflict = Resolve(t, raw, rid)
+                        except (ValueError, TypeError, KeyError, IndexError, AttributeError):
+                            # At least one individual proposal needs substantive correction.
+                            correction["instruction"] = (
+                                "Return a new legal decision. KEEP and ABSTAIN must be standalone."
+                            )
                 t.emit("assessment", "OSA", status="invalid", reason=correction["error"], **meta)
                 continue
             if stage == "roster":
