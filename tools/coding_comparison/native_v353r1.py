@@ -21,7 +21,7 @@ PROFILE = "v353r1"
 PLAN = ART / "protocol.json"
 CHECK = ART / "routing.json"
 # Keep the verified v353 serving settings. Isolate its socket/cache namespace from v353.
-MODEL_ROOT = ROOT / "runs" / "v353r1-model"
+MODEL_ROOT = ROOT / "runs" / "r1"
 
 
 def history():
@@ -216,11 +216,51 @@ def main(op, *args):
         return freeze()
     plan = read(PLAN)
     validate(plan)
-    if op == "launch":
+    if op in ("launch", "recover_empty"):
+        ipc = MODEL_ROOT / "local-v353" / "runtime-Q-0" / ("a" * 36)
+        if len(os.fsencode(ipc)) > 107:
+            raise ValueError("vLLM IPC socket path exceeds Linux limit")
         if started() != plan["already_started"] or not (OLD / "PAUSE").exists():
             raise ValueError("parent no longer paused at this cut")
         MODEL_ROOT.mkdir()
         (MODEL_ROOT / "local-v353").symlink_to(pilot.WORK, target_is_directory=True)
+        if op == "recover_empty":
+            root = pilot.WORK
+            rows = [json.loads(line) for line in (root / "progress.jsonl").read_text().splitlines()]
+            if (
+                not (root / "PAUSE").exists()
+                or rows[-1]["event"] != "finished"
+                or any(e["event"] in ("generate", "score", "ready") for e in rows)
+            ):
+                raise ValueError("not an empty service")
+            if any(
+                (root / k).exists() and any((root / k).iterdir())
+                for k in ("opening", "generation", "scores")
+            ):
+                raise ValueError("existing trial data")
+            stash = root / "ipc-startup"
+            stash.mkdir()
+            for name in (
+                "progress.jsonl",
+                "summary.json",
+                "metrics.json",
+                "combined.json",
+                "PAUSE",
+                "resume.lock",
+            ):
+                if (root / name).exists():
+                    (root / name).rename(stash / name)
+            for runtime in root.glob("runtime-Q-*"):
+                runtime.rename(stash / runtime.name)
+            return print(
+                pilot.host.unit_start(
+                    pilot.UNIT + ".service",
+                    ["/usr/bin/python3", str(HERE), "queue"],
+                    1800,
+                    96,
+                    LIFETIME,
+                )
+            )
         return pilot.launch(lifetime=LIFETIME)
     if op == "serve":
         pilot.resources.WORK = MODEL_ROOT / "local-v326r1"
