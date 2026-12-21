@@ -14,10 +14,11 @@ sys.path[:0] = [str(HERE.parent), str(ROOT / "src")]
 from native_v353 import PLAN, CONTROLS, PANEL, read, write, digest, base
 from proworksim_coding.opening_contract import OpeningModel
 from proworksim_coding.flow_runtime import opening
+from proworksim_coding.coordination import edges
 
 ART = ROOT / "artifacts/local-v353r1"
 OLD = ROOT / "runs/local-v353"
-DIAG = ROOT / "runs/v353r1-opening-check"
+DIAG = ROOT / "runs/v353r1-routing-check"
 
 
 def public(iid):
@@ -65,6 +66,7 @@ def check(item):
         attempts=records,
         accepted=assessments[-1]["status"] == "accepted",
         plan=t["plan"],
+        routes=sorted(edges(t["plan"])),
         tokens=model.used,
         seconds=round(time.monotonic() - start, 2),
         boundary_hash=digest(path / "boundary.json"),
@@ -91,7 +93,7 @@ def main(slots):
     assert revision() == frozen
     ART.mkdir(exist_ok=True)
     write(
-        ART / "online.json",
+        ART / "routing.json",
         dict(files=frozen, cases=rows, physical_tokens=sum(r["tokens"] for r in rows)),
     )
 

@@ -14,9 +14,10 @@ INSTRUCTIONS = (
     " Use an array of objects for team and put integrator outside it, in the same BUILD object."
     " The integrator and optional next must be on the roster. Use only listed R IDs in scope."
     " Each needs.producer must be a different roster member. Avoid mutual needs even when soft."
-    " By default outputs go to the integrator. Omit contacts unless extra outgoing links help."
-    " Use only other roster members, never self. With roster A,B the only possible contact"
-    " for A is B. Return one concise BUILD."
+    " A contact grants one outgoing route. Use only other roster members, never self."
+    " By default other workers can send to the integrator, but replies require a reverse route."
+    " For two-way exchange between A and B, include B in A's contacts and A in B's contacts."
+    " Give people with the same scope different angles. Return one concise BUILD."
 )
 
 
@@ -25,7 +26,9 @@ def describe(fn):
     fields = props["team"]["items"]["properties"]
     props["integrator"]["description"] = "One member ID from this team. Required at top level."
     props["team"]["description"] = "Array of active members, one object per distinct ID."
-    fields["contacts"]["description"] = "Optional extra outbound links to other IDs in team only."
+    fields["contacts"]["description"] = (
+        "Outbound links to other team IDs. Include a return route where feedback is needed."
+    )
     fields["scope"]["description"] = "Listed public requirement IDs only. Omit for all."
     fields["needs"]["description"] = "Optional inputs from other team members. No cycles."
     fields["deliver_to"]["description"] = "Omit for integrator. Otherwise name another team member."
@@ -93,8 +96,10 @@ def feedback(data, spec, rejection):
         }
     elif len(json.dumps(data)) <= 6000:
         result["previous_build"] = data
-    if isinstance(team, list) and all(
-        isinstance(r, dict) and isinstance(r.get("member"), str) for r in team
+    if (
+        isinstance(team, list)
+        and len(team) <= 4
+        and all(isinstance(r, dict) and isinstance(r.get("member"), str) for r in team)
     ):
         members = {p["member"] for p in team}
         result["roster"] = sorted(members)
