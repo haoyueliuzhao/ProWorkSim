@@ -385,3 +385,22 @@ class Contract(TestCase):
         self.assertEqual(before, contract(changed))
         with self.assertRaises(ValueError):
             contract(Timeline(dict(original, opening_id_order="BCDD")))
+
+    def test_complementary_roles_may_check_same_issue(self):
+        t = Timeline(graph().task.copy())
+        people = [
+            dict(member="A", role="implement", angle="behavior"),
+            dict(member="B", role="verify", angle="behavior"),
+        ]
+        selection = decode(answer(SELECT_TEAM=dict(team=people)), t)
+        result = decode(answer(CONNECT_TEAM={}), t, selection)
+        self.assertEqual([p["role"] for p in result["plan"]["team"]], ["implement", "verify"])
+        people[1]["role"] = "implement"
+        with self.assertRaisesRegex(ValueError, "Same role"):
+            decode(answer(CONNECT_TEAM={}), t, decode(answer(SELECT_TEAM=dict(team=people)), t))
+
+    def test_missing_calls_do_not_enter_conflict_mode(self):
+        t = graph()
+        d = decide(t, Script(answer(), answer(KEEP={})), {})
+        self.assertEqual(d["operations"], ["KEEP"])
+        self.assertNotIn("RESOLVE", t.events[-1]["snapshot"]["capabilities"])

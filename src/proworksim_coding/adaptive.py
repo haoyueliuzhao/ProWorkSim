@@ -170,8 +170,16 @@ def compile_answer(answer, t, refs):
     decision.pop("focus", None)  # legacy compiler placeholder, not a model judgment
     rows = decision["plan"]["team"]
     if name != "KEEP":
-        q = [(purpose(p), tuple(p["scope"])) for p in rows]
+        q = [
+            (p["role"] if t.task.get("contract_v354") else None, purpose(p), tuple(p["scope"]))
+            for p in rows
+        ]
         if len(q) != len(set(q)):
+            if t.task.get("contract_v354"):
+                repeated = [p["member"] for p, key in zip(rows, q) if q.count(key) > 1]
+                raise ValueError(
+                    f"Same role, angle and scope for {repeated}. Distinguish their work with different public scopes."
+                )
             raise ValueError("duplicate question: vary angle or scope, or use fewer people")
     if t.task.get("reliable"):
         if name != "KEEP":
@@ -471,7 +479,11 @@ def assess(window, t, model):
     )
     decision = decide(t, model, facts)
     t.prior_review = dict(
-        event=review, decision=decision["action"] if decision else "invalid", open=sorted(gaps)
+        event=review,
+        decision=decision["action"]
+        if decision
+        else ("withdrawn" if t.events[-1].get("status") == "withdrawn" else "invalid"),
+        open=sorted(gaps),
     )
     if not decision or decision["action"] == "ABSTAIN":
         return

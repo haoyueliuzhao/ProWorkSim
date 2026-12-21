@@ -15,7 +15,7 @@ TRIALS = 3000
 OUT = ROOT / "artifacts/local-v355-design"
 
 
-def selection(old):
+def selection(old,*,return_unused=False):
     # Superset of v353 exclusions; additionally exclude published panel reserves and failed controls.
     prior = {p.name for p in (RUN / "coding-baselines-25-20261130/generation").glob("*/*/*")}
     prior.update(p.name for p in RUN.glob("local-v*/generation/*/*"))
@@ -44,6 +44,8 @@ def selection(old):
     repos = defaultdict(list)
     for name in sorted(unused, key=lambda k: sha256(f"{SEED}/{k}".encode()).digest()):
         repos[name.split("__")[0]].append(name)
+    if return_unused:
+        return repos,ids
     available = {k: len(v) for k, v in sorted(repos.items())}
     order = sorted(repos)
 

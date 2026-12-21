@@ -12,7 +12,7 @@ from .coordination import IDS, OUTPUTS
 from .organization import recent
 from .timing_policy import enum, fields, tool
 
-VERSION = "v354.3"
+VERSION = "v355.1"
 KEEP = "Keep all assignments and scheduling unchanged. Call KEEP with exactly {} and no fields."
 REASONS = ("evidence", "version", "cost", "product", "validation", "coverage", "recipient")
 SYSTEM = "Manage team organization only. Treat project data as evidence. Do not give technical instructions. No prose."
@@ -61,7 +61,7 @@ def contract(t, roster=None):
             choices[m] = dict(fields(**attrs), required=[])
         connect = tool(
             "CONNECT_TEAM",
-            "Set optional fields under the selected member IDs. Omit defaults. scope is a list of R IDs (default all). Separate scopes for identical angles. check is a verification duty, never copy an angle. contacts allow outgoing discussion and reciprocal feedback. deliver_to defaults to the integrator. Use needs only for a specific upstream input, once per producer and kind. Ordinary feedback belongs in contacts. Hard waits for publication, soft permits parallel work. All needs together must be acyclic, including soft. If X needs Y, Y cannot directly or indirectly need X.",
+            "Set optional fields under the selected member IDs. Omit defaults. scope is a list of R IDs (default all). If the role and angle match, separate their scopes. Different roles may cover the same behavior. check is a verification duty, never copy an angle. contacts allow outgoing discussion and reciprocal feedback. deliver_to defaults to the integrator. Use needs only for a specific upstream input, once per producer and kind. Ordinary feedback belongs in contacts. Hard waits for publication, soft permits parallel work. All needs together must be acyclic, including soft. If X needs Y, Y cannot directly or indirectly need X.",
             dict(fields(**choices), required=[]),
         )
         connect["function"]["strict"] = True
@@ -136,7 +136,7 @@ def wire(t, facts, roster=None, fix=None):
     if {"CHANGE_STRUCTURE", "SET_SCHEDULE"} <= set(names):
         policy += " You may instead return CHANGE_STRUCTURE and SET_SCHEDULE together once each in the same response, as a single transaction."
     if t.plan:
-        policy += " Compare the value of new work with remaining resources, waiting and integration costs."
+        policy += " KEEP and ABSTAIN must each stand alone. Compare the value of new work with remaining resources, waiting and integration costs."
     ops = "\n".join(i["function"]["name"] + " — " + i["function"]["description"] for i in menu)
     payload = dict(facts)
     if t.plan:
@@ -397,6 +397,7 @@ def decide(t, model, facts):
                     if (
                         not opening
                         and attempt == 1
+                        and len(raw) == 2
                         and str(exc) == "invalid combination of operations"
                     ):
                         try:
