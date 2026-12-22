@@ -29,6 +29,13 @@ def digest(obj):
 def contract(t, roster=None):
     """One source for advertised operations, descriptions and accepted payloads."""
     opening = t.plan is None
+    if t.task.get("panel3562"):
+        from .compact import opening_tool, schedule_tools
+
+        if not opening:
+            return schedule_tools(t)
+        if t.task["panel3562"] == "A3":
+            return [opening_tool(t.task.get("opening_id_order", IDS))]
     ids = [e["id"] for e in recent(t)[-8:]]
     if opening:
         template = adaptive.tools(t, [])[0]["function"]["parameters"]["properties"]["team"]["items"]
@@ -141,13 +148,19 @@ def wire(t, facts, roster=None, fix=None):
     payload = dict(facts)
     if t.plan:
         payload["eligible"] = sorted(set(IDS) - t.closed)
+    system = "\n".join([SYSTEM, ROLES, policy, ops])
+    if t.task.get("panel3562") and (t.plan or t.task["panel3562"] == "A3"):
+        from .compact import POLICY, compact_facts
+
+        payload = compact_facts(t, payload)
+        system = POLICY if t.plan else SYSTEM + "\n" + ops
     if roster:
         payload["roster"] = roster
     if fix:
         payload["correction"] = fix
     return dict(
         messages=[
-            dict(role="system", content="\n".join([SYSTEM, ROLES, policy, ops])),
+            dict(role="system", content=system),
             dict(
                 role="user", content=json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
             ),
@@ -187,6 +200,30 @@ def decode(answer, t, roster=None):
         ops[name] = data
     if len(ops) != 1 and set(ops) != {"CHANGE_STRUCTURE", "SET_SCHEDULE"}:
         raise ValueError("invalid combination of operations")
+    if "PLAN_WORK" in ops:
+        from .compact import compile_work
+
+        return dict(
+            action="BUILD",
+            plan=compile_work(ops["PLAN_WORK"]["team"], t.task["requirements"]),
+            order=[],
+            focus_events=[],
+            dims=["participants", "assignments"],
+            operations=["PLAN_WORK"],
+        )
+    if t.task.get("panel3562") and t.plan and "ABSTAIN" not in ops:
+        if "KEEP" in ops:
+            return dict(
+                action="KEEP",
+                operations=["KEEP"],
+                order=[],
+                focus_events=[],
+                dims=[],
+                plan=deepcopy(t.plan),
+            )
+        from .compact import schedule_decision
+
+        return schedule_decision(t.plan, ops)
     if "SELECT_TEAM" in ops:
         r = ops["SELECT_TEAM"]
         members = {a["member"] for a in r["team"]}
@@ -256,7 +293,7 @@ def ticket(t, req, stage):
     versions = {}
     if t.task.get("trial356"):
         versions = dict(
-            worker_contract="v356.0",
+            worker_contract="v356.2" if t.task.get("panel3562") else "v356.0",
             state_hash=digest(
                 dict(
                     task=t.task["instance_id"],
@@ -359,11 +396,16 @@ class Resolve:
 def decide(t, model, facts):
     opening = t.plan is None
     roster = None
-    for stage in ("roster", "relations") if opening else ("update",):
+    stages = ("roster", "relations") if opening else ("update",)
+    if opening and t.task.get("panel3562") == "A3":
+        stages = ("work",)
+    for stage in stages:
         correction = None
         conflict = None
         for attempt in (1, 2):
-            args = dict(facts, remaining=model.remaining, angles=adaptive.ANGLES, outputs=OUTPUTS)
+            args = dict(facts, remaining=model.remaining)
+            if not t.task.get("panel3562") or (opening and t.task["panel3562"] == "A2"):
+                args.update(angles=adaptive.ANGLES, outputs=OUTPUTS)
             req = conflict.wire(args) if conflict else wire(t, args, roster, correction)
             info = ticket(t, req, "resolution" if conflict else stage)
             started = time()
@@ -411,6 +453,7 @@ def decide(t, model, facts):
                         correction["previous"] = raw
                     if (
                         not opening
+                        and not t.task.get("panel3562")
                         and attempt == 1
                         and len(raw) == 2
                         and str(exc) == "invalid combination of operations"

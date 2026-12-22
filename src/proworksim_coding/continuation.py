@@ -121,6 +121,11 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
             guide += " Send required reports to all listed required_reports recipients first."
         if timing.get("owner_window"):
             guide += " Final owner window. Decide whether to finish the current version now. Another request may not fit."
+    if t.task.get("panel3562"):
+        from .compact import project
+
+        route["aligned"] = True
+        guide = project(t, m, state, guide)
     route["context"] = "\n".join((header, common, json.dumps(state), guide))
     route["reply_authors"].update(
         {x["id"]: x["author"] for x in mail if x["author"] in route["direct"]}
@@ -236,6 +241,8 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         ]
     r["sent"] = sum(x.get("mode", "explicit") == "explicit" for x in r["outbox"])
     r["explicit_finish"] = any(name == "finish" for name, _ in calls)
+    if t.task.get("panel3562"):
+        r["explicit_finish"] = r["explicit_finish"] and r["finish_seen"]
     r["apply_digest"] = None
     r["tests"] = 0
     # A success claim alone cannot establish adoption or validation. Count only
@@ -294,6 +301,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
         for state in states.values():
             store(folder, state["candidate"])
     lead = t.plan["integrator"]
+    if t.task.get("panel3562"):
+        model.delivery_owner = lead
+        model.delivery_floor = 2 * reliability.TURN
     t.clock = time.time()
     start = len(t.events)
     t.emit("resume", "controller", lead, remaining=model.remaining)
@@ -336,6 +346,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     if k in ctx
                 }
                 ctx["phase"] = "independent"
+                if t.task.get("panel3562") and m == before.plan["integrator"]:
+                    ctx["delivery_phase"] = "working"
                 return [], ctx
             ctx["phase"] = "collaboration" if len(t.package) > 1 else "solo"
         if t.task.get("contract_v354"):
@@ -512,6 +524,11 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     tokens=r["turn_tokens"],
                     script_commands=r.get("script_commands", []),
                     exit_codes=[a.get("exit_code") for a in r["actions"]],
+                    **(
+                        dict(interventions=r.get("interventions", []))
+                        if t.task.get("panel3562")
+                        else {}
+                    ),
                 )
                 if t.task.get("contract_v354"):
                     from .coordination_evidence import acknowledge
@@ -662,6 +679,11 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 ):
                     order = [lead]
                     windows.add(("late_mail", *key))
+                if t.task.get("panel3562"):
+                    # A single, confirmed owner finish seals this tree across all arms.
+                    order = [lead] if clarify else []
+                    if r["explicit_finish"]:
+                        t.emit("owner_seal", lead, tree=t.current[lead], unread=len(inbox[lead]))
                 if (
                     r["status"] == "finished"
                     and order

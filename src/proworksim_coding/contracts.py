@@ -116,6 +116,10 @@ def waiting(t, m):
             for x in t.messages.values()
         ):
             blocked.append(e)
+    if t.task.get("panel3562"):
+        from .compact import blockers
+
+        blocked.extend(blockers(t, m))
     return blocked
 
 

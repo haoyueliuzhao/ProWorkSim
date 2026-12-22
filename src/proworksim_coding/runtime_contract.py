@@ -97,6 +97,11 @@ def bind_surface(routing, functions, materials):
         "Use current assignments over history. Tool results and peer reports may be incomplete. "
         "A delivered file is not integrated until applied. A probe does not certify the candidate. "
     )
+    if routing.get("aligned"):
+        if owner:
+            msg = "A valid finish seals and submits your current checkout. Inspect the final tree and check its behavior and regressions first. No automatic submission."
+        if phase == "solo":
+            common = "Use your persistent /testbed. No network. You own the entire issue. Test results only cover the selected cases. "
     if cap["finish"]:
         common += msg
         available["finish"]["description"] = msg + " Supply message and optional summary."

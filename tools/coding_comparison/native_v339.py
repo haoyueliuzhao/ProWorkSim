@@ -193,7 +193,7 @@ def execute(job, slot, phase):
     return rc
 
 
-def queue(plan, *, decision_summary=None, admission=None, lifetime=43000):
+def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capacity_check=None):
     pending = deque(plan["jobs"])
     busy = {}
     units = {}
@@ -231,7 +231,7 @@ def queue(plan, *, decision_summary=None, admission=None, lifetime=43000):
                     for card in available:
                         if now < cooldown.get(card,0) or card in failed or any(u["card"] == card for u in units.values()):
                             continue
-                        if len(units) >= 4 or not host.host_ok(len(units) + 1):
+                        if len(units) >= 4 or not (capacity_check or host.host_ok)(len(units) + 1):
                             break
                         i = next(
                             (

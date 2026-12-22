@@ -82,11 +82,29 @@ class Local:
         if n > 98304:
             raise ValueError("Native input exceeds 98,304 tokens")
         tokenized = monotonic()
+        floor = (
+            0
+            if member == getattr(self, "delivery_owner", None)
+            else getattr(self, "delivery_floor", 0)
+        )
         with self.lock:
-            while self.held and self.remaining < n + 64 + min(wire.get("max_tokens", 32768), 32768):
+            while self.held and self.remaining - floor < n + 64 + min(
+                wire.get("max_tokens", 32768), 32768
+            ):
                 self.lock.wait()
-            limit = min(32768, wire.get("max_tokens", 32768), self.remaining - n - 64)
+            limit = min(32768, wire.get("max_tokens", 32768), self.remaining - floor - n - 64)
             if limit <= 0:
+                if hasattr(self, "delivery_owner"):
+                    (directory / "not_admitted.json").write_text(
+                        json.dumps(
+                            dict(
+                                input_tokens=n,
+                                remaining=self.remaining,
+                                reserved=floor,
+                                actor=member,
+                            )
+                        )
+                    )
                 return dict(stop=True)
             hold = n + 64 + limit
             self.held += hold

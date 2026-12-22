@@ -43,7 +43,7 @@ def assignment(t, m):
     primary = required[0] if required else p["deliver_to"]
     return dict(
         required_reports=required,
-        question=ANGLES[purpose(p)],
+        question=t.plan["work"][m]["objective"] if "work" in t.plan else ANGLES[purpose(p)],
         scope=w["requirements"],
         produce=w["expected"],
         consumer=primary,
@@ -213,7 +213,13 @@ def risks(t):
             p["role"] == "implement" and (not p["scope"] or anchor in p["scope"]) for p in team
         ):
             gaps[f"unowned/{anchor}"] = "no implementation owner"
-    if t.current[lead] != t.task["base_tree"] and not any(p["check"] != "none" for p in team):
+    if t.task.get("panel3562"):
+        if t.current[lead] != t.task["base_tree"] and not any(
+            c["tree"] == t.current[lead] and c.get("tests") and c["status"] in ("failed", "passed")
+            for c in t.checks.get(lead, [])
+        ):
+            gaps[f"verification/{lead}"] = "no observed owner check on the export tree"
+    elif t.current[lead] != t.task["base_tree"] and not any(p["check"] != "none" for p in team):
         gaps[f"verification/{lead}"] = "no explicit check owner; workers may self-check"
     for p in team:
         m = p["member"]
@@ -424,6 +430,8 @@ def observe(t, left):
 def assess(window, t, model):
     gaps, real, files, bucket = observe(t, model.remaining)
     if not window.dynamic or not t.last_action:
+        return
+    if t.task.get("panel3562") and (len(t.package) < 2 or not gaps):
         return
     if t.task.get("reliable") and reliability.protect(t, model.remaining):
         return

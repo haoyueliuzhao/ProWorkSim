@@ -50,6 +50,9 @@ def fixed():
 
 
 def edges(plan):
+    if "work" in plan:
+        # Permission to choose an active recipient does not broadcast anything.
+        return {(p["member"], q["member"]) for p in plan["team"] for q in plan["team"] if p != q}
     if plan.get("flow"):
         from .contracts import recipients
 

@@ -202,6 +202,35 @@ def script_command(command, *, seconds=None):
     return head + " && " + run + "\n" + "\n".join(lines[:-1])
 
 
+def protect_session(response, changes):
+    """Defensive adapter for malformed final text and known broad terminal cleanup requests."""
+    for choice in response.get("choices", []):
+        message = choice["message"]
+        if not message.get("tool_calls") and re.fullmatch(
+            r"(?:</(?:parameter|function|tool_call)>\s*)+", (message.get("content") or "").strip()
+        ):
+            message["content"] = None  # native SDK no-content recovery; never fabricate a finish
+            changes.append("malformed_response")
+        for call in message.get("tool_calls") or []:
+            fn = call.get("function", {})
+            if fn.get("name") != "terminal":
+                continue
+            try:
+                args = json.loads(fn["arguments"])
+            except (TypeError, ValueError, KeyError):
+                continue
+            cmd = args.get("command") if isinstance(args, dict) else None
+            if isinstance(cmd, str) and re.search(
+                r"(?:^|[;&|\n])\s*(?:/[^\s]*/)?(?:pkill|killall)\b", cmd
+            ):
+                fn["arguments"] = json.dumps(
+                    {
+                        "command": "echo 'Broad process stop was not executed. Stop only your own specific test using its PID.' >&2 && false"
+                    }
+                )
+                changes.append("blocked_broad_process_stop")
+
+
 def prepare_scripts(response, changes, *, seconds=120):
     for choice in response.get("choices", []):
         if choice.get("finish_reason") == "length":
@@ -376,6 +405,14 @@ def project_wire(request, routing, materials=None):
                 else:
                     props.pop("reply_to", None)
                     props.pop("disposition", None)
+            if direct and routing.get("aligned"):
+                params["properties"]["needs_input"] = dict(
+                    type="string",
+                    enum=["patch", "report"],
+                    description="Optional. Only when this missing product from the recipient blocks your work. Describe the blocker in message. Reply to a blocked request via reply_to. Ordinary feedback omits this.",
+                )
+            else:
+                params["properties"].pop("needs_input", None)
             params["required"] = required
         tools.append(tool)
     request["tools"] = tools
@@ -476,6 +513,8 @@ def main():
         response = json.loads(input())
         if response.get("stop"):
             raise Boundary()
+        if cfg.get("panel3562"):
+            protect_session(response, interventions)
         if routing and routing.get("requirements"):
             prepare_scripts(response, adapted, seconds=cfg.get("script_timeout", 120))
         if cfg.get("verification"):
@@ -500,6 +539,7 @@ def main():
         confidence: str = ""
         reply_to: str = ""
         disposition: str = ""
+        needs_input: str = ""
 
     class Receipt(Observation):
         pass
@@ -618,6 +658,12 @@ def main():
                 )
                 if getattr(action, key)
             }
+            if cfg.get("panel3562") and action.needs_input:
+                if action.needs_input not in ("report", "patch"):
+                    return Receipt.from_text(
+                        text="No delivery. needs_input must be patch or report, or omitted."
+                    )
+                item["details"]["needs_input"] = action.needs_input
             if action.version:
                 item["details"]["claimed_version"] = action.version
             if routing and item.get("patch"):
@@ -709,12 +755,14 @@ def main():
         tools.append(Tool(name="share"))
         register_tool("request_channel", RequestChannelTool.create()[0])
         tools.append(Tool(name="request_channel"))
-    agent_cls = Agent if cfg.get("native_single") else Member
+    agent_cls = Agent if cfg.get("native_single") or cfg.get("panel3562") == "A0" else Member
     agent = agent_cls(llm=llm, tools=tools, condenser=get_default_condenser(llm))
 
     def record(event):
         obs = getattr(event, "observation", None)
         if obs is not None:
+            if cfg.get("panel3562") == "A0" and event.tool_name != "finish":
+                session.pause()
             if capture and event.tool_name in ("terminal", "file_editor"):
                 text = getattr(obs, "text", "") or getattr(obs, "output", "")
                 observations.append(
@@ -742,6 +790,7 @@ def main():
     accepted = {}
     actions, notes, outbox, adapted, applied = [], [], [], [], []
     fresh = True
+    interventions = []
     emit(ready=base)
     try:
         for line in sys.stdin:
@@ -842,6 +891,7 @@ def main():
             applied.clear()
             actions.clear()
             adapted.clear()
+            interventions.clear()
             notes.clear()
             outbox.clear()
             if turn.get("notice"):
@@ -921,6 +971,8 @@ def main():
                 after=after,
                 actions=actions,
                 script_commands=adapted,
+                finish_seen=bool(notes),
+                interventions=interventions,
                 applications=applied,
                 initial_observation=observations,
                 public_runs=public_runs,

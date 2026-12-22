@@ -28,7 +28,10 @@ def deactivate(plan, closed):
             if p["deliver_to"] in closed:
                 p["deliver_to"] = plan["integrator"]
         team.append(p)
-    return dict(plan, team=team)
+    next_plan = dict(plan, team=team)
+    if "work" in plan:
+        next_plan["work"] = {m: v for m, v in plan["work"].items() if m not in closed}
+    return next_plan
 
 
 def lead_batch(plan, priority):

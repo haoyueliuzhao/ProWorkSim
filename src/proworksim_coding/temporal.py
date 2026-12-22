@@ -92,7 +92,9 @@ class Timeline:
             self.work[key] = dict(
                 **assignment,
                 owner=m,
-                expected=OUTPUTS[p["role"]],
+                expected=plan["work"][m]["expected_output"]
+                if "work" in plan
+                else OUTPUTS[p["role"]],
                 status="assigned",
                 tree=self.current[m],
                 reports=[],
@@ -100,7 +102,14 @@ class Timeline:
             self.emit("assigned", m, key)
         for m in sorted(old):
             self.end_work(m, "abandoned" if m in self.closed else "suspended")
-        self.emit("organization", "OSA", plan["integrator"], status="active")
+        source = "OSA"
+        if self.task.get("panel3562") and (
+            version > 1
+            or self.task["panel3562"] in ("A0", "A1")
+            or any(e["event_type"] == "opening_fallback" for e in self.events)
+        ):
+            source = "controller"
+        self.emit("organization", source, plan["integrator"], status="active")
 
     def end_work(self, m, status):
         key = self.package[m]
@@ -214,6 +223,10 @@ class Timeline:
         w["reports"].append(fid)
         if self.task.get("flow"):
             self.registry.register(self, fid, e)
+        if self.task.get("panel3562"):
+            from .compact import record_request
+
+            record_request(self, fid, details)
         reply = details.get("reply_to")
         prior = self.messages.get(reply)
         if prior and prior["seen"] and (prior["author"], prior["recipient"]) == (dest, m):

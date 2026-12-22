@@ -44,6 +44,10 @@ def initialize(t, model, arm):
         plan = single() if arm == "S" else fixed()
         if arm == "O":
             t.emit("opening_fallback", "controller", status="fixed_pair")
+    if t.task.get("panel3562") and not decision:
+        from .compact import fixed_work
+
+        plan = fixed_work(t.task["requirements"], arm != "S")
     if t.task.get("flow") and not plan.get("flow"):
         from .contracts import compile_graph
 
