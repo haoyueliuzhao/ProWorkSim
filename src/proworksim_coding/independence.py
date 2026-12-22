@@ -2,7 +2,7 @@
 
 import json
 
-VERSION = "v356.4"
+VERSION = "v356.7"
 FIRST = (
     "Start from the original issue and public checkout. Inspect relevant code or behavior yourself. "
     "Form your own expected behavior and tentative explanation. Look for a counterexample or an "
@@ -15,7 +15,7 @@ FREEZE = (
 )
 COMPARE = (
     "Check relevant peer claims against your initial assessment. Separate new evidence, repeats and "
-    "conflicts. For a material finding record your decision and whether your assessment changed. "
+    "conflicts. "
     "Use the actual target version. Neither agreement nor disagreement is required."
 )
 AIM = "The original issue defines success. New assignments cannot replace the repair with advice or prescribe a fix."
@@ -75,6 +75,10 @@ def first(t, m):
 
 
 def private(t, m):
+    if t.task.get("sfd"):
+        return m == "B" and not any(
+            e["event_type"] == "independent_inspection" and e["actor"] == m for e in t.events
+        )
     return t.task.get("evidence_arm") in ("B1", "B2") and not first(t, m)
 
 
@@ -165,23 +169,55 @@ def project(t, m, route, state, guide):
             " You can now record your assessment. Without it, continue solo; do not wait for mail."
         )
     if not locked and arm == "B2" and state["version_reviews"]:
-        state["comparison"] = (
-            "Record R plus the review id for a relevant new result. Stale results do not verify the current candidate."
-        )
-    if arm == "B2" and not locked:
+        state["comparison"] = "Stale results do not verify the current candidate."
+    route["pending_ids"] = []
+    if not locked and arm in ("B1", "B2", "owner") and not t.task.get("passive_evidence"):
+        # A repeat on the same checkout is idempotent. A changed checkout can
+        # justify revisiting a previously deferred item.
         news = [
             f
             for f, x in t.messages.items()
             if x["recipient"] == m and (x.get("seen") or x.get("file_seen"))
         ]
-        taken = {
+        news.extend("R" + str(r["id"]) for r in state["version_reviews"])
+        done = {
             e["target"]
             for e in t.events
-            if e["event_type"] == "assessment_note" and e["actor"] == m
+            if e["actor"] == m
+            and e["event_type"] == "assessment_note"
+            and e["project_version"] == t.current[m]
         }
-        state["pending_comparison"] = [f for f in news if f not in taken][-3:]
-        if state["pending_comparison"]:
-            guide += " For unresolved evidence, distinguish duplicate support from a new counterexample. Record a disposition only when justified."
+        pending = [f for f in news if f not in done]
+        route["pending_ids"] = pending
+        route["resolved_ids"] = list(sorted(done))
+        route["failed_items"] = [
+            e["targets"]
+            for e in t.events
+            if e["actor"] == m
+            and e["event_type"] == "evidence_rejected"
+            and e["project_version"] == t.current[m]
+        ]
+    if t.task.get("sfd"):
+        from .partner_policy import FIRST as solo_start, ACTIVE
+
+        if m == "B":
+            guide = solo_start if locked else ACTIVE
+            if locked:
+                state["access"] = guide
+            elif "candidate" in state["assignment"]:
+                target = state["assignment"]
+                guide += " Check the assigned candidate via public_test compare with its exact finding ID when available. Distinguish this from your local checkout."
+                if target["tree"] != t.current["A"]:
+                    guide += " The assigned version is now stale. Identify any newer snapshot before reporting."
+        state.pop("own_recent_sources", None)
+        route.update(
+            evidence_arm=arm,
+            independent_gate=locked,
+            source_ids=[],
+            considered_ids=[],
+            review_ids=[],
+        )
+        return guide
     state["original_goal"] = AIM
     route.update(
         evidence_arm=arm,
@@ -204,6 +240,20 @@ def project(t, m, route, state, guide):
 
 def observe(t, m, result):
     arm = t.task["evidence_arm"]
+    if t.task.get("sfd") and private(t, m):
+        inspected = (
+            result.get("view_attempt")
+            or result.get("check", {})
+            and result["check"].get("tests")
+            or any(
+                r.get("tool") == "terminal"
+                and r.get("exit_code") == 0
+                and r.get("output", "").strip()
+                for r in result.get("initial_observation", [])
+            )
+        )
+        if inspected:
+            t.emit("independent_inspection", m, source=t.last_action[m], status="observed")
     for fid, tree in result.get("imported", {}).items():
         msg = t.messages[fid]
         if msg["recipient"] != m or (tree and tree != msg["tree"]):
@@ -216,12 +266,21 @@ def observe(t, m, result):
             source=msg["sent"],
             status="verified_tree" if tree else "unavailable",
         )
+    for error in result.get("evidence_errors", []):
+        targets = result.get("offered_ids", [])
+        if error.get("target") in targets:
+            targets = [error["target"]]
+        t.emit("evidence_rejected", m, status="rejected", error=error, targets=targets)
     for entry in result.get("evidence_notes", []):
-        event = entry["source"]
-        origin = t.events[event - 1]
-        if origin["actor"] != m or origin["event_type"] != "action" or event >= t.last_action[m]:
-            raise ValueError("invalid private observation reference")
         if entry["stage"] == "first":
+            event = entry["source"]
+            origin = t.events[event - 1]
+            if (
+                origin["actor"] != m
+                or origin["event_type"] != "action"
+                or event >= t.last_action[m]
+            ):
+                raise ValueError("invalid private observation reference")
             if arm not in ("B1", "B2") or first(t, m):
                 raise ValueError("duplicate first assessment")
             t.emit(
@@ -234,6 +293,30 @@ def observe(t, m, result):
                 action=t.last_action[m],
             )
         else:
+            fid = entry["finding"]
+            if fid.startswith("F"):
+                msg = t.messages[fid]
+                if msg["recipient"] != m or not (msg["seen"] or msg["file_seen"]):
+                    raise ValueError("unseen finding")
+                event = msg["sent"]
+            else:
+                event = int(fid[1:])
+                if not any(
+                    e["event_type"] == "review_presented"
+                    and e["source_event"] == event
+                    and e["actor"] == m
+                    for e in t.events
+                ):
+                    raise ValueError("unseen review")
+            origin = t.events[event - 1]
+            if any(
+                e["event_type"] == "assessment_note"
+                and e["actor"] == m
+                and e["target"] == fid
+                and e["project_version"] == t.current[m]
+                for e in t.events
+            ):
+                continue
             t.emit(
                 "assessment_note",
                 m,
@@ -277,7 +360,7 @@ def journal(folder, t):
                 run_id=t.task["run_id"],
                 idempotency_key=receipt_id(t.task, e["actor"], e["event_id"]),
                 parent=e.get("source_event"),
-                protocol=VERSION,
+                protocol="v356.9" if t.task.get("sfd") else VERSION,
             )
             out.write(json.dumps(fields, ensure_ascii=False, separators=(",", ":")) + "\n")
     t.archived = len(t.events)

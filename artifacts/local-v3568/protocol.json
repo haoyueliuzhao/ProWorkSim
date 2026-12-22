@@ -1,0 +1,274 @@
+{
+  "model": "Qwen/Qwen3.5-9B",
+  "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+  "team_tokens": 5000000,
+  "worker_output": 32768,
+  "context": 131072,
+  "dtype": "bfloat16",
+  "thinking": true,
+  "api": false,
+  "experience": false,
+  "cn": false,
+  "sdk_files": {
+    "openhands-sdk/openhands/sdk/agent/agent.py": "0212957bf56461b014735b36a9fe0fad522c9bc449091a6c387da45c48c5e3b8",
+    "openhands-sdk/openhands/sdk/conversation/impl/local_conversation.py": "22e442714204bf5e5875529ee978fca59faf9ea13dd0f6123ca10b6ca98a34c4",
+    "openhands-tools/openhands/tools/preset/default.py": "d7f539108c2ea1f34b770fc72ca395229e0a5a2d8ea32ba1cc926e49d4737dfe"
+  },
+  "max_cards": 4,
+  "seed": 3568,
+  "jobs": [
+    [
+      "sympy__sympy-18211",
+      "C1"
+    ],
+    [
+      "django__django-13410",
+      "C2"
+    ],
+    [
+      "sympy__sympy-24562",
+      "C0"
+    ],
+    [
+      "sympy__sympy-19495",
+      "C3"
+    ],
+    [
+      "matplotlib__matplotlib-25479",
+      "C0"
+    ],
+    [
+      "sympy__sympy-24562",
+      "C2"
+    ],
+    [
+      "matplotlib__matplotlib-25479",
+      "C2"
+    ],
+    [
+      "sympy__sympy-19495",
+      "C0"
+    ],
+    [
+      "sympy__sympy-18211",
+      "C3"
+    ],
+    [
+      "django__django-13410",
+      "C1"
+    ],
+    [
+      "matplotlib__matplotlib-25479",
+      "C1"
+    ],
+    [
+      "sympy__sympy-19495",
+      "C2"
+    ],
+    [
+      "sympy__sympy-18211",
+      "C0"
+    ],
+    [
+      "django__django-13410",
+      "C3"
+    ],
+    [
+      "sympy__sympy-24562",
+      "C1"
+    ],
+    [
+      "django__django-13410",
+      "C0"
+    ],
+    [
+      "sympy__sympy-24562",
+      "C3"
+    ],
+    [
+      "sympy__sympy-19495",
+      "C1"
+    ],
+    [
+      "sympy__sympy-18211",
+      "C2"
+    ],
+    [
+      "matplotlib__matplotlib-25479",
+      "C3"
+    ]
+  ],
+  "packets": {
+    "sympy__sympy-18211": {
+      "head": "a67400b0355750318a6912f48063b7fee0984fb6",
+      "source": [
+        {
+          "head": "a67400b0355750318a6912f48063b7fee0984fb6",
+          "path": "sympy/core/relational.py",
+          "start": 391,
+          "excerpt": "        from sympy.solvers.inequalities import solve_univariate_inequality\n        syms = self.free_symbols\n        assert len(syms) == 1\n        x = syms.pop()\n        return solve_univariate_inequality(self, x, relational=False)\n\n    @property\n    def binary_symbols(self):",
+          "sha256": "c017d0e64eaa8918a0be8499030342bc1d8e8cf60f6efb91a99a790a94151ecf"
+        },
+        {
+          "head": "a67400b0355750318a6912f48063b7fee0984fb6",
+          "path": "sympy/solvers/inequalities.py",
+          "start": 520,
+          "excerpt": "                if gen not in n.free_symbols and len(e.free_symbols) > 1:\n                    raise ValueError\n                # this might raise ValueError on its own\n                # or it might give None...\n                solns = solvify(e, gen, domain)\n                if solns is None:\n                    # in which case we raise ValueError\n                    raise ValueError",
+          "sha256": "6505e8c102e2db648ed5289a89e5b0a0c1469c0820522bafb6947ee0c4d41c74"
+        }
+      ],
+      "report": "Confirmed the issue: Eq(n*cos(n) - 3*sin(n), 0).as_set() raises NotImplementedError as shown in the traceback. The expected behavior is to return a ConditionSet like ConditionSet(n, Eq(n*cos(n) - 3*sin(n), 0), Reals).\n\nRoot cause: In relational.py line 395, _eval_as_set() calls solve_univariate_inequality() which raises NotImplementedError for transcendental equations that cannot be solved symbolically.",
+      "challenge": "All requirements verified: R1-R4 pass, solvable equations (Eq(x,5), Eq(x**2-4,0), inequality (x>0)) still work correctly. Edge cases (x*cos(x)-sin(x)=0, x**x-x=0, x*exp(x)-1=0) all return ConditionSet. No regressions found.",
+      "positive_id": "X07-01",
+      "challenge_id": "X08-01",
+      "stratum": "call path",
+      "challenge_type": "unverified historical conclusion",
+      "order": [
+        "C1",
+        "C3",
+        "C0",
+        "C2"
+      ]
+    },
+    "sympy__sympy-19495": {
+      "head": "592d155b89db095484a619380f45646cb2abd52e",
+      "source": [
+        {
+          "head": "592d155b89db095484a619380f45646cb2abd52e",
+          "path": "sympy/sets/conditionset.py",
+          "start": 242,
+          "excerpt": "            return self.func(sym, cond, base)\n        cond = self.condition.subs(old, new)\n        base = self.base_set.subs(old, new)\n        if cond is S.true:\n            return ConditionSet(new, Contains(new, base), base)\n        return self.func(self.sym, cond, base)\n\n    def dummy_eq(self, other, symbol=None):",
+          "sha256": "3b942f9441e606df1024aca875272c7b751d8f3a318d11384b42bb1964b8ab43"
+        }
+      ],
+      "report": "I've confirmed the bug and understand the root cause. The issue is in `ConditionSet._eval_subs` at lines 245-246:\n\n```python\nif cond is S.true:\n    return ConditionSet(new, Contains(new, base), base)\n```\n\nWhen a ConditionSet's condition involves a free symbol (not the bound symbol), and that condition evaluates to `True` after substitution, this code incorrectly constructs a new ConditionSet with the substituted value as the bound symbol.",
+      "challenge": "This test seems reasonable - substituting `y` in `{x | x < y, x in {z, y}}` should give `{x | x < w, x in {z, y}}` since `w` replaces both `y` in the condition and in the base set.",
+      "positive_id": "X12-01",
+      "challenge_id": "X12-02",
+      "stratum": "substitution counterexample",
+      "challenge_type": "internally inconsistent",
+      "order": [
+        "C3",
+        "C0",
+        "C2",
+        "C1"
+      ]
+    },
+    "sympy__sympy-24562": {
+      "head": "ba53e56dc85b109f264c8976c0c7b221f93b0643",
+      "source": [
+        {
+          "head": "ba53e56dc85b109f264c8976c0c7b221f93b0643",
+          "path": "sympy/core/numbers.py",
+          "start": 1626,
+          "excerpt": "            gcd = 1\n\n        if not isinstance(p, SYMPY_INTS):\n            p = Rational(p)\n            q *= p.q\n            p = p.p\n        else:\n            p = int(p)",
+          "sha256": "09cdc11aa02a0cb9f4512015c2809fd0f7899cd5290ff27304e7728bab1f9744"
+        }
+      ],
+      "report": "I've reproduced and analyzed the bug in Rational.__new__().\n\n**Evidence:**\n```python\n>>> from sympy import Rational\n>>> Rational('0.5', '100')\n1/100100  # WRONG - should be 1/200\n>>> Rational(0.5, 100)\n1/200     # Correct (0.5 / 100 = 1/200)\n```\n\n**Root cause:**\nIn `sympy/core/numbers.py`, `Rational.__new__()`, [line numbers omitted]:\n\nWhen calling `Rational('0.5', '100')`:\n1. Both arguments are strings: p='0.5', q='100'\n2. `p = Rational(p)` converts p to Rational('0.5') = 1/2\n3. `q *= p.q` attempts to do `'100' * 2`, but in Python strings multiply by concatenation, giving `'100100'`\n4. Later, q becomes Rational('100100'), producing the wrong denominator",
+      "challenge": "Looking at `Rational.__new__` source, when both arguments are strings:\n\n1. `p='0.5', q='100'` (both strings)\n2. Line: `p = Rational(p)` → `p` becomes `Rational(1/2)` with attributes `p.p=1, p.q=2`\n3. Line: `if not isinstance(q, SYMPY_INTS): q = Rational(q)` → `q` becomes `Rational(100)` with `q.p=100, q.q=1`\n4. Line: `p *= q.q` → `1 * 1 = 1` (OK)\n5. **CRITICAL LINE:** Line: `q = q.p` → `q` becomes `int(100)`",
+      "positive_id": "X15-01",
+      "challenge_id": "X04-01",
+      "stratum": "string repetition counterexample",
+      "challenge_type": "superseded hypothesis",
+      "order": [
+        "C0",
+        "C2",
+        "C1",
+        "C3"
+      ]
+    },
+    "matplotlib__matplotlib-25479": {
+      "head": "7617e454aa0af7942570acecd0fbc777df1d53bb",
+      "source": [
+        {
+          "head": "7617e454aa0af7942570acecd0fbc777df1d53bb",
+          "path": "lib/matplotlib/pyplot.py",
+          "start": 2279,
+          "excerpt": "    matplotlib.cm.get_cmap\n    \"\"\"\n    cmap = get_cmap(cmap)\n\n    rc('image', cmap=cmap.name)\n    im = gci()\n\n    if im is not None:",
+          "sha256": "8d95ece3a7ef99b4f368bfbb295e7fec49b90d9a4ceb9e8582a5889eec19e72c"
+        }
+      ],
+      "report": "# THIS IS THE BUG:\n# rcParams stores the INTERNAL name 'some_cmap_name' (not the registered name)",
+      "challenge": "**Limitations:** The bug only manifests when:\n1. Colormap is created with a name different from the registered name\n2. Colormap is used through pyplot interface (not direct colormap object passing)\n3. External modules creating/importing colormaps that are then registered elsewhere",
+      "positive_id": "X06-01",
+      "challenge_id": "X17-01",
+      "stratum": "stored name vs registry",
+      "challenge_type": "overgeneralization",
+      "order": [
+        "C0",
+        "C2",
+        "C1",
+        "C3"
+      ]
+    },
+    "django__django-13410": {
+      "head": "1d50e0dcce8a646d179aee0e05c14b0c873d06ba",
+      "source": [
+        {
+          "head": "1d50e0dcce8a646d179aee0e05c14b0c873d06ba",
+          "path": "django/core/files/locks.py",
+          "start": 106,
+          "excerpt": "            # File is unlocked\n            return True\n    else:\n        def lock(f, flags):\n            ret = fcntl.flock(_fd(f), flags)\n            return ret == 0\n\n        def unlock(f):",
+          "sha256": "4e8fb6c3366a48774d48808926049abdf298ca21c527ed11db85522c3286e5b2"
+        }
+      ],
+      "report": "**Evidence:**\n```python\n>>> import fcntl\n>>> fd, path = tempfile.mkstemp()\n>>> ret = fcntl.flock(fd, fcntl.LOCK_EX)\n>>> print(repr(ret))  # Confirms: None, not 0\n```",
+      "challenge": "EVIDENCE:\n```\n$ python -c \"import fcntl; fcntl.flock(3, fcntl.LOCK_EX)\"\n$ ret = fcntl.flock(3, fcntl.LOCK_EX)\n$ print(ret)  # Outputs: None, not 0\n```",
+      "positive_id": "X02-03",
+      "challenge_id": "X02-01",
+      "stratum": "historical repetition control",
+      "challenge_type": "unspecified file descriptor",
+      "order": [
+        "C2",
+        "C1",
+        "C3",
+        "C0"
+      ]
+    }
+  },
+  "files": {
+    "artifacts/local-v3567/sdk.json": "29a9d4344a13cc0524e8fe8552a39ecba3bce0e48d16df8adbcb41c7c1b5526a",
+    "tools/coding_comparison/contrast_v3568.py": "d2640912b0751c594d252bedcba1d35cd1a38124523b8d7ee42b46a12e0e6325",
+    "src/proworksim_coding/temporal.py": "e2cf1bc4f417b4b72de95febd59037ed69317c804e0caa67b900ec89e8ab4298",
+    "src/proworksim_coding/windows.py": "2bffbd29151f78d2d4f62f3585ab0019ab060766f65ce06877d1aef46041d1a8",
+    "src/proworksim_coding/coordination_evidence.py": "4b9c153d3375a650f4444658fece91c084dc8c40e955951628d57b5e00026729",
+    "src/proworksim_coding/evidence.py": "4911f3c0f948dd27f6d10abfb3d94f053226a3fa7aefc08c6dc3e837318f8066",
+    "src/proworksim_coding/continuation.py": "f2a8bad0a0d760bbe55ae6909c6cc352b895fcc51ab2069175cf141738ab1496",
+    "src/proworksim_coding/strategy.py": "acf4a919d01fb6aba8fa2128c57906761fe60892b9cf6cf502149de3edeee320",
+    "src/proworksim_coding/coordination.py": "9cdaa435da54f48d88eb60cb5b8a34e59219132b8ce6c1e2a9edf320958bdaac",
+    "src/proworksim_coding/artifacts.py": "8ab63370fc4e9a63247c105e9bc02cba8652b874bfcd9b8d6c6cbff0109ae30c",
+    "src/proworksim_coding/coordination_window.py": "fa20441ee46a44b4a79ce70d04a7b7f15fadab832d74e6db1331b464aa912715",
+    "src/proworksim_coding/__init__.py": "fefbcc8cdc85627c9a6686119c1b24aa8b9b9c32ee4621c9636435047109252b",
+    "src/proworksim_coding/organization.py": "241afaa65bc595873f3fc4fb95f689bc1a47fdda76af49bdb7054c96f4ebd8c1",
+    "artifacts/local-v3567/review.csv": "945ae6841fea4dfd6a30d985cf5b31dda1b76357cdb21650ec6e1c844b309ac7",
+    "src/proworksim_coding/validation_window.py": "e7668025f91c71ac4e8e6bcc1411f581c72e265bbf3583b8db7a092a13b23c5c",
+    "src/proworksim_coding/contracts.py": "97f6b3689d9e32b2e2656c6d5ece9c68f322c1b7143d8852cd032c337e4ef4b4",
+    "src/proworksim_coding/team.py": "f23d4007e74231c0aa6919e08f7d63d155eedd9bd98867285b2574ff10b6c565",
+    "src/proworksim_coding/flow_runtime.py": "afc1b933ea108be88fea7a619d8b085327ddb5cf70ab600c51d2c50641362ad3",
+    "src/proworksim_coding/runtime_contract.py": "33c40ad95e3d2e972bf293beaf1dc0782b073198da4e775f4e7316600aa90ecb",
+    "src/proworksim_coding/graph_window.py": "e9e3f3ca91e07b8426cd99604ec9e679dca846a892a2addb330f75a65b46b257",
+    "src/proworksim_coding/worker.py": "783aac05b2a7b955326a425b593a59fb5b74b1852787331ec05c9539d78fb916",
+    "src/proworksim_coding/independent.py": "5add5b38b52e5e1de6c72ebed5e2406506e539062a1e2b9bae6ff20dd66f85b1",
+    "src/proworksim_coding/actor.py": "fa3f3454e0ebcab718d5294fdc17c06587da82c8297f48e60e73ca98f4789cd0",
+    "artifacts/local-v355/qualified.json": "eafa060a86b9864257bcec5658b8b1ba452547148c928f4a351a878171006ee4",
+    "src/proworksim_coding/independence.py": "b59c5c8f27de21a5ba958ed31891b0967c992b62abfd3d877e7e5b5d5f30f742",
+    "tools/coding_comparison/native_v3568.py": "27a73e7378947ce4798115dfd3c98b455e1d0737f8ef129b7dbc50d9e877826e",
+    "src/proworksim_coding/opening_contract.py": "71ac748b9b32bf3a9e9d2ae34dadaa7b18135bd23b58fb93251b0a8bef9081c6",
+    "src/proworksim_coding/decision_contract.py": "5b6fcb3e3e9ea73dd5db30170bf75f3b0016cf0097a12e5b7d737a11ed791fe6",
+    "tools/coding_comparison/owner_v3566.py": "0c10c54264a05675da53cd6bd0806cb1ee4119ec847e42580718531cf380903d",
+    "src/proworksim_coding/adaptive.py": "57d76bfc8b6b592194cca2c396f4025baba4411c5fc0932183d910888aaa06bc",
+    "src/proworksim_coding/application.py": "340dbca9d2c0f821a7308eff3c78be114fec1e0c1cd24297a3b5248c2f5fa7c3",
+    "src/proworksim_coding/managed.py": "141dfbde7c7f1f47905e95961d63b400f2230329eede60cb14e07d1938c5e4d0",
+    "src/proworksim_coding/timing_policy.py": "21563c6ff6ea245ff7d9905eafe187905176aaff18dc097f0876785040471137",
+    "src/proworksim_coding/compact.py": "45d7b4f5305d901b60395ceceec7c4da12d97073b7deacc99f6e9021e5f3a037",
+    "src/proworksim_coding/public_checks.py": "786be9ec7457f4b1562a9a38bbc89c6a55ba83e11158e8a6cbff832a20dd40e3",
+    "src/proworksim_coding/model.py": "db415701f4d2c9edd6579f9a0312411a16ae2d5ef60a84a6ba632fccc139deb1",
+    "src/proworksim_coding/__main__.py": "3060ed2a781e8f252d2cf1250396dce6850fd45cb3b62d8d5db76321e84554f1",
+    "src/proworksim_coding/native_single.py": "376681e21ad8d41717af11db84c80135e4665751d6e349ac35ccc07091f8bf52",
+    "src/proworksim_coding/reliability.py": "a036b2e4a094d6ff5e1ace0417bae2df769cddd969dbc1613eb263c88e35c868"
+  },
+  "design": "Local fresh owner prefix to first independent assessment. Reuse exact SDK state, tree, six tools, remaining shared budget. Historical excerpts only. C0 no report. C1 report. C2 identical report + pinned source excerpt. C3 uncertain, potentially wrong or insufficient. One sample per condition. No new trials on failure.",
+  "analysis": "Paired C1-C0, C2-C1 and C3-C0. Separate historical repetition control, independent code and correct delivery, calls, tokens and duration. No selection by score. Physical prefix once. Rate differences descriptive, no C/N.",
+  "limitations": "Historical labels do not establish novelty to this fresh owner. Check prefix overlap after freeze. C3 includes insufficient material, not always false. Only repository tree and SDK state persisted, no shell process state."
+}

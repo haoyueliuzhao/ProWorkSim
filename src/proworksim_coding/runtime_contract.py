@@ -167,3 +167,79 @@ def check_surface(wire):
     ) != bool(cap["apply_artifact"]):
         raise ValueError("attachment capability drift")
     return state
+
+
+def evidence_contract(route):
+    """Generate both the on-wire API and the exact pre-SDK validation rules."""
+    text = dict(type="string", minLength=1, pattern=r"\S")
+    if route.get("evidence_arm") == "pair":
+        return None
+    if route["independent_gate"]:
+        if not route["source_ids"]:
+            return None
+        name = "record_evidence"
+        desc = "Private first inspection only. Use a listed own action ID. This is not a message."
+        props = dict(source=dict(type="integer", enum=route["source_ids"]))
+        if route["evidence_arm"] == "B2":
+            props.update(expected=text, observation=text, hypothesis=text)
+        required = list(props)
+        if route["evidence_arm"] == "B2":
+            optional = dict(type="string")
+            props.update(uncertainty=optional, counterexample=optional, confidence=optional)
+    else:
+        ids = route.get("pending_ids", [])
+        if not ids:
+            return None
+        name = "assess_finding"
+        desc = (
+            "Optional private comparison. Copy the exact finding ID alone. Put explanations in observation. "
+            "changed means your own assessment changed. Do not include a local source. No effect on submission."
+        )
+        props = dict(
+            finding=dict(type="string", enum=ids),
+            decision=dict(type="string", enum=["adopt", "reject", "defer", "confirm"]),
+            changed=dict(type="boolean"),
+            observation=text,
+        )
+        required = list(props)
+    return dict(
+        name=name,
+        description=desc,
+        parameters=dict(
+            type="object", properties=props, required=required, additionalProperties=False
+        ),
+    )
+
+
+def evidence_error(route, name, args):
+    contract = evidence_contract(route)
+
+    def bad(field, expected, retry=True):
+        return dict(
+            status="rejected",
+            error_code="INVALID_" + field.upper(),
+            field=field,
+            expected=expected,
+            retryable=retry,
+            state_changed=False,
+        )
+
+    if not contract or name != contract["name"]:
+        return bad("phase", contract["name"] if contract else "Continue work or finish", False)
+    schema = contract["parameters"]
+    if not isinstance(args, dict):
+        return bad("arguments", "JSON object")
+    for key in args:
+        if key not in schema["properties"]:
+            return bad("extra_field", list(schema["properties"])) | {"field": key}
+    for k, p in schema["properties"].items():
+        if k not in args and k not in schema["required"]:
+            continue
+        v = args.get(k)
+        if (
+            type(v) is not {"string": str, "integer": int, "boolean": bool}[p["type"]]
+            or ("enum" in p and v not in p["enum"])
+            or ("pattern" in p and not v.strip())
+        ):
+            return bad(k, p.get("enum", "nonempty text" if p["type"] == "string" else p["type"]))
+    return None

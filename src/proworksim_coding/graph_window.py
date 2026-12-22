@@ -142,6 +142,10 @@ class GraphWindow(ValidationWindow):
         self.scope = self.target = None
 
     def assess(self, t, model):
+        if t.task.get("sfd"):
+            from .partner_policy import assess
+
+            return assess(self, t, model)
         if t.task.get("adaptive"):
             from .adaptive import assess
 

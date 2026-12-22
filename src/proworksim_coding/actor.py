@@ -90,7 +90,7 @@ class Actor:
                 dict(
                     member=member,
                     team=team,
-                    panel3562=task.get("panel3562"),
+                    panel3562="A0" if task.get("sfd") and member == "A" else task.get("panel3562"),
                     evidence_arm=task.get("evidence_arm"),
                     native_single=bool(task.get("native_single") and not team),
                     issue=task["issue"],

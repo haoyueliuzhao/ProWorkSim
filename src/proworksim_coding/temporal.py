@@ -109,6 +109,12 @@ class Timeline:
             or any(e["event_type"] == "opening_fallback" for e in self.events)
         ):
             source = "controller"
+        if (
+            self.task.get("sfd")
+            and self.events
+            and self.events[-1]["event_type"] == "partner_decision"
+        ):
+            source = "OSA"
         self.emit("organization", source, plan["integrator"], status="active")
 
     def end_work(self, m, status):

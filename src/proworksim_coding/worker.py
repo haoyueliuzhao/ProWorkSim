@@ -15,7 +15,13 @@ import time
 # Inside the isolated SDK this file is executed with the helper prepended.
 if __name__ != "__main__":
     from .public_checks import check_public, test_index
-    from .runtime_contract import bind_surface, check_surface, share_error
+    from .runtime_contract import (
+        bind_surface,
+        check_surface,
+        share_error,
+        evidence_contract,
+        evidence_error,
+    )
 
 REPO = Path("/testbed")
 
@@ -373,31 +379,11 @@ def project_wire(request, routing, materials=None):
                     )
                 else:
                     props.pop("finding", None)
-        if fn["name"] == "record_evidence":
-            ids = routing["source_ids"]
-            if not ids:
+        if fn["name"] in ("record_evidence", "assess_finding"):
+            contract = evidence_contract(routing)
+            if not contract or contract["name"] != fn["name"]:
                 continue
-            params = fn["parameters"]
-            params["properties"]["source"] = dict(
-                type="integer", enum=ids, description="One listed own_recent_sources event."
-            )
-            if routing["independent_gate"]:
-                fn["description"] = (
-                    "Record readiness after independent inspection. Supply a listed source ID."
-                    + (
-                        " Also include expected behavior, observation and a tentative hypothesis. Unknown is allowed."
-                        if routing["evidence_arm"] == "B2"
-                        else ""
-                    )
-                )
-                for k in ("finding", "decision", "changed"):
-                    params["properties"].pop(k, None)
-                if routing["evidence_arm"] == "B2":
-                    params["required"] = ["source", "expected", "observation", "hypothesis"]
-            else:
-                params["properties"]["decision"] = dict(
-                    type="string", enum=["adopt", "reject", "defer", "confirm"]
-                )
+            fn.update(contract)
         if fn["name"] == "terminal":
             fn["description"] += (
                 " One command per call. Use file_editor then terminal for scripts. For public checks use the launcher if available with a focused repository target. Run it directly to preserve exit status and the summary. Do not mask failure with a pipe or || true."
@@ -524,6 +510,7 @@ def main():
     catalog = {}
     public_runs = []
     evidence_notes = []
+    evidence_errors = []
     imported = {}
 
     def options():
@@ -599,6 +586,25 @@ def main():
                 ):
                     emit(testing=True)
                     break
+        if routing and routing.get("evidence_arm"):
+            for c in response["choices"][0]["message"].get("tool_calls") or []:
+                fn = c["function"]
+                if fn["name"] not in ("record_evidence", "assess_finding"):
+                    continue
+                try:
+                    data = json.loads(fn["arguments"])
+                except (TypeError, ValueError):
+                    data = None
+                error = evidence_error(routing, fn["name"], data)
+                if error:
+                    # Keep original raw requests untouched. Invalid fields must reach the
+                    # SDK as a non-mutating rejection rather than a Pydantic exception.
+                    if isinstance(data, dict) and data.get("finding") in routing.get(
+                        "pending_ids", []
+                    ):
+                        error["target"] = data["finding"]
+                    error["retryable"] &= routing.get("prior_errors", 0) < 1
+                    fn["arguments"] = json.dumps(dict(rejection=json.dumps(error)))
         return ModelResponse(**response)
 
     class ShareAction(Action):
@@ -655,7 +661,7 @@ def main():
             ]
 
     class EvidenceAction(Action):
-        source: int
+        source: int = 0
         expected: str = ""
         observation: str = ""
         hypothesis: str = ""
@@ -665,55 +671,21 @@ def main():
         finding: str = ""
         decision: str = ""
         changed: bool | None = None
+        rejection: str = ""
 
     class Note(ToolExecutor):
         def __call__(self, action, conversation=None):
-            if action.source not in routing["source_ids"] or evidence_notes:
-                return Receipt.from_text(
-                    text="Not recorded. Select one of your own listed source IDs, once per action."
-                )
+            if action.rejection:
+                evidence_errors.append(json.loads(action.rejection))
+                return Receipt.from_text(text=action.rejection)
+            if evidence_notes:
+                return Receipt.from_text(text="One record per action. No further change.")
             initial = routing["independent_gate"]
-            if initial and (action.finding or action.decision or action.changed is not None):
-                return Receipt.from_text(text="Before peer access record only your own assessment.")
-            if (
-                initial
-                and routing["evidence_arm"] == "B2"
-                and not all(
-                    x.strip() for x in (action.expected, action.observation, action.hypothesis)
-                )
-            ):
-                return Receipt.from_text(
-                    text="Provide expected behavior, observation and hypothesis. Unknown is valid."
-                )
-            if not initial and (action.finding or action.decision or action.changed is not None):
-                ids = set(routing["considered_ids"]) | {"R" + str(n) for n in routing["review_ids"]}
-                if (
-                    action.finding not in ids
-                    or action.decision not in ("adopt", "reject", "defer", "confirm")
-                    or action.changed is None
-                    or not action.observation.strip()
-                ):
-                    return Receipt.from_text(
-                        text="Use a presented finding F<number> or review R<number>, decision, changed (boolean), and observation."
-                    )
-            keys = (
-                "source",
-                "expected",
-                "observation",
-                "hypothesis",
-                "uncertainty",
-                "counterexample",
-                "confidence",
-                "finding",
-                "decision",
-                "changed",
-            )
-            evidence_notes.append(
-                dict(
-                    stage="first" if initial else "followup",
-                    **{k: getattr(action, k) for k in keys},
-                )
-            )
+            keys = evidence_contract(routing)["parameters"]["properties"]
+            row = {k: getattr(action, k) for k in keys if getattr(action, k) != ""}
+            if initial:
+                row.setdefault("counterexample", "")
+            evidence_notes.append(dict(stage="first" if initial else "followup", **row))
             return Receipt.from_text(
                 text="Private checkpoint saved. It does not send a message or change the checkout."
             )
@@ -723,7 +695,19 @@ def main():
         def create(cls, *args, **kwargs):
             return [
                 cls(
-                    description="Record a short private assessment linked to your own observation. For later reconciliation give finding (F ID or R plus review id), decision (adopt/reject/defer/confirm), changed (boolean), and observation. Never send private thoughts.",
+                    description="Private initial assessment.",
+                    action_type=EvidenceAction,
+                    observation_type=Receipt,
+                    executor=Note(),
+                )
+            ]
+
+    class AssessFindingTool(ToolDefinition[EvidenceAction, Receipt]):
+        @classmethod
+        def create(cls, *args, **kwargs):
+            return [
+                cls(
+                    description="Optional assessment of a received item.",
                     action_type=EvidenceAction,
                     observation_type=Receipt,
                     executor=Note(),
@@ -890,6 +874,7 @@ def main():
     for cls in (
         EvidenceAction,
         RecordEvidenceTool,
+        AssessFindingTool,
         ApplyAction,
         ApplyArtifactTool,
         PublicTestAction,
@@ -922,6 +907,8 @@ def main():
         if cfg.get("evidence_arm"):
             register_tool("record_evidence", RecordEvidenceTool.create()[0])
             tools.append(Tool(name="record_evidence"))
+            register_tool("assess_finding", AssessFindingTool.create()[0])
+            tools.append(Tool(name="assess_finding"))
         register_tool("share", ShareTool.create()[0])
         tools.append(Tool(name="share"))
         register_tool("request_channel", RequestChannelTool.create()[0])
@@ -1061,6 +1048,7 @@ def main():
             observations.clear()
             public_runs.clear()
             evidence_notes.clear()
+            evidence_errors.clear()
             routing = turn.get("routing")
             links.clear()
             peers = turn["peers"]
@@ -1161,6 +1149,7 @@ def main():
                 initial_observation=observations,
                 public_runs=public_runs,
                 evidence_notes=evidence_notes,
+                evidence_errors=evidence_errors,
                 imported={
                     x["id"]: imported.get(x["id"])
                     for x in turn["mail"]

@@ -32,7 +32,7 @@ def tier(free):
     return next(((required, kv) for required, kv in TIERS if free >= required), None)
 
 
-def devices():
+def devices(*, timeout=10):
     raw = subprocess.check_output(
         [
             "nvidia-smi",
@@ -40,7 +40,7 @@ def devices():
             "--format=csv,noheader,nounits",
         ],
         text=True,
-        timeout=10,
+        timeout=timeout,
     )
     rows = {}
     for line in raw.splitlines():
@@ -79,8 +79,8 @@ def admission(units):
         return []
 
 
-def serve(profile, index, slot):
-    free, total = devices()[int(index)]
+def serve(profile, index, slot, *, probe_timeout=10):
+    free, total = devices(timeout=probe_timeout)[int(index)]
     if int(index) in reserved():
         raise RuntimeError("prior queue card")
     required, kv = tier(free - 1024) or tier(free)

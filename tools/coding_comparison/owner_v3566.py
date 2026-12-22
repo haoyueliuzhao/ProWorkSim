@@ -12,14 +12,17 @@ from proworksim_coding.managed import deactivate
 from proworksim_coding.temporal import Timeline
 
 
-def branch(task, point, condition, model, folder):
+def branch(task, point, condition, model, folder, *, receipt_only=False):
     actor = point["owner"]
     if actor != "A" or point["remaining"] != model.remaining:
         raise ValueError("different owner or budget")
     state = point["owner_state"]
     if state["base"] != task["base_tree"] or state["attachments"] or state["member"] != actor:
         raise ValueError("not a clean common owner state")
-    text, artifact = intervention(point, condition)
+    if receipt_only:
+        text, artifact = ("" if condition == "C0" else point["packet"]["fields"]["report"]), None
+    else:
+        text, artifact = intervention(point, condition)
     t = Timeline(
         dict(
             task,

@@ -145,6 +145,29 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
     )
     if route.get("evidence_arm"):
         route["considered_ids"].extend(x["id"] for x in mail)
+        if "failed_items" in route:
+            ids = list(dict.fromkeys(route["pending_ids"] + [x["id"] for x in mail]))
+            ids = [
+                f
+                for f in ids
+                if f not in route["resolved_ids"]
+                and sum(f in row for row in route["failed_items"]) < 2
+            ]
+            route["pending_ids"] = ids
+            route["prior_errors"] = max(
+                (sum(f in row for row in route["failed_items"]) for f in ids), default=0
+            )
+            if ids:
+                state["pending_comparison"] = ids
+                route["context"] = "\n".join(
+                    (
+                        header,
+                        common,
+                        json.dumps(state),
+                        guide
+                        + " Optionally use assess_finding once per item. Put only an exact pending ID in finding. You may continue or finish without recording.",
+                    )
+                )
     calls = []
     snapshots = []
     timed = t.task.get("contract_v354")
@@ -224,6 +247,7 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         return ans
 
     r = capture_turn(actor, req, invoke)
+    r["offered_ids"] = route.get("pending_ids", [])
     if t.task.get("adaptive"):
         r.update(
             phase=(timing or {}).get("phase", "solo"),
@@ -347,7 +371,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
 
     def dispatch(m):
         ctx = coordinator.context(before, m, left) if coordinator else None
-        if t.task.get("evidence_arm") in ("B1", "B2"):
+        if t.task.get("evidence_arm") in ("B1", "B2", "pair"):
             from .independence import private
 
             if private(before, m):
@@ -362,7 +386,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
 
             if (
                 independent(before, m)
-                and t.task.get("evidence_arm") not in ("B1", "B2")
+                and t.task.get("evidence_arm") not in ("B1", "B2", "pair")
                 and not (
                     reliable
                     and (reliability.protect(before, left) or (inbox.get(m) and waiting(before, m)))
@@ -659,10 +683,27 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     inbox[item["recipient"]].append(stamped)
             if flow:
                 t.registry.route(t, folder, inbox)
+            # A returned final report can warrant another task, but never interrupt
+            # an active tool or reopen a locked submission.
+            if (
+                t.task.get("sfd") == "D"
+                and not jobs
+                and ended == {"B"}
+                and results["B"]["status"] == "finished"
+            ):
+                decision = coordinator.assess(t, model)
+                if decision == "REASSIGN":
+                    notices["B"] = (
+                        "A new assignment is active. Review the current objective and return the requested result."
+                    )
+                    ended.discard("B")
+                elif decision == "END_B":
+                    ended.discard("B")
             # No silent retirement if a peer posted in the same parallel batch.
             for m in sorted(ended - {lead}):
                 if (
                     inbox[m]
+                    and not t.task.get("sfd")
                     and model.remaining >= t.turnaround([m, lead])
                     and results[m]["status"] == "finished"
                     and (m, t.current[m]) not in windows

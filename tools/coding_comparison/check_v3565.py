@@ -52,11 +52,12 @@ class Gate(Script):
             if "fixture_public_observation" in json.dumps(wire):
                 if not self.visible:
                     self.visible = True
-                    f = next(x for x in state["capabilities"]["replies"])
+                    if self.group == "B0":
+                        return answer("finish", dict(message="end script"))
+                    f = next(x for x in state["pending_comparison"])
                     return answer(
-                        "record_evidence",
+                        "assess_finding",
                         dict(
-                            source=state["own_recent_sources"][0]["event"],
                             finding=f,
                             decision="defer",
                             changed=False,
@@ -78,7 +79,11 @@ def run(group):
         model = Gate(group)
         term, t = execute(task, "K", model, d)
         facts = coverage(t.events, term)
-        assert term["finished"] and model.visible and facts["counts"]["dispositions"] == 1
+        assert (
+            term["finished"]
+            and model.visible
+            and facts["counts"].get("dispositions", 0) == int(group != "B0")
+        )
         if group != "B0":
             assert len(facts["first"]) == 2 and not facts["early"]
         result = dict(
