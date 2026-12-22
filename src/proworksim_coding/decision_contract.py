@@ -33,8 +33,13 @@ def contract(t, roster=None):
         from .compact import opening_tool, schedule_tools
 
         if not opening:
-            return schedule_tools(t)
+            menu = schedule_tools(t)
+            if t.task.get("evidence_arm"):
+                menu[0]["function"].update(description=KEEP, strict=True)
+            return menu
         if t.task["panel3562"] == "A3":
+            if t.task.get("evidence_arm"):
+                from .independence import opening_tool
             return [opening_tool(t.task.get("opening_id_order", IDS))]
     ids = [e["id"] for e in recent(t)[-8:]]
     if opening:
@@ -154,6 +159,16 @@ def wire(t, facts, roster=None, fix=None):
 
         payload = compact_facts(t, payload)
         system = POLICY if t.plan else SYSTEM + "\n" + ops
+        if t.task.get("evidence_arm") and t.plan:
+            system += " " + KEEP + " ABSTAIN requires a listed reason. NEXT only changes priority."
+            payload["observed_reviews"] = [
+                (e["actor"], e["project_version"], e["status"])
+                for e in t.events
+                if e["event_type"] == "artifact_review"
+            ][-4:]
+            payload["required_outcome"] = (
+                "Repair the original issue. Claims are hypotheses, not requirements."
+            )
     if roster:
         payload["roster"] = roster
     if fix:
@@ -202,6 +217,9 @@ def decode(answer, t, roster=None):
         raise ValueError("invalid combination of operations")
     if "PLAN_WORK" in ops:
         from .compact import compile_work
+
+        if t.task.get("evidence_arm"):
+            from .independence import compile_plan as compile_work
 
         return dict(
             action="BUILD",
@@ -293,7 +311,11 @@ def ticket(t, req, stage):
     versions = {}
     if t.task.get("trial356"):
         versions = dict(
-            worker_contract="v356.2" if t.task.get("panel3562") else "v356.0",
+            worker_contract="v356.4"
+            if t.task.get("evidence_arm")
+            else "v356.2"
+            if t.task.get("panel3562")
+            else "v356.0",
             state_hash=digest(
                 dict(
                     task=t.task["instance_id"],
@@ -307,8 +329,8 @@ def ticket(t, req, stage):
     return dict(
         **versions,
         stage=stage,
-        contract_version=VERSION,
-        prompt_version=VERSION,
+        contract_version="v356.4" if t.task.get("evidence_arm") else VERSION,
+        prompt_version="v356.4" if t.task.get("evidence_arm") else VERSION,
         capabilities=[i["function"]["name"] for i in req.get("tools", [])],
         schema_hash=digest(req.get("tools", [])),
         prompt_hash=digest(req["messages"]),
@@ -402,7 +424,7 @@ def decide(t, model, facts):
     for stage in stages:
         correction = None
         conflict = None
-        for attempt in (1, 2):
+        for attempt in (1,) if t.task.get("evidence_arm") and not opening else (1, 2):
             args = dict(facts, remaining=model.remaining)
             if not t.task.get("panel3562") or (opening and t.task["panel3562"] == "A2"):
                 args.update(angles=adaptive.ANGLES, outputs=OUTPUTS)

@@ -46,6 +46,29 @@ def manifest(base, tree):
     }
 
 
+def import_candidate(base, tree, digest, raw):
+    """Store a peer tree in this private Git database. No checkout, HEAD or index mutation."""
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError("peer digest mismatch")
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "review.idx"))
+        git("read-tree", base, env=env)
+        if raw:
+            subprocess.run(
+                ["git", "apply", "--cached", "--binary", "-"],
+                input=raw,
+                cwd=REPO,
+                env=env,
+                check=True,
+                capture_output=True,
+                timeout=40,
+            )
+        got = git("write-tree", env=env).decode().strip()
+        if got != tree:
+            raise ValueError("peer tree mismatch")
+        return got
+
+
 def apply_delivery(base, before, entry, inbox, previous=None):
     """Preflight against both the immutable task base and the consumer's exact checkout."""
     digest = entry["digest"]
@@ -337,6 +360,44 @@ def project_wire(request, routing, materials=None):
                 type="string",
                 description="For find use search words. For run or compare supply a single exact target from suggested_public_targets or find, without flags.",
             )
+            if routing.get("evidence_arm"):
+                choices = list(materials.get("review_targets", {}))
+                if choices:
+                    props["finding"] = dict(
+                        type="string",
+                        enum=choices,
+                        description="Optional exact peer snapshot. Use compare with this ID for base vs that candidate, without changing your checkout.",
+                    )
+                    fn["description"] += (
+                        " For a peer version pass finding and compare. Omit finding for local."
+                    )
+                else:
+                    props.pop("finding", None)
+        if fn["name"] == "record_evidence":
+            ids = routing["source_ids"]
+            if not ids:
+                continue
+            params = fn["parameters"]
+            params["properties"]["source"] = dict(
+                type="integer", enum=ids, description="One listed own_recent_sources event."
+            )
+            if routing["independent_gate"]:
+                fn["description"] = (
+                    "Record readiness after independent inspection. Supply a listed source ID."
+                    + (
+                        " Also include expected behavior, observation and a tentative hypothesis. Unknown is allowed."
+                        if routing["evidence_arm"] == "B2"
+                        else ""
+                    )
+                )
+                for k in ("finding", "decision", "changed"):
+                    params["properties"].pop(k, None)
+                if routing["evidence_arm"] == "B2":
+                    params["required"] = ["source", "expected", "observation", "hypothesis"]
+            else:
+                params["properties"]["decision"] = dict(
+                    type="string", enum=["adopt", "reject", "defer", "confirm"]
+                )
         if fn["name"] == "terminal":
             fn["description"] += (
                 " One command per call. Use file_editor then terminal for scripts. For public checks use the launcher if available with a focused repository target. Run it directly to preserve exit status and the summary. Do not mask failure with a pipe or || true."
@@ -462,6 +523,8 @@ def main():
 
     catalog = {}
     public_runs = []
+    evidence_notes = []
+    imported = {}
 
     def options():
         if before not in catalog:
@@ -493,6 +556,16 @@ def main():
                     if "patch_note" in materials:
                         materials["patch_note"] = (
                             "Inspect local patches. To accept one call apply_artifact(finding=F number) on an unchanged or disjoint checkout. Conflicts require manual reconciliation. Recheck resulting behavior."
+                        )
+                if cfg.get("evidence_arm"):
+                    materials["review_targets"] = {
+                        fid: dict(tree=tree, author=attachments[fid]["author"])
+                        for fid, tree in imported.items()
+                        if fid in routing["permitted"]
+                    }
+                    if materials["review_targets"]:
+                        materials["review_guide"] = (
+                            "A received tree is available via git show TREE:path in this checkout. For independent checking use public_test(mode=compare, target=exact test, finding=F-number). Runs base and peer in separate copies and reports results to owner. Does not apply it."
                         )
                 request = project_wire(
                     request,
@@ -581,9 +654,86 @@ def main():
                 )
             ]
 
+    class EvidenceAction(Action):
+        source: int
+        expected: str = ""
+        observation: str = ""
+        hypothesis: str = ""
+        uncertainty: str = ""
+        counterexample: str = ""
+        confidence: str = ""
+        finding: str = ""
+        decision: str = ""
+        changed: bool | None = None
+
+    class Note(ToolExecutor):
+        def __call__(self, action, conversation=None):
+            if action.source not in routing["source_ids"] or evidence_notes:
+                return Receipt.from_text(
+                    text="Not recorded. Select one of your own listed source IDs, once per action."
+                )
+            initial = routing["independent_gate"]
+            if initial and (action.finding or action.decision or action.changed is not None):
+                return Receipt.from_text(text="Before peer access record only your own assessment.")
+            if (
+                initial
+                and routing["evidence_arm"] == "B2"
+                and not all(
+                    x.strip() for x in (action.expected, action.observation, action.hypothesis)
+                )
+            ):
+                return Receipt.from_text(
+                    text="Provide expected behavior, observation and hypothesis. Unknown is valid."
+                )
+            if not initial and (action.finding or action.decision or action.changed is not None):
+                ids = set(routing["considered_ids"]) | {"R" + str(n) for n in routing["review_ids"]}
+                if (
+                    action.finding not in ids
+                    or action.decision not in ("adopt", "reject", "defer", "confirm")
+                    or action.changed is None
+                    or not action.observation.strip()
+                ):
+                    return Receipt.from_text(
+                        text="Use a presented finding F<number> or review R<number>, decision, changed (boolean), and observation."
+                    )
+            keys = (
+                "source",
+                "expected",
+                "observation",
+                "hypothesis",
+                "uncertainty",
+                "counterexample",
+                "confidence",
+                "finding",
+                "decision",
+                "changed",
+            )
+            evidence_notes.append(
+                dict(
+                    stage="first" if initial else "followup",
+                    **{k: getattr(action, k) for k in keys},
+                )
+            )
+            return Receipt.from_text(
+                text="Private checkpoint saved. It does not send a message or change the checkout."
+            )
+
+    class RecordEvidenceTool(ToolDefinition[EvidenceAction, Receipt]):
+        @classmethod
+        def create(cls, *args, **kwargs):
+            return [
+                cls(
+                    description="Record a short private assessment linked to your own observation. For later reconciliation give finding (F ID or R plus review id), decision (adopt/reject/defer/confirm), changed (boolean), and observation. Never send private thoughts.",
+                    action_type=EvidenceAction,
+                    observation_type=Receipt,
+                    executor=Note(),
+                )
+            ]
+
     class PublicTestAction(Action):
         mode: str
         target: str
+        finding: str = ""
 
     class PublicTestExecutor(ToolExecutor):
         def __call__(self, action, conversation=None):
@@ -591,9 +741,25 @@ def main():
                 return Receipt.from_text(
                     text="Workspace changed in this step. Call public_test separately."
                 )
+            tree = before
+            names = options()[0]
+            if action.finding:
+                if (
+                    action.mode != "compare"
+                    or action.finding not in imported
+                    or action.finding not in routing.get("permitted", [])
+                ):
+                    return Receipt.from_text(
+                        text="No run. Use compare with a delivered review target."
+                    )
+                tree = imported[action.finding]
+                names = test_index(base, tree, cfg["public_tests"], cfg["issue"])[0]
             record, display = check_public(
-                cfg["public_tests"], base, before, action.mode, action.target, options()[0]
+                cfg["public_tests"], base, tree, action.mode, action.target, names
             )
+            if record and action.finding:
+                record.update(finding=action.finding, tree=tree)
+                display.update(finding=action.finding, independent_checkout=before)
             if record:
                 public_runs.append(record)
             return Receipt.from_text(text=json.dumps(display, ensure_ascii=False))
@@ -722,6 +888,8 @@ def main():
 
     # The SDK restores tool descriptors by global class name in the isolated interpreter.
     for cls in (
+        EvidenceAction,
+        RecordEvidenceTool,
         ApplyAction,
         ApplyArtifactTool,
         PublicTestAction,
@@ -751,6 +919,9 @@ def main():
         if cfg.get("flow") and cfg.get("team"):
             register_tool("apply_artifact", ApplyArtifactTool.create()[0])
             tools.append(Tool(name="apply_artifact"))
+        if cfg.get("evidence_arm"):
+            register_tool("record_evidence", RecordEvidenceTool.create()[0])
+            tools.append(Tool(name="record_evidence"))
         register_tool("share", ShareTool.create()[0])
         tools.append(Tool(name="share"))
         register_tool("request_channel", RequestChannelTool.create()[0])
@@ -850,6 +1021,13 @@ def main():
                         raise ValueError("Invalid archived snapshot")
                     (inbox / name).write_bytes(data)
                 attachments.update(state.get("attachments", {}))
+                if cfg.get("evidence_arm"):
+                    for fid, entry in attachments.items():
+                        path = inbox / (entry["digest"] + ".patch")
+                        if path.exists():
+                            imported[fid] = import_candidate(
+                                base, entry["tree"], entry["digest"], path.read_bytes()
+                            )
                 # Past artifact trees may not exist in the new Git object store.
                 for author, tree in state.get("accepted", {}).items():
                     if tree == candidate["tree"]:
@@ -882,6 +1060,7 @@ def main():
             capture = turn.get("capture", False)
             observations.clear()
             public_runs.clear()
+            evidence_notes.clear()
             routing = turn.get("routing")
             links.clear()
             peers = turn["peers"]
@@ -920,6 +1099,11 @@ def main():
                     attachments[msg["id"]] = dict(
                         tree=msg["tree"], author=msg["author"], digest=digest
                     )
+                    if cfg.get("evidence_arm"):
+                        try:
+                            imported[msg["id"]] = import_candidate(base, msg["tree"], digest, raw)
+                        except (subprocess.SubprocessError, ValueError, OSError):
+                            text += " Peer snapshot unavailable. Do not claim version verification."
                     text += f"\nLocal patch {path} for tree {msg['tree']}. Check the current workspace before applying."
                 session.send_message(
                     f"[Finding {msg['id']} from {msg['author']}, source tree {msg.get('tree')}] Peer claim, check before use. "
@@ -976,6 +1160,12 @@ def main():
                 applications=applied,
                 initial_observation=observations,
                 public_runs=public_runs,
+                evidence_notes=evidence_notes,
+                imported={
+                    x["id"]: imported.get(x["id"])
+                    for x in turn["mail"]
+                    if x.get("patch") and cfg.get("evidence_arm")
+                },
                 outbox=outbox,
                 received=[x["id"] for x in turn["mail"]],
                 channel_requests=links,

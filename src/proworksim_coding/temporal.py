@@ -186,7 +186,12 @@ class Timeline:
         fid = e["id"]
         m = e["author"]
         dest = e["recipient"]
-        if (m, dest) not in edges(self.plan) or fid in self.messages:
+        allowed = (m, dest) in edges(self.plan)
+        if self.task.get("evidence_arm") and e.get("mode") == "checkpoint" and e.get("patch"):
+            from .independence import routes
+
+            allowed = allowed or (m in self.package and dest in routes(self, m, []))
+        if not allowed or fid in self.messages:
             raise ValueError("Invalid route")
         key = self.package[m]
         w = self.work[key]

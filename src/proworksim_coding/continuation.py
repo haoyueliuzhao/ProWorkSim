@@ -126,6 +126,10 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
 
         route["aligned"] = True
         guide = project(t, m, state, guide)
+    if t.task.get("evidence_arm"):
+        from .independence import project as project_private
+
+        guide = project_private(t, m, route, state, guide)
     route["context"] = "\n".join((header, common, json.dumps(state), guide))
     route["reply_authors"].update(
         {x["id"]: x["author"] for x in mail if x["author"] in route["direct"]}
@@ -139,6 +143,8 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         capture=True,
         notice=notice,
     )
+    if route.get("evidence_arm"):
+        route["considered_ids"].extend(x["id"] for x in mail)
     calls = []
     snapshots = []
     timed = t.task.get("contract_v354")
@@ -147,12 +153,21 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
     later_seen = {}
     attachments_seen = {}
     graph_requests = []
+    reviews_read = []
 
     def invoke(member, wire):
         if route["reliable"] and wire.get("tools"):
             from .runtime_contract import check_surface
 
             delivered = check_surface(wire)
+            if route.get("independent_gate") and (
+                delivered.get("version_reviews")
+                or delivered.get("active_products")
+                or mail
+                or delivered["capabilities"]["share"]
+            ):
+                raise ValueError("early peer exposure")
+            reviews_read.extend(x["id"] for x in delivered.get("version_reviews", []))
             if timed and delivered["coordination"].get("peer_activity", []) != (timing or {}).get(
                 "peer_activity", []
             ):
@@ -216,6 +231,7 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
             presented_mail=list(r["visible"]),
         )
     r["attachments_seen"] = attachments_seen
+    r["reviews_read"] = reviews_read if graph_requests else []
     if timed:
         r["snapshots"] = snapshots
         r["turn_seconds"] = time.monotonic() - turn_start
@@ -321,17 +337,32 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
         inbox[item["recipient"]].append(item)
 
     def save():
+        if t.task.get("evidence_arm"):
+            from .independence import journal
+
+            journal(folder, t)
         tmp = folder / "timeline.tmp"
         tmp.write_text(json.dumps(t.events))
         tmp.replace(folder / "timeline.json")
 
     def dispatch(m):
         ctx = coordinator.context(before, m, left) if coordinator else None
+        if t.task.get("evidence_arm") in ("B1", "B2"):
+            from .independence import private
+
+            if private(before, m):
+                locked = dict(phase="independent", remaining_team_tokens=left)
+                if m == before.plan["integrator"]:
+                    locked["delivery_phase"] = (
+                        "last_opportunity" if left <= 2 * reliability.TURN else "working"
+                    )
+                return [], locked
         if t.task.get("adaptive"):
             from .adaptive import independent
 
             if (
                 independent(before, m)
+                and t.task.get("evidence_arm") not in ("B1", "B2")
                 and not (
                     reliable
                     and (reliability.protect(before, left) or (inbox.get(m) and waiting(before, m)))
@@ -446,6 +477,10 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             if timed_batch := t.task.get("contract_v354"):
                 batch_start = time.monotonic()
             left = model.remaining
+            if not jobs and lead in active and t.task.get("save_exchange"):
+                from .independence import before_exchange
+
+                before_exchange(t, actors, inbox, folder, left)
             dispatches = {m: dispatch(m) for m in active}
             jobs.update(
                 {
@@ -569,6 +604,29 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             for m, r in results.items():
                 if flow:
                     t.registry.record(t, m, r)
+                for review_id in r.get("reviews_read", []):
+                    if not any(
+                        e["event_type"] == "review_presented"
+                        and e["actor"] == m
+                        and e["source_event"] == review_id
+                        for e in t.events
+                    ):
+                        review = t.events[review_id - 1]
+                        t.emit(
+                            "review_presented",
+                            m,
+                            review["target"],
+                            tree=review["project_version"],
+                            source=review_id,
+                            request=r["graph_request"],
+                            status="current"
+                            if review["project_version"] == r["before"]
+                            else "different_version",
+                        )
+                if t.task.get("evidence_arm"):
+                    from .independence import observe
+
+                    observe(t, m, r)
                 if reliable:
                     reliability.observe_delivery(t, m, r)
                 if r["tests"]:

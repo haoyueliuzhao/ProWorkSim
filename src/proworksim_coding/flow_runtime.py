@@ -125,6 +125,11 @@ def execute(task, arm, model, folder, *, boundary=None):
         raise
     (folder / "terminal.json").write_text(json.dumps(result))
     (folder / "organization.json").write_text(json.dumps(coordinator.final(t)))
+    if t.task.get("evidence_arm"):
+        from .independence import journal
+
+        journal(folder, t)
+        (folder / "timeline.json").write_text(json.dumps(t.events))
     return result, t
 
 

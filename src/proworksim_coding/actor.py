@@ -91,6 +91,7 @@ class Actor:
                     member=member,
                     team=team,
                     panel3562=task.get("panel3562"),
+                    evidence_arm=task.get("evidence_arm"),
                     native_single=bool(task.get("native_single") and not team),
                     issue=task["issue"],
                     public_tests=self.public_tests,

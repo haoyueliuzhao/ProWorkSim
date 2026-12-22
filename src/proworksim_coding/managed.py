@@ -134,6 +134,16 @@ def capture_turn(actor, request, model):
     result = actor.turn(request, invoke)
     result["check"] = None
     records = result.pop("public_runs", [])
+    if any("finding" in x for x in records):
+        from .evidence import structured_check
+
+        result["artifact_reviews"] = []
+        for x in records:
+            if "finding" in x:
+                report = structured_check(x, actor.public_tests, x["tree"], x["tree"])
+                report.update(finding=x["finding"], target=x["target"])
+                result["artifact_reviews"].append(report)
+        records = [x for x in records if "finding" not in x]
     if records:
         from .evidence import structured_check
 

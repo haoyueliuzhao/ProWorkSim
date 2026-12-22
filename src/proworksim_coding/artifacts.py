@@ -80,7 +80,7 @@ class Registry(dict):
             action=t.last_action[m],
             tokens=t.cost[m][-1],
         )
-        self["latest"].pop(m, None)
+        parent = self["latest"].pop(m, None)
         if not files:
             return
         key = f"V{e}"
@@ -97,6 +97,12 @@ class Registry(dict):
             kinds=dict(Counter(map(classify, files))),
             deliveries=[],
         )
+        if t.task.get("evidence_arm"):
+            self["items"][key].update(
+                uid=f"{t.task['run_id']}/{key}",
+                parent_artifact=parent,
+                base_commit=t.task["actor_head"],
+            )
         self["latest"][m] = key
 
     def register(self, t, fid, item):
@@ -121,6 +127,10 @@ class Registry(dict):
                 deliveries=[],
             )
             self["items"][key] = row
+        if t.task.get("evidence_arm"):
+            row.setdefault("uid", f"{t.task['run_id']}/{key}")
+            row.setdefault("parent_artifact", None)
+            row.setdefault("base_commit", t.task["actor_head"])
         row["deliveries"].append(fid)
         msg.update(
             artifact=key,
@@ -152,7 +162,12 @@ class Registry(dict):
                 if not relevant_files(row):
                     # Keep in the workspace and evidence log. Do not auto-forward transport copies.
                     continue
-            for dest in recipients(t.plan, m, "patch"):
+            destinations = recipients(t.plan, m, "patch")
+            if t.task.get("evidence_arm"):
+                from .independence import routes
+
+                destinations = routes(t, m, destinations)
+            for dest in destinations:
                 if dest in t.closed or t.current[dest] == row["tree"]:
                     continue
                 if any(

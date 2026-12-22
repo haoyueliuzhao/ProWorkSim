@@ -424,6 +424,13 @@ def observe(t, left):
             if set(t.registry["items"][key]["kinds"]) != {"possible_probe"}
         )
     )
+    if t.task.get("evidence_arm"):
+        from .independence import frontier
+
+        real = (*frontier(t), verified, frozenset(t.closed))
+        files = tuple(
+            sorted((m, t.current[m]) for m in t.package if t.current[m] != t.task["base_tree"])
+        )
     return gaps, real, files, sum(left <= n for n in (2500000, 1000000, 500000))
 
 
