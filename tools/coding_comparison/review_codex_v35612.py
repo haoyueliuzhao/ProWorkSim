@@ -2,7 +2,7 @@
 
 from collections import Counter
 import json
-from review_v35612 import ART, RUN, load, checks, handoffs, measure, reassigned, review
+from review_v35612 import IID, ART, RUN, load, checks, handoffs, measure, reassigned, review
 
 LIVE = RUN.parent / "local-v356r12c"
 
@@ -34,6 +34,19 @@ def summarize(rows):
     )
 
 
+def unique_targets(events):
+    """Sensitivity: first public receipt per exact tree and launcher/target within this trial."""
+    first = {}
+    for e in events:
+        if e["event_type"] == "artifact_review" or (
+            e["event_type"] == "check_result" and e.get("method") in {"compare", "run", "selection"}
+        ):
+            item = e.get("result") or e
+            key = (e["project_version"], item["invocation"])
+            first.setdefault(key, item["status"])
+    return Counter(first.values())
+
+
 def final():
     if not (LIVE / "summary.json").exists() or not (RUN / "summary.json").exists():
         raise RuntimeError("Wait until both queues close before reading comparison results")
@@ -44,6 +57,8 @@ def final():
     changes = []
     decisions = []
     receipts = {}
+    dedup = {key: Counter() for key in ["old", "new", "C"]}
+    versions = []
     for k, rows in arm.items():
         counts = Counter()
         for row in rows:
@@ -55,6 +70,25 @@ def final():
                 raise ValueError((iid, k, "cost"))
             events = load(d / "timeline.json")
             counts.update(checks(events))
+            dedup["C" if k == "C" else "new"].update(unique_targets(events))
+            if k != "C":
+                oldroot = RUN.parent / (
+                    "local-v356r11c" if (iid, k) == (IID, "S") else "local-v356r11"
+                )
+                dedup["old"].update(
+                    unique_targets(load(oldroot / "generation" / k / iid / "timeline.json"))
+                )
+            term = load(d / "terminal.json")
+            versions.append(
+                dict(
+                    task=iid,
+                    group=k,
+                    tree=term["tree"],
+                    digest=term["digest"],
+                    explicit=term["explicit_finish"],
+                    status=term["delivery_status"],
+                )
+            )
             if k != "C":
                 continue
             ops = {e["request"]: e for e in events if e["event_type"] == "partner_decision"}
@@ -76,6 +110,8 @@ def final():
         live=companion,
         groups={g: summarize(r) for g, r in arm.items()},
         receipts=receipts,
+        first_per_version_target=dedup,
+        final_versions=versions,
         vs={k: compare(companion, arm[k]) for k in "DSF"},
         live_decisions=sorted(decisions, key=lambda x: (x["task"], x["event"])),
         live_assignments=changes,
