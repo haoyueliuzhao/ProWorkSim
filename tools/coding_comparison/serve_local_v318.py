@@ -27,7 +27,8 @@ def main(key, index, profile="v318", replica="0", admission="idle", *, kv_bytes=
         "v326",
         *repeat.FRACTIONS,
     ) or replica not in (
-        ("0", "1", "2", "3") if profile in ("v324", "v326", *repeat.FRACTIONS) else ("0", "1")
+        ("0", "1", "2", "3", "4") if profile == "v353"
+        else ("0", "1", "2", "3") if profile in ("v324", "v326", *repeat.FRACTIONS) else ("0", "1")
     ):
         raise ValueError(profile)
     constrained = profile in (

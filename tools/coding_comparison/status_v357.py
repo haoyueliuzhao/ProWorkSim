@@ -21,6 +21,8 @@ def status(root):
     slots = {}
     active = {}
     errors = []
+    interrupted = set()
+    started = set()
     for line in log:
         if not line.endswith("}"):
             continue
@@ -35,6 +37,10 @@ def status(root):
         key = (e.get("task"), e.get("arm"))
         if kind == "generate":
             active[key] = e["slot"]
+            started.add(key)
+        if kind == "direct_stop":
+            interrupted.update(active)
+            active.clear()
         if kind == "generate_end":
             active.pop(key, None)
         if e.get("rc") or kind in ("replica_unavailable", "cache_unavailable", "exception"):
@@ -60,6 +66,8 @@ def status(root):
         groups[k].update(usage)
         groups[k].update(
             planned=1,
+            stopped=(iid, k) in interrupted and not terminal,
+            not_started=(iid, k) not in started,
             active=(iid, k) in active,
             called=bool(usage),
             terminal=bool(terminal),

@@ -1,5 +1,6 @@
 """Native S/K/O pilot and separate K0 diagnostics on a shared local inference pool."""
 
+# ruff: noqa: E402 -- bootstrap worktree imports before loading the runner.
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -162,8 +163,12 @@ def entry():
     return [str(HERE), PROFILE] if PROFILE in ("v347", "v348") else [str(HERE)]
 
 
-def launch(*, lifetime=43200):
+def launch(*, lifetime=43200, shared_results=None):
     WORK.mkdir(mode=0o700)
+    if shared_results is not None:
+        # Split schedulers own disjoint jobs, under the same task/score namespace.
+        for directory in ("generation", "scores"):
+            (WORK / directory).symlink_to((shared_results / directory).resolve(strict=True), target_is_directory=True)
     for alias, dest in [(ROOT / "runs" / LABEL, WORK)] + [
         (RUN / k / LABEL, WORK / k) for k in ("generation", "scores")
     ]:
@@ -199,7 +204,9 @@ def execute(job, slot, phase):
     return rc
 
 
-def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capacity_check=None):
+def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capacity_check=None, max_cards=4):
+    if not 1 <= max_cards <= 5:
+        raise ValueError("unsupported GPU count")
     pending = deque(plan["jobs"])
     busy = {}
     units = {}
@@ -214,7 +221,7 @@ def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capaci
             log("released", slot=i, card=u["card"], uid=u["uid"])
 
     try:
-        with ThreadPoolExecutor(12) as generate, ThreadPoolExecutor(2) as scoring:
+        with ThreadPoolExecutor(3 * max_cards) as generate, ThreadPoolExecutor(2) as scoring:
             while pending or busy:
                 for f, (job, slot) in list(busy.items()):
                     if f.done():
@@ -227,7 +234,7 @@ def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capaci
                 if (
                     now >= next_scan
                     and pending
-                    and len(units) < 4
+                    and len(units) < max_cards
                     and (not units or len(pending) >= 3)
                 ):
                     next_scan = now + 60
@@ -235,14 +242,16 @@ def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capaci
                     if not units and not available:
                         log("waiting_for_capacity")
                     for card in available:
+                        if len(units) >= len(pending):
+                            break
                         if now < cooldown.get(card,0) or card in failed or any(u["card"] == card for u in units.values()):
                             continue
-                        if len(units) >= 4 or not (capacity_check or host.host_ok)(len(units) + 1):
+                        if len(units) >= max_cards or not (capacity_check or host.host_ok)(len(units) + 1):
                             break
                         i = next(
                             (
                                 i
-                                for i in range(4)
+                                for i in range(max_cards)
                                 if not (WORK / f"runtime-Q-{i}").exists() and i not in units
                             ),
                             None,
@@ -299,7 +308,7 @@ def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capaci
                 if (
                     pending
                     and not units
-                    and all((WORK / f"runtime-Q-{i}").exists() for i in range(4))
+                    and all((WORK / f"runtime-Q-{i}").exists() for i in range(max_cards))
                 ):
                     raise RuntimeError("replicas exhausted")
                 if pending or busy:
@@ -348,7 +357,7 @@ if __name__ == "__main__":
             and not list((WORK / "scores").iterdir())
         )
         history = [
-            json.loads(l)["event"] for l in (WORK / "progress.jsonl").read_text().splitlines()
+            json.loads(line)["event"] for line in (WORK / "progress.jsonl").read_text().splitlines()
         ]
         assert history[-1] == "finished" and not set(history) & {"generate", "score", "ready"}
         dest = WORK / "cache-preflight"

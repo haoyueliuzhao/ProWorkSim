@@ -208,11 +208,11 @@ def freeze_verification():
     print(PROFILE, len(parent["jobs"]), "positions")
 
 
-def admission(units):
+def admission(units, *, max_cards=4):
     from native_v347 import tier, reserved
 
     blocked = reserved() | {u["card"] for u in units.values()}
-    if len(blocked) >= 4:
+    if len(blocked) >= max_cards:
         return []
     try:
         raw = subprocess.check_output(

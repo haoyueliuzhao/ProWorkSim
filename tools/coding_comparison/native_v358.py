@@ -31,6 +31,52 @@ from proworksim_coding.flow_runtime import execute
 
 PY = DATA / ".venv/bin/python"
 LIFE = 86400
+MAX_CARDS = 5
+PARENT = DATA / "runs/local-v358a"
+AMENDED = ART.parent / "local-v358-5"
+
+
+def inherited_jobs():
+    if not (PARENT / "PAUSE").is_file():
+        raise RuntimeError("first dispatcher must stop accepting tasks")
+    rows = [
+        json.loads(line)
+        for line in (PARENT / "progress.jsonl").read_text().splitlines()
+        if line.endswith("}")
+    ]
+    return [[r["task"], r["arm"]] for r in rows if r["event"] == "generate"]
+
+
+def amend():
+    AMENDED.mkdir(exist_ok=True)
+    launched = inherited_jobs()
+    if len(launched) != len(set(map(tuple, launched))):
+        raise RuntimeError("duplicate launch")
+    for k in ("a", "b"):
+        path = ART / f"{k}.json"
+        plan = read(path)
+        if (AMENDED / path.name).exists():
+            raise FileExistsError(path.name)
+        changed = {
+            name: digest(CODE / name)
+            for name, h in plan["files"].items()
+            if digest(CODE / name) != h
+        }
+        if set(changed) != {
+            f"tools/coding_comparison/{name}.py"
+            for name in ("native_v339", "native_v3569", "native_v358", "serve_local_v318")
+        }:
+            raise RuntimeError("only scheduling sources may change")
+        plan["files"].update(changed)
+        plan["max_cards"] = MAX_CARDS
+        plan["parent_sha256"] = digest(path)
+        plan["inherited"] = launched if k == "a" else []
+        if k == "a":
+            plan["profile"] = "v358a5"
+            if not all(j in plan["jobs"] for j in launched):
+                raise ValueError("unknown started jobs")
+        write(AMENDED / path.name, plan)
+        print(k, len(plan["jobs"]) - len(plan["inherited"]), "remaining")
 
 
 def freeze():
@@ -144,25 +190,46 @@ def freeze():
         print(k, len(jobs), tasks)
 
 
-def remaining_old_cards():
-    old = DATA / "runs/local-v357r1/progress.jsonl"
-    cards = set()
-    if old.exists():
-        for line in old.read_text().splitlines():
-            if not line.endswith("}"):
-                continue
-            e = json.loads(line)
-            if e["event"] == "loading":
-                cards.add(e["card"])
-            if e["event"] == "released":
-                cards.discard(e["card"])
-    return cards
+def active_parent_cards():
+    cards = {}
+    for line in (PARENT / "progress.jsonl").read_text().splitlines():
+        if not line.endswith("}"):
+            continue
+        e = json.loads(line)
+        if e["event"] == "loading":
+            cards[e["slot"]] = e["card"]
+        if e["event"] == "released":
+            cards.pop(e["slot"], None)
+    # A prelaunch failure may leave a loading event without a matching release.
+    return {
+        card
+        for slot, card in cards.items()
+        if subprocess.check_output(
+            [
+                "systemctl",
+                "--user",
+                "show",
+                f"proworksim-native-v358a-q{slot}.service",
+                "-p",
+                "ActiveState",
+                "--value",
+            ],
+            text=True,
+        ).strip()
+        not in ("inactive", "failed")
+    }
 
 
 def admit(units):
-    busy = remaining_old_cards()
-    n = max(0, 4 - len(busy) - len(units))
-    return [x for x in admission(units) if x not in busy][:n] if n else []
+    busy = active_parent_cards() if pilot.PROFILE == "v358a5" else set()
+    n = max(0, MAX_CARDS - len(busy) - len(units))
+    return [x for x in admission(units, max_cards=MAX_CARDS) if x not in busy][:n] if n else []
+
+
+def handoff(plan):
+    if plan["inherited"] and inherited_jobs() != plan["inherited"]:
+        raise RuntimeError("source dispatch changed")
+    return dict(plan, jobs=[j for j in plan["jobs"] if j not in plan["inherited"]])
 
 
 def generate(plan, iid, key, slot):
@@ -223,11 +290,15 @@ def main(k, entry, op, *args):
     os.umask(0o077)
     if op == "freeze":
         return freeze()
-    plan = read(ART / f"{k}.json")
+    if op == "amend":
+        return amend()
+    plan = read(AMENDED / f"{k}.json")
+    if plan["max_cards"] != MAX_CARDS or plan["parent_sha256"] != digest(ART / f"{k}.json"):
+        raise RuntimeError("invalid amendment")
     configure(plan["profile"], entry)
     pilot.ROOT = pilot.host.ROOT = DATA
     pilot.RUN = base.RUN
-    ipc = DATA / "runs" / ("v58" if k == "a" else "v59")
+    ipc = DATA / "runs" / ("v5c" if k == "a" else "v59")
     for name, h in plan["files"].items():
         if digest(CODE / name) != h:
             raise ValueError(name)
@@ -239,12 +310,25 @@ def main(k, entry, op, *args):
             raise ValueError("IPC path")
         if k == "b" and not (DATA / "runs/local-v358a/phase-complete.json").exists():
             raise ValueError("interface phase incomplete")
+        handoff(plan)
         ipc.mkdir()
         (ipc / "local-v353").symlink_to(pilot.WORK, target_is_directory=True)
-        return pilot.launch(lifetime=LIFE)
+        return pilot.launch(lifetime=LIFE, shared_results=PARENT if k == "a" else None)
     if op == "queue":
         (pilot.WORK / "started").touch(exist_ok=False)
-        pilot.queue(plan, admission=admit, capacity_check=capacity, lifetime=LIFE - 300)
+        pending = handoff(plan)
+        pilot.queue(
+            pending,
+            admission=admit,
+            capacity_check=capacity,
+            lifetime=LIFE - 300,
+            max_cards=MAX_CARDS,
+        )
+        if k == "a":
+            while not (PARENT / "metrics.json").is_file():
+                if (pilot.WORK / "PAUSE").exists():
+                    return
+                time.sleep(10)
         metrics = report(pilot.WORK, plan, publish=True)
         write(pilot.WORK / "metrics.json", metrics)
         if k == "a" and not (pilot.WORK / "PAUSE").exists():
@@ -253,7 +337,8 @@ def main(k, entry, op, *args):
                 for r in metrics["rows"]
             ):
                 return pilot.log("review_before_next_phase")
-            write(pilot.WORK / "phase-complete.json", metrics["groups"])
+            write(PARENT / "metrics.json", metrics)
+            write(PARENT / "phase-complete.json", metrics["groups"])
             subprocess.run(
                 ["/usr/bin/python3", str(HERE.with_name("native_v358b.py")), "launch"],
                 check=True,
@@ -267,7 +352,7 @@ def main(k, entry, op, *args):
     if op == "scorecheck":
         return print(scorer().RUN)
     iid, key, slot = args
-    if [iid, key] not in plan["jobs"]:
+    if [iid, key] not in plan["jobs"] or [iid, key] in plan["inherited"]:
         raise ValueError("out of panel")
     if op == "score":
         return scorer().score(iid, key, pilot.LABEL, pilot.LABEL, frozen_panel=CODE / plan["panel"])
