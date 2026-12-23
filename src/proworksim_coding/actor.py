@@ -59,6 +59,10 @@ class Actor:
             "-e",
             "OPENAI_API_KEY=isolated",
         ]
+        # Docker CPU quota does not constrain multiprocessing.cpu_count(). Align
+        # Django's implicit worker count with the existing public launcher.
+        if (self.public_tests or {}).get("runner") == "django":
+            args.extend(["-e", "DJANGO_TEST_PROCESSES=1"])
         env = CACHE / "venvs/asyncode-sdk"
         for p in (env, CACHE / "py312", CACHE / "src/asyncode-sdk"):
             args.extend(["--mount", f"type=bind,src={p},dst={p},readonly"])
@@ -121,7 +125,15 @@ class Actor:
                 raise TimeoutError(f"SDK stalled in {self.member}")
             chunk = os.read(self.proc.stdout.fileno(), 1024 * 1024)
             if not chunk:
-                raise RuntimeError(f"SDK exited in {self.member}. See member log.")
+                code = self.proc.poll()
+                if code is None:
+                    try:
+                        code = self.proc.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        pass
+                raise RuntimeError(
+                    f"SDK exited in {self.member}. See member log. Exit code: {code}"
+                )
             self.pending += chunk
             if len(self.pending) > 128 * 1024**2:
                 raise ValueError("Invalid SDK response size")
