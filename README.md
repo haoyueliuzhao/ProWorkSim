@@ -2,9 +2,9 @@
 
 ## Coding 实验入口
 
-[原生 OpenHands 团队运行与验收](docs/experiments/native-coding.md) · [执行代码](src/proworksim_coding/) · [隔离容器验收记录](artifacts/native-coding/sdk-control.json)
+[v357 设计、来源和验收](docs/experiments/v357.md) · [执行代码](src/proworksim_coding/) · [历史回放](artifacts/local-v357/replay.json) · [SDK 验收](artifacts/local-v357/sdk.json)
 
-新 Coding 任务从仓库根目录使用 `PYTHONPATH=src python3 -m proworksim_coding --help`。每个成员独享原生终端、编辑器和持久工作区。多人只增加一个直接分享工具。OSA 负责组织，成员自行决定技术操作。历史组织模拟框架不参与新入口执行。已登记的旧实验继续使用各自冻结的版本。
+新任务使用 `PYTHONPATH=src python3 -m proworksim_coding --help`。S 为原生 OpenHands 单人，F 为固定双人，D 可由 OSA 改派或结束伙伴工作。三组共用主执行者、原生终端和公开测试。每名成员使用独立工作区，双人可以分享报告、检查指定候选并自行决定是否采用。经验默认关闭。已登记的实验仍使用各自冻结的版本。
 
 ## 历史实验档案
 

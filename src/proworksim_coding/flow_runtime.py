@@ -5,7 +5,6 @@ from copy import deepcopy
 import json
 
 from .temporal import Timeline
-from .graph_window import GraphWindow
 from .continuation import resume
 
 
@@ -29,6 +28,10 @@ def restore(data):
 
 
 def execute(task, arm, model, folder, *, boundary=None):
+    if task.get("four_views"):
+        from .delegation import Controller
+    else:
+        from .graph_window import GraphWindow
     if task.get("contract_v354"):
         if not task.get("reliable"):
             raise ValueError("v354 requires reliable mode")
@@ -39,8 +42,32 @@ def execute(task, arm, model, folder, *, boundary=None):
         if arm not in {"S", "K", "O"}:
             raise ValueError("unknown arm")
         t = Timeline(dict(task, flow=True, verification=True, unified=True, arm=arm))
-        coordinator = GraphWindow(arm, folder)
+        coordinator = Controller() if task.get("four_views") else GraphWindow(arm, folder)
         states, mail, option = None, [], None
+    elif task.get("four_views"):
+        t, states, mail = restore(boundary)
+        if (
+            boundary["remaining"] != model.remaining
+            or boundary.get("decision") is not None
+            or t.task
+            != dict(
+                task, run_id=t.task["run_id"], flow=True, verification=True, unified=True, arm=arm
+            )
+            or t.plan["integrator"] != "A"
+            or getattr(t, "delivery", {}).get("state") in ("BUDGET_EXHAUSTED", "DELIVERED")
+        ):
+            raise ValueError("different task, protocol, live checkpoint or budget required")
+        from .records import validate_restore
+
+        validate_restore(t)
+        parent_run = t.task["run_id"]
+        t.task["run_id"] = task["run_id"]
+        t.emit("restored_from", "controller", parent_run, prior_events=len(t.events))
+        coordinator = Controller()
+        coordinator.restored_windows = set(map(tuple, boundary["windows"]))
+        coordinator.restored_notices = deepcopy(boundary["notices"])
+        t.archived = 0
+        option = None
     else:
         from .reliability import FACTORS
 
@@ -124,8 +151,16 @@ def execute(task, arm, model, folder, *, boundary=None):
             )
         raise
     (folder / "terminal.json").write_text(json.dumps(result))
-    (folder / "organization.json").write_text(json.dumps(coordinator.final(t)))
-    if t.task.get("evidence_arm"):
+    snapshot = coordinator.final(t)
+    (folder / "organization.json").write_text(json.dumps(snapshot))
+    if t.task.get("four_views"):
+        from .experience import traces
+
+        rows = traces(
+            t.task["run_id"], t.task["instance_id"], t.events, result, snapshot["registry"]
+        )
+        (folder / "decisions.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    if t.task.get("evidence_arm") or t.task.get("four_views"):
         from .independence import journal
 
         journal(folder, t)

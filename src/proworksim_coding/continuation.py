@@ -92,7 +92,7 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         if len(t.package) == 1:
             common = "Work independently in your persistent /testbed checkout. Edit and test freely with native tools. No network or approval needed. Finish exports your checkout. Use the full issue as the specification. Verify actual behavior, case counts and possible regressions."
             guide = "You are responsible for the complete issue, including implementation, testing and delivery."
-    if t.task.get("adaptive") and len(t.package) > 1:
+    if t.task.get("adaptive") and not t.task.get("four_views") and len(t.package) > 1:
         from .adaptive import assignment
 
         state["independent_question"] = assignment(t, m)
@@ -132,6 +132,10 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         from .independence import project as project_private
 
         guide = project_private(t, m, route, state, guide)
+    if t.task.get("four_views"):
+        from .delegation import dispatch
+
+        dispatch(t, m, route, state)
     if t.task.get("work_gap"):
         from .evidence import recent_verification
 
@@ -183,6 +187,8 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
 
     later_seen = {}
     attachments_seen = {}
+    presented_inputs = {}
+    readable_inputs = {}
     graph_requests = []
     reviews_read = []
 
@@ -198,6 +204,10 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
                 or delivered["capabilities"]["share"]
             ):
                 raise ValueError("early peer exposure")
+            if t.task.get("four_views"):
+                if delivered.get("assignment") != t.plan["work"][m]:
+                    raise ValueError("stale work item")
+                presented_inputs.update(delivered.get("assigned_inputs", {}))
             reviews_read.extend(x["id"] for x in delivered.get("version_reviews", []))
             if timed and delivered["coordination"].get("peer_activity", []) != (timing or {}).get(
                 "peer_activity", []
@@ -221,6 +231,10 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
                 if t.task.get("flow"):
                     local = wire["messages"][-2].get("content")
                     if isinstance(local, str) and local.startswith("LOCAL WORKSPACE\n"):
+                        if t.task.get("four_views"):
+                            readable_inputs.update(
+                                json.loads(local.split("\n", 1)[1]).get("review_targets", {})
+                            )
                         for fid, info in (
                             json.loads(local.split("\n", 1)[1]).get("received_patches", {}).items()
                         ):
@@ -280,6 +294,8 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
     for f, call in later_seen.items():
         if f not in r["received"]:
             r["visible"].setdefault(f, call)
+    if t.task.get("four_views"):
+        r.update(presented_inputs=list(presented_inputs), readable_inputs=readable_inputs)
     r.update(graph_request=next(iter(graph_requests), None), graph_version=t.graph_version)
     if t.task.get("unified") and graph_requests:
         r["shown_checks"] = [
@@ -338,10 +354,15 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
     reliable = bool(t.task.get("reliable"))
     fresh = states is None
     if fresh:
-        from .graph_window import initialize
-
         t.clock = time.time()
-        initialize(t, model, t.task["arm"])
+        if t.task.get("four_views"):
+            from .delegation import opening
+
+            opening(t)
+        else:
+            from .graph_window import initialize
+
+            initialize(t, model, t.task["arm"])
         states = {}
     if not fresh and not set(t.package) <= set(states):
         raise ValueError("missing actor state")
@@ -369,7 +390,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
         inbox[item["recipient"]].append(item)
 
     def save():
-        if t.task.get("evidence_arm"):
+        if t.task.get("evidence_arm") or t.task.get("four_views"):
             from .independence import journal
 
             journal(folder, t)
@@ -393,7 +414,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             from .adaptive import independent
 
             if (
-                independent(before, m)
+                not t.task.get("four_views")
+                and independent(before, m)
                 and t.task.get("evidence_arm") not in ("B1", "B2", "pair")
                 and not (
                     reliable
@@ -417,6 +439,10 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             from .coordination_evidence import feed, candidate
 
             ctx["peer_activity"] = feed(before, m)
+            if t.task.get("four_views"):
+                from .delegation import filter_inputs
+
+                ctx["peer_activity"], _ = filter_inputs(before, m, ctx["peer_activity"], "finding")
             # The delta carries the initial presentation. Keep later adoption state separately.
             fresh_ids = {x["finding"] for x in ctx["peer_activity"]}
             if "activity" in ctx:
@@ -439,7 +465,14 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 if ctx["owner_window"]
                 else "working"
             )
-        return inbox.pop(m, []), ctx
+        mail = inbox.pop(m, [])
+        if t.task.get("four_views"):
+            from .delegation import filter_inputs
+
+            mail, held = filter_inputs(before, m, mail, "id")
+            if held:
+                inbox[m] = held
+        return mail, ctx
 
     actors = {}
     notices = getattr(coordinator, "restored_notices", {})
@@ -487,7 +520,24 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         actors[m] = create(m)
             if flow and not jobs:
                 t.registry.route(t, folder, inbox)
-            t.queue = [m for m in t.queue if m in t.package]
+            if (
+                not jobs
+                and t.task.get("four_views")
+                and t.task.get("save_revision")
+                and not (folder / "boundary.json").exists()
+                and not getattr(t, "saved_revision", False)
+                and any(e["event_type"] == "partner_reassigned" for e in t.events)
+            ):
+                from .organization import checkpoint
+
+                t.saved_revision = True
+                checkpoint(t, actors, inbox, notices, windows, model, None, folder, [], {})
+            paused_partner = False
+            if t.task.get("four_views"):
+                from .delegation import waiting as paused
+
+                paused_partner = paused(t)
+            t.queue = [m for m in t.queue if m in t.package and not (m == "B" and paused_partner)]
             while flow and not reliable and t.queue and not ready(t, t.queue[0]):
                 # A blocked priority is not an instruction to starve the producer.
                 # Drop only this head start. Other ready members still run.
@@ -509,7 +559,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         for m in t.package
                         if m not in jobs
                         and (reliable or ready(t, m))
-                        and not (m == "B" and getattr(t, "partner_finishing", False))
+                        and not (
+                            m == "B" and (paused_partner or getattr(t, "partner_finishing", False))
+                        )
                     ]
                 )
             if reliable and reliability.protect(t, model.remaining):
@@ -723,7 +775,13 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 # If nothing is ready, a final report needs one owner request.
                 from .partner_policy import ready_signals
 
-                if not jobs and not ready_signals(coordinator, t):
+                if t.task.get("four_views"):
+                    from .delegation import signals_due
+
+                    ready_to_decide = signals_due(t)
+                else:
+                    ready_to_decide = ready_signals(coordinator, t)
+                if not jobs and not ready_to_decide:
                     t.queue = [lead]
             # A returned final report can warrant another task, but never interrupt
             # an active tool or reopen a locked submission.
@@ -764,7 +822,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 t.graph(deactivate(t.plan, t.closed), t.graph_version + 1)
             if reliable and getattr(t, "delivery", {}).get("owner") != t.plan["integrator"]:
                 reliability.lifecycle(t, "ACTIVE")
-            if coordinator:
+            if coordinator and not t.task.get("four_views"):
                 coordinator.observe(t)
                 coordinator.prioritize(t, model.remaining)
             if lead in ended:
@@ -774,7 +832,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     a for a in t.package if a != lead and (inbox[a] or t.unpublished(a))
                 ]
                 order = list(dict.fromkeys(pending_peers + order))
-                if coordinator:
+                if t.task.get("four_views"):
+                    order = []
+                elif coordinator:
                     order = coordinator.finish(t, order)
                     if coordinator.new_evidence:
                         order = list(
@@ -876,7 +936,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 else:
                     if order:
                         t.emit("unresolved_at_export", lead, status="abandoned", order=order)
-                    if coordinator:
+                    if coordinator and not t.task.get("four_views"):
                         coordinator.fail(t, "export before execution")
                     if reliable:
                         reliability.lifecycle(

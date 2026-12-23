@@ -365,7 +365,9 @@ def project_wire(request, routing, materials=None):
             )
         if fn["name"] == "public_test" and routing.get("work_gap"):
             public_contract(
-                fn, materials.get("review_targets", {}) if routing.get("evidence_arm") else ()
+                fn,
+                materials.get("review_targets", {}) if routing.get("evidence_arm") else (),
+                peer_search=routing.get("four_views", False),
             )
         elif fn["name"] == "public_test":
             props = fn["parameters"]["properties"]
@@ -479,6 +481,15 @@ def project_wire(request, routing, materials=None):
                 )
             else:
                 params["properties"].pop("needs_input", None)
+            if direct and routing.get("revision_basis"):
+                params["properties"]["adjustment"] = dict(
+                    type="string",
+                    minLength=1,
+                    maxLength=320,
+                    description=f"Optional requested change to B's work or inputs. Describe the problem in message. Automatically linked to your last observation E{routing['revision_basis']}. No approval is implied.",
+                )
+            else:
+                params["properties"].pop("adjustment", None)
             params["required"] = required
         tools.append(tool)
     request["tools"] = tools
@@ -548,7 +559,10 @@ def main():
         request = json.loads(json.dumps(request, default=lambda x: x.model_dump(exclude_none=True)))
         if routing:
             if request.get("tools"):
-                materials = local_materials(inbox, attachments, before, cfg.get("public_tests"))
+                visible = attachments
+                if routing.get("four_views"):
+                    visible = {k: v for k, v in attachments.items() if k in routing["permitted"]}
+                materials = local_materials(inbox, visible, before, cfg.get("public_tests"))
                 if cfg.get("verification"):
                     materials.update(
                         suggested_public_targets=options()[1],
@@ -574,6 +588,10 @@ def main():
                         materials["review_guide"] = (
                             "A received tree is available via git show TREE:path in this checkout. For independent checking use public_test(mode=compare, target=exact test, finding=F-number). Runs base and peer in separate copies and reports results to owner. Does not apply it."
                         )
+                        if routing.get("four_views"):
+                            materials["review_guide"] += (
+                                " Discover exact targets with mode=find and the same finding ID. Search only, no test runs."
+                            )
                 request = project_wire(
                     request,
                     routing,
@@ -680,6 +698,7 @@ def main():
         reply_to: str = ""
         disposition: str = ""
         needs_input: str = ""
+        adjustment: str = ""
 
     class Receipt(Observation):
         pass
@@ -798,7 +817,8 @@ def main():
             names = options()[0]
             if action.finding:
                 if (
-                    action.mode != "compare"
+                    action.mode
+                    not in (("compare", "find") if routing.get("four_views") else ("compare",))
                     or action.finding not in imported
                     or action.finding not in routing.get("permitted", [])
                 ):
@@ -816,9 +836,14 @@ def main():
                 names,
                 seconds=action.timeout,
             )
-            if record and action.finding:
-                record.update(finding=action.finding, tree=tree)
-                display.update(finding=action.finding, independent_checkout=before)
+            if action.finding:
+                if record:
+                    record.update(finding=action.finding, tree=tree)
+                display.update(finding=action.finding, tree=tree, independent_checkout=before)
+                if routing.get("four_views") and display.get("executed") is False:
+                    display["note"] += (
+                        " For peer comparison keep this finding ID and use mode compare. The tree ID is not a test target."
+                    )
             if record:
                 public_runs.append(record)
             return Receipt.from_text(text=json.dumps(display, ensure_ascii=False))
@@ -883,6 +908,18 @@ def main():
                 )
                 if getattr(action, key)
             }
+            if action.adjustment:
+                if (
+                    not routing
+                    or not routing.get("revision_basis")
+                    or not 0 < len(action.adjustment.strip()) <= 320
+                ):
+                    return Receipt.from_text(
+                        text="No delivery. Omit adjustment or use a nonempty request of at most 320 characters after an observation."
+                    )
+                item["details"].update(
+                    adjustment=action.adjustment.strip(), basis_event=routing["revision_basis"]
+                )
             if cfg.get("panel3562") and action.needs_input:
                 if action.needs_input not in ("report", "patch"):
                     return Receipt.from_text(

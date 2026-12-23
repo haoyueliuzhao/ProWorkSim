@@ -83,6 +83,8 @@ class Timeline:
                 assignment.update(deliver_to=p["deliver_to"], needs=p["needs"])
             if "angle" in p:
                 assignment["angle"] = p["angle"]
+            if self.task.get("four_views"):
+                assignment["definition"] = self.plan["work"][m]
             if prev and all(self.work[prev][k] == v for k, v in assignment.items()):
                 continue
             if prev:
@@ -99,7 +101,16 @@ class Timeline:
                 tree=self.current[m],
                 reports=[],
             )
-            self.emit("assigned", m, key)
+            if self.task.get("four_views"):
+                self.emit(
+                    "assigned",
+                    m,
+                    key,
+                    definition=deepcopy(assignment["definition"]),
+                    predecessor=prev,
+                )
+            else:
+                self.emit("assigned", m, key)
         for m in sorted(old):
             self.end_work(m, "abandoned" if m in self.closed else "suspended")
         source = "OSA"
@@ -115,7 +126,13 @@ class Timeline:
             and self.events[-1]["event_type"] == "partner_decision"
         ):
             source = "OSA"
-        self.emit("organization", source, plan["integrator"], status="active")
+        self.emit(
+            "organization",
+            source,
+            plan["integrator"],
+            status="active",
+            **({"bindings": dict(self.package)} if self.task.get("four_views") else {}),
+        )
 
     def end_work(self, m, status):
         key = self.package[m]
@@ -231,6 +248,32 @@ class Timeline:
             execution=details.get("execution"),
             claimed_version=details.get("claimed_version"),
         )
+        if self.task.get("four_views"):
+            self.events[event - 1].update(
+                claim=e["message"][:500],
+                evidence_claim=self.messages[fid]["evidence_claim"],
+                has_patch=patch,
+            )
+            basis = details.get("basis_event")
+            if (
+                details.get("adjustment")
+                and isinstance(basis, int)
+                and 0 < basis < event
+                and self.events[basis - 1]["actor"] == m
+                and self.events[basis - 1]["event_type"]
+                in {"action", "check_result", "artifact_review"}
+            ):
+                self.events[event - 1]["basis_event"] = basis
+                self.emit(
+                    "adjustment_request",
+                    m,
+                    dest,
+                    source=event,
+                    status="proposed",
+                    problem=e["message"][:500],
+                    request=details["adjustment"],
+                    basis=basis,
+                )
         w["reports"].append(fid)
         if self.task.get("flow"):
             self.registry.register(self, fid, e)

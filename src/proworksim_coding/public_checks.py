@@ -317,7 +317,7 @@ def public_arguments(params, raw):
     return None
 
 
-def public_contract(function, peer_ids=()):
+def public_contract(function, peer_ids=(), *, peer_search=False):
     """Build the final, post-SDK schema. Keep only SDK metadata from the projection."""
     old = function["parameters"]["properties"]
     props = {name: old[name] for name in ("summary", "security_risk") if name in old}
@@ -350,7 +350,13 @@ def public_contract(function, peer_ids=()):
             enum=list(peer_ids),
             description="Only with compare. Select a received snapshot instead of your checkout.",
         )
-        params["dependencies"] = {"finding": {"properties": {"mode": {"enum": ["compare"]}}}}
+        modes = ["compare"]
+        if peer_search:
+            modes.append("find")
+            props["finding"]["description"] = (
+                "With find, search this received tree. With compare, use the SAME finding and one returned target to check base vs that tree. Omit for local work."
+            )
+        params["dependencies"] = {"finding": {"properties": {"mode": {"enum": modes}}}}
     function.update(
         parameters=params,
         description=(
