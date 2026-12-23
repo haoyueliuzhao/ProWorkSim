@@ -8,6 +8,9 @@ import signal
 import subprocess
 import tempfile
 
+if __name__ != "__main__":
+    from .evidence import structured_check, check_feedback
+
 
 def words(text):
     parts = re.sub("([a-z])([A-Z])", r"\1 \2", text).lower()
@@ -32,7 +35,12 @@ def targets(files, runner):
             continue
         file = Path(path)
         if runner == "django":
-            if len(file.parts) >= 3 and file.parts[0] == "tests" and file.name.startswith("test"):
+            if (
+                len(file.parts) >= 3
+                and file.parts[0] == "tests"
+                and file.name.startswith("test")
+                and file.parts[1].isidentifier()
+            ):
                 result.add(file.parts[1])
         elif file.name.startswith("test_") or file.name.endswith("_test.py"):
             result.add(path)
@@ -40,13 +48,109 @@ def targets(files, runner):
 
 
 def ranked(names, query):
-    keys = words(query)
+    """Never backfill with unrelated short labels. A selector can suggest a file only."""
+    path = query.strip().split("::", 1)[0].removeprefix("/testbed/")
+    keys = words(path) - {"init", "src", "lib"}
+    # Repository names and shared directories alone rarely identify the behavior.
+    # Preserve short Python module names such as cm.py or fu.py as whole tokens.
+    file_terms = set()
+    for stem in re.findall(r"([a-zA-Z_][a-zA-Z_0-9]*)[.]py\b", path):
+        file_terms.update(
+            w
+            for w in re.findall("[a-z0-9]{2,}", stem.lower())
+            if w not in {"test", "init", "tests"}
+        )
+    matches = []
+    for name in names:
+        exact = name == path
+        basename = Path(name).name == Path(path).name
+        stem_terms = set(re.findall("[a-z0-9]{2,}", Path(name).stem.lower()))
+        hits = (file_terms & stem_terms) if file_terms else (words(name) & keys)
+        if exact or basename or hits:
+            matches.append(
+                (
+                    not exact,
+                    not basename,
+                    -len(hits),
+                    -sum(map(len, hits)),
+                    len(name),
+                    name,
+                    sorted(hits),
+                )
+            )
+    return [dict(target=name, matched=hits, via="name") for *_, name, hits in sorted(matches)[:6]]
 
-    def rank(name):
-        hits = words(name) & keys
-        return (-len(hits), -sum(len(w) for w in hits), len(name), name)
 
-    return [dict(target=x, matched=sorted(words(x) & keys)) for x in sorted(names, key=rank)[:6]]
+def symbol_hits(names, query, tree, runner, *, root="/testbed"):
+    """Count a literal Python identifier in public test modules at this exact tree."""
+    if not re.fullmatch(r"[a-zA-Z_][a-zA-Z_0-9]{2,95}", query) or not re.fullmatch(
+        "[0-9a-f]{40}", tree
+    ):
+        return []
+    paths = (
+        ["tests/*/test*.py"] if runner == "django" else ["test_*.py", "*/test_*.py", "*_test.py"]
+    )
+
+    # Test names are much stronger evidence of intent than frequent incidental calls.
+    # Count matches inside git; only file paths and counts leave the subprocess.
+    def counts(flags, pattern):
+        found = subprocess.run(
+            ["git", "grep", "--threads=1", "-I", "-c", *flags, "-e", pattern, tree, "--", *paths],
+            cwd=root,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=4,
+        )
+        if found.returncode not in (0, 1):
+            raise ValueError("test search unavailable")
+        out = {}
+        for line in found.stdout.decode(errors="replace").splitlines():
+            file, _, count = line.removeprefix(tree + ":").rpartition(":")
+            if count.isdecimal() and int(count) > 0:
+                out[file] = int(count)
+        return out
+
+    try:
+        direct = counts(
+            ["-i", "-E"],
+            r"^[[:space:]]*(async[[:space:]]+)?def[[:space:]]+test_([[:alnum:]_]+_)?"
+            + query
+            + r"(_[[:alnum:]_]*)?[[:space:]]*[(]",
+        )
+        uses = counts(["-w", "-F"], query)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    labels = set(names)
+    best = {}
+    for file in sorted(direct.keys() | uses.keys()):
+        for label in targets([file], runner):
+            if label not in labels:
+                continue
+            rank = (direct.get(file, 0), uses.get(file, 0))
+            if label not in best or rank > best[label][0]:
+                best[label] = (rank, file)
+    order = sorted(best, key=lambda n: (-best[n][0][0], -best[n][0][1], n))
+    return [
+        dict(
+            target=name,
+            via="test_name" if best[name][0][0] else "identifier",
+            matched=[query],
+            file=best[name][1],
+        )
+        for name in order[:6]
+    ]
+
+
+def discover(names, query, tree, entry):
+    label = query.strip()
+    by_name = ranked(names, label)
+    if label in names or (by_name and Path(by_name[0]["target"]).name == label):
+        return by_name
+    hits = symbol_hits(names, label, tree, entry.get("runner"))
+    suggestions = {r["target"]: r for r in (hits or [])}
+    for r in by_name:
+        suggestions.setdefault(r["target"], r)
+    return list(suggestions.values())[:6] if suggestions or hits is not None else None
 
 
 def test_index(base, tree, entry, issue):
@@ -107,16 +211,22 @@ def execute_public(entry, target, tree, *, seconds=90):
 
 
 def check_public(entry, base, tree, mode, target, names, *, seconds=90):
-    if mode == "find":
-        return None, dict(
-            available=ranked(names, target),
-            note="Select one exact target. Discovery is not execution.",
-        )
     if mode not in ("run", "compare") or target not in names:
-        return dict(invalid=True, target=target, mode=mode), dict(
-            status="invalid_target",
-            available=ranked(names, target),
-            note="No run. Select one exact listed target.",
+        choices = discover(names, target, tree, entry)
+        invalid = mode != "find"
+        record = dict(invalid=True, target=target, mode=mode) if invalid else None
+        if choices:
+            tip = "Copy ONE exact target from available into run or compare. A name or identifier match does not establish coverage."
+        else:
+            tip = (
+                ("Lookup unavailable." if choices is None else "No matching target.")
+                + " Try find with a public function or class name, or inspect the test directory. Use terminal for standalone scripts."
+            )
+        return record, dict(
+            status="invalid_target" if invalid else "discovery",
+            executed=False,
+            available=choices or [],
+            note="No test ran. " + tip,
         )
     rows = []
     for version in dict.fromkeys([base, tree] if mode == "compare" else [tree]):
@@ -133,7 +243,9 @@ def check_public(entry, base, tree, mode, target, names, *, seconds=90):
     display = [
         dict(tree=r["tree"], exit_code=r["exit_code"], tail=r["output"][-2400:]) for r in rows
     ]
+    result = structured_check(receipt, entry, tree, tree)
     return receipt, dict(
+        verification=check_feedback(result),
         target=target,
         base=base,
         checkout=tree,
@@ -219,7 +331,7 @@ def public_contract(function, peer_ids=()):
             type="string",
             minLength=1,
             pattern=r"\S",
-            description="Search words for find. For run/compare copy ONE exact name from suggested_public_targets or find. No command, flags or shell.",
+            description="For find use a public identifier or test filename. For run/compare copy ONE exact name from suggested_public_targets or find. No command, flags or shell.",
         ),
         timeout=dict(
             anyOf=[

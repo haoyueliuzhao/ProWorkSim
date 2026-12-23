@@ -26,7 +26,8 @@ class Gap(unittest.TestCase):
                     test_target="public",
                     status=status,
                     tests=tests,
-                    reference=dict(tree="base", status="passed", tests=3),
+                    invocation="target-1",
+                    reference=dict(tree="base", status="passed", tests=3, invocation="target-1"),
                 )
             )
             return work_gap(t)

@@ -131,6 +131,13 @@ def wire(t, events, left):
                     owner_current=e["project_version"] == t.current["A"],
                     **owner_feedback.comparison(e["result"]),
                 )
+            if t.task.get("work_gap"):
+                receipt = owner_feedback.check_feedback(e["result"])
+                row.update(
+                    version_outcomes_differ=receipt["different_status"],
+                    counted=receipt["counted"],
+                    note=receipt["note"],
+                )
             row.update(target=e["result"].get("target"), tests=e["result"].get("tests"))
         if "product" in e:
             row.update(needs=e["product"], request=e["finding"])

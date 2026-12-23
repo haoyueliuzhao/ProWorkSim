@@ -132,6 +132,12 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         from .independence import project as project_private
 
         guide = project_private(t, m, route, state, guide)
+    if t.task.get("work_gap"):
+        from .evidence import recent_verification
+
+        latest = recent_verification(t, m)
+        if latest:
+            state["last_verification"] = latest
     route["context"] = "\n".join((header, common, json.dumps(state), guide))
     route["reply_authors"].update(
         {x["id"]: x["author"] for x in mail if x["author"] in route["direct"]}

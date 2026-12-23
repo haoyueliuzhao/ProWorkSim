@@ -552,7 +552,7 @@ def main():
                 if cfg.get("verification"):
                     materials.update(
                         suggested_public_targets=options()[1],
-                        verification_guide="Candidates match filenames or issue words only. Prefer public_test(compare) with an exact target on the intended checkout. It runs the same target on base and local copies. Check what the tests cover. Share the first counterexample or blocker promptly. Do not silently repeat an invalid label or run a full suite for discovery.",
+                        verification_guide="Suggestions are filename matches only. Use public_test find with a function or class name to search test contents. Copy an exact target into compare. Check the behavior and version. Zero cases, invalid targets, blocked commands and exit code alone do not confirm a pass. Share the first counterexample or blocker promptly. Do not silently repeat an invalid label or run a full suite for discovery.",
                     )
                 if cfg.get("flow"):
                     routing["available_artifacts"] = [
@@ -1002,6 +1002,10 @@ def main():
                     dict(
                         tool=event.tool_name,
                         output=str(text)[:3000],
+                        terminal_busy="is NOT executed. The previous command is still running"
+                        in str(getattr(getattr(obs, "metadata", None), "suffix", ""))
+                        if event.tool_name == "terminal"
+                        else False,
                         output_tail=str(text)[-3000:] if event.tool_name == "terminal" else "",
                         exit_code=getattr(obs, "exit_code", None),
                     )

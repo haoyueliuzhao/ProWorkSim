@@ -86,6 +86,23 @@ def runner_of(command, entry):
 def check_result(command, obs, before, after, entry):
     if not isinstance(command, str):
         return None
+    # OpenHands may return the output of a different command while the PTY is busy.
+    head = (obs.get("output") or "") + "\n" + (obs.get("output_tail") or "")
+    if (
+        obs.get("terminal_busy")
+        or "is NOT executed. The previous command is still running" in head
+        or "Cannot execute multiple commands" in head
+        or "[Below is the output of the previous command.]" in head
+    ):
+        return dict(
+            runner="probe",
+            status="not_run",
+            tests=None,
+            tree=before,
+            exit_code=obs.get("exit_code"),
+            method="terminal",
+            invocation=sha256(command.encode()).hexdigest()[:16],
+        )
     runner = runner_of(command, entry)
     text = obs.get("output_tail") or obs.get("output", "")
     text = re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", text).replace("\r", "")
@@ -98,13 +115,23 @@ def check_result(command, obs, before, after, entry):
         marker = re.search(r"""<<[ \t]*['"]?(\w+)['"]?""", command.split("\n", 1)[0])
         if marker:
             text = re.split(r"(?m)^" + re.escape(marker[1]) + r"[ \t]*$", text, maxsplit=1)[-1]
-        if "Cannot execute multiple commands" in text or "can't open file" in text:
+        if "can't open file" in text:
             state = "not_run"
+        elif re.search(r"Ran 0 tests? in |no tests ran|collected 0 items", text):
+            state = "no_cases"
         elif re.search(r"\b(?:[A-Za-z]+Error|[A-Za-z]+Exception|ImproperlyConfigured)\b", text):
             state = "possible_error"
         else:
             state = "unconfirmed_probe"
-        return dict(runner="probe", status=state, exit_code=code, tests=None, tree=before)
+        return dict(
+            runner="probe",
+            status=state if before == after else "tree_changed",
+            exit_code=code,
+            tests=None,
+            tree=before,
+            method="terminal",
+            invocation=sha256(command.encode()).hexdigest()[:16],
+        )
     state = "unconfirmed"
     count = errors = failures = None
     if runner == "django":
@@ -155,6 +182,10 @@ def check_result(command, obs, before, after, entry):
         match = re.search(r"tests finished: (\d+) passed([^\n]*)", text)
         if match:
             count = int(match[1])
+            failed = re.search(r"\b(\d+) failed", match[2])
+            if failed:
+                failures = int(failed[1])
+                count += failures
             if code == 0 and count and not re.search(r"failed|error|doctest", match[2], re.I):
                 state = "passed"
             elif code == 1 and re.search(r"\b[1-9]\d* failed", match[2]):
@@ -223,6 +254,7 @@ def structured_check(record, entry, before, after):
             exit_code=None,
             invocation=sha256(command.encode()).hexdigest()[:16],
             method="selection",
+            target=target,
         )
     rows = []
     for item in record["runs"]:
@@ -248,6 +280,8 @@ def terminal_blocker(result, command, obs, entry):
     """A piped invocation can show a blocker, but can never certify success."""
     if not result or not entry or not isinstance(command, str):
         return result
+    if result["status"] in {"not_run", "tree_changed"}:
+        return result
     primary = command.split("|", 1)[0].strip().removesuffix("2>&1").strip()
     runner = runner_of(primary, entry)
     if not runner:
@@ -271,3 +305,90 @@ def terminal_blocker(result, command, obs, entry):
         invocation=sha256(primary.encode()).hexdigest()[:16],
         tests=0 if status == "no_cases" else None,
     )
+
+
+def check_feedback(record):
+    """Only describe facts supported by a single runner receipt, never issue-level success."""
+    status = record["status"]
+    valid = status in {"passed", "failed"} and (record.get("tests") or 0) > 0
+    ref = record.get("reference") or {}
+    matched = bool(
+        valid
+        and record.get("method") == "compare"
+        and ref.get("tree")
+        and ref["tree"] != record.get("tree")
+        and ref.get("status") in {"passed", "failed"}
+        and (ref.get("tests") or 0) > 0
+        and record.get("invocation")
+        and ref.get("invocation") == record.get("invocation")
+    )
+    hints = {
+        "invalid_target": "No usable target. Find a function or class and copy the exact listed label.",
+        "not_run": "The command was not executed. Check the terminal state before retrying.",
+        "no_cases": "No counted cases. Check collection or run a standalone reproduction in terminal.",
+        "runner_error": "Runner or setup error. No behavioral conclusion.",
+        "timeout": "Runner timed out. Narrow the check.",
+        "possible_error": "Inspect the error output even if the shell returned zero.",
+        "tree_changed": "Checkout changed. This run cannot validate the current version.",
+        "unconfirmed_probe": "Probe only. State the observed behavior and limits, not a suite pass.",
+    }
+    if matched:
+        hint = (
+            "Same pass/fail status on both versions. This alone cannot distinguish the fix."
+            if status == ref["status"]
+            else "Outcome differs. Check direction and relevance to the issue."
+        )
+    elif valid:
+        hint = "Only the selected cases have a result. No matched comparison."
+    else:
+        hint = hints.get(status, "No confirmed test outcome. Inspect output before relying on it.")
+    return dict(
+        status=status,
+        tests=record.get("tests"),
+        counted=valid,
+        baseline=ref.get("status") if ref else None,
+        different_status=status != ref["status"] if matched else None,
+        note=hint,
+    )
+
+
+def recent_verification(t, member):
+    """Owner and peer see their own local runs and their own checks of peer snapshots."""
+    last = None
+    repeats = 0
+    for e in reversed(t.events):
+        if e["actor"] != member or e["event_type"] not in {"artifact_review", "check_result"}:
+            continue
+        item = e["result"] if e["event_type"] == "artifact_review" else e
+        tree = item.get("tree") or e["project_version"]
+        target = item.get("test_target") or item.get("target") or item.get("invocation")
+        ref = item.get("reference") or {}
+        key = (
+            tree,
+            target,
+            item["status"],
+            item.get("method"),
+            item.get("tests"),
+            ref.get("tree"),
+            ref.get("status"),
+            ref.get("tests"),
+        )
+        if last is None:
+            last = key
+            result = dict(
+                event=e["event_id"],
+                tree=tree,
+                on_local_tree=tree == t.current[member],
+                target=str(target)[:128] if target else None,
+                **check_feedback(dict(item, tree=tree)),
+            )
+        elif key != last or not target:
+            break
+        repeats += 1
+    if last is not None:
+        if repeats > 1:
+            result.update(
+                consecutive_same_outcomes=repeats,
+                repeat_hint="Repeat result. Change the evidence sought before investing another run.",
+            )
+        return result

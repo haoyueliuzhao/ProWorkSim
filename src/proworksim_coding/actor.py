@@ -71,6 +71,7 @@ class Actor:
             code = Path(__file__).with_name("runtime_contract.py").read_text() + "\n" + code
         if enabled:
             code = Path(__file__).with_name("public_checks.py").read_text() + "\n" + code
+            code = Path(__file__).with_name("evidence.py").read_text() + "\n" + code
         with (folder / (member + ".log")).open("xb") as stderr:
             self.proc = subprocess.Popen(
                 [
