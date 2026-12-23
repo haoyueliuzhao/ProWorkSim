@@ -48,6 +48,7 @@ def open_team(model, task):
 
 def worker_turn(actor, t, m, mail, model, notice, timing=None):
     route = t.routing(m)
+    route["owner_feedback"] = bool(t.task.get("owner_feedback"))
     # The paired continuation isolates one intervention. No further channel
     # request can be honoured. Hide the operation in both branches.
     route["requestable"] = []
@@ -462,7 +463,17 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             if adaptive and not jobs and coordinator and not t.queue:
                 if t.task.get("unified"):
                     coordinator.runtime = (actors, inbox, notices, windows)
-                coordinator.assess(t, model)
+                applied = coordinator.assess(t, model)
+                if getattr(t, "partner_finishing", False):
+                    t.partner_finishing = False
+                    if applied == "REASSIGN":
+                        notices["B"] = (
+                            "A new assignment is active. Check the latest question and return the requested evidence."
+                        )
+                    elif "B" in t.package:
+                        t.closed.add("B")
+                        t.emit("session_end", "B", status="finished")
+                        t.graph(deactivate(t.plan, t.closed), t.graph_version + 1)
                 lead = t.plan["integrator"]
                 for m in t.package:
                     if m not in actors:
@@ -486,7 +497,13 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 active = (
                     [t.queue[0]]
                     if t.queue
-                    else [m for m in t.package if m not in jobs and (reliable or ready(t, m))]
+                    else [
+                        m
+                        for m in t.package
+                        if m not in jobs
+                        and (reliable or ready(t, m))
+                        and not (m == "B" and getattr(t, "partner_finishing", False))
+                    ]
                 )
             if reliable and reliability.protect(t, model.remaining):
                 active = [] if jobs else [lead]
@@ -589,6 +606,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         else {}
                     ),
                 )
+                for audit in r.get("public_test_audit", []):
+                    t.emit("public_test_arguments", m, source=t.last_action[m], **audit)
                 if t.task.get("contract_v354"):
                     from .coordination_evidence import acknowledge
 
@@ -683,6 +702,22 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     inbox[item["recipient"]].append(stamped)
             if flow:
                 t.registry.route(t, folder, inbox)
+            # Keep the finishing partner quiescent through one owner turn. Only
+            # an explicit reassignment may reopen it. Never delay an owner finish.
+            if (
+                t.task.get("owner_feedback")
+                and t.task.get("sfd") == "D"
+                and ended == {"B"}
+                and results["B"]["status"] == "finished"
+            ):
+                t.partner_finishing = True
+                ended.discard("B")
+                # Do not hide a previous report already acted on in this batch.
+                # If nothing is ready, a final report needs one owner request.
+                from .partner_policy import ready_signals
+
+                if not jobs and not ready_signals(coordinator, t):
+                    t.queue = [lead]
             # A returned final report can warrant another task, but never interrupt
             # an active tool or reopen a locked submission.
             if (

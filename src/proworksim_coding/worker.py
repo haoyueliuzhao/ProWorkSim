@@ -14,7 +14,7 @@ import time
 
 # Inside the isolated SDK this file is executed with the helper prepended.
 if __name__ != "__main__":
-    from .public_checks import check_public, test_index
+    from .public_checks import check_public, test_index, public_schema, public_arguments
     from .runtime_contract import (
         bind_surface,
         check_surface,
@@ -379,6 +379,13 @@ def project_wire(request, routing, materials=None):
                     )
                 else:
                     props.pop("finding", None)
+            if routing.get("owner_feedback"):
+                if not routing.get("evidence_arm"):
+                    props.pop("finding", None)
+                public_schema(fn)
+            else:
+                props.pop("rejection", None)
+                props.pop("timeout", None)
         if fn["name"] in ("record_evidence", "assess_finding"):
             contract = evidence_contract(routing)
             if not contract or contract["name"] != fn["name"]:
@@ -509,6 +516,7 @@ def main():
 
     catalog = {}
     public_runs = []
+    test_audit = []
     evidence_notes = []
     evidence_errors = []
     imported = {}
@@ -577,6 +585,40 @@ def main():
             protect_session(response, interventions)
         if routing and routing.get("requirements"):
             prepare_scripts(response, adapted, seconds=cfg.get("script_timeout", 120))
+        if routing and routing.get("owner_feedback") and request.get("tools"):
+            schema = next(
+                (
+                    tool["function"]["parameters"]
+                    for tool in request["tools"]
+                    if tool["function"]["name"] == "public_test"
+                ),
+                None,
+            )
+            for call in response["choices"][0]["message"].get("tool_calls") or []:
+                fn = call["function"]
+                if fn["name"] != "public_test" or schema is None:
+                    continue
+                try:
+                    data = json.loads(fn["arguments"])
+                except (ValueError, TypeError):
+                    data = None
+                bad = public_arguments(schema, data)
+                audit = dict(request=response["id"], call=call.get("id"), status="valid")
+                if bad:
+                    audit.update(bad)
+                    fn["arguments"] = json.dumps(
+                        dict(mode="rejected", target="", rejection=json.dumps(bad))
+                    )
+                else:
+                    audit.update(
+                        mode=data["mode"],
+                        target=data["target"],
+                        seconds=int(data.get("timeout", 90)),
+                    )
+                    if "timeout" in data:
+                        data["timeout"] = int(data["timeout"])
+                        fn["arguments"] = json.dumps(data)
+                test_audit.append(audit)
         if cfg.get("verification"):
             for c in response["choices"][0]["message"].get("tool_calls") or []:
                 fn = c["function"]
@@ -718,9 +760,15 @@ def main():
         mode: str
         target: str
         finding: str = ""
+        timeout: int = 90
+        rejection: str = ""
 
     class PublicTestExecutor(ToolExecutor):
         def __call__(self, action, conversation=None):
+            if action.rejection:
+                return Receipt.from_text(text=action.rejection)
+            if not 1 <= action.timeout <= 90:
+                return Receipt.from_text(text="No run. Timeout must be 1 to 90 seconds.")
             if snapshot() != before:
                 return Receipt.from_text(
                     text="Workspace changed in this step. Call public_test separately."
@@ -739,7 +787,13 @@ def main():
                 tree = imported[action.finding]
                 names = test_index(base, tree, cfg["public_tests"], cfg["issue"])[0]
             record, display = check_public(
-                cfg["public_tests"], base, tree, action.mode, action.target, names
+                cfg["public_tests"],
+                base,
+                tree,
+                action.mode,
+                action.target,
+                names,
+                seconds=action.timeout,
             )
             if record and action.finding:
                 record.update(finding=action.finding, tree=tree)
@@ -1047,6 +1101,7 @@ def main():
             capture = turn.get("capture", False)
             observations.clear()
             public_runs.clear()
+            test_audit.clear()
             evidence_notes.clear()
             evidence_errors.clear()
             routing = turn.get("routing")
@@ -1148,6 +1203,7 @@ def main():
                 applications=applied,
                 initial_observation=observations,
                 public_runs=public_runs,
+                public_test_audit=test_audit,
                 evidence_notes=evidence_notes,
                 evidence_errors=evidence_errors,
                 imported={

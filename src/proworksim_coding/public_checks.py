@@ -74,7 +74,7 @@ def materialize(root, tree):
         )
 
 
-def execute_public(entry, target, tree):
+def execute_public(entry, target, tree, *, seconds=90):
     with tempfile.TemporaryDirectory(prefix="public-check-") as work:
         root = Path(work) / "repo"
         materialize(root, tree)
@@ -93,7 +93,7 @@ def execute_public(entry, target, tree):
                 start_new_session=True,
             )
             try:
-                code = proc.wait(timeout=90)
+                code = proc.wait(timeout=seconds)
             except subprocess.TimeoutExpired:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
@@ -106,7 +106,7 @@ def execute_public(entry, target, tree):
         return dict(tree=tree, exit_code=code, output=raw)
 
 
-def check_public(entry, base, tree, mode, target, names):
+def check_public(entry, base, tree, mode, target, names, *, seconds=90):
     if mode == "find":
         return None, dict(
             available=ranked(names, target),
@@ -121,7 +121,7 @@ def check_public(entry, base, tree, mode, target, names):
     rows = []
     for version in dict.fromkeys([base, tree] if mode == "compare" else [tree]):
         try:
-            result = execute_public(entry, target, version)
+            result = execute_public(entry, target, version, seconds=seconds)
         except (OSError, subprocess.SubprocessError) as exc:
             result = dict(
                 tree=version,
@@ -140,3 +140,66 @@ def check_public(entry, base, tree, mode, target, names):
         runs=display,
         note="Compare observed behavior. Exit -1 means timeout. A setup error or zero cases cannot establish correctness.",
     )
+
+
+PUBLIC_MAX_SECONDS = 90
+
+
+def public_schema(function):
+    """Exact on-wire public_test contract shared by the owner and investigator."""
+    params = function["parameters"]
+    props = params["properties"]
+    props.pop("rejection", None)
+    props["timeout"] = dict(
+        anyOf=[
+            dict(type="integer", minimum=1, maximum=PUBLIC_MAX_SECONDS),
+            dict(type="string", pattern=r"^(?:[1-9]|[1-8][0-9]|90)$"),
+        ],
+        description="Optional seconds per checkout (1 to 90, default 90).",
+    )
+    props["target"].update(minLength=1, pattern=r"\S")
+    params.update(required=["mode", "target"], additionalProperties=False)
+    if "finding" in props:
+        params["dependencies"] = {"finding": {"properties": {"mode": {"enum": ["compare"]}}}}
+    function["description"] += (
+        " Use mode and target, never command or flags. Example: public_test(mode='compare', target='<one listed target>')."
+    )
+
+
+def public_arguments(params, raw):
+    """Never execute a model command through the constrained public launcher."""
+
+    def error(field, expected):
+        return {
+            "field": field,
+            "expected": expected,
+            "status": "rejected",
+            "executed": False,
+            "hint": "Use mode and target only, e.g. mode=find with target set to a keyword. Use terminal for shell commands.",
+        }
+
+    props = params["properties"]
+    if not isinstance(raw, dict):
+        return error("arguments", "JSON object")
+    for k in raw:
+        if k not in props:
+            return error(k, list(props))
+    for k, p in props.items():
+        if k not in raw and k not in params["required"]:
+            continue
+        v = raw.get(k)
+        if k == "timeout":
+            if isinstance(v, str) and re.fullmatch(p["anyOf"][1]["pattern"], v):
+                continue
+            bounds = p["anyOf"][0]
+            if type(v) is not int or not bounds["minimum"] <= v <= bounds["maximum"]:
+                return error(k, "1 to 90 seconds")
+        elif (
+            not isinstance(v, str)
+            or ("enum" in p and v not in p["enum"])
+            or (k == "target" and not v.strip())
+        ):
+            return error(k, p.get("enum", "nonempty text"))
+    if "finding" in raw and raw["mode"] != "compare":
+        return error("mode", "compare with finding")
+    return None

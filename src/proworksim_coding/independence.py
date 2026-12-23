@@ -360,7 +360,11 @@ def journal(folder, t):
                 run_id=t.task["run_id"],
                 idempotency_key=receipt_id(t.task, e["actor"], e["event_id"]),
                 parent=e.get("source_event"),
-                protocol="v356.9" if t.task.get("sfd") else VERSION,
+                protocol="v356.10"
+                if t.task.get("owner_feedback")
+                else "v356.9"
+                if t.task.get("sfd")
+                else VERSION,
             )
             out.write(json.dumps(fields, ensure_ascii=False, separators=(",", ":")) + "\n")
     t.archived = len(t.events)

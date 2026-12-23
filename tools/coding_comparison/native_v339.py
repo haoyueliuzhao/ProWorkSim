@@ -153,6 +153,8 @@ def cards():
 
 
 def entry():
+    if PROFILE == "v356r10":
+        return [str(HERE), "--owner-feedback"]
     return [str(HERE), PROFILE] if PROFILE in ("v347", "v348") else [str(HERE)]
 
 

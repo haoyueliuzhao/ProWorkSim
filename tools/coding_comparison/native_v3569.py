@@ -26,13 +26,19 @@ from native_v3565 import (
     DATA,
     CACHE,
 )
-from check_v3569 import task, control, execute
+from check_v3569 import execute
 from proworksim_coding.partner_policy import FIRST, ACTIVE, SYSTEM, GAPS
 from measure_v3569 import measure
 
-PROFILE = "v356r9a"
-IPC = DATA / "runs/v69a"
-ART = CODE / "artifacts/local-v3569"
+FEEDBACK = "--owner-feedback" in sys.argv
+if FEEDBACK:
+    from check_v35610 import task, control
+    from proworksim_coding.owner_feedback import GUIDE
+else:
+    from check_v3569 import task, control
+PROFILE = "v356r10" if FEEDBACK else "v356r9a"
+IPC = DATA / ("runs/v610" if FEEDBACK else "runs/v69a")
+ART = CODE / ("artifacts/local-v35610" if FEEDBACK else "artifacts/local-v3569")
 PLAN = ART / "protocol.json"
 LIFE = 86400
 TASKS = [
@@ -50,7 +56,14 @@ def freeze():
         raise FileExistsError(PLAN)
     b = read(PARENT)
     controls = read(ART / "sdk.json")["rows"]
-    assert all(x["submitted"] for x in controls) and controls[-1]["new_question_seen"]
+    if FEEDBACK:
+        assert controls[0]["candidate_question"] and controls[0]["decisions"] == [
+            "KEEP",
+            "REASSIGN",
+            "END_B",
+        ]
+    else:
+        assert all(x["submitted"] for x in controls) and controls[-1]["new_question_seen"]
     files = set((CODE / "src/proworksim_coding").glob("*.py")) | {
         PANEL,
         HERE,
@@ -60,6 +73,8 @@ def freeze():
         HERE.with_name("measure_v3569.py"),
         Path(pilot.__file__),
     }
+    if FEEDBACK:
+        files.update({HERE.with_name("check_v35610.py"), ART / "replay.json"})
     tasks = TASKS
     assert set(tasks) <= set(b["tasks"]) and len(set(tasks)) == 6
     jobs = [[iid, "SFD"[(j + k) % 3]] for j, iid in enumerate(tasks) for k in range(3)]
@@ -97,6 +112,27 @@ def freeze():
         primary="D vs S correct deliveries, then D vs F. Retain failed cases and all usage. Code and explicit delivery separate. No retrials, training or experience.",
         confirmation="Not admitted. Requires a promising development result. Fresh frozen S/D questions and two seeds before experience.",
     )
+    if FEEDBACK:
+        prev = read(CODE / "artifacts/local-v3569/protocol.json")
+        assert all(
+            prev[k] == p[k]
+            for k in (
+                "jobs",
+                "seed",
+                "model",
+                "revision",
+                "team_tokens",
+                "worker_output",
+                "context",
+                "dtype",
+                "thinking",
+                "delivery_floor",
+            )
+        )
+        p["prompts"]["osa"] = SYSTEM + " " + GUIDE
+        p["revision_notes"] = (
+            "Report and review wait for owner action. First published change to existing product source adds one window while B is active. No extra owner waits. All conditions use the same revised public_test schema."
+        )
     write(PLAN, p)
     print(len(jobs), "positions")
 
@@ -241,4 +277,4 @@ def main(op, *args):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    main(*(a for a in sys.argv[1:] if a != "--owner-feedback"))

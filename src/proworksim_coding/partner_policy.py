@@ -5,6 +5,7 @@ import json
 from jsonschema import Draft7Validator
 from .timing_policy import fields, tool, enum
 from .managed import deactivate
+from . import owner_feedback
 from .reliability import protect, TURN
 from .decision_contract import unique
 
@@ -39,6 +40,8 @@ GAPS = {
 
 
 def current_patch(t):
+    if t.task.get("owner_feedback"):
+        return owner_feedback.candidate(t)
     return next(
         (
             fid
@@ -111,14 +114,23 @@ def wire(t, events, left):
             tree=e["project_version"],
             status=e["status"],
         )
-        if e["event_type"] == "send":
+        if e.get("candidate_id"):
+            row.update(kind="first_published_source", id=e["candidate_id"], recipient="B")
+        elif e["event_type"] == "send":
             msg = t.messages[e["finding"]]
             row.update(
                 id=e["finding"],
                 claim=msg.get("verbatim", msg["claim"])[:1200],
                 seen_by_A=bool(msg["seen"]),
             )
+        if "owner_response" in e:
+            row["owner_response"] = e["owner_response"]
         if "result" in e:
+            if t.task.get("owner_feedback"):
+                row.update(
+                    owner_current=e["project_version"] == t.current["A"],
+                    **owner_feedback.comparison(e["result"]),
+                )
             row.update(target=e["result"].get("target"), tests=e["result"].get("tests"))
         if "product" in e:
             row.update(needs=e["product"], request=e["finding"])
@@ -145,9 +157,34 @@ def wire(t, events, left):
         results=results,
         recent_checks=checks[-3:],
     )
+    system = SYSTEM
+    if t.task.get("owner_feedback"):
+        system += " " + owner_feedback.GUIDE
+        state["modified_source_paths"] = owner_feedback.source_paths(t)[:10]
+        state["owner_recent_actions"] = [
+            dict(event=e["event_id"], tools=e["tools"], tree=e["project_version"])
+            for e in t.events
+            if e["actor"] == "A" and e["event_type"] == "action"
+        ][-3:]
+        state["B_requested_finish"] = getattr(t, "partner_finishing", False)
+        state["owner_checks"] = [
+            dict(
+                event=e["event_id"],
+                tree=e["project_version"],
+                current=e["project_version"] == t.current["A"],
+                target=e.get("test_target"),
+                status=e["status"],
+                tests=e.get("tests"),
+                **owner_feedback.comparison(e),
+            )
+            for e in t.events
+            if e["actor"] == "A"
+            and e["event_type"] == "check_result"
+            and e.get("method") in ("compare", "run")
+        ][-3:]
     return dict(
         messages=[
-            dict(role="system", content=SYSTEM),
+            dict(role="system", content=system),
             dict(role="user", content=json.dumps(state, ensure_ascii=False)),
         ],
         tools=menu(t),
@@ -220,14 +257,23 @@ def choose(t, model, events):
         return name, args, i
 
 
+def ready_signals(window, t):
+    seen = getattr(window, "processed_public_results", set())
+    batch = {}
+    stream = signals(t)
+    if t.task.get("owner_feedback"):
+        stream = owner_feedback.eligible(t, stream)
+    for e, key in stream:
+        if key not in seen:
+            batch.setdefault(key, e)
+    return batch
+
+
 def assess(window, t, model):
     if t.task["sfd"] != "D" or "B" not in t.package or "B" in t.closed:
         return
     seen = getattr(window, "processed_public_results", set())
-    batch = {}
-    for e, key in signals(t):
-        if key not in seen:
-            batch.setdefault(key, e)
+    batch = ready_signals(window, t)
     if not batch:
         return
     window.processed_public_results = seen.union(batch)
@@ -240,6 +286,18 @@ def assess(window, t, model):
             sources=[e["event_id"] for e in batch.values()],
         )
         return
+    if t.task.get("owner_feedback"):
+        t.emit(
+            "feedback_window",
+            "controller",
+            "B",
+            sources=[
+                dict(event=e["event_id"], kind=key[0], response=e.get("owner_response"))
+                for key, e in batch.items()
+            ],
+            source_files=owner_feedback.source_paths(t)[:10],
+            available_candidate=current_patch(t),
+        )
     result = choose(t, model, list(batch.values()))
     if not result:
         return
