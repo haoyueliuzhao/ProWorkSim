@@ -204,6 +204,37 @@ def execute(job, slot, phase):
     return rc
 
 
+WARMUP_GRACE = 90  # seconds after a peer becomes ready, not after process creation
+JOBS_PER_CARD = 3
+
+
+def balanced_slots(units, active, pending_count, now):
+    """Plan a batch without popping jobs reserved for still-loading replicas."""
+    ready = [u["ready_at"] for u in units.values() if u["capacity"]]
+    if not ready or not pending_count:
+        return []
+    first_ready = min(ready)
+    limits = {}
+    for slot, unit in units.items():
+        if unit["capacity"]:
+            limits[slot] = unit["capacity"]
+        elif now - max(first_ready, unit["start"]) < WARMUP_GRACE:
+            # A provisional share expires if startup lags. Actual dispatch always
+            # requires confirmed full-context capacity, even after this grace.
+            limits[slot] = JOBS_PER_CARD
+    loads = {slot: active.get(slot, 0) for slot in limits}
+    result = []
+    for _ in range(pending_count):
+        choices = [s for s in limits if loads[s] < limits[s]]
+        if not choices:
+            break
+        slot = min(choices, key=lambda s: (loads[s], not units[s]["capacity"], s))
+        loads[slot] += 1
+        if units[slot]["capacity"]:
+            result.append(slot)
+    return result
+
+
 def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capacity_check=None, max_cards=4):
     if not 1 <= max_cards <= 5:
         raise ValueError("unsupported GPU count")
@@ -221,7 +252,7 @@ def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capaci
             log("released", slot=i, card=u["card"], uid=u["uid"])
 
     try:
-        with ThreadPoolExecutor(3 * max_cards) as generate, ThreadPoolExecutor(2) as scoring:
+        with ThreadPoolExecutor(JOBS_PER_CARD * max_cards) as generate, ThreadPoolExecutor(2) as scoring:
             while pending or busy:
                 for f, (job, slot) in list(busy.items()):
                     if f.done():
@@ -268,9 +299,14 @@ def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capaci
                         )
                         units[i] = dict(name=name, uid=uid, card=card, capacity=0, start=now)
                         log("loading", slot=i, card=card, uid=uid)
+                # Inspect every replica before placing any jobs. Pre-existing
+                # generations stay with their original inference socket.
+                active = {i: 0 for i in units}
+                for _, slot in busy.values():
+                    if slot in active:
+                        active[slot] += 1
                 for i, u in list(units.items()):
-                    count = sum(slot == i for _, slot in busy.values())
-                    if not pending and not count:
+                    if not pending and not active[i]:
                         release(i)
                         continue
                     if host.invocation(u["name"]) != u["uid"] or (
@@ -299,12 +335,12 @@ def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capaci
                             failed.add(u["card"])
                             release(i)
                             continue
-                        u["capacity"] = min(3, capacity)
+                        u["capacity"] = min(JOBS_PER_CARD, capacity)
+                        u["ready_at"] = time.monotonic()
                         log("ready", slot=i, capacity=u["capacity"])
-                    while pending and count < u["capacity"]:
-                        job = pending.popleft()
-                        busy[generate.submit(execute, job, i, "generate")] = (job, i)
-                        count += 1
+                for i in balanced_slots(units, active, len(pending), time.monotonic()):
+                    job = pending.popleft()
+                    busy[generate.submit(execute, job, i, "generate")] = (job, i)
                 if (
                     pending
                     and not units
