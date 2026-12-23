@@ -230,7 +230,7 @@ def activate(t, op, spec, source):
         t.emit("organization_result", "controller", "B", source=source, status="kept")
         return op
     plan = deepcopy(t.plan)
-    if op == "END_B":
+    if op in ("END_B", "END"):
         plan = deactivate(plan, {"B"})
     else:
         plan["work"]["B"] = spec
@@ -249,16 +249,27 @@ def commit(t, plan, source, op):
         len(t.events),
     )
     try:
-        if op == "END_B":
+        if op in ("END_B", "END"):
             t.closed.add("B")
         t.graph(plan, t.graph_version + 1)
-        if op == "END_B":
+        if t.task.get("structured") and "B" in t.package:
+            # Check the same assignment and permitted material IDs the next turn will render.
+            from .structured import worker_state
+
+            state = {"coordination": {}}
+            route = t.routing("B")
+            dispatch(t, "B", route, state)
+            worker_state(t, "B", state, [])
+            target = plan["work"]["B"].get("candidate")
+            if target and target not in route["permitted"]:
+                raise ValueError("candidate cannot be routed")
+        if op in ("END_B", "END"):
             t.emit("partner_retired", "OSA", "B", source=source)
         else:
             spec = plan["work"]["B"]
             t.emit(
-                "partner_reassigned" if op == "REASSIGN" else "input_binding",
-                "OSA" if op == "REASSIGN" else "controller",
+                "partner_reassigned" if op in ("REASSIGN", "REVISE") else "input_binding",
+                "controller" if op == "RESUME" else "OSA",
                 "B",
                 source=source,
                 item=t.package["B"],
@@ -612,19 +623,38 @@ class Controller:
                 item=t.package[m],
                 inputs=r.get("presented_inputs", []),
                 available=r.get("readable_inputs", []),
+                **({"access": r["access"]} if "access" in r else {}),
             )
 
     def assess(self, t, model):
+        if t.task.get("structured"):
+            from .structured import decide
+
+            return decide(t, model)
         return evaluate(t, model)
 
     def final(self, t):
         from .records import project
 
         registry = t.registry.final(t)
+        if t.task.get("structured"):
+            from .linked_views import build
+
+            return dict(registry=registry, views=build(t.task, t.events, registry))
         return dict(registry=registry, views=project(t.task, t.events, registry))
 
 
-def run(public, arm, model, folder, *, boundary=None, library=None, save_revision=False):
+def run(
+    public,
+    arm,
+    model,
+    folder,
+    *,
+    boundary=None,
+    library=None,
+    save_revision=False,
+    structured=False,
+):
     from .flow_runtime import execute
 
     model.fit_history = True
@@ -656,6 +686,14 @@ def run(public, arm, model, folder, *, boundary=None, library=None, save_revisio
         four_views=True,
         run_id=f"v357/{digest(str(folder.resolve()))[:16]}/{arm}/{public['instance_id']}",
     )
+    if structured:
+        model.transport_profile = "v358"
+        task.update(
+            structured=True,
+            team_tokens=getattr(model, "budget", 5000000),
+            model=model.model,
+            run_id=task["run_id"].replace("v357/", "v358/", 1),
+        )
     if save_revision:
         task["save_revision"] = True
     if arm != "S":

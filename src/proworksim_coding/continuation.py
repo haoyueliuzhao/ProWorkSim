@@ -14,7 +14,14 @@ from .application import applied_snapshot
 from .evidence import share_status
 from .managed import capture_turn, deactivate
 from .team import store
-from .timing_policy import alternatives, apply, OPENING, TIMING, opening_schema, compile_opening
+from .timing_policy import (
+    alternatives,
+    apply,
+    OPENING,
+    TIMING,
+    opening_schema,
+    compile_opening,
+)
 
 
 def open_team(model, task):
@@ -136,6 +143,11 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         from .delegation import dispatch
 
         dispatch(t, m, route, state)
+        if t.task.get("structured"):
+            from .structured import worker_state
+
+            route["structured"] = True
+            guide = worker_state(t, m, state, mail)
     if t.task.get("work_gap"):
         from .evidence import recent_verification
 
@@ -189,6 +201,7 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
     attachments_seen = {}
     presented_inputs = {}
     readable_inputs = {}
+    access = []
     graph_requests = []
     reviews_read = []
 
@@ -197,6 +210,34 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
             from .runtime_contract import check_surface
 
             delivered = check_surface(wire)
+            if t.task.get("structured"):
+                local = json.loads(wire["messages"][-2]["content"].split("\n", 1)[1])
+                access.append(
+                    dict(
+                        actor=m,
+                        version=t.graph_version,
+                        work=t.package[m],
+                        before=t.current[m],
+                        independent=bool(route.get("independent_gate")),
+                        inputs=list(delivered.get("assigned_inputs", {})),
+                        review_targets=local.get("review_targets", {}),
+                        patches=list(local.get("received_patches", {})),
+                        peer_reviews=[x["id"] for x in delivered.get("version_reviews", [])],
+                        mail=[x["id"] for x in mail],
+                        tools=delivered["capabilities"],
+                    )
+                )
+                if route.get("independent_gate") and any(
+                    access[-1][k]
+                    for k in (
+                        "inputs",
+                        "review_targets",
+                        "patches",
+                        "peer_reviews",
+                        "mail",
+                    )
+                ):
+                    raise ValueError("private access drift")
             if route.get("independent_gate") and (
                 delivered.get("version_reviews")
                 or delivered.get("active_products")
@@ -269,6 +310,8 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         return ans
 
     r = capture_turn(actor, req, invoke)
+    if t.task.get("structured"):
+        r["access"] = [dict(x, request=req) for x, req in zip(access, graph_requests)]
     r["offered_ids"] = route.get("pending_ids", [])
     if t.task.get("adaptive"):
         r.update(
@@ -506,7 +549,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 applied = coordinator.assess(t, model)
                 if getattr(t, "partner_finishing", False):
                     t.partner_finishing = False
-                    if applied == "REASSIGN":
+                    if applied in ("REASSIGN", "REVISE", "WAIT", "ROUTE"):
                         notices["B"] = (
                             "A new assignment is active. Check the latest question and return the requested evidence."
                         )
@@ -581,6 +624,13 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 from .independence import before_exchange
 
                 before_exchange(t, actors, inbox, folder, left)
+            if t.task.get("structured") and "B" in active:
+                spec = t.plan["work"]["B"]
+                model.partner_left = (
+                    max(0, spec["max_tokens"] + spec["budget_start"] - sum(t.cost["B"]))
+                    if "max_tokens" in spec
+                    else None
+                )
             dispatches = {m: dispatch(m) for m in active}
             jobs.update(
                 {
@@ -778,7 +828,12 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 if t.task.get("four_views"):
                     from .delegation import signals_due
 
-                    ready_to_decide = signals_due(t)
+                    if t.task.get("structured"):
+                        from .structured import signals
+
+                        ready_to_decide = signals(t)
+                    else:
+                        ready_to_decide = signals_due(t)
                 else:
                     ready_to_decide = ready_signals(coordinator, t)
                 if not jobs and not ready_to_decide:

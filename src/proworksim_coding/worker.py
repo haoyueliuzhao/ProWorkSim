@@ -286,7 +286,10 @@ def prepare_scripts(response, changes, *, seconds=120):
             joined = script_command(raw, seconds=seconds)
             if joined is None:
                 continue
-            from openhands.tools.terminal.utils.command import split_bash_commands, parse
+            from openhands.tools.terminal.utils.command import (
+                split_bash_commands,
+                parse,
+            )
 
             if (
                 parse(raw).has_error
@@ -529,7 +532,12 @@ def main():
 
     from openhands.sdk import Agent, Conversation, LLM
     from openhands.sdk.tool import Tool, register_tool
-    from openhands.sdk.tool.tool import Action, Observation, ToolDefinition, ToolExecutor
+    from openhands.sdk.tool.tool import (
+        Action,
+        Observation,
+        ToolDefinition,
+        ToolExecutor,
+    )
     from openhands.tools.preset.default import get_default_condenser, get_default_tools
     from litellm import ModelResponse
     import openhands.sdk.llm.llm as sdk_llm
@@ -640,6 +648,10 @@ def main():
                 )
                 audit = dict(request=response["id"], call=call.get("id"), status="valid")
                 if bad:
+                    if routing.get("structured"):
+                        audit["argument_hash"] = hashlib.sha256(
+                            fn["arguments"].encode()
+                        ).hexdigest()
                     audit.update(bad)
                     fn["arguments"] = json.dumps(
                         dict(mode="rejected", target="", rejection=json.dumps(bad))

@@ -360,7 +360,9 @@ def journal(folder, t):
                 run_id=t.task["run_id"],
                 idempotency_key=receipt_id(t.task, e["actor"], e["event_id"]),
                 parent=e.get("source_event"),
-                protocol="v357"
+                protocol="v358"
+                if t.task.get("structured")
+                else "v357"
                 if t.task.get("four_views")
                 else "v356.12"
                 if t.task.get("work_gap")

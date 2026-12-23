@@ -2,6 +2,10 @@
 
 ## Coding 实验入口
 
+[v358 四图与动态组织验证](docs/experiments/v358.md) · [历史回放](artifacts/local-v358/history.json) · [接口对照](artifacts/local-v358/a.json) · [同题三组](artifacts/local-v358/b.json)
+
+新入口使用安装了 Pydantic 2 的项目解释器。v358 不注入经验。下列 v357 链接保留旧实验口径。
+
 [v357 设计、来源和验收](docs/experiments/v357.md) · [执行代码](src/proworksim_coding/) · [历史回放](artifacts/local-v357/replay.json) · [SDK 验收](artifacts/local-v357/sdk.json)
 
 新任务使用 `PYTHONPATH=src python3 -m proworksim_coding --help`。S 为原生 OpenHands 单人，F 为固定双人，D 可由 OSA 改派或结束伙伴工作。三组共用主执行者、原生终端和公开测试。每名成员使用独立工作区，双人可以分享报告、检查指定候选并自行决定是否采用。经验默认关闭。已登记的实验仍使用各自冻结的版本。

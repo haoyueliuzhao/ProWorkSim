@@ -93,6 +93,8 @@ class Local:
             ):
                 self.lock.wait()
             limit = min(32768, wire.get("max_tokens", 32768), self.remaining - floor - n - 64)
+            if member == "B" and getattr(self, "partner_left", None) is not None:
+                limit = min(limit, self.partner_left - n - 64)
             if limit <= 0:
                 if hasattr(self, "delivery_owner"):
                     (directory / "not_admitted.json").write_text(
@@ -158,4 +160,6 @@ class Local:
             with self.lock:
                 self.held -= hold
                 self.used += charge
+                if member == "B" and getattr(self, "partner_left", None) is not None:
+                    self.partner_left -= charge
                 self.lock.notify_all()

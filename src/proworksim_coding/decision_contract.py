@@ -328,7 +328,9 @@ def ticket(t, req, stage):
         )
     if t.task.get("sfd"):
         versions["worker_contract"] = (
-            "v357"
+            "v358"
+            if t.task.get("structured")
+            else "v357"
             if t.task.get("four_views")
             else "v356.12"
             if t.task.get("work_gap")

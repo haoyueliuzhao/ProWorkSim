@@ -26,7 +26,7 @@ def traces(run, instance, events, terminal, registry, score=None):
             (
                 e
                 for e in window
-                if e["event_type"] in ("partner_reassigned", "partner_retired")
+                if e["event_type"] in ("partner_reassigned", "partner_retired", "input_binding")
                 and e.get("source_event") == n
             ),
             None,
@@ -46,8 +46,9 @@ def traces(run, instance, events, terminal, registry, score=None):
         yield dict(
             id=f"{run}/E{n}",
             instance=instance,
-            protocol="v357" if first else "historical",
-            pre={
+            protocol="v358" if "pre_state" in pre else "v357" if first else "historical",
+            pre=pre.get("pre_state")
+            or {
                 k: pre[k]
                 for k in ("before", "tree", "kinds", "offered", "remaining", "experience", "digest")
                 if k in pre
@@ -61,6 +62,10 @@ def traces(run, instance, events, terminal, registry, score=None):
             proposal=d["status"],
             execution=state,
             applied_version=applied["organization_version"] if applied else None,
+            resulting_work=applied.get("item") if applied else None,
+            new_artifacts=[
+                e["artifact"] for e in window if e["event_type"] == "send" and e.get("artifact")
+            ],
             next_observations=[
                 e["event_id"]
                 for e in window

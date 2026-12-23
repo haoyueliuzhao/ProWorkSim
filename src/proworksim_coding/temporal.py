@@ -252,6 +252,11 @@ class Timeline:
             self.events[event - 1].update(
                 claim=e["message"][:500],
                 evidence_claim=self.messages[fid]["evidence_claim"],
+                **(
+                    {"confidence": details.get("confidence"), "requirement_refs": reqs}
+                    if self.task.get("structured")
+                    else {}
+                ),
                 has_patch=patch,
             )
             basis = details.get("basis_event")
