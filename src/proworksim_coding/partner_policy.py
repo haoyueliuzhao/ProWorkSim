@@ -182,6 +182,11 @@ def wire(t, events, left):
             and e["event_type"] == "check_result"
             and e.get("method") in ("compare", "run")
         ][-3:]
+    if t.task.get("work_gap"):
+        system += " " + owner_feedback.GAP_GUIDE
+        for key in ("owner_recent_actions", "recent_checks", "owner_checks"):
+            state.pop(key, None)
+        state["unresolved_work"] = owner_feedback.work_gap(t)
     return dict(
         messages=[
             dict(role="system", content=system),

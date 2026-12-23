@@ -78,9 +78,9 @@ class FeedbackProbe(Probe):
         return answer("terminal", dict(command=f"echo inspecting-{n}"))
 
 
-def control(root, group, real=None):
-    t = task("django__django-11880", group)
-    probe = FeedbackProbe(group, real)
+def control(root, group, real=None, *, task_factory=task, probe_class=FeedbackProbe):
+    t = task_factory("django__django-11880", group)
+    probe = probe_class(group, real)
     term, tl = execute(t, "S" if group == "S" else "K", probe, root / group)
     assert term["finished"]
     decisions = [
@@ -115,7 +115,7 @@ def control(root, group, real=None):
     )
 
 
-def check_test(root):
+def check_test(root, *, task_factory=task, timeout="60"):
     class Tests(Script):
         def __call__(self, m, wire):
             self.calls[m] += 1
@@ -132,13 +132,13 @@ def check_test(root):
             if n == 2:
                 assert "Use mode and target only" in json.dumps(wire)
                 self.args = dict(
-                    mode="compare", target="sympy/core/tests/test_numbers.py", timeout="60"
+                    mode="compare", target="sympy/core/tests/test_numbers.py", timeout=timeout
                 )
                 Draft7Validator(api).validate(self.args)
                 return answer("public_test", self.args)
             return answer("finish", dict(message="fixture done"))
 
-    term, t = execute(task("sympy__sympy-24562", "S"), "S", Tests(), root / "public")
+    term, t = execute(task_factory("sympy__sympy-24562", "S"), "S", Tests(), root / "public")
     rows = [e for e in t.events if e["event_type"] == "public_test_arguments"]
     assert [e["status"] for e in rows] == ["rejected", "valid"]
     checks = [e for e in t.events if e["event_type"] == "check_result" and e.get("tests")]

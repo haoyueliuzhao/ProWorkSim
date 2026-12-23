@@ -1,4 +1,4 @@
-"""Six development problems. Admit real S/F/D tasks only after the short in-model smoke test."""
+"""S/F/D development trials. Admit real S/F/D tasks only after the short in-model smoke test."""
 
 # ruff: noqa: E402
 import os
@@ -30,7 +30,8 @@ from check_v3569 import execute
 from proworksim_coding.partner_policy import FIRST, ACTIVE, SYSTEM, GAPS
 from measure_v3569 import measure
 
-FEEDBACK = "--owner-feedback" in sys.argv
+GAP_TRIAL = "--work-gap" in sys.argv
+FEEDBACK = GAP_TRIAL or "--owner-feedback" in sys.argv
 if FEEDBACK:
     from check_v35610 import task, control
     from proworksim_coding.owner_feedback import GUIDE
@@ -39,6 +40,11 @@ else:
 PROFILE = "v356r10" if FEEDBACK else "v356r9a"
 IPC = DATA / ("runs/v610" if FEEDBACK else "runs/v69a")
 ART = CODE / ("artifacts/local-v35610" if FEEDBACK else "artifacts/local-v3569")
+if GAP_TRIAL:
+    from check_v35611 import task, control
+    from proworksim_coding.owner_feedback import GAP_GUIDE
+
+    PROFILE, IPC, ART = "v356r11", DATA / "runs/v611", CODE / "artifacts/local-v35611"
 PLAN = ART / "protocol.json"
 LIFE = 86400
 TASKS = [
@@ -75,10 +81,16 @@ def freeze():
     }
     if FEEDBACK:
         files.update({HERE.with_name("check_v35610.py"), ART / "replay.json"})
-    tasks = TASKS
-    assert set(tasks) <= set(b["tasks"]) and len(set(tasks)) == 6
+    tasks = TASKS.copy()
+    if GAP_TRIAL:
+        files.update({HERE.with_name("check_v35611.py"), HERE.with_name("replay_v35611.py")})
+        tasks.extend(["sympy__sympy-19495", "django__django-11749"])
+        evidence = read(ART / "sdk.json")
+        assert evidence["empty"] == ["empty_finish_reminder", "owner_seal"]
+        assert evidence["public_test"]["tests"] > 0
+    assert set(tasks) <= set(b["tasks"]) and len(set(tasks)) == (8 if GAP_TRIAL else 6)
     jobs = [[iid, "SFD"[(j + k) % 3]] for j, iid in enumerate(tasks) for k in range(3)]
-    assert len(set(map(tuple, jobs))) == 18
+    assert len(set(map(tuple, jobs))) == 3 * len(tasks)
     p = {
         k: b[k]
         for k in (
@@ -115,7 +127,7 @@ def freeze():
     if FEEDBACK:
         prev = read(CODE / "artifacts/local-v3569/protocol.json")
         assert all(
-            prev[k] == p[k]
+            prev[k] == (p[k][: len(prev[k])] if k == "jobs" else p[k])
             for k in (
                 "jobs",
                 "seed",
@@ -132,6 +144,14 @@ def freeze():
         p["prompts"]["osa"] = SYSTEM + " " + GUIDE
         p["revision_notes"] = (
             "Report and review wait for owner action. First published change to existing product source adds one window while B is active. No extra owner waits. All conditions use the same revised public_test schema."
+        )
+    if GAP_TRIAL:
+        p["prompts"]["osa"] += " " + GAP_GUIDE
+        p["revision_notes"] = (
+            "Development only. Historic six plus two known risks. One voluntary reminder on empty owner tree when another full request fits. Shared post-SDK public test contract. D receives evidence gaps, no additional decision windows."
+        )
+        p["audit"] = (
+            "Check assignment in B request, new evidence vs pre-decision history, presentation to A, explicit use vs unknown, code and delivered paired wins/losses vs S and F, all tokens. No minimum reassignments."
         )
     write(PLAN, p)
     print(len(jobs), "positions")
@@ -277,4 +297,4 @@ def main(op, *args):
 
 
 if __name__ == "__main__":
-    main(*(a for a in sys.argv[1:] if a != "--owner-feedback"))
+    main(*(a for a in sys.argv[1:] if a not in ("--owner-feedback", "--work-gap")))

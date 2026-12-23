@@ -14,7 +14,15 @@ import time
 
 # Inside the isolated SDK this file is executed with the helper prepended.
 if __name__ != "__main__":
-    from .public_checks import check_public, test_index, public_schema, public_arguments
+    from .public_checks import (
+        check_public,
+        test_index,
+        public_schema,
+        public_arguments,
+        public_contract,
+        checked_public,
+        PUBLIC_MAX_SECONDS,
+    )
     from .runtime_contract import (
         bind_surface,
         check_surface,
@@ -355,7 +363,11 @@ def project_wire(request, routing, materials=None):
                 "Report differences and limitations with share.",
                 "Record differences and limitations.",
             )
-        if fn["name"] == "public_test":
+        if fn["name"] == "public_test" and routing.get("work_gap"):
+            public_contract(
+                fn, materials.get("review_targets", {}) if routing.get("evidence_arm") else ()
+            )
+        elif fn["name"] == "public_test":
             props = fn["parameters"]["properties"]
             props["mode"] = dict(
                 type="string",
@@ -602,7 +614,12 @@ def main():
                     data = json.loads(fn["arguments"])
                 except (ValueError, TypeError):
                     data = None
-                bad = public_arguments(schema, data)
+                requested = data.get("timeout") if isinstance(data, dict) else None
+                bad = (
+                    checked_public(schema, data)
+                    if routing.get("work_gap")
+                    else public_arguments(schema, data)
+                )
                 audit = dict(request=response["id"], call=call.get("id"), status="valid")
                 if bad:
                     audit.update(bad)
@@ -613,9 +630,11 @@ def main():
                     audit.update(
                         mode=data["mode"],
                         target=data["target"],
-                        seconds=int(data.get("timeout", 90)),
+                        seconds=int(data.get("timeout", PUBLIC_MAX_SECONDS)),
                     )
                     if "timeout" in data:
+                        if routing.get("work_gap"):
+                            audit["requested_seconds"] = requested
                         data["timeout"] = int(data["timeout"])
                         fn["arguments"] = json.dumps(data)
                 test_audit.append(audit)
@@ -760,15 +779,17 @@ def main():
         mode: str
         target: str
         finding: str = ""
-        timeout: int = 90
+        timeout: int = PUBLIC_MAX_SECONDS
         rejection: str = ""
 
     class PublicTestExecutor(ToolExecutor):
         def __call__(self, action, conversation=None):
             if action.rejection:
                 return Receipt.from_text(text=action.rejection)
-            if not 1 <= action.timeout <= 90:
-                return Receipt.from_text(text="No run. Timeout must be 1 to 90 seconds.")
+            if not 1 <= action.timeout <= PUBLIC_MAX_SECONDS:
+                return Receipt.from_text(
+                    text=f"No run. Timeout must be 1 to {PUBLIC_MAX_SECONDS} seconds."
+                )
             if snapshot() != before:
                 return Receipt.from_text(
                     text="Workspace changed in this step. Call public_test separately."

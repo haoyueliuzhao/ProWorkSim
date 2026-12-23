@@ -48,6 +48,7 @@ def open_team(model, task):
 
 def worker_turn(actor, t, m, mail, model, notice, timing=None):
     route = t.routing(m)
+    route["work_gap"] = bool(t.task.get("work_gap"))
     route["owner_feedback"] = bool(t.task.get("owner_feedback"))
     # The paired continuation isolates one intervention. No further channel
     # request can be honoured. Hide the operation in both branches.
@@ -813,10 +814,26 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 ):
                     order = [lead]
                     windows.add(("late_mail", *key))
+                remind = bool(
+                    t.task.get("work_gap")
+                    and r["status"] == "finished"
+                    and r["explicit_finish"]
+                    and t.current[lead] == t.task["base_tree"]
+                    and ("empty_reminder", lead) not in windows
+                    and model.remaining >= max(reliability.TURN, t.turnaround([lead]))
+                )
+                if remind:
+                    windows.add(("empty_reminder", lead))
+                    t.emit(
+                        "empty_finish_reminder",
+                        lead,
+                        tree=t.current[lead],
+                        remaining=model.remaining,
+                    )
                 if t.task.get("panel3562"):
                     # A single, confirmed owner finish seals this tree across all arms.
-                    order = [lead] if clarify else []
-                    if r["explicit_finish"]:
+                    order = [lead] if clarify or remind else []
+                    if r["explicit_finish"] and not remind:
                         t.emit("owner_seal", lead, tree=t.current[lead], unread=len(inbox[lead]))
                 if (
                     r["status"] == "finished"
@@ -824,6 +841,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     and (
                         key not in windows
                         or clarify
+                        or remind
                         or late_mail
                         or (coordinator and coordinator.new_evidence)
                     )
@@ -843,6 +861,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         notices[m] = (
                             "A finish was requested. Report any pending version-specific evidence to the integrator now."
                             if m != lead
+                            else "Your checkout has no changes from the original. The requested behavior is unconfirmed. Continue if work remains, or explain why no change is needed and call finish again. No approval required."
+                            if remind
                             else "Your text did not submit. Check the candidate and call finish explicitly when ready."
                             if clarify
                             else "Review outstanding handoffs and decide whether to finish again."

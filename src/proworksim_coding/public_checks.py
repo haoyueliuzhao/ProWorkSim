@@ -203,3 +203,74 @@ def public_arguments(params, raw):
     if "finding" in raw and raw["mode"] != "compare":
         return error("mode", "compare with finding")
     return None
+
+
+def public_contract(function, peer_ids=()):
+    """Build the final, post-SDK schema. Keep only SDK metadata from the projection."""
+    old = function["parameters"]["properties"]
+    props = {name: old[name] for name in ("summary", "security_risk") if name in old}
+    props.update(
+        mode=dict(
+            type="string",
+            enum=["find", "run", "compare"],
+            description="find lists targets. run checks this checkout. compare checks base then candidate, once if identical.",
+        ),
+        target=dict(
+            type="string",
+            minLength=1,
+            pattern=r"\S",
+            description="Search words for find. For run/compare copy ONE exact name from suggested_public_targets or find. No command, flags or shell.",
+        ),
+        timeout=dict(
+            anyOf=[
+                dict(type="integer", minimum=1),
+                dict(type="string", pattern=r"^[1-9][0-9]{0,8}(?![\s\S])"),
+            ],
+            description=f"Optional seconds per checkout. Omit by default. Requests above {PUBLIC_MAX_SECONDS} are capped at {PUBLIC_MAX_SECONDS}.",
+        ),
+    )
+    params = dict(
+        type="object", properties=props, required=["mode", "target"], additionalProperties=False
+    )
+    if peer_ids:
+        props["finding"] = dict(
+            type="string",
+            enum=list(peer_ids),
+            description="Only with compare. Select a received snapshot instead of your checkout.",
+        )
+        params["dependencies"] = {"finding": {"properties": {"mode": {"enum": ["compare"]}}}}
+    function.update(
+        parameters=params,
+        description=(
+            "Public repository tests only. Supply "
+            + " and ".join(params["required"])
+            + '. Example {"mode":"find","target":"parser"}. Use terminal for shell commands. A pass alone does not establish issue coverage.'
+        ),
+    )
+
+
+def checked_public(params, raw):
+    """Validate exactly the displayed schema and normalize only the requested time limit."""
+    from jsonschema import Draft7Validator
+
+    error = next(Draft7Validator(params).iter_errors(raw), None)
+    if error:
+        props = params["properties"]
+        field = next(iter(error.path), None)
+        if not field and isinstance(raw, dict):
+            field = next((k for k in raw if k not in props), None) or next(
+                (k for k in params["required"] if k not in raw), None
+            )
+        return dict(
+            field=field or "arguments",
+            expected=props.get(field, {}).get("description", list(props)),
+            status="rejected",
+            executed=False,
+            hint="Use "
+            + " and ".join(params["required"])
+            + ' only. Example {"mode":"find","target":"parser"}. Use terminal for shell commands. '
+            + error.message[:180],
+        )
+    if "timeout" in raw:
+        raw["timeout"] = min(PUBLIC_MAX_SECONDS, int(raw["timeout"]))
+    return None

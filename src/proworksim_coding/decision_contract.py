@@ -327,16 +327,22 @@ def ticket(t, req, stage):
             ),
         )
     if t.task.get("sfd"):
-        versions["worker_contract"] = "v356.10" if t.task.get("owner_feedback") else "v356.9"
+        versions["worker_contract"] = (
+            "v356.11"
+            if t.task.get("work_gap")
+            else "v356.10"
+            if t.task.get("owner_feedback")
+            else "v356.9"
+        )
     return dict(
         **versions,
         stage=stage,
-        contract_version=("v356.10" if t.task.get("owner_feedback") else "v356.9")
+        contract_version=versions["worker_contract"]
         if t.task.get("sfd")
         else "v356.4"
         if t.task.get("evidence_arm")
         else VERSION,
-        prompt_version=("v356.10" if t.task.get("owner_feedback") else "v356.9")
+        prompt_version=versions["worker_contract"]
         if t.task.get("sfd")
         else "v356.4"
         if t.task.get("evidence_arm")
