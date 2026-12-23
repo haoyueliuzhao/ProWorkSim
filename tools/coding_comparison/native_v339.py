@@ -153,6 +153,8 @@ def cards():
 
 
 def entry():
+    if PROFILE == "v356r12":
+        return [str(HERE), "--verification"]
     if PROFILE == "v356r11":
         return [str(HERE), "--work-gap"]
     if PROFILE == "v356r10":

@@ -30,7 +30,8 @@ from check_v3569 import execute
 from proworksim_coding.partner_policy import FIRST, ACTIVE, SYSTEM, GAPS
 from measure_v3569 import measure
 
-GAP_TRIAL = "--work-gap" in sys.argv
+VERIFY = "--verification" in sys.argv
+GAP_TRIAL = VERIFY or "--work-gap" in sys.argv
 FEEDBACK = GAP_TRIAL or "--owner-feedback" in sys.argv
 if FEEDBACK:
     from check_v35610 import task, control
@@ -45,6 +46,18 @@ if GAP_TRIAL:
     from proworksim_coding.owner_feedback import GAP_GUIDE
 
     PROFILE, IPC, ART = "v356r11", DATA / "runs/v611", CODE / "artifacts/local-v35611"
+if VERIFY:
+    from check_v35611 import GapProbe, fixture, task as previous_task
+
+    PROFILE, IPC, ART = "v356r12", DATA / "runs/v612", CODE / "artifacts/local-v35612"
+
+    def task(iid, group):
+        return dict(previous_task(iid, group), run_id=f"{PROFILE}/{group}/{iid}")
+
+    def control(root, group, real):
+        return fixture(root, group, real, task_factory=task, probe_class=GapProbe)
+
+
 PLAN = ART / "protocol.json"
 LIFE = 86400
 TASKS = [
@@ -60,6 +73,8 @@ TASKS = [
 def freeze():
     if PLAN.exists():
         raise FileExistsError(PLAN)
+    if VERIFY:
+        return freeze_verification()
     b = read(PARENT)
     controls = read(ART / "sdk.json")["rows"]
     if FEEDBACK:
@@ -157,6 +172,42 @@ def freeze():
     print(len(jobs), "positions")
 
 
+def freeze_verification():
+    previous = ART.parent / "local-v35611"
+    parent = read(previous / "protocol.json")
+    sdk = read(ART / "sdk.json")
+    assert sdk["pair"]["owner_saw_both"] and sdk["pair"]["osa_saw_conflict"]
+    assert len(sdk["rows"]) == 2 and all(r["actual"]["counted"] for r in sdk["rows"])
+    assert read(ART / "replay.json")["replayed"] == 22
+    assert len(parent["jobs"]) == len(set(map(tuple, parent["jobs"]))) == 24
+    assert parent["max_cards"] == 4 and not any(parent[k] for k in ("api", "experience", "cn"))
+    assert parent["prompts"]["first"] == FIRST and parent["prompts"]["active"] == ACTIVE
+    files = {CODE / n for n in parent["files"] if not n.startswith("artifacts/local-v35611/")}
+    files.update(
+        {
+            previous / "protocol.json",
+            previous / "review.json",
+            ART / "sdk.json",
+            ART / "replay.json",
+            HERE.with_name("check_v35612.py"),
+            HERE.with_name("replay_v35612.py"),
+            HERE.with_name("native_v339.py"),
+        }
+    )
+    parent.update(
+        profile=PROFILE,
+        files={str(q.relative_to(CODE)): digest(q) for q in sorted(files)},
+        prompts=dict(
+            first=FIRST, active=ACTIVE, osa=" ".join((SYSTEM, GUIDE, GAP_GUIDE)), gaps=GAPS
+        ),
+        revision_notes="Same eight development issues, rotation, seed and per-team budget as v356.11. Reset all workspaces. Count zero-case and blocked checks separately, never infer correctness from search. Django implicit test concurrency set to one.",
+        comparison="Compare correct delivery, code, and actual usage against v356.11 with its separate S continuation. Also exclude Django-11749 as a sensitivity check. Within the new panel pair D-S and D-F. No experience, confirmation split, or resampling.",
+        verification_endpoint="Among public_test run and compare attempts with receipts, one outcome per target (candidate side for compare). Counted means passed or failed with nonzero cases. Report invalid targets, no cases, runner errors, timeouts and missing receipts separately. Record find, rejected arguments and terminal activity separately.",
+    )
+    write(PLAN, parent)
+    print(PROFILE, len(parent["jobs"]), "positions")
+
+
 def admission(units):
     from native_v347 import tier, reserved
 
@@ -216,7 +267,7 @@ def generate(p, iid, k, slot):
         m.transport_profile = PROFILE
         return m
 
-    # No participant can be sent to the model until the same service has passed this check.
+    # All replicas share one smoke test. No official request may precede it.
     with (root / "probe.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         smoke = root / "probe"
@@ -271,7 +322,9 @@ def main(op, *args):
         with (pilot.WORK / "started").open("x"):
             pilot.queue(
                 plan,
-                admission=lambda u: (
+                admission=admission
+                if VERIFY
+                else lambda u: (
                     admission(u)[:1] if not u or (pilot.WORK / "probe/result.json").exists() else []
                 ),
                 capacity_check=capacity,
@@ -297,4 +350,6 @@ def main(op, *args):
 
 
 if __name__ == "__main__":
-    main(*(a for a in sys.argv[1:] if a not in ("--owner-feedback", "--work-gap")))
+    main(
+        *(a for a in sys.argv[1:] if a not in ("--owner-feedback", "--work-gap", "--verification"))
+    )
