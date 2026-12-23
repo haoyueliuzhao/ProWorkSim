@@ -54,6 +54,9 @@ def public_entry(row, source):
 def runner_of(command, entry):
     """Accept direct invocations only. Pipelines, simulations and shell status masking are ambiguous."""
     cmd = command.strip().removeprefix("cd /testbed && ").strip()
+    # Simple GNU timeout and stderr merge preserve the program's exit code.
+    cmd = re.sub(r"^timeout[ \t]+\d+(?:\.\d+)?[smh]?[ \t]+", "", cmd)
+    cmd = re.sub(r"[ \t]+2>&1$", "", cmd)
     if not re.fullmatch(r"[a-zA-Z0-9_./:=+@, \t-]+", cmd):
         return None
     args = cmd.split()
@@ -96,6 +99,10 @@ def check_result(command, obs, before, after, entry):
     ):
         return dict(
             runner="probe",
+            terminal_busy=bool(
+                obs.get("terminal_busy")
+                or "is NOT executed. The previous command is still running" in head
+            ),
             status="not_run",
             tests=None,
             tree=before,
@@ -287,12 +294,21 @@ def terminal_blocker(result, command, obs, entry):
     if not runner:
         return result
     text = obs.get("output_tail") or obs.get("output", "")
-    if obs.get("exit_code") == -1 or "command timed out after" in text:
+    if obs.get("exit_code") in (-1, 124) or "command timed out after" in text:
         status = "timeout"
     elif "unittest.loader._FailedTest" in text or "ERROR: file or directory not found" in text:
         status = "invalid_target"
     elif re.search(r"Ran 0 tests? in |no tests ran|collected 0 items", text):
         status = "no_cases"
+    elif (
+        result["runner"] == "probe"
+        and "|" in command
+        and re.search(
+            r"(?m)^(?:[= ]*tests finished: |[= ]*\d+ )(?:[^\n]*?\b)?[1-9]\d* failed\b|^FAILED \(failures=[1-9]",
+            text,
+        )
+    ):
+        status = "reported_failure"
     elif result["runner"] == "probe":
         status = "runner_error" if "Traceback (most recent call last)" in text else "unconfirmed"
     else:
@@ -327,6 +343,7 @@ def check_feedback(record):
         "not_run": "The command was not executed. Check the terminal state before retrying.",
         "no_cases": "No counted cases. Check collection or run a standalone reproduction in terminal.",
         "runner_error": "Runner or setup error. No behavioral conclusion.",
+        "reported_failure": "Piped output reports failure but the exit code is masked. Rerun the test directly or use public_test compare.",
         "timeout": "Runner timed out. Narrow the check.",
         "possible_error": "Inspect the error output even if the shell returned zero.",
         "tree_changed": "Checkout changed. This run cannot validate the current version.",
@@ -339,7 +356,11 @@ def check_feedback(record):
             else "Outcome differs. Check direction and relevance to the issue."
         )
     elif valid:
-        hint = "Only the selected cases have a result. No matched comparison."
+        hint = (
+            "Check the failing expectation against the issue and the baseline. Distinguish a regression from an obsolete expectation. Report unresolved risks."
+            if status == "failed"
+            else "Only the selected cases have a result. No matched comparison."
+        )
     else:
         hint = hints.get(status, "No confirmed test outcome. Inspect output before relying on it.")
     return dict(

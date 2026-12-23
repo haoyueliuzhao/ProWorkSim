@@ -425,6 +425,10 @@ def repeated_blocks(events, *, active_only=False):
         identity = result.get("test_target") or result.get("target") or result.get("invocation")
         if not identity:
             continue
+        if result.get("terminal_busy"):
+            identity = "busy-terminal"
+        elif result.get("method") == "terminal":
+            streak.pop((m, tree, "busy-terminal"), None)
         k = (m, tree, identity)
         status = e["status"]
         if status not in ("not_run", "invalid_target", "no_cases", "timeout", "runner_error"):

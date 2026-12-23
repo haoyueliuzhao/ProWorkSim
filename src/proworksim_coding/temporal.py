@@ -179,6 +179,7 @@ class Timeline:
                 failures=check.get("failures"),
                 exit_code=check["exit_code"],
                 invocation=check.get("invocation"),
+                **({"terminal_busy": True} if check.get("terminal_busy") else {}),
             )
             self.checks[m].append(dict(check, event=marker))
             if check["status"] == "failed" and w["status"] == "verified":

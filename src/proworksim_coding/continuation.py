@@ -61,6 +61,12 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
     # request can be honoured. Hide the operation in both branches.
     route["requestable"] = []
     route["reliable"] = bool(t.task.get("reliable"))
+    route["delivery_guard"] = bool(getattr(model, "delivery_guard", False))
+    route["final_choice"] = bool(
+        route["delivery_guard"]
+        and m == t.plan["integrator"]
+        and (timing or {}).get("delivery_phase") == "last_opportunity"
+    )
     header, common, body, guide = route["context"].split("\n", 3)
     state = json.loads(body)
     state.update(
@@ -310,8 +316,15 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         return ans
 
     r = capture_turn(actor, req, invoke)
+    if set(r.get("interventions", ())) & {
+        "terminal_poll",
+        "terminal_interrupt",
+        "terminal_requested_input",
+    }:
+        calls.clear()
     if t.task.get("structured"):
         r["access"] = [dict(x, request=req) for x, req in zip(access, graph_requests)]
+    r["final_choice"] = route["final_choice"]
     r["offered_ids"] = route.get("pending_ids", [])
     if t.task.get("adaptive"):
         r.update(
@@ -673,6 +686,16 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 )
             ended = set()
             for m, r in results.items():
+                if r.get("final_choice"):
+                    t.emit(
+                        "delivery_choice",
+                        m,
+                        request=r["graph_request"],
+                        remaining=model.remaining,
+                        status="finish" if r["explicit_finish"] else "not_submitted",
+                    )
+                    if not r["explicit_finish"] and r["status"] != "budget":
+                        r["status"] = "stuck"
                 if r["status"] not in ("finished", "stuck", "paused", "budget"):
                     raise RuntimeError(r["status"])
                 if (m in states or t.task.get("unified")) and r["before"] != t.current[m]:

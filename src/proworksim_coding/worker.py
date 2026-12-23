@@ -239,6 +239,43 @@ def script_command(command, *, seconds=None):
     return head + " && " + run + "\n" + "\n".join(lines[:-1])
 
 
+def recover_terminal(response, busy, changes):
+    """Never run a replacement shell command or infer a test result from a previous job."""
+    for call in response["choices"][0]["message"].get("tool_calls") or []:
+        fn = call["function"]
+        if fn["name"] != "terminal":
+            continue
+        try:
+            args = json.loads(fn["arguments"])
+        except (ValueError, TypeError):
+            continue
+        if (
+            not isinstance(args, dict)
+            or args.get("is_input")
+            or args.get("reset")
+            or not args.get("command")
+        ):
+            continue
+        if args["command"] in ("C-c", "C-d"):
+            args["is_input"] = True
+            changes.append("terminal_requested_input")
+        elif busy == 1:
+            args = dict(
+                command="", timeout=8, summary="Poll previous command. New command not executed."
+            )
+            changes.append("terminal_poll")
+        else:
+            # Two rejected dispatches, including an unsuccessful poll. Only the
+            # actor's private foreground job can receive this key.
+            args = dict(
+                command="C-c",
+                is_input=True,
+                summary="Interrupt stuck foreground job. New command not executed.",
+            )
+            changes.append("terminal_interrupt")
+        fn["arguments"] = json.dumps(args)
+
+
 def protect_session(response, changes):
     """Defensive adapter for malformed final text and known broad terminal cleanup requests."""
     for choice in response.get("choices", []):
@@ -495,6 +532,9 @@ def project_wire(request, routing, materials=None):
                 params["properties"].pop("adjustment", None)
             params["required"] = required
         tools.append(tool)
+    if routing.get("final_choice"):
+        tools = [x for x in tools if x["function"]["name"] == "finish"]
+        request["tool_choice"] = "auto"
     request["tools"] = tools
     if routing.get("reliable"):
         routing["context"] = bind_surface(routing, tools, materials)
@@ -558,7 +598,12 @@ def main():
             catalog[before] = test_index(base, before, cfg["public_tests"], cfg["issue"])
         return catalog[before]
 
+    busy = 0
+    recovery_notice = None
+    deciding = False
+
     def complete(**kw):
+        nonlocal deciding, busy, recovery_notice
         request = {
             k: kw[k]
             for k in ("messages", "tools", "tool_choice", "max_tokens")
@@ -600,6 +645,25 @@ def main():
                             materials["review_guide"] += (
                                 " Discover exact targets with mode=find and the same finding ID. Search only, no test runs."
                             )
+                if recovery_notice:
+                    materials["last_terminal_recovery"] = recovery_notice
+                    recovery_notice = None
+                if routing.get("delivery_guard") and not routing.get("final_choice"):
+                    materials["testing_limits"] = (
+                        "Use public_test(mode=find,target=keyword) to locate tests, then mode=compare "
+                        "with an exact TEST path or label. No comparison parameter. Use the public "
+                        "launcher directly. A failing old assertion may indicate a regression or a "
+                        "conflict with the issue. Compare the baseline and observable behavior, "
+                        "report unresolved risks and avoid repeating the same check."
+                    )
+                    if busy:
+                        materials["terminal_state"] = (
+                            "BUSY: the last new command did NOT run. Poll with command='' or "
+                            "interrupt the old job with command='C-c', is_input=true. Then retry "
+                            "only if needed. A new shell command now will be replaced by a poll, "
+                            "then Ctrl+C if still stuck. Use an explicit poll to keep waiting. "
+                            "You may still edit files, use public_test or finish."
+                        )
                 request = project_wire(
                     request,
                     routing,
@@ -615,10 +679,28 @@ def main():
             request["tools"] = [
                 t for t in request["tools"] if t["function"]["name"] != "request_channel"
             ]
+        if routing and routing.get("final_choice") and request.get("tools"):
+            if deciding:
+                raise Boundary()
+            deciding = True
         emit(request=request)
         response = json.loads(input())
         if response.get("stop"):
             raise Boundary()
+        if deciding:
+            calls = response["choices"][0]["message"].get("tool_calls") or []
+            if len(calls) != 1 or calls[0]["function"]["name"] != "finish":
+                interventions.append("final_choice_no_submission")
+                raise Boundary()
+        if routing and routing.get("delivery_guard") and busy:
+            recover_terminal(response, busy, interventions)
+            if "terminal_poll" in interventions or "terminal_interrupt" in interventions:
+                recovery_notice = (
+                    "The requested new command did not run. Only the prior foreground "
+                    "job was polled or interrupted. Retry the new command if needed."
+                )
+                if "terminal_poll" in interventions:
+                    busy += 1
         if cfg.get("panel3562"):
             protect_session(response, interventions)
         if routing and routing.get("requirements"):
@@ -1012,6 +1094,7 @@ def main():
     ):
         cls.__qualname__ = cls.__name__
         globals()[cls.__name__] = cls
+    os.environ.setdefault("GIT_PAGER", "cat")
     sdk_llm.litellm_completion = complete
     llm = LLM(
         model="openai/" + cfg["model"],
@@ -1041,6 +1124,7 @@ def main():
     agent = agent_cls(llm=llm, tools=tools, condenser=get_default_condenser(llm))
 
     def record(event):
+        nonlocal busy
         obs = getattr(event, "observation", None)
         if obs is not None:
             if cfg.get("panel3562") == "A0" and event.tool_name != "finish":
@@ -1059,6 +1143,14 @@ def main():
                         exit_code=getattr(obs, "exit_code", None),
                     )
                 )
+            if event.tool_name == "terminal" and routing and routing.get("delivery_guard"):
+                suffix = str(getattr(getattr(obs, "metadata", None), "suffix", ""))
+                if "is NOT executed. The previous command is still running" in suffix:
+                    busy += 1
+                elif getattr(obs, "exit_code", None) not in (None, -1):
+                    busy = 0
+                elif busy and "No previous running command" in str(getattr(obs, "text", "")):
+                    busy = 0
             actions.append(dict(tool=event.tool_name, exit_code=getattr(obs, "exit_code", None)))
         if getattr(event, "tool_name", None) == "finish":
             message = getattr(getattr(event, "action", None), "message", None)
@@ -1231,7 +1323,7 @@ def main():
                 session.run()
                 status = session.state.execution_status.value
             except Boundary:
-                status = "budget"
+                status = "stuck" if "final_choice_no_submission" in interventions else "budget"
             after = snapshot()
             if cfg.get("flow"):
                 dest = routing.get("finish_to")

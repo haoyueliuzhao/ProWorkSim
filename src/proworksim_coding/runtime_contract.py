@@ -128,6 +128,19 @@ def bind_surface(routing, functions, materials):
         )
         # Closing changes the priority, not the reply or attachment capabilities.
         # Keep next_action from instruction() alongside the owner-only reminder.
+    if routing.get("final_choice"):
+        if not owner or set(available) != {"finish"}:
+            raise ValueError("invalid delivery window")
+        common = (
+            "This is your last decision. Only an explicit finish submits your current checkout."
+        )
+        guide = (
+            "Decide now. If the current checkout is your best viable fix, call finish with message "
+            "summarizing changes, actual tests and remaining risks. Unavailable checks are not failures. "
+            "If an old test conflicts with the issue, explain the discrepancy. Do not assert success. "
+            "To decline submission, give a plain text reason without calling a tool."
+        )
+        state["next_action"] = "Submit via finish or decline. No further tools or turns."
     routing["capabilities"] = cap
     return "\n".join((header, common, json.dumps(state, ensure_ascii=False), guide))
 

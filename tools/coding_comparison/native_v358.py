@@ -190,9 +190,9 @@ def freeze():
         print(k, len(jobs), tasks)
 
 
-def active_parent_cards():
+def active_parent_cards(parent=PARENT, profile="v358a"):
     cards = {}
-    for line in (PARENT / "progress.jsonl").read_text().splitlines():
+    for line in (parent / "progress.jsonl").read_text().splitlines():
         if not line.endswith("}"):
             continue
         e = json.loads(line)
@@ -209,7 +209,7 @@ def active_parent_cards():
                 "systemctl",
                 "--user",
                 "show",
-                f"proworksim-native-v358a-q{slot}.service",
+                f"proworksim-native-{profile}-q{slot}.service",
                 "-p",
                 "ActiveState",
                 "--value",
@@ -222,6 +222,9 @@ def active_parent_cards():
 
 def admit(units):
     busy = active_parent_cards() if pilot.PROFILE == "v358a5" else set()
+    if pilot.PROFILE.startswith("v358r1"):
+        # Original b has dispatched its entire manifest and can only release replicas.
+        busy = active_parent_cards(DATA / "runs/local-v358b", "v358b")
     n = max(0, MAX_CARDS - len(busy) - len(units))
     return [x for x in admission(units, max_cards=MAX_CARDS) if x not in busy][:n] if n else []
 
@@ -243,6 +246,7 @@ def generate(plan, iid, key, slot):
         plan["model"],
         plan["seed"],
     )
+    model.delivery_guard = plan.get("delivery_guard", False)
     start = time.monotonic()
     try:
         public = base.public_task(CODE / plan["panel"], iid)
@@ -258,7 +262,7 @@ def generate(plan, iid, key, slot):
                 opening_id_order="ABCD",
                 factor="G00",
                 sfd="D",
-                run_id=f"v358a/C/{iid}",
+                run_id=f"{plan['profile']}/C/{iid}",
                 passive_evidence=True,
                 evidence_arm="pair",
                 owner_feedback=True,
@@ -284,7 +288,7 @@ def generate(plan, iid, key, slot):
             )
 
 
-def main(k, entry, op, *args):
+def main(k, entry, op, *args, repeat_dir=None):
     if not os.getuid() or not (DATA / "runs/benchmark-intake-20261130").is_dir():
         raise RuntimeError("ordinary data checkout required")
     os.umask(0o077)
@@ -292,13 +296,16 @@ def main(k, entry, op, *args):
         return freeze()
     if op == "amend":
         return amend()
-    plan = read(AMENDED / f"{k}.json")
+    plan = read((repeat_dir or AMENDED) / f"{k}.json")
+    prior = DATA / "runs/local-v358r1a" if repeat_dir else PARENT
     if plan["max_cards"] != MAX_CARDS or plan["parent_sha256"] != digest(ART / f"{k}.json"):
         raise RuntimeError("invalid amendment")
     configure(plan["profile"], entry)
     pilot.ROOT = pilot.host.ROOT = DATA
     pilot.RUN = base.RUN
     ipc = DATA / "runs" / ("v5c" if k == "a" else "v59")
+    if repeat_dir:
+        ipc = DATA / "runs" / ("vr1" if k == "a" else "vr2")
     for name, h in plan["files"].items():
         if digest(CODE / name) != h:
             raise ValueError(name)
@@ -308,12 +315,23 @@ def main(k, entry, op, *args):
     if op == "launch":
         if len(os.fsencode(ipc / "local-v353/runtime-Q-0" / ("0" * 36))) > 107:
             raise ValueError("IPC path")
-        if k == "b" and not (DATA / "runs/local-v358a/phase-complete.json").exists():
+        if repeat_dir and k == "a":
+            log = DATA / "runs/local-v358b/progress.jsonl"
+            launched = {
+                (r["task"], r["arm"])
+                for line in log.read_text().splitlines()
+                if line.endswith("}") and (r := json.loads(line))["event"] == "generate"
+            }
+            if launched != set(map(tuple, read(AMENDED / "b.json")["jobs"])):
+                raise RuntimeError("original queue can still acquire GPUs")
+        if k == "b" and not (prior / "phase-complete.json").exists():
             raise ValueError("interface phase incomplete")
         handoff(plan)
         ipc.mkdir()
         (ipc / "local-v353").symlink_to(pilot.WORK, target_is_directory=True)
-        return pilot.launch(lifetime=LIFE, shared_results=PARENT if k == "a" else None)
+        return pilot.launch(
+            lifetime=LIFE, shared_results=PARENT if k == "a" and not repeat_dir else None
+        )
     if op == "queue":
         (pilot.WORK / "started").touch(exist_ok=False)
         pending = handoff(plan)
@@ -324,7 +342,7 @@ def main(k, entry, op, *args):
             lifetime=LIFE - 300,
             max_cards=MAX_CARDS,
         )
-        if k == "a":
+        if k == "a" and not repeat_dir:
             while not (PARENT / "metrics.json").is_file():
                 if (pilot.WORK / "PAUSE").exists():
                     return
@@ -337,10 +355,12 @@ def main(k, entry, op, *args):
                 for r in metrics["rows"]
             ):
                 return pilot.log("review_before_next_phase")
-            write(PARENT / "metrics.json", metrics)
-            write(PARENT / "phase-complete.json", metrics["groups"])
+            if not repeat_dir:
+                write(PARENT / "metrics.json", metrics)
+            write(prior / "phase-complete.json", metrics["groups"])
+            second = "native_v358r1b.py" if repeat_dir else "native_v358b.py"
             subprocess.run(
-                ["/usr/bin/python3", str(HERE.with_name("native_v358b.py")), "launch"],
+                ["/usr/bin/python3", str(HERE.with_name(second)), "launch"],
                 check=True,
             )
         return

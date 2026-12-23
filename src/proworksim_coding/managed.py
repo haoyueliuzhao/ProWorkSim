@@ -177,6 +177,23 @@ def capture_turn(actor, request, model):
                     result["initial_observation"][0],
                     actor.public_tests,
                 )
+    recovery = set(result.get("interventions", ())) & {
+        "terminal_poll",
+        "terminal_interrupt",
+        "terminal_requested_input",
+    }
+    if recovery:
+        # The SDK ran a recovery action, not the model's original command.
+        result["check"] = dict(
+            runner="probe",
+            status="not_run",
+            terminal_busy=True,
+            tests=None,
+            tree=result["before"],
+            exit_code=None,
+            method="terminal",
+            invocation="terminal_recovery",
+        )
     result.update(
         visible=visible, turn_tokens=units, share_attempts=attempts, target_hints=sorted(targets)
     )

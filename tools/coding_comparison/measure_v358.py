@@ -91,6 +91,19 @@ def report(root, plan, *, publish=False):
                 tokens_match=term.get("tokens") == totals["tokens"] if term else None,
                 first_legal=sum(e["status"] == "accepted" for e in first),
                 first_calls=len(first),
+                retry_calls=sum(e.get("attempt", 1) == 2 for e in decisions),
+                retries_accepted=sum(
+                    e.get("attempt", 1) == 2 and e["status"] == "accepted" for e in decisions
+                ),
+                protected_choices=[
+                    e["status"] for e in events if e["event_type"] == "delivery_choice"
+                ],
+                recovery=Counter(
+                    op
+                    for e in events
+                    for op in e.get("interventions", [])
+                    if isinstance(op, str) and op.startswith("terminal_")
+                ),
                 choices=Counter(e["operation"] for e in decisions if e["status"] == "accepted"),
                 executed=Counter(e.get("operation", e["status"]) for e in results),
                 repeats=len(views["evidence"]["duplicate_runs"]) if views else None,
