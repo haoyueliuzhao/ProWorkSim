@@ -288,6 +288,19 @@ def generate(plan, iid, key, slot):
             )
 
 
+def repeat_paths(profile, phase):
+    """Keep the A gate, IPC and B launcher in the same experiment."""
+    prefix = profile.removesuffix(phase)
+    names = {"v358r1": ("vr1", "vr2"), "v358r2": ("vr3", "vr4")}
+    if phase not in ("a", "b") or profile != prefix + phase or prefix not in names:
+        raise ValueError("unexpected repeat phase")
+    return (
+        DATA / "runs" / f"local-{prefix}a",
+        DATA / "runs" / names[prefix][phase == "b"],
+        f"native_{prefix}b.py",
+    )
+
+
 def main(k, entry, op, *args, repeat_dir=None):
     if not os.getuid() or not (DATA / "runs/benchmark-intake-20261130").is_dir():
         raise RuntimeError("ordinary data checkout required")
@@ -297,7 +310,7 @@ def main(k, entry, op, *args, repeat_dir=None):
     if op == "amend":
         return amend()
     plan = read((repeat_dir or AMENDED) / f"{k}.json")
-    prior = DATA / "runs/local-v358r1a" if repeat_dir else PARENT
+    prior, second = PARENT, "native_v358b.py"
     if plan["max_cards"] != MAX_CARDS or plan["parent_sha256"] != digest(ART / f"{k}.json"):
         raise RuntimeError("invalid amendment")
     configure(plan["profile"], entry)
@@ -305,7 +318,7 @@ def main(k, entry, op, *args, repeat_dir=None):
     pilot.RUN = base.RUN
     ipc = DATA / "runs" / ("v5c" if k == "a" else "v59")
     if repeat_dir:
-        ipc = DATA / "runs" / ("vr1" if k == "a" else "vr2")
+        prior, ipc, second = repeat_paths(plan["profile"], k)
     for name, h in plan["files"].items():
         if digest(CODE / name) != h:
             raise ValueError(name)
@@ -315,7 +328,7 @@ def main(k, entry, op, *args, repeat_dir=None):
     if op == "launch":
         if len(os.fsencode(ipc / "local-v353/runtime-Q-0" / ("0" * 36))) > 107:
             raise ValueError("IPC path")
-        if repeat_dir and k == "a":
+        if plan["profile"] == "v358r1a":
             log = DATA / "runs/local-v358b/progress.jsonl"
             launched = {
                 (r["task"], r["arm"])
@@ -358,7 +371,6 @@ def main(k, entry, op, *args, repeat_dir=None):
             if not repeat_dir:
                 write(PARENT / "metrics.json", metrics)
             write(prior / "phase-complete.json", metrics["groups"])
-            second = "native_v358r1b.py" if repeat_dir else "native_v358b.py"
             subprocess.run(
                 ["/usr/bin/python3", str(HERE.with_name(second)), "launch"],
                 check=True,
