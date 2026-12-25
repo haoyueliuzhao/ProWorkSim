@@ -267,6 +267,12 @@ def structured_check(record, entry, before, after):
     for item in record["runs"]:
         tree = item["tree"]
         x = check_result(command, item, tree, tree, entry)
+        if record.get("probe_blob"):
+            x.update(
+                probe_tree=record["probe_tree"],
+                probe_blob=record["probe_blob"],
+                invocation=sha256((command + "@" + record["probe_blob"]).encode()).hexdigest()[:16],
+            )
         if item["exit_code"] == -1:
             x["status"] = "timeout"
         elif "unittest.loader._FailedTest" in item["output"]:

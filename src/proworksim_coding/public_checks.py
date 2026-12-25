@@ -178,10 +178,66 @@ def materialize(root, tree):
         )
 
 
-def execute_public(entry, target, tree, *, seconds=90):
+def added_probe(base, local, candidate, target, runner):
+    """One new regular Python test from the local snapshot. Never replace existing source."""
+    if (
+        not isinstance(target, str)
+        or len(target) > 240
+        or not re.fullmatch(r"(?:[A-Za-z_0-9][A-Za-z_0-9.-]*/)*test_[a-zA-Z_0-9]+[.]py", target)
+    ):
+        return None
+    if runner == "django" and (not target.startswith("tests/") or len(target.split("/")) < 3):
+        return None
+    if any(not re.fullmatch("[0-9a-f]{40}", v) for v in (base, local, candidate)):
+        return None
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd="/testbed", timeout=10)
+
+    def item(version):
+        return git("ls-tree", version, "--", target)
+
+    try:
+        if item(base):
+            return None
+        row = item(local)
+        if not row.startswith((b"100644 blob ", b"100755 blob ")) or item(candidate) not in (
+            b"",
+            row,
+        ):
+            return None
+        blob = row.split()[2].decode()
+        if int(git("cat-file", "-s", blob)) > 256 * 1024:
+            return None
+        return dict(target=target, tree=local, blob=blob, body=git("cat-file", "blob", blob))
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return None
+
+
+def install_probe(root, probe):
+    path = root / probe["target"]
+    for part in path.relative_to(root).parents:
+        if (root / part).is_symlink():
+            raise ValueError("unsafe test directory")
+    if path.is_symlink():
+        raise ValueError("unsafe test file")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        if not path.is_file() or path.read_bytes() != probe["body"]:
+            raise ValueError("conflicting test file")
+    else:
+        with path.open("xb") as f:
+            f.write(probe["body"])
+
+
+def execute_public(entry, target, tree, *, seconds=90, probe=None):
     with tempfile.TemporaryDirectory(prefix="public-check-") as work:
         root = Path(work) / "repo"
         materialize(root, tree)
+        if probe:
+            install_probe(root, probe)
+            if entry["runner"] == "django":
+                target = target.removeprefix("tests/").removesuffix(".py").replace("/", ".")
         args = shlex.split(entry["command"].removeprefix("cd /testbed && ")) + [target]
         env = dict(
             os.environ, PYTHONPATH=str(root), PYTHONNOUSERSITE="1", PYTHONDONTWRITEBYTECODE="1"
@@ -210,7 +266,12 @@ def execute_public(entry, target, tree, *, seconds=90):
         return dict(tree=tree, exit_code=code, output=raw)
 
 
-def check_public(entry, base, tree, mode, target, names, *, seconds=90):
+def check_public(entry, base, tree, mode, target, names, *, seconds=90, local_probe_tree=None):
+    probe = None
+    if local_probe_tree and mode == "compare" and tree != base:
+        probe = added_probe(base, local_probe_tree, tree, target, entry["runner"])
+        if probe:
+            names = [*names, target]
     if mode not in ("run", "compare") or target not in names:
         choices = discover(names, target, tree, entry)
         invalid = mode != "find"
@@ -231,8 +292,10 @@ def check_public(entry, base, tree, mode, target, names, *, seconds=90):
     rows = []
     for version in dict.fromkeys([base, tree] if mode == "compare" else [tree]):
         try:
-            result = execute_public(entry, target, version, seconds=seconds)
-        except (OSError, subprocess.SubprocessError) as exc:
+            result = execute_public(
+                entry, target, version, seconds=seconds, **({"probe": probe} if probe else {})
+            )
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
             result = dict(
                 tree=version,
                 exit_code=None,
@@ -240,12 +303,15 @@ def check_public(entry, base, tree, mode, target, names, *, seconds=90):
             )
         rows.append(result)
     receipt = dict(target=target, mode=mode, runs=rows)
+    if probe:
+        receipt.update(probe_tree=probe["tree"], probe_blob=probe["blob"])
     display = [
         dict(tree=r["tree"], exit_code=r["exit_code"], tail=r["output"][-2400:]) for r in rows
     ]
     result = structured_check(receipt, entry, tree, tree)
     return receipt, dict(
         verification=check_feedback(result),
+        **(dict(same_added_test=probe["blob"], test_source=probe["tree"]) if probe else {}),
         target=target,
         base=base,
         checkout=tree,

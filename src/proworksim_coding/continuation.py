@@ -55,6 +55,7 @@ def open_team(model, task):
 
 def worker_turn(actor, t, m, mail, model, notice, timing=None):
     route = t.routing(m)
+    route["team_review"] = bool(t.task.get("team_review"))
     route["work_gap"] = bool(t.task.get("work_gap"))
     route["owner_feedback"] = bool(t.task.get("owner_feedback"))
     # The paired continuation isolates one intervention. No further channel
@@ -559,13 +560,22 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             if adaptive and not jobs and coordinator and not t.queue:
                 if t.task.get("unified"):
                     coordinator.runtime = (actors, inbox, notices, windows)
+                was_idle = getattr(t, "partner_idle", False)
                 applied = coordinator.assess(t, model)
+                if was_idle and not t.partner_idle:
+                    notices["B"] = (
+                        "A new assignment is active. Review the current objective and version before continuing."
+                    )
                 if getattr(t, "partner_finishing", False):
                     t.partner_finishing = False
                     if applied in ("REASSIGN", "REVISE", "WAIT", "ROUTE"):
                         notices["B"] = (
                             "A new assignment is active. Check the latest question and return the requested evidence."
                         )
+                    elif "B" in t.package and t.task.get("team_review"):
+                        from .team_review import park
+
+                        park(t, "voluntary_finish")
                     elif "B" in t.package:
                         t.closed.add("B")
                         t.emit("session_end", "B", status="finished")
@@ -592,7 +602,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             if t.task.get("four_views"):
                 from .delegation import waiting as paused
 
-                paused_partner = paused(t)
+                paused_partner = paused(t) or getattr(t, "partner_idle", False)
             t.queue = [m for m in t.queue if m in t.package and not (m == "B" and paused_partner)]
             while flow and not reliable and t.queue and not ready(t, t.queue[0]):
                 # A blocked priority is not an instruction to starve the producer.
@@ -806,7 +816,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     observe(t, m, r)
                 if reliable:
                     reliability.observe_delivery(t, m, r)
-                if r["tests"]:
+                if r["tests"] and not (
+                    t.task.get("team_review") and r["after"] == t.task["base_tree"]
+                ):
                     t.receipts(m, r["after"], t.last_action[m], "verified", tests=r["tests"])
                 for item in r["outbox"]:
                     if item.get("patch"):
@@ -880,6 +892,11 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 elif decision == "END_B":
                     ended.discard("B")
             # No silent retirement if a peer posted in the same parallel batch.
+            if t.task.get("team_review") and ended == {"B"} and results["B"]["status"] == "stuck":
+                from .team_review import park
+
+                park(t, "stuck")
+                ended.discard("B")
             for m in sorted(ended - {lead}):
                 if (
                     inbox[m]
@@ -1053,6 +1070,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         )
                     report = dict(
                         finished=r["status"] == "finished",
+                        **({"empty_candidate": not bool(raw)} if t.task.get("team_review") else {}),
                         explicit_finish=r["explicit_finish"],
                         termination=r["status"],
                         tree=final["tree"],

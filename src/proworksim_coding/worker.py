@@ -409,6 +409,11 @@ def project_wire(request, routing, materials=None):
                 materials.get("review_targets", {}) if routing.get("evidence_arm") else (),
                 peer_search=routing.get("four_views", False),
             )
+            if routing.get("team_review") and "finding" in fn["parameters"]["properties"]:
+                fn["description"] += (
+                    " For a peer comparison, target may also be one new local test_*.py file in your checkout. It is copied unchanged into temporary base and peer trees. Existing files cannot be overridden. For Django use tests/app/test_*.py."
+                )
+
         elif fn["name"] == "public_test":
             props = fn["parameters"]["properties"]
             props["mode"] = dict(
@@ -648,6 +653,10 @@ def main():
                 if recovery_notice:
                     materials["last_terminal_recovery"] = recovery_notice
                     recovery_notice = None
+                if routing.get("team_review") and materials.get("review_targets"):
+                    materials["review_guide"] += (
+                        " If public tests miss the behavior, add a new test_*.py inside this repository and compare its exact relative path using the peer finding ID. Django requires tests/app/test_*.py. The same new test runs on both snapshots."
+                    )
                 if routing.get("delivery_guard") and not routing.get("final_choice"):
                     materials["testing_limits"] = (
                         "Use public_test(mode=find,target=keyword) to locate tests, then mode=compare "
@@ -929,6 +938,7 @@ def main():
                 action.target,
                 names,
                 seconds=action.timeout,
+                local_probe_tree=before if routing.get("team_review") and action.finding else None,
             )
             if action.finding:
                 if record:

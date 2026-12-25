@@ -247,6 +247,7 @@ def generate(plan, iid, key, slot):
         plan["seed"],
     )
     model.delivery_guard = plan.get("delivery_guard", False)
+    model.team_review = plan.get("team_review", False)
     start = time.monotonic()
     try:
         public = base.public_task(CODE / plan["panel"], iid)

@@ -141,6 +141,18 @@ def bind_surface(routing, functions, materials):
             "To decline submission, give a plain text reason without calling a tool."
         )
         state["next_action"] = "Submit via finish or decline. No further tools or turns."
+    if (
+        owner
+        and routing.get("team_review")
+        and not state.get("owner_progress", {}).get("changed", True)
+    ):
+        if routing.get("final_choice"):
+            guide = "There is no candidate change. An empty submission cannot solve this task. Decline with an honest plain-text explanation."
+        else:
+            state["next_action"] += " " + state.get(
+                "next_priority",
+                "Check the issue and implement a repair. A passing baseline is not a candidate.",
+            )
     routing["capabilities"] = cap
     return "\n".join((header, common, json.dumps(state, ensure_ascii=False), guide))
 

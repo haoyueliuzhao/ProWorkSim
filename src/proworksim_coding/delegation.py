@@ -698,6 +698,9 @@ def run(
             model=model.model,
             run_id=task["run_id"].replace("v357/", "v358/", 1),
         )
+    if structured and getattr(model, "team_review", False):
+        task.update(team_review=True, run_id=task["run_id"].replace("v358/", "v359/", 1))
+        model.transport_profile = "v359"
     if save_revision:
         task["save_revision"] = True
     if arm != "S":

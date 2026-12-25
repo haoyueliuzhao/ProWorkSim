@@ -292,26 +292,45 @@ def observe_delivery(t, member, result):
             and any(r.get(k) != check.get(k) for k in ("tests", "target", "invocation", "status"))
         ):
             raise ValueError("mismatched test identity")
-        lifecycle(t, "VALIDATING", source=r["event"], tester=member)
-        lifecycle(
-            t,
-            "VALIDATED" if check["status"] == "passed" else "VALIDATION_FAILED",
-            check=dict(
-                event=r["event"],
-                by=member,
-                tree=check["tree"],
-                tests=check["tests"],
-                status=check["status"],
-                target=check.get("target") or check.get("invocation"),
-            ),
-        )
+        if t.task.get("team_review") and check["tree"] == t.task["base_tree"]:
+            lifecycle(
+                t,
+                "BASELINE_CHECKED",
+                source=r["event"],
+                tester=member,
+                check=dict(
+                    event=r["event"],
+                    tree=check["tree"],
+                    tests=check["tests"],
+                    status=check["status"],
+                    by=member,
+                ),
+            )
+        else:
+            _record_validation(t, check, r, member)
     if member == lead and result["status"] == "finished":
         lifecycle(t, "FINISH_REQUESTED", explicit=result["explicit_finish"])
+
+
+def _record_validation(t, check, r, member):
+    lifecycle(t, "VALIDATING", source=r["event"], tester=member)
+    lifecycle(
+        t,
+        "VALIDATED" if check["status"] == "passed" else "VALIDATION_FAILED",
+        check=dict(
+            event=r["event"],
+            by=member,
+            tree=check["tree"],
+            tests=check["tests"],
+            status=check["status"],
+            target=check.get("target") or check.get("invocation"),
+        ),
+    )
 
 
 def final_state(result):
     if result["termination"] == "budget":
         return "BUDGET_EXHAUSTED"
     if result["finished"] and result["explicit_finish"]:
-        return "DELIVERED"
+        return "EMPTY_SUBMISSION" if result.get("empty_candidate") else "DELIVERED"
     return "DELIVERY_BLOCKED"

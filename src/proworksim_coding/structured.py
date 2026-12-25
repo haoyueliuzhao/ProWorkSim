@@ -7,6 +7,7 @@ from typing import Literal, Annotated
 from pydantic import BaseModel, ConfigDict, Field, create_model, ValidationError
 
 from . import delegation as base
+from . import team_review
 from .compact import blockers
 from .decision_contract import unique
 from .experience import digest
@@ -71,6 +72,13 @@ def contracts(t, refs, left):
     shared = dict(target_agent=(Literal["B"], "B"), assignment_id=(choices([item]), item))
 
     def action(name, desc, **kw):
+        if t.task.get("team_review") and name == "REVISE":
+            kw.pop("max_tokens", None)
+            desc = "Give B a distinct question and observable result. " + (
+                "Current candidate automatically included. Use candidate to check it."
+                if candidates
+                else "No published candidate. Investigate public evidence."
+            )
         cls = create_model(name, __base__=Action, **(shared | kw))
         return desc, cls
 
@@ -113,6 +121,19 @@ def contracts(t, refs, left):
             ),
         ),
     )
+    if t.task.get("team_review"):
+        # Use one team budget. The model never needs to predict the next serialized input size.
+        if team_review.idle(t) or getattr(t, "partner_finishing", False):
+            schema["KEEP"] = action(
+                "KEEP", "B will remain on standby with no scheduled turns. Use REVISE for new work."
+            )
+        schema["END"] = action(
+            "END",
+            "Pause B until a future explicit reassignment.",
+            assignment_id=(choices([item]), ...),
+        )
+        if team_review.idle(t):
+            return {name: schema[name] for name in ("KEEP", "REVISE")}
     # All ordinary B results already go to A. Only unavailable B inputs need routing.
     known = set(bound.get("inputs", []))
     delivered = {f for f, m in t.messages.items() if m.get("seen") or m.get("file_seen")}
@@ -191,7 +212,7 @@ def signals(t):
                         prior[m].add(("claim", text))
                         progress[m] = [n, 0, 0]
             if m == "A" and msg["patch"] and msg["tree"] == t.current["A"] and source_paths(t):
-                if t.plan["work"]["B"].get("tree") != msg["tree"]:
+                if t.plan["work"]["B"].get("tree") != msg["tree"] or team_review.idle(t):
                     add(e, "candidate", msg["tree"], finding=fid, tree=msg["tree"])
         if tag == "artifact_checkpoint" and status_of_progress(e, prior[m]):
             progress[m] = [n, 0, 0]
@@ -260,7 +281,7 @@ def signals(t):
         else:
             latest.pop(key, None)
     for (m, p, tree, k), batch in errors.items():
-        if len(batch) >= 2 and p == t.package[m] and tree == t.current[m]:
+        if m in t.package and len(batch) >= 2 and p == t.package[m] and tree == t.current[m]:
             add(
                 batch[-1],
                 "invalid_arguments",
@@ -271,8 +292,10 @@ def signals(t):
                 field=batch[-1].get("field"),
             )
     for m, tree, status, start, num, e in base.repeated_blocks(t.events, active_only=True):
-        if e["work_package"] == t.package[m] and tree == (
-            t.current["A"] if e["event_type"] == "artifact_review" else t.current[m]
+        if (
+            m in t.package
+            and e["work_package"] == t.package[m]
+            and tree == (t.current["A"] if e["event_type"] == "artifact_review" else t.current[m])
         ):
             add(e, "block", start, member=m, status=status, count=num)
     for m, (since, count, tokens) in progress.items():
@@ -286,6 +309,31 @@ def signals(t):
                 actions=count,
                 tokens=tokens,
             )
+    if t.task.get("team_review"):
+        p = team_review.progress(t.events, t.task["base_tree"], t.current["A"])
+        if p["level"] and (not p["changed"] or p["repeated_results"] >= 2):
+            add(
+                t.events[t.last_action["A"] - 1],
+                "owner_progress",
+                p["since_change"],
+                p["level"],
+                progress=p,
+            )
+        if team_review.idle(t):
+            pending = {
+                k: v
+                for k, v in pending.items()
+                if v["kind"]
+                in (
+                    "owner_progress",
+                    "candidate",
+                    "review",
+                    "report",
+                    "adjustment_request",
+                    "dependency",
+                )
+                or v.get("member") == "A"
+            }
     return pending
 
 
@@ -398,10 +446,26 @@ def state_for(t, pending, left):
         else None,
         available_actions=list(menu),
     )
+    if t.task.get("team_review"):
+        info["owner_progress"] = team_review.progress(t.events, original, now)
+        info["current_organization"]["partner_on_standby"] = team_review.idle(t)
+        info["previous_work_effect"] = dict(
+            actual_new_owner_version_since_last_decision=any(
+                e["event_type"] == "produced" and e["actor"] == "A" for e in t.events[cursor:]
+            ),
+            partner_steps=sum(
+                e["event_type"] == "action" and e["actor"] == "B" for e in t.events[cursor:]
+            ),
+            new_counted_checks=info["new_evidence_since_last_review"]["checks"],
+            returned_to_owner=info["new_evidence_since_last_review"]["returned"],
+        )
     tools = [tool(k, desc, c.model_json_schema()) for k, (desc, c) in menu.items()]
     wire = dict(
         messages=[
-            dict(role="system", content=SYSTEM),
+            dict(
+                role="system",
+                content=SYSTEM + "\n" + team_review.POLICY if t.task.get("team_review") else SYSTEM,
+            ),
             dict(role="user", content=json.dumps(info, ensure_ascii=False)),
         ],
         tools=tools,
@@ -477,11 +541,22 @@ def revision(t, name, args, pre, left):
             requirement_refs=goals,
             verification=args["verification"],
         )
-        if " ".join(old["objective"].lower().split()) == " ".join(
+        if not team_review.idle(t) and " ".join(old["objective"].lower().split()) == " ".join(
             spec["objective"].lower().split()
         ):
             raise ValueError("use ROUTE for the same question")
-        bind(t, spec, args["input_refs"], refs)
+        if team_review.idle(t):
+            spec["recall_event"] = pre["last_event"]
+        ids = args["input_refs"]
+        if t.task.get("team_review") and not any(
+            refs.get(k, {}).get("kind") == "candidate" for k in ids
+        ):
+            candidate = next(
+                (k for k, v in reversed(refs.items()) if v["kind"] == "candidate"), None
+            )
+            if candidate:
+                ids = [*ids, candidate]
+        bind(t, spec, ids, refs)
         if args["verification"] == "candidate" and not spec.get("candidate"):
             raise ValueError("select a current candidate for verification")
         if args.get("max_tokens") is not None:
@@ -554,7 +629,11 @@ def resume_wait(t):
 
 
 def decide(t, model):
-    if t.task["sfd"] != "D" or "B" not in t.package or private(t, "B"):
+    if (
+        t.task["sfd"] != "D"
+        or "B" not in t.package
+        or (private(t, "B") and not team_review.idle(t))
+    ):
         return
     if base.waiting(t) and not resume_wait(t):
         return
@@ -670,7 +749,21 @@ def decide(t, model):
         **meta,
     )
     try:
-        base.activate(t, name, spec, source)
+        if t.task.get("team_review") and name == "END":
+            team_review.park(t, "END")
+            t.emit(
+                "organization_result",
+                "controller",
+                "B",
+                source=source,
+                status="activated",
+                operation=name,
+            )
+        else:
+            base.activate(t, name, spec, source)
+            if name == "REVISE" and team_review.idle(t):
+                t.partner_idle = False
+                t.emit("partner_recalled", "B", source=source, status="active")
     except (ValueError, RuntimeError, KeyError) as exc:
         t.emit(
             "organization_result",
@@ -722,6 +815,9 @@ def worker_state(t, m, state, mail):
                     )
                 )
             state["new_collaborator_material"] = published
+        if t.task.get("team_review"):
+            team_review.owner_view(t, state)
+            return team_review.OWNER
         return (
             OWNER
             if t.task["sfd"] != "S"

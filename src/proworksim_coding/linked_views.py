@@ -175,6 +175,8 @@ def build(task, events, registry, *, outcome=None, annotations=()):
                 "B" if tag == "partner_retired" else m,
                 "DONE" if status == "finished" else "CANCELLED",
             )
+        elif tag == "partner_standby" and m in assignment:
+            org[m]["status"] = org[assignment[m]]["status"] = "STANDBY"
         elif tag == "assignment_presented":
             a = f"ACCESS{n}"
             access[a] = dict(
@@ -236,7 +238,7 @@ def build(task, events, registry, *, outcome=None, annotations=()):
         # Historical traces also used DELIVERY_BLOCKED for a temporary
         # clarification. Only the post-export event carries the sealed digest.
         if tag == "delivery_state" and (
-            status in ("DELIVERED", "BUDGET_EXHAUSTED", "INTERRUPTED")
+            status in ("DELIVERED", "BUDGET_EXHAUSTED", "INTERRUPTED", "EMPTY_SUBMISSION")
             or (status == "DELIVERY_BLOCKED" and e.get("digest"))
         ):
             for member in tuple(live):
