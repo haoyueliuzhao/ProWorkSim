@@ -154,7 +154,11 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
             from .structured import worker_state
 
             route["structured"] = True
-            guide = worker_state(t, m, state, mail)
+            if t.task.get("pool"):
+                from .pool import worker_view
+                guide=worker_view(t,m,state,mail)
+            else:
+                guide = worker_state(t, m, state, mail)
             if t.task.get("product_review"):
                 from .work_product import WORKER
 
@@ -257,7 +261,11 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
             ):
                 raise ValueError("early peer exposure")
             if t.task.get("four_views"):
-                if delivered.get("assignment") != t.plan["work"][m]:
+                expected = t.plan["work"][m]
+                if t.task.get("pool"):
+                    from .pool import assignment_view
+                    expected = assignment_view(t, m)
+                if delivered.get("assignment") != expected:
                     raise ValueError("stale work item")
                 presented_inputs.update(delivered.get("assigned_inputs", {}))
             reviews_read.extend(x["id"] for x in delivered.get("version_reviews", []))
@@ -422,7 +430,10 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
     if fresh:
         t.clock = time.time()
         if t.task.get("four_views"):
-            from .delegation import opening
+            if t.task.get("pool"):
+                from .pool import opening
+            else:
+                from .delegation import opening
 
             opening(t)
         else:
@@ -558,6 +569,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
 
         if reliable:
             coordinator.provision = create
+            if t.task.get("pool"):
+                coordinator.folder=folder
         futures = {m: pool.submit(create, m) for m in t.package}
 
         wait(futures.values())
@@ -566,6 +579,10 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
         jobs = {}
         adaptive = bool(t.task.get("verification"))
         while True:
+            if t.task.get("pool") and not jobs:
+                # The prior clean file is consumed before any new external operation.
+                boundary=folder/"boundary.json"
+                if boundary.exists():boundary.replace(folder/"inflight.json")
             if adaptive and not jobs and coordinator and not t.queue:
                 if t.task.get("unified"):
                     coordinator.runtime = (actors, inbox, notices, windows)
@@ -612,7 +629,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 from .delegation import waiting as paused
 
                 paused_partner = paused(t) or getattr(t, "partner_idle", False)
-            t.queue = [m for m in t.queue if m in t.package and not (m == "B" and paused_partner)]
+            t.queue = [m for m in t.queue if m in t.package and not (m == "B" and paused_partner) and m not in getattr(t,"parked",{})]
             while flow and not reliable and t.queue and not ready(t, t.queue[0]):
                 # A blocked priority is not an instruction to starve the producer.
                 # Drop only this head start. Other ready members still run.
@@ -632,7 +649,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     else [
                         m
                         for m in t.package
-                        if m not in jobs
+                        if m not in jobs and m not in getattr(t,"parked",{})
                         and (reliable or ready(t, m))
                         and not (
                             m == "B" and (paused_partner or getattr(t, "partner_finishing", False))
@@ -832,7 +849,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 ):
                     t.receipts(m, r["after"], t.last_action[m], "verified", tests=r["tests"])
                 for item in r["outbox"]:
-                    if m == "B" and t.task.get("product_review"):
+                    if m != "A" and (t.task.get("product_review") or t.task.get("pool")):
                         from .work_product import separate
 
                         item = separate(t, item, f"F{len(t.messages) + 1}")
@@ -871,6 +888,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 # Re-enter normal scheduling, including OSA assessment, before another SDK run.
                 ended.remove(lead)
                 reliability.lifecycle(t, "ACTIVE")
+            if t.task.get("pool"):
+                from .pool import after_batch
+                after_batch(t,results,ended,notices)
             # Keep the finishing partner quiescent through one owner turn. Only
             # an explicit reassignment may reopen it. Never delay an owner finish.
             if (
@@ -1128,3 +1148,6 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     save()
                     return report
             save()
+            if t.task.get("pool") and not jobs:
+                from .pool import save_team
+                save_team(t,actors,inbox,notices,windows,model,folder)

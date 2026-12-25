@@ -216,6 +216,8 @@ class Timeline:
             from .independence import routes
 
             allowed = allowed or (m in self.package and dest in routes(self, m, []))
+        if self.task.get("pool") and e.get("mode")=="pool_route":
+            allowed=m!=dest and dest in self.package and m in self.package
         if not allowed or fid in self.messages:
             raise ValueError("Invalid route")
         key = self.package[m]

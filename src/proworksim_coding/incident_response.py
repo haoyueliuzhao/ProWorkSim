@@ -70,7 +70,7 @@ def recent_setup(events):
 
 
 def record(t, m, r):
-    if t.task.get("product_review"):
+    if t.task.get("product_review") or t.task.get("pool"):
         for failure in load_incidents(r):
             module = failure.get("module")
             t.emit(

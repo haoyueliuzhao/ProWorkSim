@@ -170,36 +170,40 @@ class Registry(dict):
             for dest in destinations:
                 if dest in t.closed or t.current[dest] == row["tree"]:
                     continue
-                if t.task.get("product_review") and m == "B" and dest == "A":
+                if (t.task.get("product_review") or t.task.get("pool")) and m != "A" and dest == "A":
                     from .work_product import duplicate
 
-                    if duplicate(t, row["tree"]):
+                    if duplicate(t, row["tree"],m):
                         continue
                 if any(
                     t.messages[f]["recipient"] == dest and t.messages[f]["package"] == t.package[m]
                     for f in row["deliveries"]
                 ):
                     continue
-                raw = (folder / "patches" / (row["digest"] + ".diff")).read_bytes()
-                if sha256(raw).hexdigest() != row["digest"]:
-                    raise ValueError("registry payload changed")
-                fid = f"F{len(t.messages) + 1}"
-                item = dict(
-                    id=fid,
-                    author=m,
-                    recipient=dest,
-                    mode="checkpoint",
-                    tree=row["tree"],
-                    sent_at=t.clock,
-                    digest=row["digest"],
-                    patch=b64encode(raw).decode(),
-                    workspace=t.task["instance_id"] + "/" + m,
-                    organization_version=t.graph_version,
-                    message=f"{key} from {row['package']} is available for inspection. {row['kinds']}. Draft, not a test result.",
-                )
-                t.send(item)
-                t.messages[fid]["verbatim"] = item["message"]
-                inbox[dest].append(item)
+                self.publish_to(t,folder,inbox,row,dest)
+
+    def publish_to(self,t,folder,inbox,row,dest):
+        m,key=row["author"],row["id"]
+        raw = (folder / "patches" / (row["digest"] + ".diff")).read_bytes()
+        if sha256(raw).hexdigest() != row["digest"]:
+            raise ValueError("registry payload changed")
+        fid = f"F{len(t.messages) + 1}"
+        item = dict(
+            id=fid,
+            author=m,
+            recipient=dest,
+            mode="checkpoint",
+            tree=row["tree"],
+            sent_at=t.clock,
+            digest=row["digest"],
+            patch=b64encode(raw).decode(),
+            workspace=t.task["instance_id"] + "/" + m,
+            organization_version=t.graph_version,
+            message=f"{key} from {row['package']} is available for inspection. {row['kinds']}. Draft, not a test result.",
+        )
+        t.send(item)
+        t.messages[fid]["verbatim"] = item["message"]
+        inbox[dest].append(item)
 
     def record(self, t, m, r):
         for fid, request in r.get("attachments_seen", {}).items():

@@ -63,6 +63,10 @@ def routes(t, producer, original):
     reviewers = {
         r["member"] for r in t.plan["team"] if r["role"] == "verify" or r["check"] != "none"
     }
+    if t.task.get("pool"):
+        if producer!="A":
+            return ["A"]
+        return [m for m in t.package if m!="A" and m not in t.parked and not private(t,m) and (t.task["pool"]=="F3" or t.plan["work"][m]["product"]=="counterexample")]
     if "work" in t.plan:
         reviewers.update(set(t.package) - {lead})
     return sorted((set(original) | reviewers | {lead}) & set(t.package) - {producer})
@@ -76,7 +80,7 @@ def first(t, m):
 
 def private(t, m):
     if t.task.get("sfd"):
-        return m == "B" and not any(
+        return (m != "A" if t.task.get("pool") else m == "B") and not any(
             e["event_type"] == "independent_inspection" and e["actor"] == m for e in t.events
         )
     return t.task.get("evidence_arm") in ("B1", "B2") and not first(t, m)
@@ -360,7 +364,7 @@ def journal(folder, t):
                 run_id=t.task["run_id"],
                 idempotency_key=receipt_id(t.task, e["actor"], e["event_id"]),
                 parent=e.get("source_event"),
-                protocol="v358"
+                protocol="v363" if t.task.get("pool") else "v358"
                 if t.task.get("structured")
                 else "v357"
                 if t.task.get("four_views")

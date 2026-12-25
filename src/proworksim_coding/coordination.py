@@ -50,6 +50,8 @@ def fixed():
 
 
 def edges(plan):
+    if plan.get("pool"):
+        return {(a["member"],b["member"]) for a in plan["team"] for b in plan["team"] if a!=b and "A" in (a["member"],b["member"])}
     if "work" in plan:
         # Permission to choose an active recipient does not broadcast anything.
         return {(p["member"], q["member"]) for p in plan["team"] for q in plan["team"] if p != q}

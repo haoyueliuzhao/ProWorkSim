@@ -179,14 +179,14 @@ def view(t):
     )
 
 
-def duplicate(t, tree):
+def duplicate(t, tree, author="B"):
     if tree == t.current["A"]:
         return "owner_current"
     return next(
         (
             fid
             for fid, msg in t.messages.items()
-            if msg["author"] == "B"
+            if msg["author"] == author
             and msg["recipient"] == "A"
             and msg["patch"]
             and msg["tree"] == tree
@@ -199,12 +199,12 @@ def duplicate(t, tree):
 def separate(t, item, fid):
     if item["recipient"] != "A" or not item.get("patch"):
         return item
-    match = duplicate(t, item["tree"])
+    match = duplicate(t, item["tree"], item.get("author","B"))
     if not match:
         return item
     t.emit(
         "attachment_reused",
-        "B",
+        item.get("author","B"),
         "A",
         tree=item["tree"],
         finding=fid,

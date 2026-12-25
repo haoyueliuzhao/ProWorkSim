@@ -26,7 +26,7 @@ def traces(run, instance, events, terminal, registry, score=None):
             (
                 e
                 for e in window
-                if e["event_type"] in ("partner_reassigned", "partner_retired", "input_binding")
+                if e["event_type"] in ("partner_reassigned", "partner_retired", "input_binding","pool_work")
                 and e.get("source_event") == n
             ),
             None,
@@ -42,11 +42,11 @@ def traces(run, instance, events, terminal, registry, score=None):
                 else "unknown"
             )
         )
-        reports = [e["finding"] for e in window if e["event_type"] == "send" and e["actor"] == "B"]
+        reports = [e["finding"] for e in window if e["event_type"] == "send" and e["actor"] != "A" and e["target"]=="A"]
         yield dict(
             id=f"{run}/E{n}",
             instance=instance,
-            protocol="v358" if "pre_state" in pre else "v357" if first else "historical",
+            protocol="v363" if pre.get("pre_state",{}).get("pool") else "v358" if "pre_state" in pre else "v357" if first else "historical",
             pre=pre.get("pre_state")
             or {
                 k: pre[k]
@@ -62,7 +62,7 @@ def traces(run, instance, events, terminal, registry, score=None):
             proposal=d["status"],
             execution=state,
             applied_version=applied["organization_version"] if applied else None,
-            resulting_work=applied.get("item") if applied else None,
+            resulting_work=applied.get("item", applied.get("assignment")) if applied else None,
             new_artifacts=[
                 e["artifact"] for e in window if e["event_type"] == "send" and e.get("artifact")
             ],

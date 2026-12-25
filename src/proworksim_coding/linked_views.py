@@ -54,7 +54,7 @@ def build(task, events, registry, *, outcome=None, annotations=()):
         node = products.setdefault(
             key, dict(type="Snapshot", tree_hash=tree, creator=author, workspaces=[])
         )
-        if author in ("A", "B") and author not in node["workspaces"]:
+        if author in ("A", "B","C","D") and author not in node["workspaces"]:
             node["workspaces"].append(author)
         return key
 
@@ -123,7 +123,7 @@ def build(task, events, registry, *, outcome=None, annotations=()):
             action_budget=definition.get("max_tokens"),
         )
         edge("organization", "ASSIGNED_TO", m, a, n)
-        if m == "B":
+        if m != "A":
             edge("organization", "DELIVERS_TO", a, "A", n)
             if waiting:
                 edge("organization", "DEPENDS_ON", a, assignment["A"], n)
@@ -176,7 +176,15 @@ def build(task, events, registry, *, outcome=None, annotations=()):
                 "DONE" if status == "finished" else "CANCELLED",
             )
         elif tag == "partner_standby" and m in assignment:
-            org[m]["status"] = org[assignment[m]]["status"] = "STANDBY"
+            org[m]["status"] = org[assignment[m]]["status"] = "WAITING" if status=="waiting" else "STANDBY"
+            if status=="waiting":
+                edge("organization","DEPENDS_ON",assignment[m],assignment["A"],n)
+        elif tag=="pool_resumed" and m in assignment:
+            org[m]["status"]=org[assignment[m]]["status"]="ACTIVE"
+        elif tag=="assignment_result" and m in assignment:
+            org[assignment[m]]["result_event"]=n
+            org[assignment[m]]["result_status"]=status
+            task_nodes[live[m]]["return_status"]=status
         elif tag == "assignment_presented":
             a = f"ACCESS{n}"
             access[a] = dict(
@@ -288,7 +296,7 @@ def build(task, events, registry, *, outcome=None, annotations=()):
                 status="OBSERVED",
                 content=dict(tools=e["tools"], exits=e.get("exit_codes")),
             )
-        elif tag == "send" and e.get("mode") in ("explicit", "automatic_finish"):
+        elif tag == "send" and e.get("mode") in ("explicit", "automatic_finish","pool_route"):
             text = e.get("claim")
             evidence[key] = dict(
                 **common,

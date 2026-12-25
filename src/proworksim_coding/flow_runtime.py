@@ -29,7 +29,10 @@ def restore(data):
 
 def execute(task, arm, model, folder, *, boundary=None):
     if task.get("four_views"):
-        from .delegation import Controller
+        if task.get("pool"):
+            from .pool import Pool as Controller
+        else:
+            from .delegation import Controller
     else:
         from .graph_window import GraphWindow
     if task.get("contract_v354"):
@@ -128,6 +131,10 @@ def execute(task, arm, model, folder, *, boundary=None):
     try:
         result = resume(t, states, mail, model, folder, option, coordinator=coordinator)
     except Exception as exc:
+        if t.task.get("pool"):
+            from .pool import Paused
+            if isinstance(exc,Paused):
+                raise
         if folder.is_dir() and not isinstance(exc, FileExistsError):
             if t.task.get("reliable") and t.plan:
                 from .reliability import lifecycle

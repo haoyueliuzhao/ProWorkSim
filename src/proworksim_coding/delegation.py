@@ -450,7 +450,7 @@ def repeated_blocks(events, *, active_only=False):
 
 def filter_inputs(t, m, rows, key):
     spec = t.plan["work"][m]
-    if m != "B" or "inputs" not in spec:
+    if t.task.get("pool") or m != "B" or "inputs" not in spec:
         return rows, []
     allowed = set(spec["inputs"])
     return ([x for x in rows if x[key] in allowed], [x for x in rows if x[key] not in allowed])
@@ -459,7 +459,7 @@ def filter_inputs(t, m, rows, key):
 def dispatch(t, m, route, state):
     """A material menu is a choice of active inputs, not a claim of erased history."""
     route["four_views"] = True
-    if private(t, m):
+    if private(t, m) or t.task.get("pool"):
         return
     last = next(
         (
