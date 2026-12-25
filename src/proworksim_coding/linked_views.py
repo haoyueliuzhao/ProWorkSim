@@ -168,6 +168,12 @@ def build(task, events, registry, *, outcome=None, annotations=()):
             # Historical protocol reused P2. The alias identifies this event only.
             assign("B", f"old@{n}", e["assignment"], n, v)
             history.append(dict(event=n, version=v, active=dict(assignment), reconstructed=True))
+        elif tag == "pool_input" and m in assignment:
+            if live[m] != e["assignment"]:
+                raise ValueError("wrong input binding")
+            binding = f"I{n}.route"
+            org[binding] = dict(type="InputBinding", ref=dest, access_mode="inspect")
+            edge("organization","HAS_INPUT",assignment[m],binding,n)
         elif tag == "organization":
             history.append(dict(event=n, version=v, active=dict(assignment)))
         elif tag in ("abandoned", "session_end", "partner_retired"):

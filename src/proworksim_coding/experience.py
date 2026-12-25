@@ -46,7 +46,13 @@ def traces(run, instance, events, terminal, registry, score=None):
         yield dict(
             id=f"{run}/E{n}",
             instance=instance,
-            protocol="v363" if pre.get("pre_state",{}).get("pool") else "v358" if "pre_state" in pre else "v357" if first else "historical",
+            protocol=pre.get("pre_state", {}).get("protocol", "v363")
+            if pre.get("pre_state", {}).get("pool")
+            else "v358"
+            if "pre_state" in pre
+            else "v357"
+            if first
+            else "historical",
             pre=pre.get("pre_state")
             or {
                 k: pre[k]

@@ -44,7 +44,7 @@ def load_incidents(result):
                 check.get("invocation"),
                 check.get("tree"),
                 (check.get("reference") or {}).get("tree"),
-                check["target"],
+                check.get("target") or check.get("runner", "unknown"),
                 failure["error"],
                 failure.get("module"),
             )
@@ -52,7 +52,7 @@ def load_incidents(result):
                 key,
                 dict(
                     **failure,
-                    test_target=check["target"][:220],
+                    test_target=(check.get("target") or check.get("runner", "unknown"))[:220],
                     invocation=check.get("invocation"),
                     versions={},
                 ),

@@ -1226,6 +1226,13 @@ def main():
                     subprocess.run(
                         ["git", "apply", "--binary", "-"], cwd=REPO, input=raw, check=True
                     )
+                for prior in state.get("prior_candidates", []):
+                    import_candidate(
+                        base,
+                        prior["tree"],
+                        prior["digest"],
+                        base64.b64decode(prior["patch"], validate=True),
+                    )
                 if snapshot() != candidate["tree"]:
                     raise ValueError("Cannot reconstruct frozen tree")
                 if not re.fullmatch(r"/tmp/pws-share-[a-z0-9_]+", state["inbox"]):

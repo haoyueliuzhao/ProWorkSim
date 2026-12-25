@@ -124,7 +124,9 @@ def check_result(command, obs, before, after, entry):
             text = re.split(r"(?m)^" + re.escape(marker[1]) + r"[ \t]*$", text, maxsplit=1)[-1]
         if "can't open file" in text:
             state = "not_run"
-        elif re.search(r"Ran 0 tests? in |no tests ran|collected 0 items", text):
+        elif re.search(
+            r"Ran 0 tests? in |no tests ran|collected 0 items|tests finished: 0 passed, in ", text
+        ):
             state = "no_cases"
         elif re.search(r"\b(?:[A-Za-z]+Error|[A-Za-z]+Exception|ImproperlyConfigured)\b", text):
             state = "possible_error"
@@ -283,6 +285,7 @@ def structured_check(record, entry, before, after):
             exit_code=None,
             invocation=sha256(command.encode()).hexdigest()[:16],
             method="selection",
+            available=record.get("available", []),
             target=target,
         )
     rows = []
@@ -328,14 +331,43 @@ def terminal_blocker(result, command, obs, entry):
         return result
     primary = command.split("|", 1)[0].strip().removesuffix("2>&1").strip()
     runner = runner_of(primary, entry)
+    text = (obs.get("output") or "") + "\n" + (obs.get("output_tail") or "")
+    text = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text).replace("\r", "")
     if not runner:
+        # A standalone probe cannot certify a pass. Keep interpreter failures separate.
+        if result.get("runner") == "probe" and obs.get("exit_code") not in (-1, None, 124):
+            exception = re.search(
+                r"(?m)^(AssertionError|SyntaxError|IndentationError|AttributeError|TypeError|NameError|ValueError|RecursionError)(?:[: ].*)?$",
+                text,
+            )
+            if exception and (
+                "Traceback (most recent call last)" in text or 'File "<string>"' in text
+            ):
+                return dict(result, status="probe_error", probe_failure=exception[1])
+            if re.search(r"(?m)^FAILED\s*$", text):
+                return dict(result, status="probe_error", probe_failure="printed_failure_marker")
         return result
-    text = obs.get("output_tail") or obs.get("output", "")
+    missing = re.search(
+        r"(?m)^(?:[\w./-]*python[\d.]*: |ModuleNotFoundError: )No module named ['\"]?([\w.]+)['\"]?\s*$",
+        text,
+    )
     if obs.get("exit_code") in (-1, 124) or "command timed out after" in text:
         status = "timeout"
+    elif missing:
+        return dict(
+            result,
+            runner=runner,
+            status="runner_error",
+            method="terminal",
+            tests=None,
+            target=primary[:220],
+            load_failure=dict(error="ModuleNotFoundError", module=missing[1]),
+        )
     elif "unittest.loader._FailedTest" in text or "ERROR: file or directory not found" in text:
         status = "invalid_target"
-    elif re.search(r"Ran 0 tests? in |no tests ran|collected 0 items", text):
+    elif re.search(
+        r"Ran 0 tests? in |no tests ran|collected 0 items|tests finished: 0 passed, in ", text
+    ):
         status = "no_cases"
     elif (
         result["runner"] == "probe"
@@ -357,6 +389,7 @@ def terminal_blocker(result, command, obs, entry):
         method="terminal",
         invocation=sha256(primary.encode()).hexdigest()[:16],
         tests=0 if status == "no_cases" else None,
+        target=primary[:220],
     )
 
 
@@ -380,6 +413,7 @@ def check_feedback(record):
         "not_run": "The command was not executed. Check the terminal state before retrying.",
         "no_cases": "No counted cases. Check collection or run a standalone reproduction in terminal.",
         "runner_error": "Runner or setup error. No behavioral conclusion.",
+        "probe_error": "A probe raised an exception or printed a failure marker. Inspect the check itself. This is not a counted test.",
         "reported_failure": "Piped output reports failure but the exit code is masked. Rerun the test directly or use public_test compare.",
         "timeout": "Runner timed out. Narrow the check.",
         "possible_error": "Inspect the error output even if the shell returned zero.",

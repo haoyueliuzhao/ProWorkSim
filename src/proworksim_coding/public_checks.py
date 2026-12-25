@@ -276,6 +276,8 @@ def check_public(entry, base, tree, mode, target, names, *, seconds=90, local_pr
         choices = discover(names, target, tree, entry)
         invalid = mode != "find"
         record = dict(invalid=True, target=target, mode=mode) if invalid else None
+        if invalid:
+            record["available"] = [x["target"] for x in (choices or [])[:4]]
         if choices:
             tip = "Copy ONE exact target from available into run or compare. A name or identifier match does not establish coverage."
         else:

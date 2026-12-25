@@ -174,6 +174,8 @@ class Timeline:
                 tests=check["tests"],
                 method=check.get("method"),
                 test_target=check.get("target"),
+                **({"probe_failure": check["probe_failure"]} if check.get("probe_failure") else {}),
+                **({"available": check["available"]} if check.get("available") else {}),
                 reference=check.get("reference"),
                 **({"load_failure": check["load_failure"]} if check.get("load_failure") else {}),
                 errors=check.get("errors"),
@@ -286,6 +288,16 @@ class Timeline:
         w["reports"].append(fid)
         if self.task.get("flow"):
             self.registry.register(self, fid, e)
+            if self.task.get("pool") and ((m == "A" and patch) or e.get("mode") == "pool_route"):
+                self.emit(
+                    "pool_input",
+                    dest,
+                    fid,
+                    source=event,
+                    status="dispatched",
+                    assignment=self.package[dest],
+                    tree=e["tree"],
+                )
         if self.task.get("panel3562"):
             from .compact import record_request
 

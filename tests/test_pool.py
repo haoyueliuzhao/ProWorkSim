@@ -6,13 +6,8 @@ from proworksim_coding import pool
 from proworksim_coding.incident_response import record
 
 
-def spec(case):
-    return dict(
-        product="alternative",
-        question="Which visible output changes?",
-        input_case=case,
-        expected_observation="compare both outputs",
-    )
+def spec(question):
+    return dict(product="alternative", question=question, input_case="issue")
 
 
 class PoolTests(TestCase):
@@ -26,10 +21,12 @@ class PoolTests(TestCase):
         menu = pool.registry(t, 5000000)
         self.assertEqual(set(menu), {"ADD_MEMBER", "KEEP"})
         with self.assertRaises(ValueError):
-            menu["ADD_MEMBER"].schema.model_validate(dict(assignments=[spec("x")] * 4))
+            menu["ADD_MEMBER"].schema.model_validate(dict(assignments=[spec("entrypoint")] * 4))
         with self.assertRaises(ValueError):
-            pool.add(t, dict(assignments=[spec("a"), spec(" a ")]))
-        work, new = pool.add(t, dict(assignments=[spec("a"), spec("A"), spec("b")]))
+            pool.add(t, dict(assignments=[spec("cause"), spec("cause")]))
+        work, new = pool.add(
+            t, dict(assignments=[spec("cause"), spec("entrypoint"), spec("regression")])
+        )
         t.graph(pool.compile_plan(t, work), 2)
         self.assertEqual(new, ["B", "C", "D"])
         self.assertNotIn("expected_output", pool.assignment_view(t, "C"))
@@ -38,9 +35,9 @@ class PoolTests(TestCase):
         self.assertEqual(pool.assignment_view(t, "C"), work["C"])
         self.assertNotIn("ROUTE", pool.registry(t, 5000000))
         with self.assertRaises(ValueError):
-            pool.revise(t, dict(member="D", **spec("b")))
+            pool.revise(t, dict(member="D", **spec("regression")))
         t.current["A"] = "new"
-        self.assertEqual(pool.revise(t, dict(member="D", **spec("b")))[1], ["D"])
+        self.assertEqual(pool.revise(t, dict(member="D", **spec("regression")))[1], ["D"])
 
     def test_execution_status(self):
         for raw, expected in [
@@ -50,6 +47,7 @@ class PoolTests(TestCase):
             ("runner_error", "environment_error"),
             ("timeout", "timeout"),
             ("rejected", "not_executed"),
+            ("probe_error", "probe_error"),
             ("possible_error", "unconfirmed"),
         ]:
             c = dict(tree="v1", status=raw, tests=1)
@@ -81,7 +79,7 @@ class PoolTests(TestCase):
 
     def test_no_phantom_report(self):
         t = self.t
-        team, _ = pool.add(t, dict(assignments=[spec("case")]))
+        team, _ = pool.add(t, dict(assignments=[spec("boundary")]))
         t.graph(pool.compile_plan(t, team), 2)
         pool.park(t, "B", "ended")
         pool.result_record(t, "B", "owner_export")

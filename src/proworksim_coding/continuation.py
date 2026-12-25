@@ -340,6 +340,10 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         "terminal_requested_input",
     }:
         calls.clear()
+    if t.task.get("pool") and len(calls) == 1 and calls[0][0] == "terminal":
+        from .pool_feedback import search_miss
+
+        r["search_miss"]=search_miss(calls[0][1].get("command"),r)
     if t.task.get("structured"):
         r["access"] = [dict(x, request=req) for x, req in zip(access, graph_requests)]
     r["final_choice"] = route["final_choice"]
@@ -446,6 +450,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
     if flow and not fresh:
         for state in states.values():
             store(folder, state["candidate"])
+            for prior in state.get("prior_candidates", []):
+                store(folder, prior)
     lead = t.plan["integrator"]
     if t.task.get("panel3562"):
         model.delivery_owner = lead
@@ -778,6 +784,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 )
                 if t.task.get("incident_response"):
                     incident_response.record(t, m, r)
+                if t.task.get("pool"):
+                    from .pool_feedback import observe as observe_feedback
+                    observe_feedback(t,m,r)
                 for audit in r.get("public_test_audit", []):
                     t.emit("public_test_arguments", m, source=t.last_action[m], **audit)
                 if t.task.get("contract_v354"):
