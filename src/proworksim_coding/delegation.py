@@ -704,6 +704,9 @@ def run(
         if arm == "D" and getattr(model, "incident_response", False):
             task.update(incident_response=True, run_id=task["run_id"].replace("v359/", "v360/", 1))
             model.transport_profile = "v360"
+            if getattr(model, "product_review", False):
+                task.update(product_review=True, run_id=task["run_id"].replace("v360/", "v361/", 1))
+                model.transport_profile = "v361"
     if save_revision:
         task["save_revision"] = True
     if arm != "S":

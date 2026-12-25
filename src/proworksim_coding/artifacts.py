@@ -170,6 +170,11 @@ class Registry(dict):
             for dest in destinations:
                 if dest in t.closed or t.current[dest] == row["tree"]:
                     continue
+                if t.task.get("product_review") and m == "B" and dest == "A":
+                    from .work_product import duplicate
+
+                    if duplicate(t, row["tree"]):
+                        continue
                 if any(
                     t.messages[f]["recipient"] == dest and t.messages[f]["package"] == t.package[m]
                     for f in row["deliveries"]

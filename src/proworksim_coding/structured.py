@@ -7,7 +7,7 @@ from typing import Literal, Annotated
 from pydantic import BaseModel, ConfigDict, Field, create_model, ValidationError
 
 from . import delegation as base
-from . import team_review, incident_response
+from . import team_review, incident_response, work_product
 from .compact import blockers
 from .decision_contract import unique
 from .experience import digest
@@ -87,6 +87,29 @@ def contracts(t, refs, left):
                 if candidates
                 else "No published candidate. Investigate public evidence."
             )
+        if t.task.get("product_review") and name == "REVISE":
+            options = list(work_product.PRODUCTS)
+            if not candidates:
+                options.remove("counterexample")
+            kw = dict(
+                product=(
+                    choices(options),
+                    Field(
+                        description="Choose the required result. Only patch assigns implementation; counterexample needs a published candidate."
+                    ),
+                ),
+                requirement_refs=kw["requirement_refs"],
+                input_refs=kw["input_refs"],
+                focus=(
+                    str,
+                    Field(
+                        default="",
+                        max_length=240,
+                        description="Optional distinct behavior or question for non-patch work. Omit for patch; scope comes from requirements.",
+                    ),
+                ),
+            )
+            desc = "Assign one result to B for A. Select issue as input if no extra material is needed. Current published candidate attaches automatically."
         cls = create_model(name, __base__=Action, **(shared | kw))
         return desc, cls
 
@@ -477,6 +500,9 @@ def state_for(t, pending, left):
             incident_response.groups(t.events), key=lambda x: x["last_event"]
         )[-4:]
         prompt += "\n" + incident_response.POLICY
+    if t.task.get("product_review"):
+        prompt = work_product.POLICY
+        info["work_products"] = work_product.view(t)
     tools = [tool(k, desc, c.model_json_schema()) for k, (desc, c) in menu.items()]
     wire = dict(
         messages=[
@@ -559,10 +585,14 @@ def revision(t, name, args, pre, left):
             requirement_refs=goals,
             verification=args["verification"],
         )
+        if t.task.get("product_review"):
+            spec["product"] = args["product"]
+            work_product.guard(t, args)
         if t.task.get("incident_response"):
             spec["responsibility"] = args.get("responsibility", "investigate")
         if (
-            not team_review.idle(t)
+            not t.task.get("product_review")
+            and not team_review.idle(t)
             and old.get("responsibility", "investigate")
             == spec.get("responsibility", "investigate")
             and " ".join(old["objective"].lower().split())
@@ -731,14 +761,18 @@ def decide(t, model):
                 raise ValueError("truncated or unavailable action")
             data = json.loads(fn["arguments"], object_pairs_hook=unique)
             args = menu[name][1].model_validate(data).model_dump(exclude_none=True)
+            if t.task.get("product_review") and name == "REVISE":
+                args = work_product.derive(args)
             spec = revision(t, name, args, pre, model.remaining)
             break
         except (ValueError, TypeError, KeyError, AttributeError, ValidationError) as exc:
             error = str(exc)[:350]
+            repeated = isinstance(exc, work_product.RepeatedWork)
             retry = (
                 attempt == 1
                 and (
                     cardinality_error
+                    or repeated
                     or (
                         name == "REVISE"
                         and (
@@ -763,16 +797,18 @@ def decide(t, model):
                 return
             # A missing or ambiguous action needs a fresh single choice. A field error retains its action.
             pre = dict(pre, last_event=pre["last_event"] + 1)
-            repair_name = name
+            repair_name = None if repeated else name
             state = json.loads(wire["messages"][1]["content"])
             state.update(
-                available_actions=list(menu) if cardinality_error else [name],
+                available_actions=list(menu) if cardinality_error or repeated else [name],
                 remaining_budget=model.remaining,
                 correction=dict(
                     operation=name,
                     rejected_arguments=data,
                     error=error,
-                    instruction="Choose exactly one offered action. Previous response had zero or multiple actions. Nothing applied."
+                    instruction=error
+                    if repeated
+                    else "Choose exactly one offered action. Previous response had zero or multiple actions. Nothing applied."
                     if cardinality_error
                     else "Repair the fields once. Keep the same question and recipient. Use only bindable_inputs. Never claim to check an unavailable patch.",
                 ),
@@ -781,7 +817,7 @@ def decide(t, model):
                 wire,
                 messages=[wire["messages"][0], dict(role="user", content=json.dumps(state))],
                 tools=wire["tools"]
-                if cardinality_error
+                if cardinality_error or repeated
                 else [x for x in wire["tools"] if x["function"]["name"] == name],
             )
     source = t.emit(
@@ -842,6 +878,10 @@ def worker_state(t, m, state, mail):
         state["recent_dependency_failures"] = sorted(
             incident_response.groups(t.events), key=lambda x: x["last_event"]
         )[-2:]
+    if t.task.get("product_review"):
+        state["work_products"] = work_product.view(t)
+        if m == "B":
+            state["checkout_already_with_owner"] = bool(work_product.duplicate(t, t.current["B"]))
     if m == "A":
         if len(t.package) > 1 or mail:
             published = []

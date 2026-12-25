@@ -155,6 +155,10 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
 
             route["structured"] = True
             guide = worker_state(t, m, state, mail)
+            if t.task.get("product_review"):
+                from .work_product import WORKER
+
+                guide += " " + WORKER
     if t.task.get("work_gap"):
         from .evidence import recent_verification
 
@@ -828,6 +832,10 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 ):
                     t.receipts(m, r["after"], t.last_action[m], "verified", tests=r["tests"])
                 for item in r["outbox"]:
+                    if m == "B" and t.task.get("product_review"):
+                        from .work_product import separate
+
+                        item = separate(t, item, f"F{len(t.messages) + 1}")
                     if item.get("patch"):
                         store(folder, item)
                     fid = f"F{len(t.messages) + 1}"
