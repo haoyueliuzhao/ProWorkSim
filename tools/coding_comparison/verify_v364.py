@@ -52,6 +52,110 @@ def tool_surface(folder):
     return dict(seen)
 
 
+def decisions(events, folder):
+    windows = {}
+    requests = {read(p)["id"]: p for p in (folder / "calls/OSA").glob("*/response.json")}
+    for e in events:
+        if e["event_type"] == "decision_window":
+            windows[e["event_id"]] = dict(triggers=e["kinds"], replies=[], result="unresolved")
+        elif e["event_type"] == "partner_decision":
+            row = dict(
+                event=e["event_id"],
+                operation=e.get("operation"),
+                status=e["status"],
+                tokens=e.get("tokens", 0),
+            )
+            if e["status"] == "invalid":
+                row["error"] = e.get("error", "")[:320]
+                if e.get("request") in requests:
+                    row["stop"] = read(requests[e["request"]])["choices"][0].get("finish_reason")
+            windows[e["source_event"]]["replies"].append(row)
+        elif e["event_type"] == "organization_result":
+            ref = events[e["source_event"] - 1]
+            windows[
+                ref["event_id"] if ref["event_type"] == "decision_window" else ref["source_event"]
+            ]["result"] = e["status"]
+    return windows
+
+
+def repeat_groups(folder, events):
+    """Repeated requests, not necessarily redundant work. Count a request once."""
+    ids = {
+        rid: e
+        for e in events
+        if e["actor"] == "A" and e["event_type"] == "action"
+        for rid in e["requests"]
+    }
+    groups = {}
+    for f in (folder / "calls/A").glob("*/response.json"):
+        r = read(f)
+        if r["id"] not in ids:
+            continue
+        calls = r["choices"][0]["message"].get("tool_calls") or []
+        if len(calls) != 1:
+            continue
+        fn = calls[0]["function"]
+        try:
+            args = json.loads(fn["arguments"])
+        except ValueError:
+            continue
+        if not isinstance(args, dict):
+            continue
+        if fn["name"] == "file_editor" and args.get("command") == "view":
+            action = [args.get("path"), args.get("view_range")]
+        elif fn["name"] == "terminal" and args.get("command"):
+            action = args["command"]
+        else:
+            continue
+        e = ids[r["id"]]
+        key = (
+            e["project_version"],
+            fn["name"],
+            hashlib.sha256(json.dumps(action).encode()).hexdigest(),
+        )
+        groups.setdefault(key, []).append((e["event_id"], r["usage"]["total_tokens"]))
+    return [
+        dict(
+            tree=k[0],
+            tool=k[1],
+            command_hash=k[2],
+            actions=sorted(n for n, t in v),
+            tokens=sum(t for n, t in v),
+            after_first=sum(t for n, t in sorted(v)[1:]),
+        )
+        for k, v in sorted(groups.items())
+        if len(v) >= 3
+    ]
+
+
+def decision_summary(rows):
+    counts = Counter()
+    for row in rows:
+        for window in row["audit"]["windows"].values():
+            replies = window["replies"]
+            counts["windows"] += 1
+            counts[window["result"]] += 1
+            if len(replies) > 1 and replies[-1]["status"] == "accepted":
+                counts["corrected"] += 1
+            for r in replies:
+                if r["status"] != "invalid":
+                    continue
+                counts["invalid_tokens"] += r["tokens"]
+                error = r["error"]
+                counts[
+                    "repeat_work"
+                    if error.startswith("Same question")
+                    else "length"
+                    if r["stop"] == "length"
+                    else "multiple_calls"
+                    if "too many values" in error
+                    else "argument_errors"
+                    if "validation error" in error
+                    else "other"
+                ] += 1
+    return counts
+
+
 def audit(root, row):
     iid, arm = row["instance"], row["arm"]
     d = root / "generation" / arm / iid
@@ -127,6 +231,8 @@ def audit(root, row):
         ],
         owner_publications=receipt,
         surface=tool_surface(d),
+        repeated_owner_calls=repeat_groups(d, events),
+        windows=decisions(events, d),
         stale_closures=sum(
             e.get("reason") == "input_rebound"
             for e in events
@@ -157,6 +263,7 @@ def main(data):
         prior = previous[row["instance"], row["arm"]]
         row["prior"] = {k: prior[k] for k in ("code", "delivery", "success", "usage")}
         row["audit"] = audit(root, row)
+    results["decision_summary"] = decision_summary(results["rows"])
     (ART / "online.json").write_text(json.dumps(results, indent=2, ensure_ascii=False) + "\n")
     print(results["summary"], results["paired"])
 
