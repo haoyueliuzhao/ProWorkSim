@@ -175,6 +175,7 @@ class Timeline:
                 method=check.get("method"),
                 test_target=check.get("target"),
                 reference=check.get("reference"),
+                **({"load_failure": check["load_failure"]} if check.get("load_failure") else {}),
                 errors=check.get("errors"),
                 failures=check.get("failures"),
                 exit_code=check["exit_code"],

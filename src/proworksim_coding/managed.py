@@ -147,9 +147,13 @@ def capture_turn(actor, request, model):
     if records:
         from .evidence import structured_check
 
-        result["check"] = structured_check(
-            records[-1], actor.public_tests, result["before"], result["after"]
-        )
+        reports = [
+            structured_check(row, actor.public_tests, result["before"], result["after"])
+            for row in records
+        ]
+        result["check"] = reports[-1]
+        if len(reports) > 1:
+            result["earlier_public_checks"] = reports[:-1]
     if (
         len(tools) == len(result["actions"]) == 1
         and tools[0]["name"] == "terminal"

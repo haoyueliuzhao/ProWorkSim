@@ -109,7 +109,7 @@ def contracts(t, refs, left):
                     ),
                 ),
             )
-            desc = "Assign one result to B for A. Select issue as input if no extra material is needed. Current published candidate attaches automatically."
+            desc = "Assign one result to B for A. Select issue as input if no extra material is needed. Candidate attaches automatically except for alternative, which starts from issue only."
         cls = create_model(name, __base__=Action, **(shared | kw))
         return desc, cls
 
@@ -361,6 +361,7 @@ def signals(t):
                     "owner_progress",
                     "sdk_stuck",
                     "dependency_block",
+                    "test_setup",
                     "candidate",
                     "review",
                     "report",
@@ -503,6 +504,7 @@ def state_for(t, pending, left):
     if t.task.get("product_review"):
         prompt = work_product.POLICY
         info["work_products"] = work_product.view(t)
+        info["recent_test_setup_failures"] = incident_response.recent_setup(t.events)
     tools = [tool(k, desc, c.model_json_schema()) for k, (desc, c) in menu.items()]
     wire = dict(
         messages=[
@@ -547,6 +549,14 @@ def bind(t, spec, ids, refs):
     if len(set(ids)) != len(ids) or not set(ids) <= refs.keys():
         raise ValueError("invalid or duplicate inputs")
     patches = [k for k in ids if refs[k]["kind"] == "candidate"]
+    if (
+        len(patches) > 1
+        and t.task.get("product_review")
+        and all(refs[k].get("tree") == t.current["A"] for k in patches)
+    ):
+        # Alias findings keep their own text and receipts. Bind one copy of the tree.
+        patches = [max(patches, key=lambda k: refs[k].get("source", 0))]
+        ids = [k for k in ids if refs[k]["kind"] != "candidate" or k == patches[0]]
     if len(patches) > 1:
         raise ValueError("one candidate per assignment")
     if patches:
@@ -602,7 +612,9 @@ def revision(t, name, args, pre, left):
         if team_review.idle(t):
             spec["recall_event"] = pre["last_event"]
         ids = args["input_refs"]
-        if t.task.get("team_review") and not any(
+        if spec.get("product") == "alternative":
+            ids = ["issue"]
+        elif t.task.get("team_review") and not any(
             refs.get(k, {}).get("kind") == "candidate" for k in ids
         ):
             candidate = next(
@@ -692,7 +704,10 @@ def decide(t, model):
     if base.waiting(t) and not resume_wait(
         t,
         interrupt=t.task.get("incident_response")
-        and any(p["kind"] in ("sdk_stuck", "dependency_block") for p in signals(t).values()),
+        and any(
+            p["kind"] in ("sdk_stuck", "dependency_block", "test_setup")
+            for p in signals(t).values()
+        ),
     ):
         return
     pending = signals(t)
@@ -880,6 +895,7 @@ def worker_state(t, m, state, mail):
         )[-2:]
     if t.task.get("product_review"):
         state["work_products"] = work_product.view(t)
+        state["recent_test_setup_failures"] = incident_response.recent_setup(t.events)
         if m == "B":
             state["checkout_already_with_owner"] = bool(work_product.duplicate(t, t.current["B"]))
     if m == "A":
@@ -975,6 +991,14 @@ def worker_state(t, m, state, mail):
         state["assignment_tokens_left"] = max(
             0, spec["max_tokens"] - sum(t.cost[m]) + spec["budget_start"]
         )
+    if t.task.get("product_review") and spec.get("product") in ("alternative", "counterexample"):
+        state["independent_comparison"] = work_product.independent_view(t)
+    if t.task.get("product_review") and spec.get("product") == "alternative":
+        # Do not re-inject earlier manager conjectures in this issue-first assignment.
+        state["work_products"].pop(
+            "recent_products_since_owner_change_or_distinct_peer_check", None
+        )
+        return work_product.INDEPENDENT
     if fid and target == t.current["A"] and target != t.task["base_tree"]:
         state["candidate_review"] = dict(
             finding=fid,

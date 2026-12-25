@@ -26,7 +26,63 @@ def dependency(obs):
         return (hits[-1][0] or hits[-1][1])[:96]
 
 
+def load_incidents(result):
+    """One observation per target and cause per action, retaining both tested versions."""
+    seen = {}
+    for check in [
+        *result.get("earlier_public_checks", []),
+        result.get("check"),
+        *result.get("artifact_reviews", []),
+    ]:
+        if not check:
+            continue
+        for role, run in (("baseline", check.get("reference") or {}), ("checked", check)):
+            failure = run.get("load_failure")
+            if not failure:
+                continue
+            key = (
+                check.get("invocation"),
+                check.get("tree"),
+                (check.get("reference") or {}).get("tree"),
+                check["target"],
+                failure["error"],
+                failure.get("module"),
+            )
+            detail = seen.setdefault(
+                key,
+                dict(
+                    **failure,
+                    test_target=check["target"][:220],
+                    invocation=check.get("invocation"),
+                    versions={},
+                ),
+            )
+            detail["versions"][role] = run["tree"]
+    return list(seen.values())
+
+
+def recent_setup(events):
+    return [
+        dict(event=e["event_id"], member=e["actor"], **e["public_test"])
+        for e in events
+        if e.get("public_test") and e["event_type"] == "execution_incident"
+    ][-3:]
+
+
 def record(t, m, r):
+    if t.task.get("product_review"):
+        for failure in load_incidents(r):
+            module = failure.get("module")
+            t.emit(
+                "execution_incident",
+                m,
+                source=t.last_action[m],
+                status="dependency" if module else "test_setup",
+                tree=failure["versions"].get("checked") or failure["versions"]["baseline"],
+                public_test=failure,
+                **({"module": module} if module else {}),
+            )
+
     for module in sorted(set(filter(None, map(dependency, r.get("initial_observation", []))))):
         t.emit(
             "execution_incident",
@@ -76,6 +132,18 @@ def signals(t, add):
                 **group,
             )
     for e in t.events:
+        if e["event_type"] == "execution_incident" and e.get("public_test"):
+            detail = e["public_test"]
+            add(
+                e,
+                "test_setup",
+                detail["invocation"],
+                sorted(detail["versions"].items()),
+                detail["error"],
+                detail.get("module"),
+                member=e["actor"],
+                **detail,
+            )
         if e["event_type"] == "execution_incident" and e["status"] == "sdk_stuck":
             add(
                 e,

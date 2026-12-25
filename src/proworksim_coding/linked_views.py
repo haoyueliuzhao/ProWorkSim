@@ -324,6 +324,8 @@ def build(task, events, registry, *, outcome=None, annotations=()):
                 source_event=n,
                 invocation=r.get("invocation"),
             )
+            if r.get("load_failure"):
+                products[run]["load_failure"] = r["load_failure"]
             if not blocked:
                 edge("artifact", "TESTED_ON", run, snapshot(tree, None), n)
             ref = r.get("reference") or {}
@@ -339,6 +341,8 @@ def build(task, events, registry, *, outcome=None, annotations=()):
                     source_event=n,
                 )
                 edge("artifact", "TESTED_ON", rid, snapshot(ref["tree"], None), n)
+                if ref.get("load_failure"):
+                    products[rid]["load_failure"] = ref["load_failure"]
                 products[run]["compared_to"] = rid
             # A repeated run always remains in the cost/attempt log.
             outcome_key = (status, r.get("tests"), ref.get("status"), ref.get("tests"))
@@ -354,6 +358,7 @@ def build(task, events, registry, *, outcome=None, annotations=()):
                 test_run_id=run,
                 coverage=ident[3],
                 content=info["note"],
+                **({"setup_errors": info["setup_errors"]} if info.get("setup_errors") else {}),
             )
             edge("evidence", "DERIVED_FROM", key, run, n)
             if info["counted"] and ident[3]:

@@ -249,6 +249,28 @@ def share_status(item, checks):
     return status
 
 
+def load_failure(text, code):
+    """Summarize public runner diagnostics without forwarding executable text."""
+    if code in (None, 0, -1, 124):
+        return None
+    missing = re.search(
+        r"""(?m)^(?:E\s+)?ModuleNotFoundError: No module named ['"]([\w.]{1,96})['"]""", text
+    )
+    if missing:
+        return dict(error="ModuleNotFoundError", module=missing[1])
+    match = re.search(
+        r"(?m)^(?:E\s+)?(ImportError|SyntaxError|IndentationError|RuntimeError|NameError|AttributeError|TypeError|ValueError|ImproperlyConfigured):",
+        text,
+    )
+    if match and (
+        "Traceback (most recent call last)" in text
+        or "Failed to import" in text
+        or "ERROR collecting" in text
+    ):
+        return dict(error=match[1])
+    return None
+
+
 def structured_check(record, entry, before, after):
     target = record["target"]
     command = entry["command"] + " " + target
@@ -279,6 +301,15 @@ def structured_check(record, entry, before, after):
             x["status"] = "invalid_target"
         elif item["exit_code"] is None:
             x["status"] = "runner_error"
+        if not x.get("tests") and x["status"] in (
+            "no_cases",
+            "runner_error",
+            "invalid_target",
+            "unconfirmed",
+        ):
+            failure = load_failure(item["output"], item["exit_code"])
+            if failure:
+                x["load_failure"] = failure
         rows.append(x)
     result = rows[-1]
     if result["tree"] != before or before != after:
@@ -369,7 +400,15 @@ def check_feedback(record):
         )
     else:
         hint = hints.get(status, "No confirmed test outcome. Inspect output before relying on it.")
+    issues = {
+        side: r["load_failure"]
+        for side, r in (("baseline", ref), ("checked", record))
+        if r.get("load_failure")
+    }
+    if issues:
+        hint = "Setup failed on the listed version(s). No comparison. Repair the probe using installed tools or isolate the behavior another way."
     return dict(
+        **({"setup_errors": issues} if issues else {}),
         status=status,
         tests=record.get("tests"),
         counted=valid,
