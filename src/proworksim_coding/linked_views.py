@@ -233,11 +233,11 @@ def build(task, events, registry, *, outcome=None, annotations=()):
             edge("artifact", "DELIVERED_AS", snapshot(tree, m), "delivery", n)
             if item:
                 task_nodes[item]["status"] = "DONE"
-        if tag == "delivery_state" and status in (
-            "DELIVERED",
-            "BUDGET_EXHAUSTED",
-            "INTERRUPTED",
-            "DELIVERY_BLOCKED",
+        # Historical traces also used DELIVERY_BLOCKED for a temporary
+        # clarification. Only the post-export event carries the sealed digest.
+        if tag == "delivery_state" and (
+            status in ("DELIVERED", "BUDGET_EXHAUSTED", "INTERRUPTED")
+            or (status == "DELIVERY_BLOCKED" and e.get("digest"))
         ):
             for member in tuple(live):
                 finish(

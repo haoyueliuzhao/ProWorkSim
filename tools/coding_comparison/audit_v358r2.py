@@ -91,7 +91,10 @@ def audit(folder, base):
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
     plan = json.loads((CODE / "artifacts/local-v358r2" / (folder.name[-1] + ".json")).read_text())
-    if folder.name != "local-" + plan["profile"]:
+    merged = folder.parent.name == "local-v358r2fix" and folder.name in ("a", "b")
+    if merged and not (folder / "metrics.json").is_file():
+        raise ValueError("recovery panel has not finished aggregation")
+    if not merged and folder.name != "local-" + plan["profile"]:
         raise ValueError("wrong batch")
     panel = json.loads((CODE / plan["panel"]).read_text())
     bases = {r["instance_id"]: r["base_tree"] for r in panel["rows"]}

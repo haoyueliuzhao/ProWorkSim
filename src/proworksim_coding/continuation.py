@@ -645,6 +645,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     else None
                 )
             dispatches = {m: dispatch(m) for m in active}
+            if lead in dispatches and ("stuck_choice", lead) in windows:
+                dispatches[lead][1]["delivery_phase"] = "last_opportunity"
             jobs.update(
                 {
                     m: pool.submit(
@@ -945,6 +947,18 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     and ("clarified_finish",) not in windows
                     and model.remaining >= t.turnaround([lead])
                 )
+                stuck_choice = (
+                    r["status"] == "stuck"
+                    and getattr(model, "delivery_guard", False)
+                    and t.task.get("sfd")
+                    and not r.get("final_choice")
+                    and ("stuck_choice", lead) not in windows
+                    and t.current[lead] != t.task["base_tree"]
+                    and model.remaining >= reliability.TURN
+                )
+                if stuck_choice:
+                    windows.add(("stuck_choice", lead))
+                    t.emit("stuck_review", lead, remaining=model.remaining, status="reserved")
                 if clarify:
                     windows.add(("clarified_finish",))
                     if not order:
@@ -963,6 +977,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     and r["status"] == "finished"
                     and r["explicit_finish"]
                     and t.current[lead] == t.task["base_tree"]
+                    and not r.get("final_choice")
                     and ("empty_reminder", lead) not in windows
                     and model.remaining >= max(reliability.TURN, t.turnaround([lead]))
                 )
@@ -976,14 +991,15 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     )
                 if t.task.get("panel3562"):
                     # A single, confirmed owner finish seals this tree across all arms.
-                    order = [lead] if clarify or remind else []
+                    order = [lead] if clarify or remind or stuck_choice else []
                     if r["explicit_finish"] and not remind:
                         t.emit("owner_seal", lead, tree=t.current[lead], unread=len(inbox[lead]))
                 if (
-                    r["status"] == "finished"
+                    (r["status"] == "finished" or stuck_choice)
                     and order
                     and (
-                        key not in windows
+                        stuck_choice
+                        or key not in windows
                         or clarify
                         or remind
                         or late_mail
@@ -992,7 +1008,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 ):
                     windows.add(key)
                     if reliable:
-                        reliability.lifecycle(t, "DELIVERY_BLOCKED")
+                        reliability.lifecycle(t, "FINISH_REVIEW")
                     t.emit(
                         "finish_window",
                         lead,
@@ -1005,6 +1021,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         notices[m] = (
                             "A finish was requested. Report any pending version-specific evidence to the integrator now."
                             if m != lead
+                            else "The SDK stopped a repeated action loop. Do not retry the action. Decide whether to submit your current checkout with finish or decline in plain text."
+                            if stuck_choice
                             else "Your checkout has no changes from the original. The requested behavior is unconfirmed. Continue if work remains, or explain why no change is needed and call finish again. No approval required."
                             if remind
                             else "Your text did not submit. Check the candidate and call finish explicitly when ready."
