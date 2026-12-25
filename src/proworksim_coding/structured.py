@@ -7,7 +7,7 @@ from typing import Literal, Annotated
 from pydantic import BaseModel, ConfigDict, Field, create_model, ValidationError
 
 from . import delegation as base
-from . import team_review
+from . import team_review, incident_response
 from .compact import blockers
 from .decision_contract import unique
 from .experience import digest
@@ -74,6 +74,14 @@ def contracts(t, refs, left):
     def action(name, desc, **kw):
         if t.task.get("team_review") and name == "REVISE":
             kw.pop("max_tokens", None)
+            if t.task.get("incident_response"):
+                kw["responsibility"] = (
+                    Literal["investigate", "implement"],
+                    Field(
+                        default="investigate",
+                        description="implement transfers primary patch work to B; A integrates. investigate assigns independent analysis or checks.",
+                    ),
+                )
             desc = "Give B a distinct question and observable result. " + (
                 "Current candidate automatically included. Use candidate to check it."
                 if candidates
@@ -174,6 +182,8 @@ def signals(t):
         if k not in consumed:
             pending.setdefault(k, dict(kind=kind, event=e["event_id"], **facts))
 
+    if t.task.get("incident_response"):
+        incident_response.signals(t, add)
     responded = reactions(t.events)
     latest = {}
     errors = {}
@@ -326,6 +336,8 @@ def signals(t):
                 if v["kind"]
                 in (
                     "owner_progress",
+                    "sdk_stuck",
+                    "dependency_block",
                     "candidate",
                     "review",
                     "report",
@@ -459,12 +471,18 @@ def state_for(t, pending, left):
             new_counted_checks=info["new_evidence_since_last_review"]["checks"],
             returned_to_owner=info["new_evidence_since_last_review"]["returned"],
         )
+    prompt = SYSTEM + "\n" + team_review.POLICY if t.task.get("team_review") else SYSTEM
+    if t.task.get("incident_response"):
+        info["observed_dependency_failures"] = sorted(
+            incident_response.groups(t.events), key=lambda x: x["last_event"]
+        )[-4:]
+        prompt += "\n" + incident_response.POLICY
     tools = [tool(k, desc, c.model_json_schema()) for k, (desc, c) in menu.items()]
     wire = dict(
         messages=[
             dict(
                 role="system",
-                content=SYSTEM + "\n" + team_review.POLICY if t.task.get("team_review") else SYSTEM,
+                content=prompt,
             ),
             dict(role="user", content=json.dumps(info, ensure_ascii=False)),
         ],
@@ -541,8 +559,14 @@ def revision(t, name, args, pre, left):
             requirement_refs=goals,
             verification=args["verification"],
         )
-        if not team_review.idle(t) and " ".join(old["objective"].lower().split()) == " ".join(
-            spec["objective"].lower().split()
+        if t.task.get("incident_response"):
+            spec["responsibility"] = args.get("responsibility", "investigate")
+        if (
+            not team_review.idle(t)
+            and old.get("responsibility", "investigate")
+            == spec.get("responsibility", "investigate")
+            and " ".join(old["objective"].lower().split())
+            == " ".join(spec["objective"].lower().split())
         ):
             raise ValueError("use ROUTE for the same question")
         if team_review.idle(t):
@@ -587,7 +611,7 @@ def revision(t, name, args, pre, left):
     return spec
 
 
-def resume_wait(t):
+def resume_wait(t, *, interrupt=False):
     old = t.plan["work"]["B"]
     since = next(
         x["event_id"]
@@ -604,7 +628,7 @@ def resume_wait(t):
         ),
         None,
     )
-    if not found and not blockers(t, "A") and len(t.cost["A"]) < old["deadline"]:
+    if not interrupt and not found and not blockers(t, "A") and len(t.cost["A"]) < old["deadline"]:
         return False
     plan = deepcopy(t.plan)
     spec = plan["work"]["B"]
@@ -635,7 +659,11 @@ def decide(t, model):
         or (private(t, "B") and not team_review.idle(t))
     ):
         return
-    if base.waiting(t) and not resume_wait(t):
+    if base.waiting(t) and not resume_wait(
+        t,
+        interrupt=t.task.get("incident_response")
+        and any(p["kind"] in ("sdk_stuck", "dependency_block") for p in signals(t).values()),
+    ):
         return
     pending = signals(t)
     if not pending:
@@ -676,6 +704,7 @@ def decide(t, model):
             t.emit("organization_result", "controller", "B", source=win, status="not_admitted")
             return
         name = None
+        cardinality_error = False
         meta = dict(
             wire_digest=digest(wire),
             request=ans.get("id"),
@@ -686,7 +715,11 @@ def decide(t, model):
         )
         try:
             (choice,) = ans["choices"]
-            (call,) = choice["message"]["tool_calls"]
+            offered = choice["message"].get("tool_calls") or []
+            if t.task.get("incident_response") and len(offered) != 1:
+                cardinality_error = True
+                raise ValueError(f"Expected exactly one action, got {len(offered)}")
+            (call,) = offered
             fn = call["function"]
             name = fn["name"]
             if (
@@ -704,8 +737,16 @@ def decide(t, model):
             error = str(exc)[:350]
             retry = (
                 attempt == 1
-                and name == "REVISE"
-                and (isinstance(exc, ValidationError) or "select a current candidate" in error)
+                and (
+                    cardinality_error
+                    or (
+                        name == "REVISE"
+                        and (
+                            isinstance(exc, ValidationError)
+                            or "select a current candidate" in error
+                        )
+                    )
+                )
                 and not protect(t, model.remaining - TURN)
             )
             t.emit(
@@ -720,24 +761,28 @@ def decide(t, model):
             if not retry:
                 t.emit("organization_result", "controller", "B", source=win, status="rejected")
                 return
-            # One same-action correction inside this window. Only our audit event was appended.
+            # A missing or ambiguous action needs a fresh single choice. A field error retains its action.
             pre = dict(pre, last_event=pre["last_event"] + 1)
             repair_name = name
             state = json.loads(wire["messages"][1]["content"])
             state.update(
-                available_actions=[name],
+                available_actions=list(menu) if cardinality_error else [name],
                 remaining_budget=model.remaining,
                 correction=dict(
                     operation=name,
                     rejected_arguments=data,
                     error=error,
-                    instruction="Repair the fields once. Keep the same question and recipient. Use only bindable_inputs. Never claim to check an unavailable patch.",
+                    instruction="Choose exactly one offered action. Previous response had zero or multiple actions. Nothing applied."
+                    if cardinality_error
+                    else "Repair the fields once. Keep the same question and recipient. Use only bindable_inputs. Never claim to check an unavailable patch.",
                 ),
             )
             wire = dict(
                 wire,
                 messages=[wire["messages"][0], dict(role="user", content=json.dumps(state))],
-                tools=[x for x in wire["tools"] if x["function"]["name"] == name],
+                tools=wire["tools"]
+                if cardinality_error
+                else [x for x in wire["tools"] if x["function"]["name"] == name],
             )
     source = t.emit(
         "partner_decision",
@@ -764,6 +809,9 @@ def decide(t, model):
             if name == "REVISE" and team_review.idle(t):
                 t.partner_idle = False
                 t.emit("partner_recalled", "B", source=source, status="active")
+            if name == "REVISE" and spec.get("responsibility") == "implement":
+                t.queue = ["B", "A"]
+                t.emit("implementation_handoff", "OSA", "B", source=source, status="scheduled")
     except (ValueError, RuntimeError, KeyError) as exc:
         t.emit(
             "organization_result",
@@ -783,6 +831,17 @@ def worker_state(t, m, state, mail):
         state["access"] = FIRST
         return FIRST
     spec = t.plan["work"][m]
+    delegated = (
+        t.task.get("incident_response")
+        and not team_review.idle(t)
+        and not base.waiting(t)
+        and t.plan["work"].get("B", {}).get("responsibility") == "implement"
+    )
+    if t.task.get("incident_response"):
+        state["primary_implementer"] = "B" if delegated else "A"
+        state["recent_dependency_failures"] = sorted(
+            incident_response.groups(t.events), key=lambda x: x["last_event"]
+        )[-2:]
     if m == "A":
         if len(t.package) > 1 or mail:
             published = []
@@ -817,7 +876,7 @@ def worker_state(t, m, state, mail):
             state["new_collaborator_material"] = published
         if t.task.get("team_review"):
             team_review.owner_view(t, state)
-            return team_review.OWNER
+            return incident_response.INTEGRATE if delegated else team_review.OWNER
         return (
             OWNER
             if t.task["sfd"] != "S"
@@ -882,8 +941,8 @@ def worker_state(t, m, state, mail):
             already_local=t.current[m] == target,
             intent=spec.get("verification", "independent_review"),
         )
-        return CHALLENGE
-    return PARTNER
+        return incident_response.IMPLEMENT if delegated else CHALLENGE
+    return incident_response.IMPLEMENT if delegated else PARTNER
 
 
 def run(public, arm, model, folder, **kw):

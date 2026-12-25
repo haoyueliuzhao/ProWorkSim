@@ -8,7 +8,7 @@ import json
 import time
 
 from .actor import Actor
-from . import reliability
+from . import reliability, incident_response
 from .contracts import ready, waiting
 from .application import applied_snapshot
 from .evidence import share_status
@@ -317,6 +317,11 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         return ans
 
     r = capture_turn(actor, req, invoke)
+    if t.task.get("incident_response") and r["status"] == "stuck":
+        r["stall_detail"] = dict(
+            requested_tools=[str(name)[:48] for name, _ in calls[-6:]],
+            empty_arguments=sum(not args for _, args in calls),
+        )
     if set(r.get("interventions", ())) & {
         "terminal_poll",
         "terminal_interrupt",
@@ -750,6 +755,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         else {}
                     ),
                 )
+                if t.task.get("incident_response"):
+                    incident_response.record(t, m, r)
                 for audit in r.get("public_test_audit", []):
                     t.emit("public_test_arguments", m, source=t.last_action[m], **audit)
                 if t.task.get("contract_v354"):
@@ -848,6 +855,14 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     inbox[item["recipient"]].append(stamped)
             if flow:
                 t.registry.route(t, folder, inbox)
+            if (
+                t.task.get("incident_response")
+                and lead in ended
+                and incident_response.resume_owner(t, results[lead], model.remaining, notices)
+            ):
+                # Re-enter normal scheduling, including OSA assessment, before another SDK run.
+                ended.remove(lead)
+                reliability.lifecycle(t, "ACTIVE")
             # Keep the finishing partner quiescent through one owner turn. Only
             # an explicit reassignment may reopen it. Never delay an owner finish.
             if (
