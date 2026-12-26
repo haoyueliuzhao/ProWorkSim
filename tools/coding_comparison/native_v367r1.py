@@ -8,9 +8,10 @@ HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parent))
 from native_v367 import ART as OLD, r, generate  # noqa: E402
 
-ART = OLD.parent / "local-v367r1"
+CONTROL = OLD.parent / "local-v367r1"
+ART = OLD.parent / "local-v367r2"
 PLAN = ART / "protocol.json"
-IPC = r.DATA / "runs/v67r1m"
+IPC = r.DATA / "runs/v7r"
 P = r.pilot
 
 
@@ -57,11 +58,18 @@ def eligible(plan):
 
 
 def freeze():
+    preflight = r.DATA / "runs/local-v367r1"
+    assert (preflight / "PAUSE").exists() and (preflight / "summary.json").exists()
+    assert not any(
+        json.loads(line)["event"] == "generate"
+        for line in (preflight / "progress.jsonl").read_text().splitlines()
+    )
+    assert len(os.fsencode(IPC / "local-v353/runtime-Q-0" / ("0" * 36))) <= 107
     source = OLD / "protocol.json"
     if PLAN.exists():
         raise FileExistsError(PLAN)
     parent = r.read(source)
-    assert r.read(ART / "sdk.json")["attachment_before_edit"]
+    assert r.read(CONTROL / "sdk.json")["attachment_before_edit"]
     files = {
         **parent["files"],
         **{
@@ -71,7 +79,7 @@ def freeze():
                 HERE,
                 HERE.with_name("native_v339.py"),
                 HERE.with_name("check_inbox_v367r1.py"),
-                ART / "sdk.json",
+                CONTROL / "sdk.json",
                 r.CODE / "src/proworksim_coding/runtime_contract.py",
                 r.CODE / "tests/test_inbox_v367r1.py",
             )
@@ -80,7 +88,7 @@ def freeze():
     started = [[e["task"], e["arm"]] for e in history() if e["event"] == "generate"]
     config = dict(
         parent,
-        profile="v367r1",
+        profile="v367r2",
         files=files,
         started=started,
         parent=r.digest(source),
@@ -124,7 +132,7 @@ def main(op, *args):
         (iid, k) for iid in plan["tasks"] for k in ("S", "F3", "D0", "D1")
     }:
         raise ValueError("outside authorized panel")
-    r.configure("v367r1", HERE)
+    r.configure("v367r2", HERE)
     P.ROOT = P.host.ROOT = r.DATA
     P.RUN = r.base.RUN
     for root, files in ((r.CODE, plan["files"]), (r.CACHE / "src/asyncode-sdk", plan["sdk_files"])):

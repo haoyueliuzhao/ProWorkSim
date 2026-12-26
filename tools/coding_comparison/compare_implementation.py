@@ -92,12 +92,12 @@ def compare(runs, plan):
         rows = []
         for task, arm in plan["jobs"]:
             original = root / "generation" / arm / task
-            override = runs / "local-v367r1"
+            override = runs / "local-v367r2"
             use_repair = version == "v367" and (override / "generation" / arm / task).exists()
             if use_repair and (original / "terminal.json").exists():
                 raise ValueError("Duplicate normal attempt")
             row = summarize(override if use_repair else root, task, arm)
-            row["run"] = "v367r1" if use_repair else version
+            row["run"] = "v367r2" if use_repair else version
             prior = read(original / "interruption.json")
             if prior:
                 row["interrupted_tokens"] = prior["tokens"]
