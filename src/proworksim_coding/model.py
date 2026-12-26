@@ -125,6 +125,12 @@ class Local:
         charge = hold
         try:
             (directory / "request.json").write_text(json.dumps(request))
+            if "_audit" in wire:
+                from .stage_prompt import visible
+
+                (directory / "prompt.json").write_text(
+                    json.dumps(dict(**wire["_audit"], visible_evidence_ids=visible(request)))
+                )
             sent = monotonic()
             result = self.post("/v1/chat/completions", request)
             returned = monotonic()

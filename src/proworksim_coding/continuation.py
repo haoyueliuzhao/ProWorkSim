@@ -156,7 +156,19 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
             route["structured"] = True
             if t.task.get("pool"):
                 from .pool import worker_view
-                guide=worker_view(t,m,state,mail)
+                from .pool import INDEPENDENT
+                from .stage_prompt import project as phase_view
+
+                guide = worker_view(t, m, state, mail)
+                guide = phase_view(
+                    t, m, state, guide, bool(route.get("independent_gate")), INDEPENDENT
+                )
+                route["audit_phase"] = state.pop("work_phase")
+                if m == "A":
+                    route["persistent_role"] = (
+                        INDEPENDENT
+                        + " You own implementation, integration, verification and submission. Peer review is optional."
+                    )
             else:
                 guide = worker_state(t, m, state, mail)
             if t.task.get("product_review"):
@@ -264,6 +276,7 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
                 expected = t.plan["work"][m]
                 if t.task.get("pool"):
                     from .pool import assignment_view
+
                     expected = assignment_view(t, m)
                 if delivered.get("assignment") != expected:
                     raise ValueError("stale work item")
@@ -280,6 +293,16 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
 
             info = ticket(t, wire, "worker" if wire.get("tools") else "summary")
             start = time.monotonic()
+        if t.task.get("pool"):
+            from .stage_prompt import trace
+
+            wire["_audit"] = (
+                trace(t, member, wire, "worker", delivered)
+                if wire.get("tools")
+                else trace(t, member, wire, "summary")
+            )
+            if wire.get("tools"):
+                wire["_audit"]["phase"] = route["audit_phase"]
         ans = model(member, wire)
         if timed and not ans.get("stop"):
             snapshots.append(dict(**info, request=ans["id"], elapsed=time.monotonic() - start))
@@ -343,7 +366,7 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
     if t.task.get("pool") and len(calls) == 1 and calls[0][0] == "terminal":
         from .pool_feedback import search_miss
 
-        r["search_miss"]=search_miss(calls[0][1].get("command"),r)
+        r["search_miss"] = search_miss(calls[0][1].get("command"), r)
     if t.task.get("structured"):
         r["access"] = [dict(x, request=req) for x, req in zip(access, graph_requests)]
     r["final_choice"] = route["final_choice"]
@@ -576,7 +599,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
         if reliable:
             coordinator.provision = create
             if t.task.get("pool"):
-                coordinator.folder=folder
+                coordinator.folder = folder
         futures = {m: pool.submit(create, m) for m in t.package}
 
         wait(futures.values())
@@ -587,8 +610,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
         while True:
             if t.task.get("pool") and not jobs:
                 # The prior clean file is consumed before any new external operation.
-                boundary=folder/"boundary.json"
-                if boundary.exists():boundary.replace(folder/"inflight.json")
+                boundary = folder / "boundary.json"
+                if boundary.exists():
+                    boundary.replace(folder / "inflight.json")
             if adaptive and not jobs and coordinator and not t.queue:
                 if t.task.get("unified"):
                     coordinator.runtime = (actors, inbox, notices, windows)
@@ -635,7 +659,13 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 from .delegation import waiting as paused
 
                 paused_partner = paused(t) or getattr(t, "partner_idle", False)
-            t.queue = [m for m in t.queue if m in t.package and not (m == "B" and paused_partner) and m not in getattr(t,"parked",{})]
+            t.queue = [
+                m
+                for m in t.queue
+                if m in t.package
+                and not (m == "B" and paused_partner)
+                and m not in getattr(t, "parked", {})
+            ]
             while flow and not reliable and t.queue and not ready(t, t.queue[0]):
                 # A blocked priority is not an instruction to starve the producer.
                 # Drop only this head start. Other ready members still run.
@@ -655,7 +685,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     else [
                         m
                         for m in t.package
-                        if m not in jobs and m not in getattr(t,"parked",{})
+                        if m not in jobs
+                        and m not in getattr(t, "parked", {})
                         and (reliable or ready(t, m))
                         and not (
                             m == "B" and (paused_partner or getattr(t, "partner_finishing", False))
@@ -786,7 +817,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     incident_response.record(t, m, r)
                 if t.task.get("pool"):
                     from .pool_feedback import observe as observe_feedback
-                    observe_feedback(t,m,r)
+
+                    observe_feedback(t, m, r)
                 for audit in r.get("public_test_audit", []):
                     t.emit("public_test_arguments", m, source=t.last_action[m], **audit)
                 if t.task.get("contract_v354"):
@@ -899,7 +931,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 reliability.lifecycle(t, "ACTIVE")
             if t.task.get("pool"):
                 from .pool import after_batch
-                after_batch(t,results,ended,notices)
+
+                after_batch(t, results, ended, notices)
             # Keep the finishing partner quiescent through one owner turn. Only
             # an explicit reassignment may reopen it. Never delay an owner finish.
             if (
@@ -1159,4 +1192,5 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             save()
             if t.task.get("pool") and not jobs:
                 from .pool import save_team
-                save_team(t,actors,inbox,notices,windows,model,folder)
+
+                save_team(t, actors, inbox, notices, windows, model, folder)

@@ -113,6 +113,12 @@ def summary(t, viewer=None):
     for e in t.events:
         tag = e["event_type"]
         actor = e["actor"]
+        if (
+            viewer is not None
+            and viewer != actor
+            and not (tag == "artifact_review" and viewer in e.get("audience", []))
+        ):
+            continue
         tree = e["project_version"]
         if (
             tag == "repeated_no_progress"

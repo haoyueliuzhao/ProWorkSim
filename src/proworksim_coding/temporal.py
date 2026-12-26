@@ -218,11 +218,18 @@ class Timeline:
             from .independence import routes
 
             allowed = allowed or (m in self.package and dest in routes(self, m, []))
-        if self.task.get("pool") and e.get("mode")=="pool_route":
-            allowed=m!=dest and dest in self.package and m in self.package
+        if self.task.get("pool") and e.get("mode") == "pool_route":
+            allowed = m != dest and dest in self.package and m in self.package
         if not allowed or fid in self.messages:
             raise ValueError("Invalid route")
-        key = self.package[m]
+        origin = (
+            self.messages[e["origin_finding"]]
+            if e.get("mode") == "pool_route" and "origin_finding" in e
+            else None
+        )
+        if origin and (origin["tree"] != e["tree"] or origin["author"] != m):
+            raise ValueError("forwarded report origin mismatch")
+        key = origin["package"] if origin else self.package[m]
         w = self.work[key]
         details = e.get("details", {})
         ref = details.get("requirement")
@@ -254,6 +261,18 @@ class Timeline:
             execution=details.get("execution"),
             claimed_version=details.get("claimed_version"),
         )
+        if self.task.get("pool"):
+            from .stage_prompt import provenance
+
+            link = (
+                origin["provenance"]
+                if origin
+                else provenance(self, m, key, e["tree"], details.get("claimed_version"))
+            )
+            self.messages[fid]["provenance"] = link
+            self.events[event - 1].update(
+                provenance=link, origin_finding=e.get("origin_finding"), work_package=key
+            )
         if self.task.get("four_views"):
             self.events[event - 1].update(
                 claim=e["message"][:500],
@@ -285,7 +304,8 @@ class Timeline:
                     request=details["adjustment"],
                     basis=basis,
                 )
-        w["reports"].append(fid)
+        if not origin:
+            w["reports"].append(fid)
         if self.task.get("flow"):
             self.registry.register(self, fid, e)
             if self.task.get("pool") and ((m == "A" and patch) or e.get("mode") == "pool_route"):

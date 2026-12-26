@@ -262,9 +262,12 @@ def build(task, events, registry, *, outcome=None, annotations=()):
                 )
         if tag == "send":
             sent[e["finding"]] = e
-            if e.get("mode") in ("explicit", "automatic_finish"):
+            if e.get("mode") in ("explicit", "automatic_finish","pool_route"):
                 products[f"report:{n}"] = dict(
                     type="Report",
+                    snapshot_id=snapshot(tree,m),
+                    provenance=e.get("provenance"),
+                    origin=e.get("origin_finding"),
                     content=e.get("claim"),
                     author=m,
                     source_event=n,
@@ -304,6 +307,9 @@ def build(task, events, registry, *, outcome=None, annotations=()):
             )
         elif tag == "send" and e.get("mode") in ("explicit", "automatic_finish","pool_route"):
             text = e.get("claim")
+            if e.get("origin_finding"):
+                common["task_id"]=e["work_package"]
+                common["requirement_refs"]=task_nodes[e["work_package"]]["requirements"]
             evidence[key] = dict(
                 **common,
                 type="Claim",

@@ -118,8 +118,9 @@ def bind_surface(routing, functions, materials):
         else:
             props.pop("reply_to", None)
             props.pop("disposition", None)
+    original_guide = guide
     phase = ctx.get("delivery_phase")
-    if phase in ("last_opportunity", "owner_review"):
+    if owner and phase in ("last_opportunity", "owner_review"):
         guide = (
             "Your next request might not fit. If the checkout is ready call finish now with an honest summary. "
             "No automatic submission. Do not claim tests you did not run."
@@ -153,6 +154,23 @@ def bind_surface(routing, functions, materials):
                 "next_priority",
                 "Check the issue and implement a repair. A passing baseline is not a candidate.",
             )
+    if routing.get("persistent_role") and (
+        routing.get("final_choice") or phase in ("owner_review", "last_opportunity")
+    ):
+        # Closeout may change the action menu but cannot erase the role or safety context.
+        if routing.get("final_choice"):
+            common = (
+                "Use your private /testbed. No network. Claims are not verified facts. " + common
+            )
+        brief = original_guide if original_guide.startswith("AS:") else ""
+        guide = " ".join(
+            (
+                routing["persistent_role"],
+                brief,
+                "Reconcile findings and unresolved checks with the current tree. State remaining risks.",
+                guide,
+            )
+        )
     routing["capabilities"] = cap
     return "\n".join((header, common, json.dumps(state, ensure_ascii=False), guide))
 
