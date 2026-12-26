@@ -60,3 +60,13 @@ python3 tools/coding_comparison/compare_implementation.py ../ProWorkSim/runs /tm
 ```
 
 [实验入口](../../tools/coding_comparison/native_v367.py) · [对比脚本](../../tools/coding_comparison/compare_implementation.py) · [回放脚本](../../tools/coding_comparison/replay_v367.py) · [测试](../../tests/test_v367.py)
+
+## 在线发现的回归与 v367r1 交接
+
+本轮首次派发到第 11 个回合时暂停新增任务。最先确认的 3 个中断是 Django-14007 的 D1、F3，以及 Django-16255 的 D0，共消耗 1,933,445 token。它们都在 A 还没有改动代码、收到伙伴材料后触发 `reply capability drift`。原 SDK 脚本让 A 先动手修改才收件，因此没有覆盖这个时序。
+
+根因是新增的实施提示覆盖了由可用工具生成的整段下一步说明。工具仍提供回信参数，但提示中丢失了 `reply_to`；附件也存在相同风险。执行前的一致性检查因而拒绝了请求。r1 改为只替换工作目标，回复与补丁操作说明继续从实际工具能力生成，保留一致性检查。[收件回归测试](../../tests/test_inbox_v367r1.py)覆盖工作期和收尾期的 8 种组合。[独立 SDK 控制](../../artifacts/local-v367r1/sdk.json)让 A 在尚未改动仓库时接收材料、回复，随后改动并正常交付。
+
+原队列停止新派发，已在执行的回合继续。[r1 修复队列](../../tools/coding_comparison/native_v367r1.py)沿用[相同题单与上限](../../artifacts/local-v367r1/protocol.json)，接手未启动的 13 个位置。仅对原队列有明确回信或附件能力异常、生成进程已退出且无终态的回合，另开一次同题同种子的独立恢复。恢复从初态开始，原轨迹和费用保留，不能算原会话无损续接。原队列后续若出现同类故障，修复队列执行期间也按同一条件纳入。有效终态不会被重采。
+
+比较脚本按题和组标明来源，分开列出原中断 token、独立恢复数及正常终态用量。完整成本应把中断与最终运行相加。恢复后仍以原 24 个位置为分母，另列剔除恢复题的同题敏感性分析。混合版本只作工程复测，不对提示改动给出因果结论。

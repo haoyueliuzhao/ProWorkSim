@@ -89,7 +89,20 @@ def compare(runs, plan):
     result = {}
     for version in ("v366", "v367"):
         root = runs / ("local-" + version)
-        rows = [summarize(root, t, a) for t, a in plan["jobs"]]
+        rows = []
+        for task, arm in plan["jobs"]:
+            original = root / "generation" / arm / task
+            override = runs / "local-v367r1"
+            use_repair = version == "v367" and (override / "generation" / arm / task).exists()
+            if use_repair and (original / "terminal.json").exists():
+                raise ValueError("Duplicate normal attempt")
+            row = summarize(override if use_repair else root, task, arm)
+            row["run"] = "v367r1" if use_repair else version
+            prior = read(original / "interruption.json")
+            if prior:
+                row["interrupted_tokens"] = prior["tokens"]
+                row["independent_recovery"] = use_repair
+            rows.append(row)
         summary = {}
         for a in plan["arms"]:
             complete = [x for x in rows if x["arm"] == a and x["status"] != "not_terminal"]
@@ -98,6 +111,10 @@ def compare(runs, plan):
             summary[a] = dict(
                 completed=len(complete),
                 scored=len(known),
+                interrupted_tokens=sum(
+                    x.get("interrupted_tokens", 0) for x in rows if x["arm"] == a
+                ),
+                independently_recovered=sum(x.get("independent_recovery", False) for x in complete),
                 code=sum(x["code"] for x in known),
                 delivered_correct=sum(bool(x["correct_delivery"]) for x in known),
                 finished_tokens=sum(x["tokens"] for x in complete),

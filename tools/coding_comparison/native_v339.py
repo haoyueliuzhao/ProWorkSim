@@ -235,7 +235,7 @@ def balanced_slots(units, active, pending_count, now):
     return result
 
 
-def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capacity_check=None, max_cards=4):
+def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capacity_check=None, max_cards=4, additional_jobs=None):
     if not 1 <= max_cards <= 5:
         raise ValueError("unsupported GPU count")
     pending = deque(plan["jobs"])
@@ -254,6 +254,8 @@ def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capaci
     try:
         with ThreadPoolExecutor(JOBS_PER_CARD * max_cards) as generate, ThreadPoolExecutor(2) as scoring:
             while pending or busy:
+                if additional_jobs is not None and not (WORK / "PAUSE").exists():
+                    pending.extend(additional_jobs())
                 for f, (job, slot) in list(busy.items()):
                     if f.done():
                         if f.result() == 0 and decision_summary is None:

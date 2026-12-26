@@ -41,8 +41,8 @@ def share_error(cap, recipient, reply, disposition):
     return None
 
 
-def instruction(cap, phase):
-    guidance = (
+def instruction(cap, phase, priority=None):
+    guidance = priority or (
         "Work from public evidence first. Peer material is queued."
         if phase == "independent"
         else "Compare the current candidate with relevant evidence. Check the exact version."
@@ -208,15 +208,16 @@ def bind_surface(routing, functions, materials):
         and routing.get("persistent_role")
         and not state.get("owner_progress", {}).get("changed", True)
     ):
-        state["next_action"] = state.get(
-            "next_priority",
-            "No candidate yet. Use the public source to locate and implement a repair.",
+        priority = (
+            state.get("next_priority")
+            or "No candidate yet. Use the public source to locate and implement a repair."
         )
+        state["next_action"] = instruction(cap, ctx["phase"], priority)
         if phase == "owner_review":
             guide = (
                 routing["persistent_role"]
                 + " "
-                + state["next_action"]
+                + priority
                 + " Work on the checkout now. Save time to verify and finish. Do not attempt an empty submission."
             )
     if (
