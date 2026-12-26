@@ -371,7 +371,7 @@ def journal(folder, t):
                 run_id=t.task["run_id"],
                 idempotency_key=receipt_id(t.task, e["actor"], e["event_id"]),
                 parent=e.get("source_event"),
-                protocol="v364"
+                protocol="v365"
                 if t.task.get("pool")
                 else "v358"
                 if t.task.get("structured")
