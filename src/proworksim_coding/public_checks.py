@@ -486,7 +486,10 @@ def bounded_public(
         result = structured_check(record, entry, tree, tree)
         both = [result] + ([result["reference"]] if result.get("reference") else [])
         if all(
-            r.get("tests") and r.get("status") in ("passed", "failed") and not r.get("load_failure")
+            r.get("tests")
+            and r.get("status") in ("passed", "failed")
+            and not r.get("load_failure")
+            and not r.get("import_issue")
             for r in both
         ):
             if len(both) == 2 and result["status"] == both[1]["status"] == "passed":

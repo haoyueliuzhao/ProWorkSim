@@ -149,6 +149,7 @@ def summary(t, viewer=None):
             status=status,
             cases=result.get("tests"),
             owner_current=tree == owner,
+            **({"import_issue": result["import_issue"]} if result.get("import_issue") else {}),
         )
         if status in ("passed", "failed") and (result.get("tests") or 0) > 0:
             invocation = result.get("invocation")

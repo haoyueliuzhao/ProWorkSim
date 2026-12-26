@@ -353,6 +353,8 @@ def build(task, events, registry, *, outcome=None, annotations=()):
                 source_event=n,
                 invocation=r.get("invocation"),
             )
+            if r.get("import_issue"):
+                products[run]["import_issue"] = r["import_issue"]
             if r.get("load_failure"):
                 products[run]["load_failure"] = r["load_failure"]
             if not blocked:

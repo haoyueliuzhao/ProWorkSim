@@ -86,6 +86,26 @@ def runner_of(command, entry):
     return None
 
 
+def import_diagnostic(output, failures):
+    """Describe pytest failure evidence without assuming whether code or fixture broke."""
+    if not failures:
+        return None
+    text = re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", output).replace("\r", "")
+    # Count exception lines OR the summary, never both for one test. Exclude echoed code.
+    name = r"""ModuleNotFoundError: No module named ['"]([\w.]{1,96})['"]"""
+    lines = re.findall(r"(?m)^E[ \t]+" + name, text)
+    summary = re.findall(r"(?m)^FAILED [^\n]+ - " + name, text)
+    if not (lines or summary):
+        return None
+    mixed = re.search(
+        r"(?m)^E[ \t]+(?:assert\b|[\w.]+(?:Error|Exception)\b(?!: No module named))", text
+    )
+    return dict(
+        modules=sorted(set(lines + summary))[:3],
+        all_failures_identified=max(len(lines), len(summary)) == failures and not mixed,
+    )
+
+
 def check_result(command, obs, before, after, entry):
     if not isinstance(command, str):
         return None
@@ -207,7 +227,11 @@ def check_result(command, obs, before, after, entry):
         state = "unconfirmed"
     if before != after:
         state = "tree_changed"
+    diagnostic = (
+        import_diagnostic(text, failures) if runner == "pytest" and state == "failed" else None
+    )
     return dict(
+        **({"import_issue": diagnostic} if diagnostic else {}),
         runner=runner,
         status=state,
         exit_code=code,
@@ -459,10 +483,17 @@ def check_feedback(record):
         for side, r in (("baseline", ref), ("checked", record))
         if r.get("load_failure")
     }
+    if record.get("import_issue"):
+        hint = (
+            "Candidate import regression on this input. Inspect the import and test setup."
+            if matched and ref["status"] == "passed"
+            else "Missing import observed. Distinguish an unavailable test fixture from a product regression. Inspect other failures separately."
+        )
     if issues:
         hint = "Setup failed on the listed version(s). No comparison. Repair the probe using installed tools or isolate the behavior another way."
     return dict(
         **({"setup_errors": issues} if issues else {}),
+        **({"import_issue": record["import_issue"]} if record.get("import_issue") else {}),
         status=status,
         tests=record.get("tests"),
         counted=valid,

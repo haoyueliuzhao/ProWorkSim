@@ -178,6 +178,7 @@ class Timeline:
                     w.get("definition", {}).get("requirement_refs") or w["requirements"]
                 ),
                 probe_blob=check.get("probe_blob"),
+                **({"import_issue": check["import_issue"]} if check.get("import_issue") else {}),
                 **({"probe_failure": check["probe_failure"]} if check.get("probe_failure") else {}),
                 **({"available": check["available"]} if check.get("available") else {}),
                 reference=check.get("reference"),

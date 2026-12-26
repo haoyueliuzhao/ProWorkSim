@@ -702,7 +702,7 @@ def main():
             raise Boundary()
         if (
             deciding
-            and routing.get("v368")
+            and routing.get("pool_run")
             and retry_empty_choice(response, routing["capabilities"])
         ):
             # No action has been executed. The host reserves and charges this request normally.
@@ -961,7 +961,7 @@ def main():
                     )
                 tree = imported[action.finding]
                 names = test_index(base, tree, cfg["public_tests"], cfg["issue"])[0]
-            reuse = bool(routing and routing.get("v368"))
+            reuse = bool(routing and routing.get("pool_run"))
             run = bounded_public if reuse else check_public
             record, display = run(
                 *([check_cache] if reuse else []),

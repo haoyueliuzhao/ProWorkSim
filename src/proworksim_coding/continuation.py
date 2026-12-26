@@ -55,7 +55,7 @@ def open_team(model, task):
 
 def worker_turn(actor, t, m, mail, model, notice, timing=None):
     route = t.routing(m)
-    route["v368"] = t.task.get("pool_protocol") == "v368"
+    route["pool_run"] = bool(t.task.get("pool"))
     route["explicit_decline"] = bool(t.task.get("pool"))
     route["team_review"] = bool(t.task.get("team_review"))
     route["work_gap"] = bool(t.task.get("work_gap"))
@@ -187,7 +187,7 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         from .closure import compile_view
 
         guide = compile_view(t, m, state, route, mail)
-    elif route["v368"] and t.task.get("pool") == "S":
+    elif t.task.get("pool") == "S":
         # Use the SDK system prompt and shared execution contract, without team strategy.
         guide = ""
         route["persistent_role"] = "You own the issue and delivery."
@@ -963,6 +963,12 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         if t.task.get("unified"):
                             t.events[sent - 1]["integrator"] = lead
                     t.messages[fid]["verbatim"] = item["message"]
+                    if t.task.get("pool"):
+                        provenance = t.messages[fid]["provenance"]
+                        # Forward only receipt metadata to the owner, never a member's private history.
+                        if item["recipient"] == "A" and m != "A":
+                            stamped["details"].pop("execution", None)
+                            stamped["details"]["assignment_evidence"] = provenance
                     inbox[item["recipient"]].append(stamped)
             if flow:
                 t.registry.route(t, folder, inbox)

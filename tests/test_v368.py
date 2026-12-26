@@ -52,7 +52,7 @@ class Closure(TestCase):
             coordination=dict(delivery_phase="working"),
         )
 
-    def test_counterexample_wins_over_early_closeout(self):
+    def test_changed_source_needs_recheck_not_automatic_repair(self):
         self.check("old", "failed")
         self.check("new", "passed", "y")
         self.check("new", "passed", n=0)
@@ -60,11 +60,24 @@ class Closure(TestCase):
         s = self.state("A")
         s["coordination"]["delivery_phase"] = "owner_review"
         g = view.compile_view(self.t, "A", s, dict(audit_phase="integrate"), [])
-        self.assertEqual(s["primary_goal"], "repair")
-        self.assertEqual(g.count("Current objective:"), 1)
-        self.assertEqual(self.board()["open_failures"][0]["applicability"], "source_changed_retest")
-        self.check("new", "passed")
+        self.assertEqual(s["primary_goal"], "integrate")
         self.assertFalse(self.board()["open_failures"])
+        self.assertEqual(g.count("Current objective:"), 1)
+        self.assertEqual(
+            self.board()["pending_rechecks"][0]["applicability"], "source_changed_retest"
+        )
+        self.check("new", "passed")
+        self.assertFalse(self.board()["pending_rechecks"])
+
+    def test_current_regression_wins_over_early_closeout(self):
+        self.check("new", "failed")
+        # A newer failure on another branch may not shadow this exact one.
+        self.check("old", "failed")
+        s = self.state("A")
+        s["coordination"]["delivery_phase"] = "owner_review"
+        view.compile_view(self.t, "A", s, dict(audit_phase="integrate"), [])
+        self.assertEqual(s["primary_goal"], "repair")
+        self.assertEqual(s["evidence_board"]["priority_evidence"], 1)
 
     def test_backup(self):
         self.t.registry["current_files"]["A"] = {"src/a.py": "a", "src/a.py.backup": "b"}

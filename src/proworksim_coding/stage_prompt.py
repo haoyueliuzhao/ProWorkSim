@@ -261,7 +261,7 @@ def trace(t, member, wire, kind, state=None):
     return dict(
         run_id=t.task["run_id"],
         agent_id=member,
-        prompt_version="v368-"
+        prompt_version="v369-"
         + (
             "osa"
             if osa
@@ -318,6 +318,8 @@ def visible(request):
     for k in (
         "version_reviews",
         "evidence_board",
+        "handoffs",
+        "recent_results",
         "open_checks",
         "check_scope",
         "checks",
@@ -341,6 +343,8 @@ def provenance(t, author, package, checkout, claim):
     for fid, x in t.messages.items():
         if x["recipient"] == author and x.get("file_seen"):
             known.add(x["tree"])
+    from .closure import receipt
+
     runs = []
     for e in t.events:
         if (
@@ -354,19 +358,9 @@ def provenance(t, author, package, checkout, claim):
         if not tree or r.get("tree", tree) != tree:
             continue
         known.add(tree)
-        if (
-            (r.get("tests") or 0) > 0
-            and not r.get("load_failure")
-            and r["status"] in ("passed", "failed")
-        ):
-            runs.append(
-                dict(
-                    event=e["event_id"],
-                    tree=tree,
-                    status=r["status"],
-                    target=r.get("test_target") or r.get("target"),
-                )
-            )
+        row = receipt(e, t.task["base_tree"])
+        if row and row["input_id"]:
+            runs.append(row)
     ref = claim if claim in known else None
     return dict(
         assignment_id="AS:" + package,
@@ -374,4 +368,8 @@ def provenance(t, author, package, checkout, claim):
         claimed_snapshot=ref,
         scope="declared" if ref else "unresolved" if claim else "unspecified",
         same_version_receipts=[r for r in runs if r["tree"] == ref][-2:],
+        # Report text is untrusted. Preserve the runner's actual tree even if the
+        # author meant a different version or never named one.
+        observed_checks=runs[-2:],
+        coverage="unconfirmed",
     )

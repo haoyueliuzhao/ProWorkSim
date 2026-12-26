@@ -5,7 +5,6 @@ from collections import Counter
 import json
 import hashlib
 from pathlib import Path
-from proworksim_coding import pool, stage_prompt
 from measure_v363 import summarize
 
 
@@ -37,6 +36,9 @@ def receipt(e):
 
 
 def inspect(folder, arm, iid):
+    # Batch scoring uses system Python. Only prompt inspection needs the model SDK.
+    from proworksim_coding import pool, stage_prompt
+
     counts = Counter()
     phases = Counter()
     problems = []

@@ -1,4 +1,4 @@
-"""v368 read-only projection from the existing task, organization, receipt and artifact records."""
+"""v369 read-only projection from the existing task, organization, receipt and artifact records."""
 
 from .reliability import relevant_files
 from .artifacts import classify
@@ -63,10 +63,59 @@ def relation(t, old, new):
     return "no_source_change_confirmed", diff[:5]
 
 
+def receipt(e, base):
+    """Return only recorded fields. A case count cannot establish requirement coverage."""
+    r = e.get("result", e)
+    old = e["project_version"]
+    if (
+        not old
+        or r.get("tree", old) != old
+        or not r.get("tests")
+        or r["tests"] <= 0
+        or r.get("load_failure")
+        or r.get("status") not in ("passed", "failed")
+    ):
+        return None
+    target = r.get("test_target") or r.get("target")
+    invocation = r.get("invocation")
+    ref = r.get("reference") or {}
+    matched = (
+        ref.get("tests")
+        and ref["tests"] > 0
+        and invocation
+        and ref.get("invocation") == invocation
+        and ref.get("tree") == base
+        and old != base
+        and not ref.get("load_failure")
+        and ref.get("probe_blob") == r.get("probe_blob")
+        and ref.get("status") in ("passed", "failed")
+    )
+    signal = ref["status"] + "_to_" + r["status"] if matched else "single"
+    row = dict(
+        event=e["event_id"],
+        by=e["actor"],
+        tree=old,
+        target=target,
+        input_id=invocation,
+        scope=e.get("requirement_scope", []),
+        status=r["status"],
+        cases=r["tests"],
+        signal=signal,
+    )
+    if e["event_type"] == "artifact_review":
+        row["finding"] = e["target"]
+    if r.get("probe_blob"):
+        row["probe_blob"] = r["probe_blob"]
+    if r.get("import_issue"):
+        row["import_issue"] = r["import_issue"]
+    return row
+
+
 def tests(t, m, tree, allowed):
-    # Only the direct audience may see a review. A baseline cannot clear a candidate failure.
+    # Separate an outstanding risk from an observed failure of this candidate.
     risks = {}
     seen = {}
+    base = t.task["base_tree"]
     for e in t.events:
         kind = e["event_type"]
         if kind not in ("check_result", "artifact_review"):
@@ -76,63 +125,107 @@ def tests(t, m, tree, allowed):
             continue
         if review and m != "A" and e["target"] not in allowed:
             continue
-        r = e.get("result", e)
-        old = e["project_version"]
-        if (
-            r.get("tree", old) != old
-            or not r.get("tests")
-            or r.get("load_failure")
-            or r["status"] not in ("failed", "passed")
-        ):
+        row = receipt(e, base)
+        if row is None:
             continue
-        target = r.get("test_target") or r.get("target")
-        invocation = r.get("invocation")
-        ref = r.get("reference") or {}
-        matched = bool(
-            ref.get("tests")
-            and invocation
-            and ref.get("invocation") == invocation
-            and ref.get("tree") == t.task["base_tree"]
-            and ref.get("tree") != old
-            and not ref.get("load_failure")
-            and ref.get("status") in ("passed", "failed")
-        )
-        signal = ref["status"] + "_to_" + r["status"] if matched else "single"
-        identity = (target, invocation) if invocation and target else ("unknown", e["event_id"])
-        row = dict(
-            event=e["event_id"],
-            by=e["actor"],
-            tree=old,
-            target=target,
-            input_id=invocation,
-            scope=e.get("requirement_scope", []),
-            status=r["status"],
-            cases=r["tests"],
-            signal=signal,
+        old = row["tree"]
+        identity = (
+            (row["target"], row["input_id"], row.get("probe_blob"))
+            if row["input_id"]
+            else ("unknown", row["event"])
         )
         seen[old, identity] = row
-        if r["status"] == "failed" and old != t.task["base_tree"]:
-            risks[identity] = row
-        elif old == tree and old != t.task["base_tree"] and r["status"] == "passed":
-            risks.pop(identity, None)
-    unresolved = []
+        if old == base:
+            continue
+        if row["status"] == "failed":
+            risks[old, identity] = row
+        else:
+            # A pass on a different branch cannot clear an applicable failure.
+            for key in list(risks):
+                if key[1] == identity and (key[0] == old or old == tree):
+                    risks.pop(key)
+    active = []
+    history = []
     for row in risks.values():
         tag, changed = relation(t, row["tree"], tree)
-        unresolved.append(dict(row, applicability=tag, changed_files=changed))
-    unresolved.sort(
+        if tree == base:
+            reason = "reverted_to_base"
+        elif tag not in ("same_snapshot", "auxiliary_only"):
+            reason = "recheck_before_applying"
+        elif row["signal"] == "failed_to_failed":
+            reason = "baseline_also_failed"
+        elif (
+            row.get("import_issue", {}).get("all_failures_identified")
+            and row["signal"] != "passed_to_failed"
+        ):
+            reason = "import_needs_diagnosis"
+        else:
+            reason = "current_failure"
+        (active if reason == "current_failure" else history).append(
+            dict(row, applicability=tag, changed_files=changed, priority=reason)
+        )
+    active.sort(
         key=lambda x: (
-            x["applicability"] == "same_snapshot",
             x["signal"] == "passed_to_failed",
+            x["applicability"] == "same_snapshot",
             x["event"],
         ),
         reverse=True,
     )
+    history.sort(key=lambda x: x["event"], reverse=True)
     current = sorted(
         (r for r in seen.values() if r["tree"] == tree), key=lambda r: r["event"], reverse=True
     )
-    return dict(
-        open_failures=unresolved[:3], failure_count=len(unresolved), current_checks=current[:2]
+    board = dict(
+        open_failures=active[:3],
+        failure_count=len(active),
+        current_checks=current[:2],
+        pending_rechecks=history[:3],
+        recheck_count=len(history),
     )
+    if history:
+        board["recheck_note"] = (
+            "Retain these risks. An earlier failure or an unresolved import does not establish a current product defect. Check relevance to the issue and current source. No mandatory sign-off."
+        )
+    return board
+
+
+def handoff(t, member, package):
+    """Bounded public observations for the previous assignment. No inferred report."""
+    checks = []
+    blocker = None
+    for e in reversed(t.events):
+        if e["actor"] != member or e.get("work_package") != package:
+            continue
+        if e["event_type"] == "execution_incident" and not blocker:
+            blocker = dict(event=e["event_id"], kind=e["status"])
+        if e["event_type"] not in ("check_result", "artifact_review"):
+            continue
+        row = receipt(e, t.task["base_tree"])
+        if row:
+            checks.append(row)
+            if len(checks) == 2:
+                break
+        elif not blocker:
+            blocker = dict(event=e["event_id"], kind=e["status"])
+    return dict(
+        assignment="AS:" + package,
+        member=member,
+        receipts=checks,
+        latest_limit=blocker,
+        scope="Previous assignment only. Verify relevance before using.",
+    )
+
+
+def fresh_handoffs(t):
+    """Present a closed assignment once to A without changing the recipient's work."""
+    rows = []
+    for e in reversed(t.events):
+        if e["event_type"] == "context_presented" and e["actor"] == "A":
+            break
+        if e["event_type"] == "assignment_result" and e.get("handoff"):
+            rows.append(dict(event=e["event_id"], status=e["status"], **e["handoff"]))
+    return rows[::-1]
 
 
 def activity(t, m):
@@ -239,6 +332,16 @@ def compile_view(t, m, state, route, mail):
         goal = "explore"
     elif board["open_failures"] and (owner or spec.get("product") == "patch"):
         goal = "repair"
+    elif (
+        owner
+        and no_edit
+        and board.get("pending_rechecks")
+        and not any(
+            x.get("recipient") == "A" and x.get("seen") and x.get("patch") and not x.get("applied")
+            for x in t.messages.values()
+        )
+    ):
+        goal = "implement"
     elif owner and focus:
         goal = {"verify": "challenge", "integrate": "integrate", "implement": "implement"}[focus]
     elif owner and timing.get("delivery_phase") == "owner_review":
@@ -258,12 +361,16 @@ def compile_view(t, m, state, route, mail):
     else:
         goal = route["audit_phase"]
     if goal == "repair" and not board["open_failures"]:
-        goal = "challenge" if not no_edit else "distinguish"
+        goal = (
+            "implement"
+            if no_edit
+            else ("integrate" if owner and timing.get("owner_window") else "challenge")
+        )
     action = FINAL if route.get("final_choice") else GOALS[goal]
     if not owner and not locked and spec.get("product") == "patch":
         action += " Send A the repair using attach_patch=true when ready."
     if not owner and state.get("report_due") and not locked:
-        action += " Return your result or blocker promptly."
+        action += " Send A any new result or blocker before further investigation. Do not repeat an earlier report."
     if goal == "challenge" and review and review["finding"] in allowed:
         action += " Use only the exact bound finding in review_targets or a matching checkout."
     role = ROLES["owner" if owner else "peer"]
@@ -295,6 +402,7 @@ def compile_view(t, m, state, route, mail):
         "candidate_review",
         "owner_progress",
         "reports_due",
+        "handoffs",
         "implementation_peers",
         "version_reviews",
         "public_quotes",
