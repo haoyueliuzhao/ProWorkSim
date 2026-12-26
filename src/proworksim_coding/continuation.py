@@ -55,6 +55,7 @@ def open_team(model, task):
 
 def worker_turn(actor, t, m, mail, model, notice, timing=None):
     route = t.routing(m)
+    route["explicit_decline"] = bool(t.task.get("pool"))
     route["team_review"] = bool(t.task.get("team_review"))
     route["work_gap"] = bool(t.task.get("work_gap"))
     route["owner_feedback"] = bool(t.task.get("owner_feedback"))
@@ -767,7 +768,11 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         m,
                         request=r["graph_request"],
                         remaining=model.remaining,
-                        status="finish" if r["explicit_finish"] else "not_submitted",
+                        status="declined"
+                        if "declined" in r.get("interventions", [])
+                        else "finish"
+                        if r["explicit_finish"]
+                        else "not_submitted",
                     )
                     if not r["explicit_finish"] and r["status"] != "budget":
                         r["status"] = "stuck"
@@ -1166,6 +1171,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     )
                     t.emit("export", lead, status=r["status"], digest=final["digest"])
                     if reliable:
+                        if "declined" in r.get("interventions", []):
+                            report["declined"] = True
                         report["sdk_finished"] = report["finished"]
                         report["delivery_status"] = reliability.final_state(report)
                         report["finished"] = report["delivery_status"] == "DELIVERED"

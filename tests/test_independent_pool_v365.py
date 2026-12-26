@@ -21,16 +21,11 @@ class IndependentViews(TestCase):
             dict(
                 assignments=[
                     dict(
-                        product=product,
-                        question=question,
+                        job=question,
                         input_case="issue",
                         reason="hidden technical prediction",
                     )
-                    for product, question in [
-                        ("patch", "cause"),
-                        ("diagnosis", "boundary"),
-                        ("counterexample", "boundary"),
-                    ]
+                    for question in ["patch","boundary","verification"]
                 ]
             ),
         )
@@ -56,7 +51,7 @@ class IndependentViews(TestCase):
 
     def test_advisory_coverage(self):
         t = self.t
-        self.assertEqual(pool.coverage(t)["shared_angles"], [["C", "D"]])
+        self.assertEqual(pool.coverage(t)["shared_angles"], [])
         self.assertFalse(pool.coverage(t)["consider_falsification"])
         t.registry["latest"]["A"] = "V1"
         t.parked["D"] = dict(until="reassign")

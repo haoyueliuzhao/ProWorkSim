@@ -168,6 +168,9 @@ def build(task, events, registry, *, outcome=None, annotations=()):
             # Historical protocol reused P2. The alias identifies this event only.
             assign("B", f"old@{n}", e["assignment"], n, v)
             history.append(dict(event=n, version=v, active=dict(assignment), reconstructed=True))
+        elif tag=="owner_focus" and m in assignment:
+            org[assignment[m]]["priority"]=e["focus"]
+            org[assignment[m]]["priority_tree"]=tree
         elif tag == "pool_input" and m in assignment:
             if live[m] != e["assignment"]:
                 raise ValueError("wrong input binding")
@@ -212,6 +215,9 @@ def build(task, events, registry, *, outcome=None, annotations=()):
             if m in latest and e.get("request") == access[latest[m]]["request"]:
                 access[latest[m]].setdefault("presented", []).append(dest)
         elif tag == "action":
+            if m in assignment and org[assignment[m]].get("priority_tree") not in (None,tree):
+                org[assignment[m]].pop("priority",None)
+                org[assignment[m]].pop("priority_tree",None)
             before[m] = current.get(m, task["base_tree"])
             current[m] = tree
             snapshot(tree, m)

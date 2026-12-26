@@ -16,7 +16,7 @@ class Projection(TestCase):
             t,
             dict(
                 assignments=[
-                    dict(product="alternative", question=q, input_case="issue")
+                    dict(job=q, input_case="issue")
                     for q in ["boundary", "cause"]
                 ]
             ),
@@ -95,7 +95,7 @@ class Projection(TestCase):
         self.assertIn("1..1 distinct", wire["messages"][0]["content"])
         with self.assertRaises(ValueError):
             menu["REVISE_ASSIGNMENT"].schema.model_validate(
-                dict(member="A", product="diagnosis", question="boundary", input_case="issue")
+                dict(member="A", job="boundary", input_case="issue")
             )
         with self.assertRaises(ValueError):
             menu["KEEP"].schema.model_validate(dict(recipient="C"))

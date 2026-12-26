@@ -5,6 +5,7 @@ import re
 from .experience import digest
 
 STAGES = {
+    "implement": "Turn the strongest supported diagnosis into a small reversible source edit now. Check the edit against the original behavior. If blocked, identify a specific missing fact and use a different route to obtain it. Re-reading unchanged material is not implementation.",
     "explore": "Read the original requirement and inspect a public entry point in your checkout before taking peer claims. Identify a behavior that would contradict your interpretation.",
     "distinguish": "Compare two plausible explanations. Find an input, caller or existing contract where their predictions differ. Seek evidence beyond already covered angles. A negative result is useful.",
     "challenge": "Try to falsify this candidate at an uncovered boundary or existing caller. Compare the same input on the original and exact candidate. Report the observed difference, version and limits. Source inspection is not execution.",
@@ -82,11 +83,69 @@ def project(t, m, state, guide, locked, independent):
     )
     candidate = state.get("candidate_review")
     matched = state.get("review_binding", {}).get("status") == "matching_checkout"
-    if owner and closing:
+    timing = state.get("coordination", {})
+    progress = state.get("owner_progress", {})
+    export = timing.get("export_state", {})
+    priority = state.get("owner_priority")
+    empty = t.current[m] == t.task["base_tree"]
+    needs_source = empty or (
+        bool(export) and not export.get("possible_source") and not checks.get("failed_here")
+    )
+    peers = state.get("implementation_peers", [])
+    received = (
+        any(
+            x.get("recipient") == "A" and x.get("seen") and x.get("patch") and not x.get("applied")
+            for x in t.messages.values()
+        )
+        if owner
+        else False
+    )
+    # A progress message alone is not localization. Count only actually presented
+    # reports with inspection anchors or receipts; they still require verification.
+    located = owner and any(
+        item.get("recipient") == "A"
+        and item.get("seen")
+        and not item.get("patch")
+        and (
+            item.get("provenance", {}).get("same_version_receipts")
+            or re.search(
+                r"\b[\w./-]+\.(?:py|js|ts|c|cc|cpp|h|go|rs|java|rb)\b", item.get("claim", "")
+            )
+        )
+        for item in t.messages.values()
+    )
+    implement_now = (
+        owner
+        and needs_source
+        and (
+            priority
+            or closing
+            or progress.get("tokens", 0) >= 350000
+            or (progress.get("steps", 0) >= 6 and located)
+        )
+    )
+    if owner and timing.get("delivery_phase") == "last_opportunity":
+        phase = "integrate"
+    elif owner and received and needs_source:
+        phase = "integrate"
+    elif (
+        owner
+        and peers
+        and needs_source
+        and not priority
+        and not closing
+        and progress.get("tokens", 0) < 700000
+    ):
+        phase = "distinguish" if t.last_action.get("A") else "explore"
+    elif implement_now:
+        phase = "implement"
+    elif owner and closing:
         phase = "integrate"
     elif locked or (owner and not t.last_action.get(m)):
         phase = "explore"
-    elif owner and (checks.get("failed_here") or checks.get("earlier_failures")):
+    elif not owner and spec.get("product") == "patch":
+        phase = "implement" if empty else "repair" if checks.get("failed_here") else "challenge"
+    elif owner and not empty and (checks.get("failed_here") or checks.get("earlier_failures")):
         phase = "repair"
     elif (candidate or matched) and not owner:
         phase = "challenge"
@@ -99,6 +158,28 @@ def project(t, m, state, guide, locked, independent):
     else:
         phase = "distinguish"
     state["work_phase"] = phase
+    if owner and peers and not received and not closing and phase != "implement":
+        state["division_of_work"] = (
+            "Partner patch in progress: "
+            + ",".join(peers)
+            + ". Independently prepare a check or work outside that scope. Do not wait indefinitely."
+        )
+    if owner and peers and not received and phase == "distinguish" and not closing:
+        state["next_priority"] = state["division_of_work"]
+    elif owner and received:
+        state["next_priority"] = (
+            "Inspect received patches against your checkout and integrate only useful changes."
+        )
+    elif priority:
+        state["next_priority"] = priority
+    elif owner and phase == "implement":
+        state["next_priority"] = (
+            "No source repair identified. Move from investigation to a reversible implementation if justified."
+        )
+    if owner and state.get("next_priority"):
+        guide += " " + state["next_priority"]
+    if state.get("test_recovery"):
+        guide += " " + state["test_recovery"]
     # Both arms observe identical receipts. Only D1 replaces the v365 instruction wording.
     if not t.task.get("targeted"):
         return guide
@@ -111,13 +192,19 @@ def project(t, m, state, guide, locked, independent):
             if locked
             else " to A. Report limits or no_new_evidence. Finish when done."
         )
-    if owner and closing:
+    if owner and closing and phase == "integrate":
         return (
             brief
             + " Reconcile the current snapshot with open checks and peer reports. Preserve the best verified work."
         )
     lines = [brief, STAGES[phase]]
-    if candidate:
+    if not owner and not locked and spec.get("product") == "patch":
+        lines.append(
+            "Implement the assigned repair in your checkout. Send the actual patch to A with share(attach_patch=true) and state what you verified."
+        )
+    if owner and state.get("next_priority"):
+        lines.append(state["next_priority"])
+    if candidate and spec.get("product") != "patch":
         lines.append(
             f"Check {candidate['finding']} on {candidate['tree']} via public_test compare only if listed in review_targets or use the matching checkout. Flag missing access."
         )
@@ -148,7 +235,9 @@ def project(t, m, state, guide, locked, independent):
         ),
         {},
     )
-    if last.get("event_type") in ("execution_incident", "repeated_no_progress") or last.get(
+    if state.get("test_recovery"):
+        lines.append(state["test_recovery"])
+    elif last.get("event_type") in ("execution_incident", "repeated_no_progress") or last.get(
         "status"
     ) in {"probe_error", "invalid_target", "no_cases", "runner_error", "timeout", "not_run"}:
         lines.append(BLOCKED)
@@ -170,7 +259,7 @@ def trace(t, member, wire, kind, state=None):
         if data.get("candidate_review") or review.get("status") == "matching_checkout":
             candidate = review.get("tree")
     return dict(
-        prompt_version="v366-"
+        prompt_version="v367-"
         + (
             "osa"
             if osa

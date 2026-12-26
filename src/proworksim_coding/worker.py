@@ -698,7 +698,17 @@ def main():
             raise Boundary()
         if deciding:
             calls = response["choices"][0]["message"].get("tool_calls") or []
-            if len(calls) != 1 or calls[0]["function"]["name"] != "finish":
+            if (
+                routing.get("explicit_decline")
+                and len(calls) == 1
+                and calls[0]["function"]["name"] == "decline"
+            ):
+                interventions.append("declined")
+            if (
+                len(calls) != 1
+                or calls[0]["function"]["name"] != "finish"
+                or not routing["capabilities"]["finish"]
+            ):
                 interventions.append("final_choice_no_submission")
                 raise Boundary()
         if routing and routing.get("delivery_guard") and busy:

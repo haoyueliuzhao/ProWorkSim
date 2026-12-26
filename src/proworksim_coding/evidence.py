@@ -330,9 +330,29 @@ def terminal_blocker(result, command, obs, entry):
     if result["status"] in {"not_run", "tree_changed"}:
         return result
     primary = command.split("|", 1)[0].strip().removesuffix("2>&1").strip()
+    # A launch with an environment prefix or a pipe may expose a setup error.
+    # Keep the original command for success detection; never upgrade a masked exit.
+    diagnostic = re.sub(r"^(?:cd /testbed && )?(?:[A-Za-z_]\w*=[\w./:-]+[ \t]+)+", "", primary)
     runner = runner_of(primary, entry)
     text = (obs.get("output") or "") + "\n" + (obs.get("output_tail") or "")
     text = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text).replace("\r", "")
+    if (
+        not runner
+        and "Traceback (most recent call last)" in text
+        and obs.get("exit_code") not in (-1, 124, None)
+    ):
+        error = re.search(
+            r"(?m)^(?:django\.core\.exceptions\.)?(ModuleNotFoundError|ImproperlyConfigured|ImportError):",
+            text,
+        )
+        if error and (runner_of(diagnostic, entry) or result.get("runner") == "probe"):
+            missing = re.search(r"ModuleNotFoundError: No module named ['\"]([\w.]+)['\"]", text)
+            return dict(
+                result,
+                status="runner_error",
+                tests=None,
+                load_failure=dict(error=error[1], module=missing[1] if missing else None),
+            )
     if not runner:
         # A standalone probe cannot certify a pass. Keep interpreter failures separate.
         if result.get("runner") == "probe" and obs.get("exit_code") not in (-1, None, 124):

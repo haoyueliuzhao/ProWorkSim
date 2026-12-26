@@ -171,6 +171,60 @@ def bind_surface(routing, functions, materials):
                 guide,
             )
         )
+    if routing.get("explicit_decline") and routing.get("final_choice"):
+        can_submit = state.get("owner_progress", {}).get("changed", True)
+        if not can_submit:
+            functions.clear()
+            cap["finish"] = False
+            common = "Final decision. Unchanged checkout. No patch can be submitted."
+            state["next_action"] = "Call decline with a reason. There is no change to deliver."
+            guide = (
+                routing["persistent_role"]
+                + " No change from baseline. Decline explicitly. No further actions."
+            )
+        else:
+            guide = guide.replace(
+                "To decline submission, give a plain text reason without calling a tool.",
+                "To decline, call decline with a reason. Never express refusal inside finish.",
+            )
+        cap["decline"] = True
+        functions.append(
+            dict(
+                type="function",
+                function=dict(
+                    name="decline",
+                    description="End without submitting. Give a factual reason.",
+                    parameters=dict(
+                        type="object",
+                        properties=dict(reason=dict(type="string", minLength=1)),
+                        required=["reason"],
+                        additionalProperties=False,
+                    ),
+                ),
+            )
+        )
+    elif (
+        owner
+        and routing.get("persistent_role")
+        and not state.get("owner_progress", {}).get("changed", True)
+    ):
+        state["next_action"] = state.get(
+            "next_priority",
+            "No candidate yet. Use the public source to locate and implement a repair.",
+        )
+        if phase == "owner_review":
+            guide = (
+                routing["persistent_role"]
+                + " "
+                + state["next_action"]
+                + " Work on the checkout now. Save time to verify and finish. Do not attempt an empty submission."
+            )
+    if (
+        state.get("test_recovery")
+        and not routing.get("final_choice")
+        and "public_test" in available
+    ):
+        state["next_action"] += " " + state["test_recovery"]
     routing["capabilities"] = cap
     return "\n".join((header, common, json.dumps(state, ensure_ascii=False), guide))
 

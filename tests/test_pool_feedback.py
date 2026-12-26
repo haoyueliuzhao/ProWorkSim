@@ -24,7 +24,7 @@ class Feedback(TestCase):
         t = self.t
         menu = pool.registry(t, 5000000)
         spec = dict(
-            product="diagnosis", question="compatibility", input_case="R1", reason="untrusted claim"
+            job="compatibility", input_case="R1", reason="untrusted claim"
         )
         schema = menu["ADD_MEMBER"].schema
         with self.assertRaises(ValueError):
@@ -40,7 +40,7 @@ class Feedback(TestCase):
         t = self.t
         t.current["A"] = "edited"
         team, _ = pool.add(
-            t, dict(assignments=[dict(product="diagnosis", question="cause", input_case="issue")])
+            t, dict(assignments=[dict(job="cause", input_case="issue")])
         )
         t.graph(pool.compile_plan(t, team), 2)
         self.assertEqual(independence.routes(t, "A", []), [])

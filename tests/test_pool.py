@@ -7,7 +7,7 @@ from proworksim_coding.incident_response import record
 
 
 def spec(question):
-    return dict(product="alternative", question=question, input_case="issue")
+    return dict(job=question, input_case="issue")
 
 
 class PoolTests(TestCase):

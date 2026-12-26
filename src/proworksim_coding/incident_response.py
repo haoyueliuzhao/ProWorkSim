@@ -83,7 +83,14 @@ def record(t, m, r):
                 **({"module": module} if module else {}),
             )
 
-    for module in sorted(set(filter(None, map(dependency, r.get("initial_observation", []))))):
+    reported = {
+        e.get("module")
+        for e in t.events
+        if e["event_type"] == "execution_incident" and e["source_event"] == t.last_action[m]
+    }
+    for module in sorted(
+        set(filter(None, map(dependency, r.get("initial_observation", [])))) - reported
+    ):
         t.emit(
             "execution_incident",
             m,
@@ -172,3 +179,22 @@ def resume_owner(t, r, remaining, notices):
     notices["A"] = RESUME
     t.queue.clear()
     return True
+
+
+def recovery(events):
+    """Offer the supported public path until a counted test supersedes the setup problem."""
+    for e in reversed(events):
+        if e["event_type"] == "execution_incident" and e["status"] in ("dependency", "test_setup"):
+            return "Test launch blocked. Drop custom settings and shell pipelines. Use public_test mode=find with a keyword then mode=compare with one exact returned target. A setup error gives no verdict. Continue source work if still blocked."
+        if e["event_type"] in ("check_result", "artifact_review"):
+            r = e.get("result", e)
+            if r["status"] in ("passed", "failed") and r.get("tests"):
+                break
+            if r["status"] in (
+                "runner_error",
+                "probe_error",
+                "invalid_target",
+                "no_cases",
+                "not_run",
+            ):
+                return "No usable test result. Use public_test mode=find to discover a real test and mode=compare on one listed target. Omit settings overrides and shell pipes. For a peer version include its exact finding ID."
