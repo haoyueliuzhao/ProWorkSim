@@ -1,10 +1,11 @@
-"""v369 read-only projection from the existing task, organization, receipt and artifact records."""
+"""v370 read-only projection from the existing task, organization, receipt and artifact records."""
 
 from .reliability import relevant_files
 from .artifacts import classify
 from .independence import private
 
 GOALS = {
+    "return": "Send A the observation that could change the repair or test. Name the input or source, actual result and limitation. If blocked, state the obstacle. If exhausted, finish with no_new_evidence. No unsupported verdict.",
     "explore": "Inspect the public source or behavior independently for the assigned question before taking peer conclusions.",
     "distinguish": "Find a concrete input or caller that distinguishes plausible explanations. A pass shared by both versions does not demonstrate a repair.",
     "implement": "Turn the supported diagnosis into a focused source repair. If a prerequisite is missing, resolve only that specific uncertainty.",
@@ -15,7 +16,7 @@ GOALS = {
 FINAL = "Make the final submission decision for this checkout. State actual results and unresolved risks. Only finish submits. Use decline to withhold."
 ROLES = {
     "owner": "A owns the repair and is the sole integrator and submitter. Peer approval is optional.",
-    "peer": "Work independently within your assignment. Return the observed result and limits to A when permitted. A shared file is not integrated automatically.",
+    "peer": "Form your own view from the issue and source. Seek a missing case beyond other assigned directions. Agreement is fine. Return a concrete finding and its limits to A when permitted.",
 }
 
 
@@ -228,67 +229,183 @@ def fresh_handoffs(t):
     return rows[::-1]
 
 
-def activity(t, m):
-    key = t.package[m]
-    evs = [e for e in t.events if e["actor"] == m and e["work_package"] == key]
-    actions = [e for e in evs if e["event_type"] == "action"]
-    steps = [e["event_id"] for e in actions]
-    boundary = steps[-3] if len(steps) >= 3 else 0
-    evidence = []
-    seen = set()
-    blocker = 0
-    for e in evs:
-        tag = e["event_type"]
-        r = e.get("result", e)
-        if tag == "execution_incident" or (
-            tag in ("check_result", "artifact_review")
-            and r.get("status")
-            in ("probe_error", "invalid_target", "runner_error", "timeout", "no_cases")
+# Reuse the existing interim reporting budget. This is a review cue, never a quota.
+REPORT_BUDGET = 160_000
+
+
+def activity(t, member):
+    """Only observed work on this assignment. Never expose shell text or private hypotheses."""
+    key = t.package[member]
+    events = [e for e in t.events if e["actor"] == member and e.get("work_package") == key]
+    spent = 0
+    actions = []
+    attempts = set()
+    results = set()
+    changes = set()
+    returned = None
+    repeats = 0
+    last_signal = None
+    first_review = None
+    last_output = 0
+    at_output = 0
+    inspected = set()
+    blocker = None
+    tools = []
+    source_present = False
+    imported = {
+        e["project_version"]
+        for e in events
+        if e["event_type"] == "tree_match"
+        or (e["event_type"] == "artifact_checkpoint" and e["status"] == "applied")
+    }
+    manifested = {
+        e["project_version"]
+        for e in events
+        if e["event_type"] == "artifact_checkpoint" and e["status"] in ("created", "reverted")
+    }
+    for e in events:
+        kind = e["event_type"]
+        n = e["event_id"]
+        tree = e.get("project_version")
+        outcome = None
+        if kind == "execution_incident" or (
+            kind in ("check_result", "artifact_review")
+            and e["status"]
+            in ("probe_error", "invalid_target", "runner_error", "timeout", "no_cases", "not_run")
         ):
-            blocker = e["event_id"]
-        if (
-            tag == "artifact_checkpoint"
-            and e["status"] == "created"
-            and relevant_files({"files": dict.fromkeys(e.get("paths", []))})
-        ):
-            proof = ("change", e["project_version"])
+            blocker = n
+        if kind == "file_view_attempt" and e.get("path"):
+            inspected.add(e["path"])
+        if kind == "action":
+            tools.append(e.get("tools", []))
+            actions.append(n)
+            spent += e.get("tokens", 0)
+            if spent >= REPORT_BUDGET and first_review is None:
+                first_review = n
+        elif kind == "produced" and member == "A" and tree not in manifested:
+            # A bare owner version transition can reset elapsed work but cannot prove a source edit.
+            outcome = "transition"
+        elif kind == "artifact_checkpoint" and e["status"] in ("reverted", "applied"):
+            source_present = False
+        elif kind == "artifact_checkpoint" and e["status"] == "created":
+            if tree not in imported and any(
+                classify(p) == "source"
+                for p in relevant_files({"files": dict.fromkeys(e.get("paths", []))})
+            ):
+                source_present = True
+                if tree not in changes:
+                    changes.add(tree)
+                    outcome = "source_edit"
+        elif kind in ("check_result", "artifact_review"):
+            row = receipt(e, t.task["base_tree"])
+            r = e.get("result", e)
+            if row and row["input_id"]:
+                identity = (
+                    tree,
+                    row["target"],
+                    row["input_id"],
+                    row.get("probe_blob"),
+                    row["signal"],
+                    row["status"],
+                )
+                if identity in results:
+                    repeats += 1
+                else:
+                    results.add(identity)
+                    outcome = "check"
+                    last_signal = dict(
+                        event=n, tree=tree, status=row["status"], comparison=row["signal"]
+                    )
+                    if first_review is None:
+                        first_review = n
+            elif r.get("invocation"):
+                identity = (tree, r["invocation"], e["status"])
+                if identity in attempts:
+                    repeats += 1
+                attempts.add(identity)
+        elif kind == "public_test_arguments" and e["status"] == "reused":
+            repeats += 1
         elif (
-            tag in ("check_result", "artifact_review")
-            and r.get("tests")
-            and r["status"] in ("passed", "failed")
-            and not r.get("load_failure")
+            kind == "send"
+            and e.get("target") == "A"
+            and e.get("mode") in ("explicit", "automatic_finish")
         ):
-            proof = ("test", e["project_version"], r.get("invocation"), r["status"])
-        elif tag == "send" and e.get("mode") != "pool_route":
-            proof = ("return", e.get("claim"), e["project_version"])
-        elif tag == "file_view_attempt" and e.get("path"):
-            proof = ("inspection_attempt", e["path"])
-        else:
-            continue
-        if proof in seen:
-            continue
-        seen.add(proof)
-        if e["event_id"] >= boundary:
-            evidence.append(dict(kind=proof[0], event=e["event_id"]))
-    progress = [x for x in evidence if x["kind"] in ("change", "test", "return")]
+            if returned is None:
+                outcome = "report"
+            returned = n
+        if outcome:
+            last_output = n
+            at_output = spent
+            repeats = 0
+    boundary = actions[-3] if len(actions) >= 3 else 0
     state = (
         "blocked"
-        if blocker and (not progress or blocker > progress[-1]["event"])
+        if blocker and blocker > last_output
         else "new_result"
-        if progress
+        if last_output and last_output >= boundary
         else "investigating"
-        if evidence
+        if inspected or attempts
         else "no_recent_result"
         if actions
         else "starting"
     )
-    return dict(
+    answer = dict(
         assignment="AS:" + key,
-        steps=len(steps),
-        recent_tools=[x["tools"] for x in actions[-3:]],
-        signals=evidence[-3:],
+        steps=len(actions),
         state=state,
-        blocker=blocker or None,
+        recent_tools=tools[-3:],
+        inspected_paths=len(inspected),
+        blocker=blocker if state == "blocked" else None,
+        tokens=spent,
+        source_edits=len(changes),
+        own_edit=source_present,
+        distinct_checks=len(results),
+        observed_probes=len(attempts),
+        repeat_inputs=repeats,
+        report_event=returned,
+        since_output=spent - at_output,
+        output_event=last_output,
+    )
+    if last_signal:
+        answer["last_check"] = last_signal
+        answer["turn_after_check"] = bool(actions and actions[-1] > last_signal["event"])
+    if member != "A" and not returned and first_review is not None:
+        # One naturally scheduled opportunity, no extra model call or turn reservation.
+        unlocked = next(
+            (
+                e["event_id"]
+                for e in t.events
+                if e["actor"] == member and e["event_type"] == "independent_inspection"
+            ),
+            None,
+        )
+        if unlocked:
+            anchor = max(first_review, unlocked)
+            answer["return_now"] = not actions or actions[-1] <= anchor
+            # A spent exploration budget and a subsequent working turn without
+            # a return are cause to review the gap, not evidence the work is useless.
+            if (
+                actions
+                and actions[-1] > anchor
+                and spent >= REPORT_BUDGET
+                and not source_present
+                and not last_signal
+            ):
+                answer["review_gap"] = "blocked" if state == "blocked" else "no_observable_product"
+    if repeats and answer["since_output"] >= REPORT_BUDGET:
+        answer["review_repetition"] = True
+    return answer
+
+
+def repeated_failure(t, event):
+    """Age of an unchanged owner failure, not a judgment about the proposed fix."""
+    return (
+        sum(
+            e.get("tokens", 0)
+            for e in t.events
+            if e["event_id"] > event and e["actor"] == "A" and e["event_type"] == "action"
+        )
+        >= REPORT_BUDGET
     )
 
 
@@ -302,7 +419,10 @@ def compile_view(t, m, state, route, mail):
     allowed = bindings(t, m, mail)
     timing = state["coordination"]
     review = state.get("candidate_review")
-    tree = review["tree"] if review and review["finding"] in allowed else t.current[m]
+    # A peer assigned implementation tests its own draft. A received owner
+    # candidate is reference material, not the peer's implementation.
+    reviewing = bool(review and review["finding"] in allowed and spec.get("product") != "patch")
+    tree = review["tree"] if reviewing else t.current[m]
     board = (
         tests(t, m, tree, allowed)
         if not locked
@@ -330,6 +450,13 @@ def compile_view(t, m, state, route, mail):
         goal = "integrate"
     elif locked:
         goal = "explore"
+    elif (
+        not owner
+        and state.get("report_due")
+        and "A" in route.get("direct", [])
+        and state.get("work_progress", {}).get("return_now")
+    ):
+        goal = "return"
     elif board["open_failures"] and (owner or spec.get("product") == "patch"):
         goal = "repair"
     elif (
@@ -355,7 +482,17 @@ def compile_view(t, m, state, route, mail):
     ):
         goal = "challenge"
     elif not owner and spec.get("product") == "patch":
-        goal = "implement" if no_edit else "challenge"
+        # A copied tree, prior assignment, test or backup cannot stand in for this repair.
+        goal = "challenge" if state.get("work_progress", {}).get("own_edit") else "implement"
+    elif not owner and spec.get("focus") in (
+        "test_setup",
+        "entrypoint",
+        "cause",
+        "boundary",
+        "interpretation",
+        "compatibility",
+    ):
+        goal = "distinguish"
     elif not owner and review and review["finding"] in allowed:
         goal = "challenge"
     else:
@@ -367,11 +504,23 @@ def compile_view(t, m, state, route, mail):
             else ("integrate" if owner and timing.get("owner_window") else "challenge")
         )
     action = FINAL if route.get("final_choice") else GOALS[goal]
-    if not owner and not locked and spec.get("product") == "patch":
-        action += " Send A the repair using attach_patch=true when ready."
-    if not owner and state.get("report_due") and not locked:
-        action += " Send A any new result or blocker before further investigation. Do not repeat an earlier report."
-    if goal == "challenge" and review and review["finding"] in allowed:
+    if not owner and not locked:
+        if goal == "distinguish":
+            action = "Answer the assigned question. Compare against the public entry point or a preserved behavior. A different file or wording alone adds no evidence."
+        if goal != "return":
+            action = spec.get("objective", "").strip() + " " + action
+        else:
+            action = "For your assignment (" + spec.get("objective", "") + ") " + action
+        if spec.get("product") == "patch":
+            action += " Attach your own source change with attach_patch=true when ready. Do not send A's copy back."
+        if state.get("work_progress", {}).get("review_repetition"):
+            action += " This input has already been tried. Change the observation or report the limit and stop."
+    if owner and goal == "repair" and repeated_failure(t, board["open_failures"][0]["event"]):
+        board["reassess_expectation"] = True
+        action = "Reassess this unresolved failure. Check whether the expectation follows from the issue using a different public entry point or counterexample. If confirmed, make a focused fix and retest. Avoid repeating the same inspection."
+    if goal == "challenge" and spec.get("product") == "patch":
+        action += " Check your current local implementation, not a different received snapshot."
+    if goal == "challenge" and reviewing:
         action += " Use only the exact bound finding in review_targets or a matching checkout."
     role = ROLES["owner" if owner else "peer"]
     route.update(single_goal=True, audit_phase=goal, persistent_role=role)
@@ -402,6 +551,8 @@ def compile_view(t, m, state, route, mail):
         "candidate_review",
         "owner_progress",
         "reports_due",
+        "work_progress",
+        "other_active_directions",
         "handoffs",
         "implementation_peers",
         "version_reviews",
@@ -424,6 +575,8 @@ def compile_view(t, m, state, route, mail):
         )
     }
     if locked:
+        state.pop("other_active_directions", None)
+        state.pop("work_progress", None)
         state["coordination"].pop("peer_activity", None)
     state["assigned_inputs"] = {
         f: r for f, r in state.get("assigned_inputs", {}).items() if f in allowed

@@ -261,7 +261,7 @@ def trace(t, member, wire, kind, state=None):
     return dict(
         run_id=t.task["run_id"],
         agent_id=member,
-        prompt_version="v369-"
+        prompt_version="v370-"
         + (
             "osa"
             if osa
@@ -318,6 +318,7 @@ def visible(request):
     for k in (
         "version_reviews",
         "evidence_board",
+        "work_progress",
         "handoffs",
         "recent_results",
         "open_checks",
