@@ -226,6 +226,32 @@ def bind_surface(routing, functions, materials):
         and "public_test" in available
     ):
         state["next_action"] += " " + state["test_recovery"]
+    if routing.get("single_goal"):
+        # One rendering authority. Capabilities and end-of-budget restrictions survive.
+        if routing.get("final_choice"):
+            decision = (
+                original_guide.split("Current objective: ", 1)[1]
+                if cap["finish"]
+                else state["next_action"]
+            )
+            guide = routing["persistent_role"] + " Current objective: " + decision
+            state["next_action"] = "Only the offered final choices remain."
+        else:
+            guide = original_guide
+            state["next_action"] = instruction(cap, ctx["phase"], "Follow the current objective.")
+            if phase == "owner_review":
+                state["time_limit"] = "Owner-only window. Reserve time to submit."
+        ctx.pop("reporting", None)
+        for field in ("verification_guide", "review_guide"):
+            if materials and field in materials:
+                materials[field] = materials[field].replace(
+                    "Share the first counterexample or blocker promptly.", ""
+                )
+    if routing.get("solo_baseline") and not routing.get("final_choice"):
+        guide = ""
+        state["next_action"] = "Use the public checkout. Only finish submits."
+        if phase == "owner_review":
+            state["next_action"] += " Reserve time to submit."
     routing["capabilities"] = cap
     return "\n".join((header, common, json.dumps(state, ensure_ascii=False), guide))
 
@@ -341,3 +367,18 @@ def evidence_error(route, name, args):
         ):
             return bad(k, p.get("enum", "nonempty text" if p["type"] == "string" else p["type"]))
     return None
+
+
+def retry_empty_choice(response, cap):
+    """Only blank final decisions with a nonempty candidate and no dispatched tool."""
+    if not (cap.get("finish") and cap.get("decline")) or response.get("stop"):
+        return False
+    choices = response.get("choices", [])
+    if len(choices) != 1 or choices[0].get("finish_reason") not in ("stop", "length"):
+        return False
+    msg = choices[0].get("message", {})
+    return (
+        bool(msg)
+        and not any(msg.get(k) for k in ("tool_calls", "function_call", "refusal"))
+        and not str(msg.get("content") or "").strip()
+    )

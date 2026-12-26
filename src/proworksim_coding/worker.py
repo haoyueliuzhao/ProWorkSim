@@ -21,11 +21,13 @@ if __name__ != "__main__":
         public_arguments,
         public_contract,
         checked_public,
+        bounded_public,
         PUBLIC_MAX_SECONDS,
     )
     from .runtime_contract import (
         bind_surface,
         check_surface,
+        retry_empty_choice,
         share_error,
         evidence_contract,
         evidence_error,
@@ -592,6 +594,8 @@ def main():
 
     catalog = {}
     public_runs = []
+    check_cache = {}
+    current_request = None
     test_audit = []
     evidence_notes = []
     evidence_errors = []
@@ -608,7 +612,7 @@ def main():
     deciding = False
 
     def complete(**kw):
-        nonlocal deciding, busy, recovery_notice
+        nonlocal deciding, busy, recovery_notice, current_request
         request = {
             k: kw[k]
             for k in ("messages", "tools", "tool_choice", "max_tokens")
@@ -696,6 +700,23 @@ def main():
         response = json.loads(input())
         if response.get("stop"):
             raise Boundary()
+        if (
+            deciding
+            and routing.get("v368")
+            and retry_empty_choice(response, routing["capabilities"])
+        ):
+            # No action has been executed. The host reserves and charges this request normally.
+            interventions.append("final_blank_retry")
+            request["messages"][-1]["content"] += (
+                " Last response was empty. Select finish or decline once for this same checkout."
+            )
+            emit(request=request)
+            retry = json.loads(input())
+            if not retry.get("stop"):
+                response = retry
+            else:
+                interventions.append("final_retry_not_admitted")
+        current_request = response.get("id")
         if deciding:
             calls = response["choices"][0]["message"].get("tool_calls") or []
             if (
@@ -940,7 +961,10 @@ def main():
                     )
                 tree = imported[action.finding]
                 names = test_index(base, tree, cfg["public_tests"], cfg["issue"])[0]
-            record, display = check_public(
+            reuse = bool(routing and routing.get("v368"))
+            run = bounded_public if reuse else check_public
+            record, display = run(
+                *([check_cache] if reuse else []),
                 cfg["public_tests"],
                 base,
                 tree,
@@ -949,7 +973,19 @@ def main():
                 names,
                 seconds=action.timeout,
                 local_probe_tree=before if routing.get("team_review") and action.finding else None,
+                **({"request": current_request} if reuse else {}),
             )
+            if display.get("reused"):
+                test_audit.append(
+                    dict(
+                        request=current_request,
+                        mode=action.mode,
+                        target=action.target,
+                        status="reused",
+                        original_request=display["original_request"],
+                        checked_tree=tree,
+                    )
+                )
             if action.finding:
                 if record:
                     record.update(finding=action.finding, tree=tree)
@@ -1209,6 +1245,7 @@ def main():
                         knowledge=session.state.activated_knowledge_skills,
                         agent_state=session.state.agent_state,
                         sent=sorted(sent),
+                        check_cache=check_cache,
                         inbox=str(inbox),
                         attachments=attachments,
                         accepted=accepted,
@@ -1226,6 +1263,7 @@ def main():
                 from openhands.sdk.event.base import Event
 
                 state = turn["restore"]
+                check_cache.update(state.get("check_cache", {}))
                 if not fresh or state["member"] != cfg["member"] or state["base"] != base:
                     raise ValueError("Invalid restore destination")
                 candidate = state["candidate"]

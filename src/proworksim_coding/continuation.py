@@ -55,6 +55,7 @@ def open_team(model, task):
 
 def worker_turn(actor, t, m, mail, model, notice, timing=None):
     route = t.routing(m)
+    route["v368"] = t.task.get("pool_protocol") == "v368"
     route["explicit_decline"] = bool(t.task.get("pool"))
     route["team_review"] = bool(t.task.get("team_review"))
     route["work_gap"] = bool(t.task.get("work_gap"))
@@ -176,12 +177,36 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
                 from .work_product import WORKER
 
                 guide += " " + WORKER
-    if t.task.get("work_gap"):
+    if t.task.get("work_gap") and not t.task.get("graph_focus"):
         from .evidence import recent_verification
 
         latest = recent_verification(t, m)
         if latest:
             state["last_verification"] = latest
+    if t.task.get("graph_focus"):
+        from .closure import compile_view
+
+        guide = compile_view(t, m, state, route, mail)
+    elif route["v368"] and t.task.get("pool") == "S":
+        # Use the SDK system prompt and shared execution contract, without team strategy.
+        guide = ""
+        route["persistent_role"] = "You own the issue and delivery."
+        route["solo_baseline"] = True
+        for key in list(state):
+            if key not in {
+                "assignment",
+                "owner_progress",
+                "you",
+                "integrator",
+                "current_tree",
+                "organization_version",
+                "coordination",
+                "assignment_id",
+                "last_verification",
+                "work_package",
+            }:
+                state.pop(key)
+        state["assignment"] = dict(state["assignment"])
     route["context"] = "\n".join((header, common, json.dumps(state), guide))
     route["reply_authors"].update(
         {x["id"]: x["author"] for x in mail if x["author"] in route["direct"]}
@@ -398,7 +423,9 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
             r["visible"].setdefault(f, call)
     if t.task.get("four_views"):
         r.update(presented_inputs=list(presented_inputs), readable_inputs=readable_inputs)
-    r.update(graph_request=next(iter(graph_requests), None), graph_version=t.graph_version)
+    r.update(
+        graph_request=graph_requests[-1] if graph_requests else None, graph_version=t.graph_version
+    )
     if t.task.get("unified") and graph_requests:
         r["shown_checks"] = [
             x["event"]
@@ -579,6 +606,19 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
             mail, held = filter_inputs(before, m, mail, "id")
             if held:
                 inbox[m] = held
+        if t.task.get("graph_focus") and m != "A":
+            from .closure import bindings
+
+            allowed = bindings(before, m)
+            mail, held = (
+                [x for x in mail if x["id"] in allowed],
+                [x for x in mail if x["id"] not in allowed],
+            )
+            if held:
+                inbox.setdefault(m, []).extend(held)
+            ctx["peer_activity"] = [
+                x for x in ctx.get("peer_activity", []) if x["finding"] in allowed
+            ]
         return mail, ctx
 
     actors = {}

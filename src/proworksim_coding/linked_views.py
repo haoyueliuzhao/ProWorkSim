@@ -342,6 +342,9 @@ def build(task, events, registry, *, outcome=None, annotations=()):
             blocked = status in {"invalid_target", "not_run", "discovery", "rejected"}
             products[run] = dict(
                 type="TestAttempt" if blocked else "TestRun",
+                requirement_scope=e.get("requirement_scope",[]),
+                probe_blob=r.get("probe_blob"),
+                coverage="unconfirmed",
                 target=ident[3],
                 snapshot_id=snapshot(tree, None),
                 exit_code=r.get("exit_code"),

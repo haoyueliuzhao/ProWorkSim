@@ -460,3 +460,40 @@ def checked_public(params, raw):
     if "timeout" in raw:
         raw["timeout"] = min(PUBLIC_MAX_SECONDS, int(raw["timeout"]))
     return None
+
+
+def bounded_public(
+    cache, entry, base, tree, mode, target, names, *, seconds, local_probe_tree, request
+):
+    """One worker, immutable inputs. A cache hit does not issue another run receipt."""
+    import json
+
+    identity = json.dumps(
+        [entry["runner"], entry["command"], base, tree, mode, target, seconds, local_probe_tree],
+        separators=(",", ":"),
+    )
+    if identity in cache:
+        return None, dict(
+            cache[identity],
+            executed=False,
+            reused=True,
+            note="Same input and versions. This is a previous result, not a new execution. Choose a different behavior or change the candidate.",
+        )
+    record, display = check_public(
+        entry, base, tree, mode, target, names, seconds=seconds, local_probe_tree=local_probe_tree
+    )
+    if record and not record.get("invalid"):
+        result = structured_check(record, entry, tree, tree)
+        both = [result] + ([result["reference"]] if result.get("reference") else [])
+        if all(
+            r.get("tests") and r.get("status") in ("passed", "failed") and not r.get("load_failure")
+            for r in both
+        ):
+            if len(both) == 2 and result["status"] == both[1]["status"] == "passed":
+                display["note"] = (
+                    "Both versions pass. This input does not demonstrate a repair. Seek an observable counterexample or preserved boundary."
+                )
+            if len(cache) >= 24:
+                cache.pop(next(iter(cache)))
+            cache[identity] = dict(display, original_request=request)
+    return record, display

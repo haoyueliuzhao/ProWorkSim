@@ -174,6 +174,10 @@ class Timeline:
                 tests=check["tests"],
                 method=check.get("method"),
                 test_target=check.get("target"),
+                requirement_scope=list(
+                    w.get("definition", {}).get("requirement_refs") or w["requirements"]
+                ),
+                probe_blob=check.get("probe_blob"),
                 **({"probe_failure": check["probe_failure"]} if check.get("probe_failure") else {}),
                 **({"available": check["available"]} if check.get("available") else {}),
                 reference=check.get("reference"),
@@ -308,7 +312,7 @@ class Timeline:
             w["reports"].append(fid)
         if self.task.get("flow"):
             self.registry.register(self, fid, e)
-            if self.task.get("pool") and ((m == "A" and patch) or e.get("mode") == "pool_route"):
+            if self.task.get("pool") and (dest != "A" or e.get("mode") == "pool_route"):
                 self.emit(
                     "pool_input",
                     dest,

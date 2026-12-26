@@ -350,6 +350,10 @@ def observe(t, m, result):
             tree=row["tree"],
             source=msg["file_seen"],
             result=row,
+            requirement_scope=list(
+                t.work[t.package[m]].get("definition", {}).get("requirement_refs")
+                or t.work[t.package[m]]["requirements"]
+            ),
             status=row["status"],
             audience=sorted({msg["author"], t.plan["integrator"]}),
         )
@@ -371,7 +375,7 @@ def journal(folder, t):
                 run_id=t.task["run_id"],
                 idempotency_key=receipt_id(t.task, e["actor"], e["event_id"]),
                 parent=e.get("source_event"),
-                protocol=t.task.get("pool_protocol","v365")
+                protocol=t.task.get("pool_protocol", "v365")
                 if t.task.get("pool")
                 else "v358"
                 if t.task.get("structured")

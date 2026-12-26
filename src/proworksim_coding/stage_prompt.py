@@ -259,14 +259,16 @@ def trace(t, member, wire, kind, state=None):
         if data.get("candidate_review") or review.get("status") == "matching_checkout":
             candidate = review.get("tree")
     return dict(
-        prompt_version="v367-"
+        run_id=t.task["run_id"],
+        agent_id=member,
+        prompt_version="v368-"
         + (
             "osa"
             if osa
             else "summary"
             if kind == "summary"
             else "targeted"
-            if t.task.get("targeted")
+            if t.task.get("graph_focus") or t.task.get("targeted")
             else "common"
         ),
         role="organizer" if osa else "owner" if owner else "investigator",
@@ -315,6 +317,8 @@ def visible(request):
 
     for k in (
         "version_reviews",
+        "evidence_board",
+        "open_checks",
         "check_scope",
         "checks",
         "findings",
