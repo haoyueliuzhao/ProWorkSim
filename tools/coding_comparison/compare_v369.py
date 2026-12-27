@@ -56,8 +56,8 @@ def trace(folder):
     return c
 
 
-def compare(root):
-    old = read(root.parent / "local-v368" / "metrics.json")
+def compare(root, baseline="local-v368"):
+    old = read(root.parent / baseline / "metrics.json")
     new = read(root / "metrics.json")
     if not old or not new:
         raise ValueError("Requires both complete score summaries")
