@@ -24,3 +24,9 @@
 - 使用 [启动入口](../../tools/coding_comparison/native_v370.py) 创建独立队列，普通用户服务 proworksim-native-v370.service。数据工作区 runs/local-v370 中的 progress.jsonl 记录排队、加载、推理、评分及释放。开局等待 GPU 时不计入模型运行时间。观察器只读，不影响线上提示和决策。
 
 [交回统计程序](../../tools/coding_comparison/outcomes_v370.py)可在代码工作树使用项目数据目录执行。队列完成、metrics.json 已写出后加 --final 生成与 v369 对照的完整统计。冻结配置指纹为 `90b8570695ac1169eec8094c8d175be8434b26a174ccf12a747e642164da9234`。
+
+## 2026 年 12 月 27 日暂停记录
+
+按用户指令停止派发。48 个计划回合中，10 个已评分，12 个在完成当前行动后保存，26 个未启动。队列已退出，4 张卡全部释放，保留 PAUSE 标记。汇总中的 38 个未定均为暂停或未启动，不能计作失败。[暂停清单](../../artifacts/local-v370-online/pause.json)记录各保存点相对数据目录的路径、摘要和剩余预算。
+
+暂停前，SymPy-15976 的 F3 第一种子成员 C 执行的调试脚本循环未推进。仅中断该调试命令，原回合继续至暂停，未重采。[干预记录](../../artifacts/local-v370-online/intervention.json)保留了动作、回执和后续配对分析时的剔除口径。
