@@ -8,10 +8,12 @@ import sys
 import tempfile
 import time
 
-import native_v370 as original
-from native_v370 import P, r, PLAN
-
+# The scorer and inference services enable PYTHONSAFEPATH.
 HERE = Path(__file__).resolve()
+sys.path.insert(0, str(HERE.parent))
+import native_v370 as original  # noqa: E402
+from native_v370 import P, r, PLAN  # noqa: E402
+
 PAUSE = r.CODE / "artifacts/local-v370-online/pause.json"
 FROZEN = "90b8570695ac1169eec8094c8d175be8434b26a174ccf12a747e642164da9234"
 
@@ -173,7 +175,9 @@ def main(op, *args):
     done = set(map(key, manifest["scored"]))
     if op == "generate" and tuple(args[:2]) in done:
         raise ValueError("already scored")
-    if op in ("serve", "score") or (op == "generate" and tuple(args[:2]) not in saved):
+    if op in ("serve", "score", "scorecheck") or (
+        op == "generate" and tuple(args[:2]) not in saved
+    ):
         return original.main(op, *args)
     if Path(sys.executable) != r.PY:
         os.execv(str(r.PY), [str(r.PY), str(HERE), op, *args])
