@@ -29,8 +29,10 @@ def collect():
     by_packet = {}
     src = {}
     mapping = {}
+    recovery = read(ART / "resume.json") or {"jobs": []}
     for key, tag in batch["jobs"]:
-        path = r.pilot.CACHE / "local-v372h/generation" / tag / key
+        group = "local-v372j" if [key, tag] in recovery["jobs"] else "local-v372h"
+        path = r.pilot.CACHE / group / "generation" / tag / key
         row = read(path / "summary.json")
         if not row:
             continue

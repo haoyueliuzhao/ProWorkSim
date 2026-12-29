@@ -38,10 +38,41 @@ def seal(batch):
     )
 
 
+def resume_plan():
+    """Reuse the old inputs and order. Only identities with no original attempt may run."""
+    paused = r.read(ART / "pause-20261229.json")
+    original = r.read(ART / "gen.json")
+    saved = r.read(ART / "paused-candidates.json")
+    old = r.DATA / paused["root"]
+    assert (old / "PAUSE").is_file() and not paused["interrupted"]
+    assert paused["plan_sha256"] == r.digest(ART / "gen.json")
+    jobs = []
+    for key, tag in original["jobs"]:
+        name = f"{tag}-{key}"
+        path = old / "generation" / tag / key
+        if name in paused["never_started"]:
+            assert not path.exists() and name not in saved
+            jobs.append([key, tag])
+            continue
+        row = saved[name]
+        assert all(row[k] == v for k, v in r.read(path / "summary.json").items())
+        for filename, expected in row["files"].items():
+            (file,) = path.glob(f"calls/gen/*/{filename}")
+            assert r.digest(file) == expected
+    assert len(jobs) == len(paused["never_started"]) == 33 and len(saved) == 57
+    files = dict(original["inputs"])
+    files[str(HERE.relative_to(r.CODE))] = r.digest(HERE)
+    for filename in ("gen.json", "pause-20261229.json", "paused-candidates.json"):
+        item = ART / filename
+        files[str(item.relative_to(r.CODE))] = r.digest(item)
+    assert all(r.digest(r.CODE / k) == v for k, v in files.items())
+    return dict(original, jobs=jobs, inputs=files, parent=paused["plan_sha256"])
+
+
 def main(batch, op, *args):
-    assert os.getuid() and batch in ["reflect", "gen"]
+    assert os.getuid() and batch in ["reflect", "gen", "resume"]
     os.umask(0o077)
-    short = "r" if batch == "reflect" else "h"
+    short = {"reflect": "r", "gen": "h", "resume": "j"}[batch]
     r.configure("v372" + short, HERE)
     P.ROOT = P.host.ROOT = r.DATA
     P.RUN = r.base.RUN
@@ -51,7 +82,7 @@ def main(batch, op, *args):
     plan = ART / (batch + ".json")
     if op == "launch":
         assert not plan.exists() and not P.WORK.exists()
-        sealed = seal(batch)
+        sealed = resume_plan() if batch == "resume" else seal(batch)
         if batch == "gen":
             prior = r.read(ART / "prelaunch-gen.json")
             assert not (P.CACHE / "local-v372g/generation").exists()
@@ -101,7 +132,7 @@ def main(batch, op, *args):
             prompt += "\n" + (ART / (tag + ".txt")).read_text().strip()
         user = (ART / "packets" / (key + ".json")).read_text()
     ans = model(
-        batch,
+        "gen" if batch == "resume" else batch,
         dict(
             messages=[dict(role="system", content=prompt), dict(role="user", content=user)],
             max_tokens=p["max_tokens"],
