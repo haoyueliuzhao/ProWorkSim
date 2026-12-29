@@ -209,30 +209,16 @@ def freeze_verification():
 
 
 def admission(units, *, max_cards=4):
-    from native_v347 import tier, reserved
+    # Use the same free-VRAM tiers as serve(), even for compute-busy cards.
+    from native_v347 import devices, reserved
 
     blocked = reserved() | {u["card"] for u in units.values()}
-    if len(blocked) >= max_cards:
+    room = max_cards - len(blocked)
+    if room <= 0:
         return []
     try:
-        raw = subprocess.check_output(
-            [
-                "nvidia-smi",
-                "--query-gpu=index,utilization.gpu,memory.free,memory.total",
-                "--format=csv,noheader,nounits",
-            ],
-            text=True,
-            timeout=60,
-        )
-        choices = []
-        for line in raw.splitlines():
-            values = [v.strip() for v in line.split(",")]
-            if len(values) != 4 or not all(v.isdecimal() for v in values):
-                continue
-            i, pct, free, total = map(int, values)
-            if total >= 80000 and i not in blocked and tier(free) and pct < 90:
-                choices.append((pct, -free, i))
-        return [i for _, _, i in sorted(choices)]
+        rows = devices(timeout=60)
+        return sorted(rows.keys() - blocked, key=lambda i: (-rows[i][0], i))[:room]
     except (OSError, subprocess.SubprocessError) as exc:
         pilot.log("capacity_probe_unavailable", reason=str(exc)[:160])
         return []

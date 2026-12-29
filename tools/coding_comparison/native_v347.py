@@ -47,7 +47,7 @@ def devices(*, timeout=10):
         fields = [x.strip() for x in line.split(",")]
         if len(fields) == 3 and all(x.isdecimal() for x in fields):
             i, free, total = map(int, fields)
-            if total >= 80000 and tier(free):
+            if tier(free) and total >= free:
                 rows[i] = (free, total)
     return rows
 

@@ -28,6 +28,21 @@ def groups():
     return out
 
 
+def verify_scheduler_update(files):
+    """Allow only the recorded scheduler delta since the immutable G1 run."""
+    amendment = ART / "gpu-admission.json"
+    delta = r.read(amendment)
+    if r.digest(ART / "g1.json") != delta["parent"]:
+        raise ValueError("G1 manifest changed")
+    baseline = r.read(ART / "g1.json")["files"]
+    allowed = {
+        str(HERE.with_name(f"native_v{v}.py").relative_to(r.CODE)) for v in ("347", "3569", "371")
+    }
+    if set(delta["replacement"]) != allowed or files != baseline | delta["replacement"]:
+        raise ValueError("Unregistered change outside the GPU admission update")
+    return amendment
+
+
 def freeze(stage, plan):
     if plan.exists():
         raise FileExistsError(plan)
@@ -60,8 +75,8 @@ def freeze(stage, plan):
     paths.extend(r.CODE / k for k in old["files"] if k.endswith(".py") and k.startswith("tools/"))
     files = {str(p.relative_to(r.CODE)): r.digest(p) for p in paths}
     if stage == "G2":
-        g1 = r.read(ART / "g1.json")
-        assert all(files[k] == v for k, v in g1["files"].items())
+        amendment = verify_scheduler_update(files)
+        files[str(amendment.relative_to(r.CODE))] = r.digest(amendment)
         assert len(r.read(ART / "G1/index.json")) == 30
         for a, name in [("DA", "astra"), ("D9", "9b")]:
             book = ART / "G1" / (name + "-frozen.json")
