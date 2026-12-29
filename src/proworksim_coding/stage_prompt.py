@@ -267,7 +267,7 @@ def trace(t, member, wire, kind, state=None):
     return dict(
         run_id=t.task["run_id"],
         agent_id=member,
-        prompt_version="v371-"
+        prompt_version="v372-"
         + (
             "osa"
             if osa

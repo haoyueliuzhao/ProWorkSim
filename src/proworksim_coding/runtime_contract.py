@@ -382,3 +382,14 @@ def retry_empty_choice(response, cap):
         and not any(msg.get(k) for k in ("tool_calls", "function_call", "refusal"))
         and not str(msg.get("content") or "").strip()
     )
+
+
+def reconsider_decline(response, capabilities):
+    """An unexecuted decline on a submittable checkout may be reconsidered exactly once."""
+    if not capabilities.get("finish") or not capabilities.get("decline"):
+        return False
+    choices = response.get("choices", [])
+    if len(choices) != 1:
+        return False
+    calls = choices[0].get("message", {}).get("tool_calls") or []
+    return len(calls) == 1 and calls[0].get("function", {}).get("name") == "decline"

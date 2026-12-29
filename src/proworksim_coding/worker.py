@@ -28,6 +28,7 @@ if __name__ != "__main__":
         bind_surface,
         check_surface,
         retry_empty_choice,
+        reconsider_decline,
         share_error,
         evidence_contract,
         evidence_error,
@@ -413,11 +414,11 @@ def project_wire(request, routing, materials=None):
             )
             if routing.get("check_requirements"):
                 fn["parameters"]["properties"]["requirement"]=dict(type="string",enum=routing["check_requirements"],description="Optional public quote this check is meant to test. Does not certify coverage.")
-                fn["description"] += " For compare, you can supply a newly added local test_*.py path, copied unchanged to both snapshots (Django: tests/app/test_*.py). Prefer an issue behavior that failed before. Separate this from regression checks."
+                fn["description"] += " Compare can copy one new local test_*.py to both versions. For Django use tests/<existing_app>/test_*.py with unittest.TestCase and a test_ method. Check the same behavior fails before and passes after, separately from regressions."
                 fn["parameters"]["properties"]["target"]["description"] += " Compare also accepts a new local test path."
             if routing.get("team_review") and "finding" in fn["parameters"]["properties"]:
                 fn["description"] += (
-                    " For a peer comparison, target may also be one new local test_*.py file in your checkout. It is copied unchanged into temporary base and peer trees. Existing files cannot be overridden. For Django use tests/app/test_*.py."
+                    " For a peer comparison, target may also be one new local test_*.py file in your checkout. It is copied unchanged into temporary base and peer trees. Existing files cannot be overridden."
                 )
 
         elif fn["name"] == "public_test":
@@ -663,7 +664,7 @@ def main():
                     recovery_notice = None
                 if routing.get("team_review") and materials.get("review_targets"):
                     materials["review_guide"] += (
-                        " If public tests miss the behavior, add a new test_*.py inside this repository and compare its exact relative path using the peer finding ID. Django requires tests/app/test_*.py. The same new test runs on both snapshots."
+                        " If public tests miss the behavior, add a new test_*.py inside this repository and compare its exact relative path using the peer finding ID. The same new test runs on both snapshots."
                     )
                 if routing.get("delivery_guard") and not routing.get("final_choice"):
                     materials["testing_limits"] = (
@@ -720,6 +721,22 @@ def main():
                 response = retry
             else:
                 interventions.append("final_retry_not_admitted")
+        if deciding and routing.get("pool_run") and reconsider_decline(
+            response, routing["capabilities"]
+        ):
+            interventions.append("decline_confirmation")
+            request["messages"][-1]["content"] += (
+                " You selected decline. This would end WITHOUT submitting the nonempty checkout."
+                " No action has executed. Decide once more for this same checkout."
+                " To submit despite limitations choose finish(message)."
+                " To withhold submission choose decline(reason)."
+            )
+            emit(request=request)
+            retry = json.loads(input())
+            if not retry.get("stop"):
+                response = retry
+            else:
+                interventions.append("decline_confirmation_not_admitted")
         current_request = response.get("id")
         if deciding:
             calls = response["choices"][0]["message"].get("tool_calls") or []

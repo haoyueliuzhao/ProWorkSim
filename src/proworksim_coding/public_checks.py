@@ -287,6 +287,7 @@ def check_public(entry, base, tree, mode, target, names, *, seconds=90, local_pr
             )
         return record, dict(
             status="invalid_target" if invalid else "discovery",
+            outcome="target_not_found" if invalid else "discovery",
             executed=False,
             available=choices or [],
             note="No test ran. " + tip,

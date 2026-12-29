@@ -297,6 +297,24 @@ def load_failure(text, code):
     return None
 
 
+def verification_outcome(row):
+    """Keep legacy receipt state separate from the actionable runner diagnosis."""
+    status = row["status"]
+    if status in ("timeout", "tree_changed"):
+        return status
+    if (row.get("load_failure") or {}).get("error") in ("ImportError", "ModuleNotFoundError"):
+        return "import_error"
+    if status == "invalid_target":
+        return "target_not_found"
+    if status == "no_cases":
+        return "zero_collected"
+    if status == "failed" and row.get("tests"):
+        return "assertion_failed" if row.get("failures") else "test_error"
+    if status == "passed" and not row.get("tests"):
+        return "zero_collected"
+    return status
+
+
 def structured_check(record, entry, before, after):
     target = record["target"]
     command = entry["command"] + " " + target
@@ -328,6 +346,9 @@ def structured_check(record, entry, before, after):
             x["status"] = "invalid_target"
         elif item["exit_code"] is None:
             x["status"] = "runner_error"
+        # unittest may count a synthetic _FailedTest as one executed case.
+        if x["status"] == "invalid_target":
+            x["tests"] = None
         if not x.get("tests") and x["status"] in (
             "no_cases",
             "runner_error",
@@ -336,7 +357,14 @@ def structured_check(record, entry, before, after):
         ):
             failure = load_failure(item["output"], item["exit_code"])
             if failure:
-                x["load_failure"] = failure
+                label = target.removesuffix(".py").removeprefix("tests/").replace("/", ".")
+                missing = failure.get("module")
+                # Missing selected module and a missing import inside a found module differ.
+                if missing and (label == missing or label.startswith(missing + ".")):
+                    x["status"] = "invalid_target"
+                else:
+                    x["load_failure"] = failure
+                    x["status"] = "runner_error"
         rows.append(x)
     result = rows[-1]
     if result["tree"] != before or before != after:
@@ -442,7 +470,7 @@ def terminal_blocker(result, command, obs, entry):
 def check_feedback(record):
     """Only describe facts supported by a single runner receipt, never issue-level success."""
     status = record["status"]
-    valid = status in {"passed", "failed"} and (record.get("tests") or 0) > 0
+    valid = status in {"passed", "failed"} and (record.get("tests") or 0) > 0 and not record.get("load_failure")
     ref = record.get("reference") or {}
     matched = bool(
         valid
@@ -495,7 +523,17 @@ def check_feedback(record):
         )
     if issues:
         hint = "Setup failed on the listed version(s). No comparison. Repair the probe using installed tools or isolate the behavior another way."
+    outcome = verification_outcome(record)
+    baseline_outcome = verification_outcome(ref) if ref else None
+    if "import_error" in (outcome, baseline_outcome):
+        hint = ("Import failed. Check the dependency and import path on the affected snapshot. "
+                "If only the candidate fails to load, inspect its changes. No paired verdict.")
+    elif "zero_collected" in (outcome, baseline_outcome):
+        hint = ("No runnable cases on at least one side. Check discovery. For Django use a "
+                "unittest.TestCase subclass and a test_ method. No paired verdict.")
     return dict(
+        outcome=outcome,
+        baseline_outcome=baseline_outcome,
         **({"setup_errors": issues} if issues else {}),
         **({"import_issue": record["import_issue"]} if record.get("import_issue") else {}),
         status=status,

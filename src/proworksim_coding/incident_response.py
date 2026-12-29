@@ -185,9 +185,14 @@ def recovery(events):
     """Offer the supported public path until a counted test supersedes the setup problem."""
     for e in reversed(events):
         if e["event_type"] == "execution_incident" and e["status"] in ("dependency", "test_setup"):
+            if e.get("module"):
+                return "Import failed. Inspect the runner environment and module path. Use installed dependencies. Compare with baseline before blaming product code."
             return "Test launch blocked. Drop custom settings and shell pipelines. Use public_test mode=find with a keyword then mode=compare with one exact returned target. A setup error gives no verdict. Continue source work if still blocked."
         if e["event_type"] in ("check_result", "artifact_review"):
             r = e.get("result", e)
+            from .evidence import check_feedback
+            if r.get("load_failure") or r.get("status") in ("no_cases", "timeout") or (r.get("reference") or {}).get("load_failure"):
+                return check_feedback(r)["note"]
             if r["status"] in ("passed", "failed") and r.get("tests"):
                 break
             if r["status"] in (
