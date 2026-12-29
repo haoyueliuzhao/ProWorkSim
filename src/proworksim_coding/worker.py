@@ -411,6 +411,10 @@ def project_wire(request, routing, materials=None):
                 materials.get("review_targets", {}) if routing.get("evidence_arm") else (),
                 peer_search=routing.get("four_views", False),
             )
+            if routing.get("check_requirements"):
+                fn["parameters"]["properties"]["requirement"]=dict(type="string",enum=routing["check_requirements"],description="Optional public quote this check is meant to test. Does not certify coverage.")
+                fn["description"] += " For compare, you can supply a newly added local test_*.py path, copied unchanged to both snapshots (Django: tests/app/test_*.py). Prefer an issue behavior that failed before. Separate this from regression checks."
+                fn["parameters"]["properties"]["target"]["description"] += " Compare also accepts a new local test path."
             if routing.get("team_review") and "finding" in fn["parameters"]["properties"]:
                 fn["description"] += (
                     " For a peer comparison, target may also be one new local test_*.py file in your checkout. It is copied unchanged into temporary base and peer trees. Existing files cannot be overridden. For Django use tests/app/test_*.py."
@@ -929,6 +933,7 @@ def main():
             ]
 
     class PublicTestAction(Action):
+        requirement: str = ""
         mode: str
         target: str
         finding: str = ""
@@ -972,7 +977,7 @@ def main():
                 action.target,
                 names,
                 seconds=action.timeout,
-                local_probe_tree=before if routing.get("team_review") and action.finding else None,
+                local_probe_tree=before if routing.get("pool_run") or (routing.get("team_review") and action.finding) else None,
                 **({"request": current_request} if reuse else {}),
             )
             if display.get("reused"):
@@ -995,6 +1000,9 @@ def main():
                         " For peer comparison keep this finding ID and use mode compare. The tree ID is not a test target."
                     )
             if record:
+                if action.requirement and action.requirement in routing.get("check_requirements",[]):
+                    record["intended_requirement"]=action.requirement
+                    display["intended_requirement"]=action.requirement
                 public_runs.append(record)
             return Receipt.from_text(text=json.dumps(display, ensure_ascii=False))
 

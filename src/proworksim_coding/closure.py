@@ -99,6 +99,8 @@ def receipt(e, base):
         target=target,
         input_id=invocation,
         scope=e.get("requirement_scope", []),
+        intended_requirement=r.get("intended_requirement"),
+        coverage="not_established",
         status=r["status"],
         cases=r["tests"],
         signal=signal,
@@ -224,7 +226,7 @@ def fresh_handoffs(t):
     for e in reversed(t.events):
         if e["event_type"] == "context_presented" and e["actor"] == "A":
             break
-        if e["event_type"] == "assignment_result" and e.get("handoff"):
+        if e["event_type"] in ("assignment_result","work_paused") and e.get("handoff"):
             rows.append(dict(event=e["event_id"], status=e["status"], **e["handoff"]))
     return rows[::-1]
 
@@ -330,8 +332,7 @@ def activity(t, member):
             and e.get("target") == "A"
             and e.get("mode") in ("explicit", "automatic_finish")
         ):
-            if returned is None:
-                outcome = "report"
+            # A report alone is not an independent technical milestone.
             returned = n
         if outcome:
             last_output = n

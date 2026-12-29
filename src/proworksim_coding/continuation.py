@@ -56,6 +56,7 @@ def open_team(model, task):
 def worker_turn(actor, t, m, mail, model, notice, timing=None):
     route = t.routing(m)
     route["pool_run"] = bool(t.task.get("pool"))
+    route["check_requirements"] = list(t.work[t.package[m]]["requirements"]) if route["pool_run"] else []
     route["explicit_decline"] = bool(t.task.get("pool"))
     route["team_review"] = bool(t.task.get("team_review"))
     route["work_gap"] = bool(t.task.get("work_gap"))
@@ -258,11 +259,16 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
     graph_requests = []
     reviews_read = []
 
+    visible_ids = set()
+
     def invoke(member, wire):
         if route["reliable"] and wire.get("tools"):
             from .runtime_contract import check_surface
 
             delivered = check_surface(wire)
+            if t.task.get("pool"):
+                from .stage_prompt import visible
+                visible_ids.update(visible(wire))
             if t.task.get("structured"):
                 local = json.loads(wire["messages"][-2]["content"].split("\n", 1)[1])
                 access.append(
@@ -394,6 +400,7 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
 
         r["search_miss"] = search_miss(calls[0][1].get("command"), r)
     if t.task.get("structured"):
+        r["visible_evidence_ids"]=sorted(visible_ids)
         r["access"] = [dict(x, request=req) for x, req in zip(access, graph_requests)]
     r["final_choice"] = route["final_choice"]
     r["offered_ids"] = route.get("pending_ids", [])
@@ -835,6 +842,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                             "context_presented",
                             m,
                             request=r["graph_request"],
+                            visible_evidence_ids=r.get("visible_evidence_ids",[]),
                             status=r["phase"],
                             focus=r["presented_focus"],
                             mail=r["presented_mail"],

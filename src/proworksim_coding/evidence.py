@@ -342,6 +342,8 @@ def structured_check(record, entry, before, after):
     if result["tree"] != before or before != after:
         result.update(tree=before, status="tree_changed")
     result.update(target=target, method=record["mode"])
+    if record.get("intended_requirement"):
+        result["intended_requirement"]=record["intended_requirement"]
     if len(rows) == 2:
         result["reference"] = rows[0]
     return result
@@ -451,6 +453,8 @@ def check_feedback(record):
         and (ref.get("tests") or 0) > 0
         and record.get("invocation")
         and ref.get("invocation") == record.get("invocation")
+        and ref.get("probe_blob")==record.get("probe_blob")
+        and not ref.get("load_failure") and not record.get("load_failure")
     )
     hints = {
         "invalid_target": "No usable target. Find a function or class and copy the exact listed label.",
@@ -499,6 +503,8 @@ def check_feedback(record):
         counted=valid,
         baseline=ref.get("status") if ref else None,
         different_status=status != ref["status"] if matched else None,
+        comparison=ref["status"]+"_to_"+status if matched else "unconfirmed",
+        issue_coverage="not_established",
         note=hint,
     )
 

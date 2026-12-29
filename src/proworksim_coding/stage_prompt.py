@@ -52,7 +52,7 @@ def receipts(t, viewer):
             if r["status"] == "failed" and tested == tree:
                 failures[e["event_id"]] = row
             continue
-        key = target, r["invocation"]
+        key = target, r["invocation"], r.get("probe_blob")
         if r["status"] == "failed":
             failures[tested, key] = row
         elif tested == tree:
@@ -60,11 +60,17 @@ def receipts(t, viewer):
             for k in list(failures):
                 if isinstance(k, tuple) and k[1] == key:
                     failures.pop(k)
-    current = [v for v in failures.values() if v["tree"] == tree]
+    from .closure import relation
+    current = []
+    for row in failures.values():
+        if row["tree"] == tree:
+            current.append(row)
+        elif t.task.get("pool") and tree != t.task["base_tree"] and relation(t,row["tree"],tree)[0]=="auxiliary_only":
+            current.append(row)
     return dict(
         latest_here=latest,
         failed_here=current[-2:],
-        earlier_failures=[v for v in failures.values() if v["tree"] != tree][-2:],
+        earlier_failures=[v for v in failures.values() if v not in current][-2:],
     )
 
 
@@ -261,7 +267,7 @@ def trace(t, member, wire, kind, state=None):
     return dict(
         run_id=t.task["run_id"],
         agent_id=member,
-        prompt_version="v370-"
+        prompt_version="v371-"
         + (
             "osa"
             if osa
@@ -320,6 +326,8 @@ def visible(request):
         "evidence_board",
         "work_progress",
         "handoffs",
+        "version_risks",
+        "progress_view",
         "recent_results",
         "open_checks",
         "check_scope",
