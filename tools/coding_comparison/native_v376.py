@@ -112,7 +112,11 @@ def main(stage, op, *args):
                 out / "score.json", dict(resolved=None, control=read(root / "control.json"))
             )
         raw = read(root / "prediction.json")["model_patch"].encode()
-        return r.write(out / "score.json", pro.grade(iid, row, raw, out))
+        if stage == "G1":
+            from verifier_v376 import grade
+        else:
+            grade = pro.grade
+        return r.write(out / "score.json", grade(iid, row, raw, out))
     from proworksim_coding.pool import run
 
     assert op == "generate" and not root.exists()
@@ -138,7 +142,12 @@ def main(stage, op, *args):
     if iid == TEST:
         return fingerprint(model, root)
     start = time.monotonic()
-    term = run(dict(pro.public(iid, row), restart=True), group, model, root)
+    term = run(
+        dict(pro.public(iid, row), restart=True, bounded_go=row.get("bounded_go", False)),
+        group,
+        model,
+        root,
+    )
     assert term["tokens"] == model.used <= model.budget
     r.write(
         root / "arm.json",

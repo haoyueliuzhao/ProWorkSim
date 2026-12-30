@@ -64,6 +64,8 @@ class Actor:
             "-e",
             "OPENAI_API_KEY=isolated",
         ]
+        if task.get("bounded_go"):
+            args.extend(["-e", "GOMAXPROCS=2"])
         # Docker CPU quota does not constrain multiprocessing.cpu_count(). Align
         # Django's implicit worker count with the existing public launcher.
         if (self.public_tests or {}).get("runner") == "django":

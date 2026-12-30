@@ -38,7 +38,15 @@ REPO = Path.cwd()
 
 
 def git(*args, env=None):
-    return subprocess.check_output(["git", *args], cwd=REPO, env=env)
+    # Only retry a fork that never created a child. Never replay a tool or a failed Git action.
+    for delay in (0, 0.25, 0.5, 1, 2, 4, 8):
+        if delay:
+            time.sleep(delay)
+        try:
+            return subprocess.check_output(["git", *args], cwd=REPO, env=env)
+        except BlockingIOError as exc:
+            if exc.errno != 11 or delay == 8:
+                raise
 
 
 def snapshot():

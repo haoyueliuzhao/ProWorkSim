@@ -133,3 +133,35 @@ def test_experience_trace_matches_request_and_new_work(monkeypatch):
     r = rates([dict(effective=True, timely=False, presented=3, usage=None), dict(effective=None)])
     assert r["complement"]["denominator"] == 2 and r["timely"]["confirmed"] == 0
     assert r["use"]["unknown"] == 1 and r["closure"]["denominator"] == 0
+
+
+def test_only_retry_unstarted_git(monkeypatch):
+    import subprocess
+    from unittest.mock import patch
+    from proworksim_coding import worker
+
+    with (
+        patch.object(worker.time, "sleep"),
+        patch.object(
+            worker.subprocess, "check_output", side_effect=[BlockingIOError(11, "busy"), b"done"]
+        ) as started,
+    ):
+        assert worker.git("write-tree") == b"done"
+        assert started.call_count == 2
+    with patch.object(
+        worker.subprocess, "check_output", side_effect=subprocess.CalledProcessError(1, "git")
+    ) as failed:
+        with pytest.raises(subprocess.CalledProcessError):
+            worker.git("write-tree")
+        assert failed.call_count == 1
+
+
+def test_shell_execution_does_not_prove_version_comparison():
+    from types import SimpleNamespace
+
+    out = handoff.terminal_receipt(
+        SimpleNamespace(base_tree="base", image="image"),
+        "cd /app && make test | head",
+        dict(initial_observation=[dict(exit_code=0)], before="v1", after="v1"),
+    )
+    assert not out["paired"] and out["status"] == "exit_only" and out["collected_cases"] is None

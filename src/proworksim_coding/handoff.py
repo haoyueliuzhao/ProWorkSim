@@ -8,7 +8,13 @@ def snapshot(t, member, key):
         e
         for e in events
         if e["event_type"]
-        in ("check_result", "artifact_review", "independent_inspection", "execution_incident")
+        in (
+            "check_result",
+            "artifact_review",
+            "terminal_test",
+            "independent_inspection",
+            "execution_incident",
+        )
     ]
     reports = [
         f
@@ -163,14 +169,14 @@ def terminal_receipt(actor, command, result):
     import hashlib, re
 
     if not isinstance(command, str) or not re.search(
-        r"(?:^|[;&|\n]\s*|\s)(?:go\s+test\b|(?:npm|yarn|pnpm)\s+(?:run\s+)?test\b|pytest\b|jest\b|python[.\d]*\s+-m\s+(?:pytest|unittest)\b)",
+        r"(?:^|[;&|\n]\s*|\s)(?:(?:go|make)\s+test\b|(?:npm|yarn|pnpm)\s+(?:run\s+)?test\b|pytest\b|jest\b|python[.\d]*\s+-m\s+(?:pytest|unittest)\b)",
         command,
     ):
         return None
     obs = result["initial_observation"][0]
     check = result.get("check") or {}
     code = obs.get("exit_code")
-    status = "exit_only" if not check.get("tests") else check["status"]
+    status = "exit_only" if not check.get("tests") else check.get("status", "unconfirmed")
     if obs.get("terminal_busy") or code is None:
         status = "unconfirmed"
     if result["before"] != result["after"]:

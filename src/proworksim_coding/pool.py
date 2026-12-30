@@ -1282,7 +1282,9 @@ def run(public, arm, model, folder, *, boundary=None):
         )
     }
     if public.get("restart"):
-        task["restart"]=True
+        task["restart"] = True
+        if public.get("bounded_go"):
+            task["bounded_go"] = True
     if public.get("gap_assignment"):
         task["gap_assignment"]=True
     if "checkout_dir" in public:
