@@ -26,7 +26,9 @@ def test_actor_and_host_bind_same_test_environment(tmp_path):
     ):
         a = actor.Actor(task, "A", True, tmp_path, "fixture")
     cfg = send.call_args.args[0]["public_tests"]
-    assert cfg == a.public_tests == dict(entry, image=task["actor_image"])
+    assert (
+        cfg == a.public_tests == dict(entry, image=task["actor_image"], base_tree=task["base_tree"])
+    )
     assert "image" not in entry
     runs = [
         dict(tree=tree, exit_code=code, output=output, duration=1, test_hash="same")

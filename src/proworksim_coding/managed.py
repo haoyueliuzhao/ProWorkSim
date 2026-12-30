@@ -181,6 +181,9 @@ def capture_turn(actor, request, model):
                     result["initial_observation"][0],
                     actor.public_tests,
                 )
+            if getattr(actor,"restart",False):
+                from .handoff import terminal_receipt
+                result["terminal_receipt"]=terminal_receipt(actor,args.get("command"),result)
     recovery = set(result.get("interventions", ())) & {
         "terminal_poll",
         "terminal_interrupt",

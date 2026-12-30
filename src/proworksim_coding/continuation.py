@@ -879,6 +879,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     from .pool_feedback import observe as observe_feedback
 
                     observe_feedback(t, m, r)
+                if r.get("terminal_receipt"):
+                    t.emit("terminal_test",m,source=t.last_action[m],tree=r["before"],**r["terminal_receipt"])
                 for audit in r.get("public_test_audit", []):
                     t.emit("public_test_arguments", m, source=t.last_action[m], **audit)
                 if t.task.get("contract_v354"):

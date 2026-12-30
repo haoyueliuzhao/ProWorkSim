@@ -28,7 +28,10 @@ class Actor:
         self.member = member
         # Use one pinned launcher identity in both the SDK and host receipt parser.
         entry = task.get("public_tests")
-        self.public_tests = dict(entry, image=task["actor_image"]) if entry else None
+        self.public_tests = dict(entry, image=task["actor_image"],base_tree=task["base_tree"]) if entry else None
+        self.image=task["actor_image"]
+        self.base_tree=task["base_tree"]
+        self.restart = bool(task.get("restart"))
         self.testing = False
         self.verification = bool(task.get("verification"))
         enabled = bool(team and task.get("verification") and self.public_tests)

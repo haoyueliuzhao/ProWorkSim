@@ -147,6 +147,7 @@ class Local:
                 (directory / "snapshot.json").write_text(
                     json.dumps(
                         dict(
+                            prompt_version=wire.get("_audit",{}).get("prompt_version",getattr(self,"transport_profile",VERSION)),
                             request=result["id"],
                             contract_version=getattr(self, "transport_profile", VERSION),
                             actor=member,

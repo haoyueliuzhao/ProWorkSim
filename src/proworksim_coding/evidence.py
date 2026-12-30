@@ -322,7 +322,7 @@ def comparable_run(x,y):
     if not a and not b:
         return True  # legacy observation, no v373 content-identity claim
     return bool(a and b and a.get("test_hash") and a.get("environment_hash")
-                and all(a.get(k)==b.get(k) for k in ("test_target","test_hash","environment_hash"))
+                and all(a.get(k)==b.get(k) for k in ("test_target","test_hash","environment_hash","image","baseline_id"))
                 and a["status"] in ("assertion_failed","passed")
                 and b["status"] in ("assertion_failed","passed"))
 
@@ -341,7 +341,7 @@ def structured_check(record, entry, before, after):
             method="selection",
             available=record.get("available", []),
             target=target,
-            test_run=dict(snapshot_id=before,test_target=target,test_hash=None,
+            test_run=dict(snapshot_id=before,baseline_id=entry.get("base_tree"),image=entry.get("image"),test_target=target,test_hash=None,
                           environment_hash=None,collected_cases=None,status="target_not_found",
                           stdout="",stderr="",duration=None),
         )
@@ -382,7 +382,8 @@ def structured_check(record, entry, before, after):
                     x["status"] = "runner_error"
         if "duration" in item or entry.get("image"):
             environment=entry.get("image")
-            x["test_run"]=dict(snapshot_id=tree,test_target=target,test_hash=item.get("test_hash"),
+            x["test_run"]=dict(snapshot_id=tree,baseline_id=entry.get("base_tree"),image=environment,
+                test_target=target,test_hash=item.get("test_hash"),
                 environment_hash=sha256((environment+"|"+entry["command"]+"|isolated-v373").encode()).hexdigest() if environment else None,
                 collected_cases=x.get("tests"),status=verification_outcome(x),
                 stdout=item.get("stdout",""),stderr=item.get("stderr",""),
