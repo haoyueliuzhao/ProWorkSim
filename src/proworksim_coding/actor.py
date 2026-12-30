@@ -26,7 +26,9 @@ class Actor:
         if not re.fullmatch("sha256:[0-9a-f]{64}", task["actor_image"]):
             raise ValueError("A pinned actor image is required")
         self.member = member
-        self.public_tests = task.get("public_tests")
+        # Use one pinned launcher identity in both the SDK and host receipt parser.
+        entry = task.get("public_tests")
+        self.public_tests = dict(entry, image=task["actor_image"]) if entry else None
         self.testing = False
         self.verification = bool(task.get("verification"))
         enabled = bool(team and task.get("verification") and self.public_tests)
@@ -107,7 +109,7 @@ class Actor:
                     evidence_arm=task.get("evidence_arm"),
                     native_single=bool(task.get("native_single") and not team),
                     issue=task["issue"],
-                    public_tests=dict(self.public_tests,image=task["actor_image"]) if self.public_tests else None,
+                    public_tests=self.public_tests,
                     verification=enabled,
                     flow=bool(task.get("flow")),
                     model=model,
