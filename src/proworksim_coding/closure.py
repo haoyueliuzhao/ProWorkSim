@@ -73,6 +73,7 @@ def receipt(e, base):
         or r.get("tree", old) != old
         or not r.get("tests")
         or r["tests"] <= 0
+        or r.get("import_issue")
         or r.get("load_failure")
         or r.get("status") not in ("passed", "failed")
     ):
@@ -80,8 +81,9 @@ def receipt(e, base):
     target = r.get("test_target") or r.get("target")
     invocation = r.get("invocation")
     ref = r.get("reference") or {}
+    from .evidence import comparable_run
     matched = (
-        ref.get("tests")
+        comparable_run(r,ref) and ref.get("tests")
         and ref["tests"] > 0
         and invocation
         and ref.get("invocation") == invocation

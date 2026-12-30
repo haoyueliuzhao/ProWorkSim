@@ -28,6 +28,7 @@ Read progress for the current assignment, including work since the last observab
 Compare active directions and returned evidence before adding or reassigning anyone. repeated_checks show replication, not wider coverage. If reassess_expectation is true, consider an independent check of the requirement before more repair. Prefer different technical paths: trace a public caller, check a competing interpretation against existing consumers, or try to falsify a fix on a different boundary. A new role, member, or wording alone adds no coverage. Redirect overlap only if a concrete gap remains. Stop exhausted work. Agreement backed by independent evidence is useful.
 When a candidate exists, consider whether a peer should challenge it against an untested requirement or preserved behavior. Prefer repurposing an available member. An assigned challenge, a delivered patch and a counted test are distinct. Check target, version, and actual result. Keep the team if risks are covered or time is short. Route only missing material; the left side of recipient:material is the receiver. Preserve delivery time.
 A retains integration and submission. When the owner has localization but no implementation, prefer FOCUS_OWNER implement or delegate a patch job. A blocker on tests is not a failed candidate. Without code, avoid requesting candidate checks. Changes in wording alone are not progress.
+Before ADD or REVISE, identify one unanswered decision using progress_view and the current case. Name the actual information gap in reason. Select the job, public input_case and why an extra independent check or change of responsibility is needed. If an active member can already answer it, KEEP. The goal is new evidence for A, not more agents. Stop work that has returned, is redundant or no longer relevant.
 Choose job and input_case from the menu. The executor supplies the product. Use RESUME for a suspended unfinished assignment. Use REVISE_ASSIGNMENT for a different job or to take over an unfinished job. KEEP if already active. Never target A through peer actions. After an error choose one legal action, including KEEP."""
 INDEPENDENT = """Derive the required behavior independently from the issue, public code and existing tests. Try a different technical path from work already covered. Consider a competing interpretation and seek a concrete observation that could disprove your own view. Agreement is fine when independently supported. Never manufacture a disagreement or repeat an identical check just to agree."""
 FIRST = (
@@ -219,6 +220,14 @@ def resume(t, args):
     return work, [m]
 
 
+NEED = {
+    "independent": "An independent check could distinguish alternatives that A alone has not settled.",
+    "parallel": "A is responsible for delivery. A distinct open question can be checked concurrently.",
+    "blocked": "The existing attempt is blocked. Seek an independent observation or confirm the limit.",
+    "handoff": "Take over unfinished coverage instead of duplicating an active investigation.",
+}
+
+
 def make_spec(t, args):
     focus = args["job"]
     product = JOBS[focus]
@@ -236,6 +245,12 @@ def make_spec(t, args):
         or focus in {"regression", "compatibility", "verification"}
         or (product != "patch" and t.current["A"] != t.task["base_tree"]),
     )
+    if t.task.get("gap_assignment"):
+        spec.update(
+            gap=dict(scope=ref,missing=focus,as_of=len(t.events)),
+            why=NEED[args["need"]],
+            stop="Return one check with its scope and limits to A. Stop on duplicate, blocker or superseded version.",
+        )
     if ref != "issue":
         spec["requirement_refs"] = [ref]
     return spec
@@ -396,6 +411,8 @@ def registry(t, left):
             ),
         ),
     )
+    if t.task.get("gap_assignment"):
+        fields["need"]=(choices(list(NEED)),Field(description="Why existing work is insufficient. This is a hypothesis. "+ " ".join(k+": "+v for k,v in NEED.items())))
     if free:
         entry = create_model("IndependentWork", __base__=Action, **fields)
         register(
@@ -918,7 +935,7 @@ class Pool(delegation.Controller):
             sources=[r["event"] for r in pending.values()],
             pre_state=dict(
                 pool=t.task["pool"],
-                protocol=PROFILE,
+                protocol=t.task["pool_protocol"],
                 roles=deepcopy(t.plan["work"]),
                 parked=deepcopy(t.parked),
                 triggers=list(pending.values()),
@@ -1092,9 +1109,11 @@ def assignment_view(t, m):
     spec = t.plan["work"][m]
     if not private(t, m):
         return spec
-    return {
-        k: v for k, v in spec.items() if k in ("product", "objective", "input_case", "recipient")
-    }
+    visible = {k: v for k,v in spec.items() if k in ("product","objective","input_case","recipient")}
+    if t.task.get("gap_assignment"):
+        visible.update(expected_output=spec["expected_output"],
+            stop="Report a concrete observation or a blocker. Do not wait for peer conclusions.")
+    return visible
 
 
 def worker_view(t, m, state, mail):
@@ -1105,6 +1124,8 @@ def worker_view(t, m, state, mail):
         state["access"] = FIRST
         return FIRST
     state["assignment_id"] = "AS:" + t.package[m]
+    if m=="A" and t.task.get("gap_assignment"):
+        state["prior_evidence"] = "Use new evidence if relevant. Distinguish a claim from a version-bound check. No mandatory acknowledgment."
     state["verification_feedback"] = feedback.summary(t, viewer=m)
     own = [e for e in t.events if e["actor"] == m]
     state["test_recovery"] = incident_response.recovery(own)
@@ -1226,7 +1247,8 @@ def run(public, arm, model, folder, *, boundary=None):
     if arm not in ("S", "F3", "D", "D0", "D2"):
         raise ValueError(arm)
     model.fit_history = True
-    model.transport_profile = PROFILE
+    profile = "v374" if public.get("gap_assignment") else PROFILE
+    model.transport_profile = profile
     task = {
         k: public[k]
         for k in (
@@ -1239,6 +1261,12 @@ def run(public, arm, model, folder, *, boundary=None):
             "public_tests",
         )
     }
+    if public.get("gap_assignment"):
+        task["gap_assignment"]=True
+    if "checkout_dir" in public:
+        if public["checkout_dir"] not in ("/app","/testbed"):
+            raise ValueError("Unexpected checkout")
+        task["checkout_dir"]=public["checkout_dir"]
     task.update(
         trial356=True,
         reliable=True,
@@ -1249,7 +1277,7 @@ def run(public, arm, model, folder, *, boundary=None):
         pool="D" if arm in ("D0", "D2") else arm,
         targeted=False,
         graph_focus=arm == "D2",
-        pool_protocol=PROFILE,
+        pool_protocol=profile,
         owner_feedback=True,
         work_gap=True,
         passive_evidence=True,
@@ -1259,7 +1287,7 @@ def run(public, arm, model, folder, *, boundary=None):
         incident_response=True,
         model=model.model,
         team_tokens=model.budget,
-        run_id=f"{PROFILE}/{digest(str(folder.resolve()))[:16]}/{arm}/{public['instance_id']}",
+        run_id=f"{profile}/{digest(str(folder.resolve()))[:16]}/{arm}/{public['instance_id']}",
     )
     if getattr(model,"lessons",None):
         if arm!="D0":raise ValueError("experience only for dynamic D0")
@@ -1288,7 +1316,7 @@ def take_boundary(folder, public, arm, model):
     data = json.loads(path.read_bytes())
     task = data["timeline"]["task"]
     if (
-        task.get("pool_protocol") != PROFILE
+        task.get("pool_protocol") != ("v374" if public.get("gap_assignment") else PROFILE)
         or task["pool"] != ("D" if arm in ("D0", "D2") else arm)
         or task.get("graph_focus", False) != (arm == "D2")
         or task["instance_id"] != public["instance_id"]

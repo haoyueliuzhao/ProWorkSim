@@ -249,6 +249,31 @@ def project(t, m, route, state, guide):
     return guide
 
 
+def observed_content(result):
+    """Observable inspection, never proof that an agent reasoned independently."""
+    import re
+    check=result.get("check") or {}
+    if check.get("tests") and check.get("status") in ("passed","failed") and not check.get("load_failure"):
+        return "counted_test"
+    observations=result.get("initial_observation") or []
+    requests=result.get("inspection_inputs") or []
+    if len(observations)!=len(requests):
+        return None
+    for (tool,cmd),obs in zip(requests,observations):
+        if obs.get("tool")!=tool or obs.get("terminal_busy") or obs.get("error"):
+            continue
+        text=(obs.get("output") or "").strip()
+        if not text or not isinstance(cmd,str):
+            continue
+        if tool=="file_editor" and cmd=="view" and result.get("view_attempt") and re.search(r"(?m)^\s*\d+\s+\S",text):
+            return "source_view"
+        if (tool=="terminal" and obs.get("exit_code")==0
+            and re.search(r"(?:^|[;&|]\s*|\n)(?:cat|sed|awk|head|tail|grep|rg|git (?:show|grep|diff)|python[.0-9]*|pytest)\s",cmd.strip())
+            and not re.search(r"(?<!\S)(?:--files|-l|--files-with-matches)(?:\s|$)",cmd)):
+            return "source_or_probe"
+    return None
+
+
 def observe(t, m, result):
     arm = t.task["evidence_arm"]
     if t.task.get("sfd") and private(t, m):
@@ -263,8 +288,11 @@ def observe(t, m, result):
                 for r in result.get("initial_observation", [])
             )
         )
+        if t.task.get("gap_assignment"):
+            inspected=observed_content(result)
         if inspected:
-            t.emit("independent_inspection", m, source=t.last_action[m], status="observed")
+            t.emit("independent_inspection", m, source=t.last_action[m], status="observed",
+                   **({"basis":inspected} if isinstance(inspected,str) else {}))
     for fid, tree in result.get("imported", {}).items():
         msg = t.messages[fid]
         if msg["recipient"] != m or (tree and tree != msg["tree"]):

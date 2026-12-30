@@ -34,7 +34,7 @@ if __name__ != "__main__":
         evidence_error,
     )
 
-REPO = Path("/testbed")
+REPO = Path.cwd()
 
 
 def git(*args, env=None):
@@ -379,7 +379,7 @@ def local_materials(inbox, received, tree, public_tests):
     if patches:
         data.update(
             received_patches=patches,
-            patch_note="Tree IDs identify content, not commits to fetch or look up. Use the local .patch directly, without copying it into the repository. If the tree already matches, do not reapply. Otherwise inspect it, protect your own edits, and use git apply --check then git apply from /testbed when safe. A null file means unavailable. Request another copy if needed.",
+            patch_note="Tree IDs identify content, not commits to fetch or look up. Use the local .patch directly, without copying it into the repository. If the tree already matches, do not reapply. Otherwise inspect it, protect your own edits, and use git apply --check then git apply from the repository root when safe. A null file means unavailable. Request another copy if needed.",
         )
     return data
 
@@ -569,6 +569,14 @@ def finish_item(item, recipient, sent):
     return item
 
 
+def plain_stop(response):
+    choices = response.get("choices") or []
+    if len(choices)!=1 or choices[0].get("finish_reason") != "stop":
+        return False
+    msg=choices[0].get("message") or {}
+    return not any(msg.get(k) for k in ("tool_calls","function_call","refusal"))
+
+
 def main():
     # Keep model traffic off the task network. Agent stdout belongs in the log.
     pipe = os.fdopen(os.dup(1), "w", encoding="utf-8")
@@ -597,6 +605,7 @@ def main():
     class Boundary(BaseException):
         pass
 
+    stop_retried = False
     catalog = {}
     public_runs = []
     check_cache = {}
@@ -617,7 +626,7 @@ def main():
     deciding = False
 
     def complete(**kw):
-        nonlocal deciding, busy, recovery_notice, current_request
+        nonlocal deciding, busy, recovery_notice, current_request, stop_retried
         request = {
             k: kw[k]
             for k in ("messages", "tools", "tool_choice", "max_tokens")
@@ -659,6 +668,8 @@ def main():
                             materials["review_guide"] += (
                                 " Discover exact targets with mode=find and the same finding ID. Search only, no test runs."
                             )
+                if not cfg.get("verification") and materials.get("review_targets"):
+                    materials["review_guide"]="Use git show TREE:path or inspect a separate checkout with terminal. Identify what was actually tested."
                 if recovery_notice:
                     materials["last_terminal_recovery"] = recovery_notice
                     recovery_notice = None
@@ -666,7 +677,9 @@ def main():
                     materials["review_guide"] += (
                         " If public tests miss the behavior, add a new test_*.py inside this repository and compare its exact relative path using the peer finding ID. The same new test runs on both snapshots."
                     )
-                if routing.get("delivery_guard") and not routing.get("final_choice"):
+                if routing.get("delivery_guard") and not routing.get("final_choice") and not cfg.get("verification"):
+                    materials["testing_limits"]="Use the terminal and repository tests. Report the actual checkout and limitations."
+                if routing.get("delivery_guard") and not routing.get("final_choice") and cfg.get("verification"):
                     materials["testing_limits"] = (
                         "Use public_test(mode=find,target=keyword) to locate tests, then mode=compare "
                         "with an exact TEST path or label. No comparison parameter. Use the public "
@@ -705,6 +718,24 @@ def main():
         response = json.loads(input())
         if response.get("stop"):
             raise Boundary()
+        if (not deciding and not stop_retried and routing and routing.get("pool_run")
+            and cfg["member"] == "A" and before != base and request.get("tools")
+            and any(tool["function"]["name"] == "finish" for tool in request["tools"])
+            and plain_stop(response)):
+            # A natural-language ending is never consent. The original is already metered.
+            stop_retried = True
+            interventions.append("plain_stop_confirmation")
+            request["messages"][-1]["content"] += (
+                " "
+                "The last reply ended without an action. This nonempty checkout has NOT been submitted. "
+                "Choose finish(message) to submit it, continue work with a tool, or end without a tool to withhold. "
+                "No approval or extra testing is required.")
+            emit(request=request)
+            retry = json.loads(input())
+            if not retry.get("stop"):
+                response = retry
+            else:
+                interventions.append("confirmation_not_admitted")
         if (
             deciding
             and routing.get("pool_run")
@@ -1216,6 +1247,7 @@ def main():
                     dict(
                         tool=event.tool_name,
                         output=str(text)[:3000],
+                        error=bool(getattr(obs,"is_error",False)),
                         terminal_busy="is NOT executed. The previous command is still running"
                         in str(getattr(getattr(obs, "metadata", None), "suffix", ""))
                         if event.tool_name == "terminal"
@@ -1271,6 +1303,7 @@ def main():
                         agent_state=session.state.agent_state,
                         sent=sorted(sent),
                         check_cache=check_cache,
+                        **({"stop_retried": True} if stop_retried else {}),
                         inbox=str(inbox),
                         attachments=attachments,
                         accepted=accepted,
@@ -1288,6 +1321,7 @@ def main():
                 from openhands.sdk.event.base import Event
 
                 state = turn["restore"]
+                stop_retried = state.get("stop_retried",False)
                 check_cache.update(state.get("check_cache", {}))
                 if not fresh or state["member"] != cfg["member"] or state["base"] != base:
                     raise ValueError("Invalid restore destination")
@@ -1327,8 +1361,12 @@ def main():
                             )
                 # Past artifact trees may not exist in the new Git object store.
                 for author, tree in state.get("accepted", {}).items():
-                    if tree == candidate["tree"]:
-                        accepted[author] = tree
+                    if tree != candidate["tree"] and not any(
+                        entry.get("author")==author and imported.get(fid)==tree
+                        for fid,entry in attachments.items()
+                    ):
+                        raise ValueError("Saved applied snapshot unavailable for its author")
+                    accepted[author] = tree
 
                 for event in state["events"]:
                     session.state.events.append(Event.model_validate(event))

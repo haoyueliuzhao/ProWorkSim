@@ -173,6 +173,7 @@ class Timeline:
                 runner=check["runner"],
                 tests=check["tests"],
                 method=check.get("method"),
+                **({"test_run":check["test_run"]} if check.get("test_run") else {}),
                 test_target=check.get("target"),
                 requirement_scope=list(
                     w.get("definition", {}).get("requirement_refs") or w["requirements"]

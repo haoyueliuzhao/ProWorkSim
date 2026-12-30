@@ -424,7 +424,10 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
             and isinstance(args.get("path"), str)
             and r["actions"][0].get("tool") == "file_editor"
         ):
-            r["view_attempt"] = args["path"].removeprefix("/testbed/")[:300]
+            r["view_attempt"] = args["path"].removeprefix(t.task.get("checkout_dir","/testbed")+"/")[:300]
+    if t.task.get("gap_assignment") and route.get("independent_gate"):
+        r["inspection_inputs"] = [(name,args.get("command","")) for name,args in calls
+                                  if name in ("file_editor","terminal")]
     for f, call in later_seen.items():
         if f not in r["received"]:
             r["visible"].setdefault(f, call)
@@ -1068,6 +1071,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                 coordinator.prioritize(t, model.remaining)
             if lead in ended:
                 r = results[lead]
+                if "plain_stop_confirmation" in r.get("interventions", []):
+                    windows.add(("clarified_finish",))
                 order = t.before_finish(model.remaining, record=False)
                 pending_peers = [
                     a for a in t.package if a != lead and (inbox[a] or t.unpublished(a))

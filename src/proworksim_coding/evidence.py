@@ -302,6 +302,8 @@ def verification_outcome(row):
     status = row["status"]
     if status in ("timeout", "tree_changed"):
         return status
+    if row.get("import_issue"):
+        return "import_error"
     if (row.get("load_failure") or {}).get("error") in ("ImportError", "ModuleNotFoundError"):
         return "import_error"
     if status == "invalid_target":
@@ -313,6 +315,16 @@ def verification_outcome(row):
     if status == "passed" and not row.get("tests"):
         return "zero_collected"
     return status
+
+
+def comparable_run(x,y):
+    a,b=x.get("test_run"),y.get("test_run")
+    if not a and not b:
+        return True  # legacy observation, no v373 content-identity claim
+    return bool(a and b and a.get("test_hash") and a.get("environment_hash")
+                and all(a.get(k)==b.get(k) for k in ("test_target","test_hash","environment_hash"))
+                and a["status"] in ("assertion_failed","passed")
+                and b["status"] in ("assertion_failed","passed"))
 
 
 def structured_check(record, entry, before, after):
@@ -329,6 +341,9 @@ def structured_check(record, entry, before, after):
             method="selection",
             available=record.get("available", []),
             target=target,
+            test_run=dict(snapshot_id=before,test_target=target,test_hash=None,
+                          environment_hash=None,collected_cases=None,status="target_not_found",
+                          stdout="",stderr="",duration=None),
         )
     rows = []
     for item in record["runs"]:
@@ -365,6 +380,14 @@ def structured_check(record, entry, before, after):
                 else:
                     x["load_failure"] = failure
                     x["status"] = "runner_error"
+        if "duration" in item or entry.get("image"):
+            environment=entry.get("image")
+            x["test_run"]=dict(snapshot_id=tree,test_target=target,test_hash=item.get("test_hash"),
+                environment_hash=sha256((environment+"|"+entry["command"]+"|isolated-v373").encode()).hexdigest() if environment else None,
+                collected_cases=x.get("tests"),status=verification_outcome(x),
+                stdout=item.get("stdout",""),stderr=item.get("stderr",""),
+                stdout_bytes=item.get("stdout_bytes"),stderr_bytes=item.get("stderr_bytes"),
+                duration=item.get("duration"))
         rows.append(x)
     result = rows[-1]
     if result["tree"] != before or before != after:
@@ -470,7 +493,7 @@ def terminal_blocker(result, command, obs, entry):
 def check_feedback(record):
     """Only describe facts supported by a single runner receipt, never issue-level success."""
     status = record["status"]
-    valid = status in {"passed", "failed"} and (record.get("tests") or 0) > 0 and not record.get("load_failure")
+    valid = status in {"passed", "failed"} and (record.get("tests") or 0) > 0 and not record.get("load_failure") and not record.get("import_issue")
     ref = record.get("reference") or {}
     matched = bool(
         valid
@@ -480,6 +503,7 @@ def check_feedback(record):
         and ref.get("status") in {"passed", "failed"}
         and (ref.get("tests") or 0) > 0
         and record.get("invocation")
+        and comparable_run(record,ref)
         and ref.get("invocation") == record.get("invocation")
         and ref.get("probe_blob")==record.get("probe_blob")
         and not ref.get("load_failure") and not record.get("load_failure")

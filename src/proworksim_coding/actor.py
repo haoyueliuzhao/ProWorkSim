@@ -49,7 +49,7 @@ class Actor:
             "--memory=8g",
             "--memory-swap=8g",
             "-w",
-            "/testbed",
+            task.get("checkout_dir","/testbed"),
             "-e",
             "HF_HUB_OFFLINE=1",
             "-e",
@@ -66,10 +66,18 @@ class Actor:
         env = CACHE / "venvs/asyncode-sdk"
         for p in (env, CACHE / "py312", CACHE / "src/asyncode-sdk"):
             args.extend(["--mount", f"type=bind,src={p},dst={p},readonly"])
+        if task.get("checkout_dir"):
+            # Same SDK dependency release, wheel built against the older image ABI.
+            import hashlib
+            so="cryptography/hazmat/bindings/_rust.abi3.so"
+            src=ROOT/"runs/v374-pro/compat"/so
+            if hashlib.sha256(src.read_bytes()).hexdigest()!="f28d787117880abb13cc08822d1a0704d27e0fb33155d353f10a0a67efa6c4c1":
+                raise ValueError("unexpected SDK shim")
+            args.extend(["--mount",f"type=bind,src={src},dst={env}/lib/python3.12/site-packages/{so},readonly"])
         code = Path(__file__).with_name("worker.py").read_text()
         if task.get("reliable"):
             code = Path(__file__).with_name("runtime_contract.py").read_text() + "\n" + code
-        if enabled:
+        if enabled or task.get("reliable"):
             code = Path(__file__).with_name("public_checks.py").read_text() + "\n" + code
             code = Path(__file__).with_name("evidence.py").read_text() + "\n" + code
         with (folder / (member + ".log")).open("xb") as stderr:
@@ -99,7 +107,7 @@ class Actor:
                     evidence_arm=task.get("evidence_arm"),
                     native_single=bool(task.get("native_single") and not team),
                     issue=task["issue"],
-                    public_tests=self.public_tests,
+                    public_tests=dict(self.public_tests,image=task["actor_image"]) if self.public_tests else None,
                     verification=enabled,
                     flow=bool(task.get("flow")),
                     model=model,

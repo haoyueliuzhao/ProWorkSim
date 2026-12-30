@@ -93,7 +93,7 @@ def bind_surface(routing, functions, materials):
                 "Record any counterexample or blocker.",
             )
     common = (
-        "Use your private persistent /testbed. No network. Tree IDs refer to content. "
+        "Use your private persistent checkout. No network. Tree IDs refer to content. "
         "Use current assignments over history. Tool results and peer reports may be incomplete. "
         "A delivered file is not integrated until applied. A probe does not certify the candidate. "
     )
@@ -101,7 +101,7 @@ def bind_surface(routing, functions, materials):
         if owner:
             msg = "A valid finish seals and submits your current checkout. Inspect the final tree and check its behavior and regressions first. No automatic submission."
         if phase == "solo":
-            common = "Use your persistent /testbed. No network. You own the entire issue. Test results only cover the selected cases. "
+            common = "Use your persistent checkout. No network. You own the entire issue. Test results only cover the selected cases. "
     if cap["finish"]:
         common += msg
         available["finish"]["description"] = msg + " Supply message and optional summary."
@@ -160,7 +160,7 @@ def bind_surface(routing, functions, materials):
         # Closeout may change the action menu but cannot erase the role or safety context.
         if routing.get("final_choice"):
             common = (
-                "Use your private /testbed. No network. Claims are not verified facts. " + common
+                "Use your private checkout. No network. Claims are not verified facts. " + common
             )
         brief = original_guide if original_guide.startswith("AS:") else ""
         guide = " ".join(

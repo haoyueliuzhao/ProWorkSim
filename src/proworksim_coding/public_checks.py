@@ -7,6 +7,8 @@ import shlex
 import signal
 import subprocess
 import tempfile
+import time
+import hashlib
 
 if __name__ != "__main__":
     from .evidence import structured_check, check_feedback
@@ -242,14 +244,30 @@ def execute_public(entry, target, tree, *, seconds=90, probe=None):
         env = dict(
             os.environ, PYTHONPATH=str(root), PYTHONNOUSERSITE="1", PYTHONDONTWRITEBYTECODE="1"
         )
-        with tempfile.TemporaryFile() as log:
+        # Bind the selected test content too. Equal commands can run edited tests.
+        selected = target.split("::")[0]
+        if entry["runner"] == "django":
+            selected = "tests/" + selected.replace(".", "/")
+            if (root / (selected + ".py")).is_file():
+                selected += ".py"
+        path = root / selected
+        test_hash = None
+        if path.is_file() and not path.is_symlink():
+            test_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+        elif path.is_dir() and not path.is_symlink():
+            tree_entry = subprocess.run(["git","rev-parse","--verify",tree+":"+selected],
+                                        stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+            if tree_entry.returncode==0:
+                test_hash = hashlib.sha256(tree_entry.stdout).hexdigest()
+        start = time.monotonic()
+        with tempfile.TemporaryFile() as log, tempfile.TemporaryFile() as err:
             proc = subprocess.Popen(
                 args,
                 cwd=root,
                 env=env,
                 stdin=subprocess.DEVNULL,
                 stdout=log,
-                stderr=subprocess.STDOUT,
+                stderr=err,
                 start_new_session=True,
             )
             try:
@@ -261,9 +279,15 @@ def execute_public(entry, target, tree, *, seconds=90, probe=None):
                     pass
                 proc.wait()
                 code = -1
-            log.seek(max(0, log.tell() - 16000))
-            raw = log.read().decode(errors="replace").replace(str(root), "<snapshot>")
-        return dict(tree=tree, exit_code=code, output=raw)
+            def tail(file):
+                size=file.tell()
+                file.seek(max(0,size-16000))
+                return file.read().decode(errors="replace").replace(str(root), "<snapshot>"), size
+            stdout,nout=tail(log)
+            stderr,nerr=tail(err)
+        return dict(tree=tree,exit_code=code,output=(stdout+"\n"+stderr).strip(),
+                    stdout=stdout,stderr=stderr,stdout_bytes=nout,stderr_bytes=nerr,
+                    test_hash=test_hash,duration=round(time.monotonic()-start,4))
 
 
 def check_public(entry, base, tree, mode, target, names, *, seconds=90, local_probe_tree=None):
