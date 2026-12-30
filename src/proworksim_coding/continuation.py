@@ -520,7 +520,11 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
     t.clock = time.time()
     start = len(t.events)
     t.emit("resume", "controller", lead, remaining=model.remaining)
-    if reliable:
+    # A restored, unchanged checkout keeps its last delivery/validation state.
+    # A new owner or changed version must never inherit that state.
+    prior = getattr(t, "delivery", None) or {}
+    if reliable and (fresh or not t.task.get("pool") or prior.get("owner") != lead
+                     or prior.get("tree") != t.current[lead] or not prior.get("state")):
         reliability.lifecycle(t, "ACTIVE")
     if coordinator:
         coordinator.start(t, option, model.remaining)

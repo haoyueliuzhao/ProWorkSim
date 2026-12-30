@@ -49,7 +49,17 @@ def snapshot():
         if real.is_file():
             shutil.copyfile(real, index)
         env = dict(os.environ, GIT_INDEX_FILE=str(index))
-        git("add", "-A", "--", ".", env=env)
+        # Without --directory, Git reports an untracked embedded worktree
+        # as a single trailing-slash record. It is neither a source file nor
+        # a tracked submodule. An unborn HEAD would abort add; a committed
+        # HEAD would silently introduce a new gitlink in the proposed patch.
+        untracked = git("ls-files", "--others", "--exclude-standard", "-z", env=env)
+        scratch = [
+            ":(top,exclude,literal)" + os.fsdecode(path[:-1])
+            for path in untracked.split(b"\0")
+            if path.endswith(b"/")
+        ]
+        git("add", "-A", "--", ".", *scratch, env=env)
         return git("write-tree", env=env).decode().strip()
 
 
