@@ -172,3 +172,32 @@ def select(cards, reasons, history):
         if len(keys) == 2:
             break
     return selected, dict(matched_ids=matched, advice_keys=keys)
+
+
+def transfer(cards, triggers, history):
+    """G2: match only already visible trigger identities, once per kind per decision."""
+    seen=set()
+    counts=Counter()
+    for event in history:
+        seen.update(event.get("advice_keys",[]))
+        counts.update(event.get("experience_ids",[]))
+    # Preserve the controller's ordering. Never consult outcomes, case labels or model names.
+    states={}
+    for event in triggers:
+        states.setdefault(event["kind"],[]).append(event["event"])
+    matched=[]
+    selected=[]
+    keys=[]
+    for kind,ids in states.items():
+        pool=[c for c in cards if c["trigger"]==kind]
+        matched.extend(c['id'] for c in pool)
+        sig=digest([kind,ids])
+        if not pool or sig in seen or len(selected)>=2:
+            continue
+        # Rotate among relevant alternatives. Suppress repeated display within one trajectory.
+        pool=[c for c in pool if not counts[c["id"]]]
+        if not pool:continue
+        choice=min(pool,key=lambda c:digest([c['action'],c['expected'],c['unless']]))
+        selected.append({k:choice[k] for k in ("id","trigger","action","expected","recipient","latest_useful_stage","unless")})
+        keys.append(sig)
+    return selected,dict(matched_ids=matched,advice_keys=keys)

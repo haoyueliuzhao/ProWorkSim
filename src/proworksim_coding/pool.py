@@ -928,10 +928,12 @@ class Pool(delegation.Controller):
             data["pending_returns"] = handoff.preview(t)
         gaps = retrieval.conditions(data, t.events, data["progress_view"]["source_key"])
         data["progress_view"]["gaps"] = {k:sorted(v) for k,v in gaps.items()}
-        advice, selection = retrieval.select(
-            t.task.get("lessons", []), gaps,
-            (e for e in t.events if e["event_type"]=="decision_window"),
-        )
+        history = (e for e in t.events if e["event_type"] == "decision_window")
+        cards = t.task.get("lessons", [])
+        if t.task.get("transfer_v377"):
+            advice, selection = retrieval.transfer(cards, data["triggers"], history)
+        else:
+            advice, selection = retrieval.select(cards, gaps, history)
         if advice:
             data["experience"] = advice
         win = t.emit(
@@ -1316,6 +1318,8 @@ def run(public, arm, model, folder, *, boundary=None):
     if getattr(model,"lessons",None):
         if arm!="D0":raise ValueError("experience only for dynamic D0")
         task["lessons"]=model.lessons
+        if getattr(model, "transfer_v377", False):
+            task["transfer_v377"] = True
     if arm != "S":
         task["evidence_arm"] = "pair"
     return execute(task, "S" if arm == "S" else "K", model, folder, boundary=boundary)[0]
