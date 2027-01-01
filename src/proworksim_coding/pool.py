@@ -1,6 +1,7 @@
 """Event-driven organization for a pool of isolated OpenHands workers (v372)."""
 
 from copy import deepcopy
+from threading import Lock
 from dataclasses import dataclass
 from typing import Literal
 import json
@@ -884,7 +885,18 @@ def context(t, signals, left):
     return data
 
 
+class ObsoleteDecision(ValueError):
+    """A retry needs a fresh public view, not the stale prompt."""
+
+
+def organization_stamp(t):
+    return digest([t.graph_version, t.package, t.parked, t.current,
+                   t.registry.get("latest", {}), list(t.messages)])
+
+
 class Pool(delegation.Controller):
+    _commit_lock = Lock()
+
     def assess(self, t, model):
         actors, inbox, notices, windows = self.runtime
         for m, state in list(t.parked.items()):
@@ -922,6 +934,7 @@ class Pool(delegation.Controller):
         pending = triggers(t, model.remaining)
         if not pending or reliability.protect(t, model.remaining - reliability.TURN):
             return
+        expected = organization_stamp(t)
         menu = registry(t, model.remaining)
         data = context(t, pending, model.remaining)
         if t.task.get("restart"):
@@ -969,6 +982,7 @@ class Pool(delegation.Controller):
             remaining=model.remaining,
         )
         for attempt in (1, 2):
+            expected_tail = len(t.events)
             request = wire(menu, data)
             request["_audit"] = stage_prompt.trace(t, "OSA", request, "osa", data)
             response = model("OSA", request)
@@ -977,6 +991,7 @@ class Pool(delegation.Controller):
                 return
             meta = dict(
                 source=win,
+                expected_stamp=expected, expected_tail=expected_tail,
                 attempt=attempt,
                 tokens=response.get("usage", {}).get("total_tokens", 0),
                 request=response.get("id"),
@@ -1023,7 +1038,7 @@ class Pool(delegation.Controller):
                     error=reason,
                     **meta,
                 )
-                if attempt == 2 or reliability.protect(t, model.remaining - reliability.TURN):
+                if isinstance(exc, ObsoleteDecision) or attempt == 2 or reliability.protect(t, model.remaining - reliability.TURN):
                     t.emit("organization_result", "controller", source=win, status="rejected")
                     return
                 if name in menu:
@@ -1035,6 +1050,33 @@ class Pool(delegation.Controller):
                 )
 
     def commit_operation(self, t, inbox, notices, name, args, meta, left):
+        # Process-local scheduler. Reconstruct the idempotency key from the event log
+        # so reloading a saved team cannot reapply the same successful proposal.
+        with self._commit_lock:
+            req = meta.get("request")
+            src = meta.get("source")
+            fingerprint = digest([name, args, src, meta.get("expected_stamp")])
+            for event in reversed(t.events):
+                if event["event_type"] != "partner_decision":
+                    continue
+                if req and event.get("request") == req:
+                    if event["status"] == "accepted" and event.get("proposal_key") == fingerprint:
+                        return event["operation"]
+                    raise ObsoleteDecision("A request ID cannot carry another proposal")
+                if src and event["source_event"] == src and event["status"] == "accepted":
+                    raise ObsoleteDecision("This decision window already committed")
+            if src:
+                if not 0 < src <= len(t.events) or t.events[src-1]["event_type"] != "decision_window":
+                    raise ObsoleteDecision("Missing decision window")
+                if t.events[src-1]["organization_version"] != t.graph_version:
+                    raise ObsoleteDecision("Organization version changed")
+            stamp = organization_stamp(t)
+            if (meta.get("expected_stamp", stamp) != stamp
+                    or meta.get("expected_tail", len(t.events)) != len(t.events)):
+                raise ObsoleteDecision("State changed after the menu was issued")
+            return self._commit_live(t, inbox, notices, name, args, dict(meta, proposal_key=fingerprint), left)
+
+    def _commit_live(self, t, inbox, notices, name, args, meta, left):
         # The scheduler is serial here. Activation only appends events and reads
         # immutable artifact bytes. No tentative message or binding escapes on error.
         live = registry(t, left)
