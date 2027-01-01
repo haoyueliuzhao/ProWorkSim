@@ -166,11 +166,14 @@ def run():
         for a, b in [("A", "B"), ("F", "A"), ("Q", "A"), ("F", "B"), ("Q", "B")]
     }
     old = read(OLD / "decisions.json")["rows"]
+    prior_inputs = read(OLD / "stability.json")["rows"]
     exact = Counter()
     for q in sorted(need):
         for a in "AB":
             new = rows[q + "1" + a]
             prior = old[q + a]
+            assert new["request"] == prior_inputs[q]["arm"][a]["full"]
+            exact[a + "_verified"] += 1
             exact[a + "_same"] += int(
                 new["status"] == prior["status"] and new["proposal"] == prior["action"]
             )
