@@ -42,7 +42,7 @@ def prepare():
     fixed(ART / "pairs.json", plan)
 
 
-def accepted(req, response):
+def accepted(req, response, *, include_suspended=True):
     if len(response.get("choices", [])) != 1:
         return "choices", None
     choice = response["choices"][0]
@@ -72,7 +72,10 @@ def accepted(req, response):
             (v["task"].get("focus"), v["task"].get("input_case"))
             for k, v in state["members"].items()
             if k != "A"
-            and v["status"] == "active"
+            and (
+                v["status"] == "active"
+                or (include_suspended and name == "REVISE_ASSIGNMENT" and k == args["member"])
+            )
             and v["task"].get("basis_tree") == state["owner_tree"]
         }
         if len(set(proposed)) != len(proposed) or active.intersection(proposed):

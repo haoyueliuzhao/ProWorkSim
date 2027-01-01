@@ -164,3 +164,44 @@ def test_state_and_missing_preconditions():
     assert not Hybrid([dict(c, operation="KEEP", requires=["awaiting_peer"])]).propose(
         s, "hybrid", [], set()
     )["display"]
+
+
+def test_same_paused_scope_is_not_new(monkeypatch):
+    from pathlib import Path
+    import json
+
+    monkeypatch.syspath_prepend(
+        str(Path(__file__).resolve().parents[1] / "tools/coding_comparison")
+    )
+    from pairs_v381 import accepted
+
+    state = dict(
+        owner_tree="current",
+        members={
+            "D": dict(
+                status=dict(until="candidate"),
+                task=dict(focus="verification", input_case="R1", basis_tree="current"),
+            )
+        },
+    )
+    name = "REVISE_ASSIGNMENT"
+    request = dict(
+        tools=[dict(function=dict(name=name, parameters={"type": "object"}))],
+        messages=[{}, dict(content=json.dumps(state))],
+    )
+    args = dict(member="D", job="verification", input_case="R1")
+
+    def test_scope():
+        fn = dict(name=name, arguments=json.dumps(args))
+        return accepted(
+            request,
+            dict(
+                choices=[
+                    dict(finish_reason="tool_calls", message=dict(tool_calls=[dict(function=fn)]))
+                ]
+            ),
+        )[0]
+
+    assert test_scope() == "duplicate"
+    args["input_case"] = "R2"
+    assert test_scope() == "valid"
