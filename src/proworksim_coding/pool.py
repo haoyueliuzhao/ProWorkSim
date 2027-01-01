@@ -1364,6 +1364,11 @@ def run(public, arm, model, folder, *, boundary=None):
             "public_tests",
         )
     }
+    # Old panels may still contain standalone section names. Sanitize once before
+    # creating any work packages, tool schemas, evidence bindings or recall views.
+    from .public_scopes import clean
+
+    task["requirements"] = clean(task["requirements"])
     if public.get("restart"):
         task["restart"] = True
         if public.get("bounded_go"):

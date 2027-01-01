@@ -59,13 +59,9 @@ def image(iid):
 
 def public(iid, row):
     issue = (TASKS / iid / "instruction.md").read_text()
-    refs = [
-        line.strip()
-        for line in issue.splitlines()
-        if line.strip().startswith(("- ", "* ")) and len(line) < 320
-    ][:4]
-    if not refs:
-        refs = [s for s in issue.splitlines()[2:] if 12 < len(s) < 320][:2]
+    from proworksim_coding.public_scopes import excerpts
+
+    refs = excerpts(issue, pro=True)
     return dict(
         instance_id=iid,
         public_tests=None,
@@ -74,7 +70,7 @@ def public(iid, row):
         actor_head=row["actor_head"],
         checkout_dir=row["directory"],
         issue=issue,
-        requirements={f"R{i + 1}": q for i, q in enumerate(refs)},
+        requirements=refs,
         gap_assignment=True,
     )
 

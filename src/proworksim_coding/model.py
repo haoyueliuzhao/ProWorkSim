@@ -11,11 +11,12 @@ DEFAULT_MODEL = "Qwen/Qwen3.5-9B"
 
 
 class Local:
-    def __init__(self, path, folder, budget=5_000_000, model=DEFAULT_MODEL, seed=318):
+    def __init__(self, path, folder, budget=5_000_000, model=DEFAULT_MODEL, seed=318, *, isolated_osa=False):
         self.path = path
         self.folder = folder
         self.model = model
         self.seed = seed
+        self.isolated_osa = isolated_osa
         self.budget = budget
         self.used = self.held = 0
         self.lock = Condition()
@@ -119,6 +120,10 @@ class Local:
             include_reasoning=True,
             stream=False,
         )
+        # For repeatability probes, use a dedicated single-request server lane.
+        # A different salt isolates cached prefixes without changing the prompt.
+        if member == "OSA" and self.isolated_osa:
+            request.update(temperature=0.0, cache_salt=directory.name)
         if wire.get("tools"):
             request.update(tool_choice=wire.get("tool_choice", "auto"))
         admitted = monotonic()

@@ -24,6 +24,7 @@ def read(p):
 
 def select():
     import design_v355 as d
+    from proworksim_coding.public_scopes import excerpts
 
     d.ROOT, d.RUN = base.DATA, base.DATA / "runs"
     parent = read(ART.parent / "local-v355-design/panel.json")
@@ -89,20 +90,10 @@ def select():
             n = ids[iid]
             base.ANCHORS[n] = ()
             row = base.data_row(n, group)
-            lines = read(Path(row["configuration"]["path"]))["public_task"][
-                "problem_statement"
-            ].splitlines()
-            quotes = [
-                line.strip()
-                for line in lines
-                if line.strip()
-                and len(line.strip()) <= 400
-                and not line.startswith((" ", "\t", "```"))
-            ][:3]
-            if quotes:
-                row["requirements"] = [
-                    dict(id=f"R{j + 1}", exact_public_quote=t) for j, t in enumerate(quotes)
-                ]
+            issue = read(Path(row["configuration"]["path"]))["public_task"]["problem_statement"]
+            row["requirements"] = [
+                dict(id=key, exact_public_quote=value) for key, value in excerpts(issue).items()
+            ]
             rows.append(row)
     ART.mkdir(exist_ok=True)
     with PANEL.open("x") as f:
