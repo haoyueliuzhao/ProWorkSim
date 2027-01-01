@@ -8,33 +8,44 @@ sys.path.insert(0, str(HERE.parent))
 from native_v376 import P, r, slots, read
 
 
-def main(op, *args):
+def main(op, *args, entry=HERE):
+    version = {HERE: 382, HERE.with_name("model_v383.py"): 383}[entry]
     assert os.getuid()
     os.umask(0o077)
-    r.configure("v382m", HERE)
+    suffix = "r" if version == 383 else "m"
+    r.configure(f"v{version}{suffix}", entry)
     P.ROOT = P.host.ROOT = r.DATA
     P.RUN = r.base.RUN
-    ipc = r.DATA / "runs/q82m"
-    P.entry = lambda: [str(HERE)]
-    cfg = read(r.CODE / "artifacts/local-v382/plan.json")["calls"]
+    ipc = r.DATA / f"runs/q{version % 100}{suffix}"
+    P.entry = lambda: [str(entry)]
+    cfg = read(r.CODE / f"artifacts/local-v{version}/plan.json")["calls"]
     if op == "launch":
-        assert (r.DATA / "runs/local-v381t/released").is_file() and not P.WORK.exists()
+        assert (
+            r.DATA
+            / ("runs/local-v381t/released" if version == 382 else "runs/local-v383m/released")
+        ).is_file() and not P.WORK.exists()
         ipc.mkdir()
         (ipc / "local-v353").symlink_to(P.WORK, target_is_directory=True)
         P.WORK.mkdir(mode=0o700)
         (r.DATA / "runs" / P.LABEL).symlink_to(P.WORK, target_is_directory=True)
         r.write(
             P.WORK / "binding.json",
-            dict(script=r.digest(HERE), source=r.digest(r.CODE / "artifacts/local-v382/plan.json")),
+            dict(
+                script=r.digest(HERE),
+                entry=r.digest(entry),
+                source=r.digest(r.CODE / f"artifacts/local-v{version}/plan.json"),
+            ),
         )
         return print(
             P.host.unit_start(
-                P.UNIT + ".service", ["/usr/bin/python3", str(HERE), "queue"], 650, 24, 17000
+                P.UNIT + ".service", ["/usr/bin/python3", str(entry), "queue"], 650, 24, 17000
             )
         )
     seal = read(P.WORK / "binding.json")
-    assert seal["script"] == r.digest(HERE) and seal["source"] == r.digest(
-        r.CODE / "artifacts/local-v382/plan.json"
+    assert (
+        seal["entry"] == r.digest(entry)
+        and seal["script"] == r.digest(HERE)
+        and seal["source"] == r.digest(r.CODE / f"artifacts/local-v{version}/plan.json")
     )
     if op == "queue":
         P.queue(
@@ -54,7 +65,7 @@ def main(op, *args):
         assert op == "generate" and key in cfg and tag == cfg[key]["kind"]
         d = P.WORK / "generation" / tag / key
         d.mkdir(parents=True)
-        payload = read(r.CODE / f"runs/v382/requests/{key}.json")
+        payload = read(r.CODE / f"runs/v{version}/requests/{key}.json")
         assert (
             hashlib.sha256(
                 json.dumps(

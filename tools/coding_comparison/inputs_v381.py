@@ -53,7 +53,7 @@ def inputs(d):
     return ev, paths
 
 
-def extract(d, ev, paths, n):
+def extract(d, ev, paths, n, *, state_view=view):
     nxt = next((x["event_id"] - 1 for x in ev[n:] if x["event_type"] == "decision_window"), len(ev))
     hist = ev[n - 1 : nxt]
     chosen = next(
@@ -80,7 +80,7 @@ def extract(d, ev, paths, n):
     ):
         return
     ctx = json.loads(raw["messages"][1]["content"])
-    s = view(d, ev, n, raw)
+    s = state_view(d, ev, n, raw)
     later = [
         x
         for x in hist

@@ -6,10 +6,10 @@ from collections import Counter
 import sys
 
 
-def mask():
-    rows = read(ART / "actions.json")
-    index = read(CACHE / "need-map.json")
-    prior = read(CACHE / "need.json")
+def mask(*, art=ART, cache=CACHE, version=382):
+    rows = read(art / "actions.json")
+    index = read(cache / "need-map.json")
+    prior = read(cache / "need.json")
     rev = {q: uid for uid, q in index.items()}
     data = {}
     inv = {}
@@ -18,13 +18,13 @@ def mask():
             continue
         q = x["case"]
         op = x["proposal"]
-        tag = digest([382, rev[q], op])[:11]
+        tag = digest([version, rev[q], op])[:11]
         job = data.setdefault(rev[q], dict(before=prior[rev[q]], options={}))
         job["options"][tag] = dict(op=op, claimed_new=x["scope_keys"])
         inv[key] = tag
-    fixed(CACHE / "scope-index.json", inv)
+    fixed(cache / "scope-index.json", inv)
     fixed(
-        CACHE / "scope.json",
+        cache / "scope.json",
         dict(
             questions=dict(QUESTIONS, patch="Produce a proposed repair for A."),
             cases={
@@ -36,10 +36,10 @@ def mask():
     print(len(inv), len(set(inv.values())), len(data))
 
 
-def report():
-    rows = read(ART / "actions.json")
-    idx = read(CACHE / "scope-index.json")
-    a, b = [read(CACHE / f"scope-{tag}.json") for tag in "ab"]
+def report(*, art=ART, cache=CACHE):
+    rows = read(art / "actions.json")
+    idx = read(cache / "scope-index.json")
+    a, b = [read(cache / f"scope-{tag}.json") for tag in "ab"]
     assert a.keys() == b.keys() == set(idx.values())
     tags = {}
     for k, v in a.items():
@@ -56,7 +56,7 @@ def report():
             c["n"] += 1
     summary = {tag: {a: dict(c) for a, c in z.items()} for tag, z in out.items()}
     fixed(
-        ART / "scope.json",
+        art / "scope.json",
         dict(summary=summary, unique=dict(Counter(tags.values())), cases=idx, a=a, b=b),
     )
     print(Counter(tags.values()), summary["all"])

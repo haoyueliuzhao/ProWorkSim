@@ -11,10 +11,10 @@ import json
 ROOT = r.DATA / "runs/local-v382m/generation"
 
 
-def raw(k, t):
-    folder = ROOT / t["kind"] / k
+def raw(k, t, *, root=ROOT, cache=CACHE):
+    folder = root / t["kind"] / k
     summary = read(folder / "summary.json")
-    req = read(CACHE / f"requests/{k}.json")
+    req = read(cache / f"requests/{k}.json")
     (f,) = folder.glob("calls/*/*/response.json")
     reply = read(f)
     sent = read(folder / "sent.json")

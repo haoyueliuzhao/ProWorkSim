@@ -6,15 +6,15 @@ import json
 from collections import Counter
 
 
-def extract():
+def extract(*, requests=None, cache=CACHE, version=382):
     packets = {}
     idx = {}
-    for n in range(1, 31):
-        q = f"Z{n:02}"
-        req = read(DATA / f"decisions/{q}B.json")
+    if requests is None:
+        requests = {f"Z{n:02}": read(DATA / f"decisions/Z{n:02}B.json") for n in range(1, 31)}
+    for q, req in requests.items():
         data = json.loads(req["messages"][1]["content"])
         assert "experience" not in data
-        uid = digest(["review", 382, q])[:9]
+        uid = digest(["review", version, q])[:9]
         idx[uid] = q
         short = {
             k: data[k]
@@ -66,14 +66,14 @@ def extract():
         }
         short["correction"] = data.get("correction")
         packets[uid] = short
-    fixed(CACHE / "need.json", dict(sorted(packets.items())))
-    fixed(CACHE / "need-map.json", idx)
+    fixed(cache / "need.json", dict(sorted(packets.items())))
+    fixed(cache / "need-map.json", idx)
 
 
-def report():
-    labels = read(CACHE / "need-map.json")
-    packets = read(CACHE / "need.json")
-    reviews = [read(CACHE / f"need-{a}.json") for a in "ab"]
+def report(*, cache=CACHE, art=ART):
+    labels = read(cache / "need-map.json")
+    packets = read(cache / "need.json")
+    reviews = [read(cache / f"need-{a}.json") for a in "ab"]
     assert labels.keys() == reviews[0].keys() == reviews[1].keys() == packets.keys()
     out = {}
     for k, q in labels.items():
@@ -81,7 +81,7 @@ def report():
         assert all(v["need"] in ("yes", "no", "unknown") and v["reason"] for v in votes)
         need = votes[0]["need"] if votes[0]["need"] == votes[1]["need"] else "disagree"
         out[q] = dict(need=need, reviews=votes, sha=digest(packets[k]))
-    fixed(ART / "need.json", out)
+    fixed(art / "need.json", out)
     print(Counter(x["need"] for x in out.values()))
 
 
