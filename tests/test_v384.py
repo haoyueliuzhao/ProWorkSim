@@ -97,7 +97,7 @@ def test_osa_profile_does_not_change_worker_sampling(tmp_path):
 
     payload = {"messages": [{"role": "user", "content": "test"}], "max_tokens": 256}
     normal = Stub(None, tmp_path, seed=38301)
-    probe = Stub(None, tmp_path, seed=38301, isolated_osa=True)
+    probe = Stub(tmp_path / "private.sock", tmp_path, seed=38301, isolated_osa=True)
     for client, member in [(normal, "OSA"), (probe, "A"), (probe, "OSA"), (probe, "OSA")]:
         client(member, payload)
     assert records[0] == records[1]
@@ -122,3 +122,23 @@ def test_invalid_decisions_never_count_as_repeatable(monkeypatch):
     valid = dict(status="valid", decision="KEEP", answer="x")
     s = score([valid, dict(valid, answer="y"), valid])
     assert s["stable"] == 1 and s["strict"] == 0
+
+
+def test_one_slot_per_socket_and_release_after_failure(tmp_path):
+    import fcntl
+    from proworksim_coding.model import Local
+
+    client = Local(tmp_path / "server.sock", tmp_path, isolated_osa=True)
+    other = Local(tmp_path / "other.sock", tmp_path, isolated_osa=True)
+    with client._inference_slot("A"), client._inference_slot("B"), other._inference_slot("OSA"):
+        with (tmp_path / "server.sock.osa.lock").open("r+") as fd:
+            with pytest.raises(BlockingIOError):
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with pytest.raises(RuntimeError):
+        with client._inference_slot("OSA"):
+            with (tmp_path / "server.sock.osa.lock").open("r+") as fd:
+                with pytest.raises(BlockingIOError):
+                    fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            raise RuntimeError("inference failed")
+    with (tmp_path / "server.sock.osa.lock").open("r+") as fd:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)

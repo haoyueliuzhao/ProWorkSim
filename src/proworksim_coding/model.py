@@ -1,5 +1,6 @@
 """Local inference with a single shared input + output account."""
 
+from contextlib import contextmanager
 from http.client import HTTPConnection
 import socket
 import json
@@ -11,7 +12,9 @@ DEFAULT_MODEL = "Qwen/Qwen3.5-9B"
 
 
 class Local:
-    def __init__(self, path, folder, budget=5_000_000, model=DEFAULT_MODEL, seed=318, *, isolated_osa=False):
+    def __init__(
+        self, path, folder, budget=5_000_000, model=DEFAULT_MODEL, seed=318, *, isolated_osa=False
+    ):
         self.path = path
         self.folder = folder
         self.model = model
@@ -20,6 +23,25 @@ class Local:
         self.budget = budget
         self.used = self.held = 0
         self.lock = Condition()
+
+    @contextmanager
+    def _inference_slot(self, member):
+        """Opt-in for every client on one private socket. Workers may overlap."""
+        if not self.isolated_osa:
+            yield
+            return
+
+        import fcntl
+        import os
+
+        # Independent opens so threads as well as processes contend. The OS
+        # releases the lock on close or process exit. Never unlink a live lock.
+        fd = os.open(os.fspath(self.path) + ".osa.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX if member == "OSA" else fcntl.LOCK_SH)
+            yield
+        finally:
+            os.close(fd)
 
     @property
     def remaining(self):
@@ -136,9 +158,11 @@ class Local:
                 (directory / "prompt.json").write_text(
                     json.dumps(dict(**wire["_audit"], visible_evidence_ids=visible(request)))
                 )
-            sent = monotonic()
-            result = self.post("/v1/chat/completions", request)
-            returned = monotonic()
+            queued = monotonic()
+            with self._inference_slot(member):
+                sent = monotonic()
+                result = self.post("/v1/chat/completions", request)
+                returned = monotonic()
             (directory / "response.json").write_text(json.dumps(result))
             if result["model"] != self.model:
                 raise ValueError("Unexpected local model")
@@ -161,6 +185,7 @@ class Local:
                             schema_hash=digest(request.get("tools", [])),
                             tokenize=tokenized - begin,
                             budget_wait=admitted - tokenized,
+                            slot_wait=sent - queued,
                             service_roundtrip=returned - sent,
                             server_queue=None,
                             server_inference=None,
