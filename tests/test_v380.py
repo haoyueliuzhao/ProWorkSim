@@ -125,3 +125,27 @@ def test_later_queries_disjoint(api):
     key = lambda v: (v["iid"], v["arm"], v["window"])
     assert {key(x) for x in first.values()}.isdisjoint(key(x) for x in second.values())
     assert {x["iid"] for x in first.values()} == {x["iid"] for x in second.values()}
+
+
+def test_writer_vocabulary_and_warnings(api):
+    from semantics_v380 import present, flags, LABEL
+
+    raw = {"BEFORE": {"facts": ["solo", "owner_changed"]}}
+    new = present(raw)
+    assert new["BEFORE"]["facts"] == ["solo", LABEL] and new["BEFORE"]["delivery_owner"] == "A"
+    assert "owner_changed" in raw["BEFORE"]["facts"]
+    card = dict(
+        action="KEEP",
+        advice="Recruit another worker to investigate.",
+        preconditions=["owner_changed"],
+        situation="Ownership changed.",
+    )
+    assert len(flags(card)) == 2
+    assert not flags(dict(card, action="ADD_MEMBER", situation="The owner's code changed."))
+
+
+def test_trigger_diversity_only_changes_display(api):
+    _, m = api
+    pred = {"w": {"predictions": {"hybrid": dict(top=[1, 2, 3], display=[1, 4])}}}
+    row = m.score(pred, {"w": dict(yes=[4], unknown=[])}, "hybrid")
+    assert row["recall3"] == 0 and row["precision2"] == 0.5

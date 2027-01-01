@@ -25,7 +25,16 @@ def score(rows, labels, m):
         r = x["predictions"][m]
         top = r["top"]
         shown = set(r["display"])
-        assert len(top) <= 3 and len(top) == len(set(top)) and len(shown) <= 2 and shown <= set(top)
+        assert (
+            len(top) <= 3
+            and len(top) == len(set(top))
+            and len(shown) <= 2
+            and len(shown) == len(r["display"])
+        )
+        # v379 hybrid diversifies by trigger over the full ranking. Its second
+        # display may be below rank three. Keep the two endpoints distinct.
+        assert (shown | set(top)) <= set(range(51))
+        assert m == "hybrid" or shown <= set(top)
         yes = set(labels[key]["yes"])
         unsure = set(labels[key]["unknown"])
         counts.update(
