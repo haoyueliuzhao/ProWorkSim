@@ -151,6 +151,7 @@ def report():
             result.pop("request", None)
             stats[tag + arm] = dict(result, contexts=dict(contexts))
             print(tag + arm, stats[tag + arm])
+    fixed(ART / "reviewed-drafts.json", cards)
     fixed(ART / "writer.json", dict(summary=stats, records=rows, passed=passed, activated=[]))
 
 

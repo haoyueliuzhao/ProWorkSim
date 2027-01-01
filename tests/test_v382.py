@@ -19,6 +19,8 @@ def modules(monkeypatch):
 
 def test_context_equivalence(modules):
     m, _, _ = modules
+    if not (m.CACHE / "requests").is_dir():
+        pytest.skip("Requires the local historical request archive")
     plan = m.read(m.ART / "plan.json")["calls"]
     assert len(plan) == 292
     same = 0
@@ -52,6 +54,8 @@ def test_context_equivalence(modules):
 
 def test_prompt_and_facts(modules):
     m, _, _ = modules
+    if not (m.CACHE / "requests").is_dir():
+        pytest.skip("Requires the local historical request archive")
     plan = m.read(m.ART / "plan.json")["calls"]
     for k, t in plan.items():
         if t["kind"] != "writer" or t["arm"] != "R":
