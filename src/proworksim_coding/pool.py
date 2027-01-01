@@ -930,7 +930,18 @@ class Pool(delegation.Controller):
         data["progress_view"]["gaps"] = {k:sorted(v) for k,v in gaps.items()}
         history = (e for e in t.events if e["event_type"] == "decision_window")
         cards = t.task.get("lessons", [])
-        if t.task.get("transfer_v377"):
+        if t.task.get("transfer_v379"):
+            from .transfer_r2 import state, Ranker
+            public = state(data, menu, t.events, retrieval=True)
+            public["owner_known"] = [
+                dict(id=x["id"], tree=x["version"], claim=x["claim"][:130])
+                for x in data["findings"] if x["id"] in data["reported_to_owner"]
+            ][-3:]
+            engine = getattr(self, "_lesson_index", None)
+            if engine is None:
+                engine = self._lesson_index = Ranker(cards, getattr(model, "lesson_encoder", None))
+            advice, selection = engine.retrieve(public, history)
+        elif t.task.get("transfer_v377"):
             advice, selection = retrieval.transfer(cards, data["triggers"], history)
         else:
             advice, selection = retrieval.select(cards, gaps, history)
@@ -977,26 +988,33 @@ class Pool(delegation.Controller):
             )
             name = None
             try:
-                (choice,) = response["choices"]
+                choices_in = response.get("choices") or []
+                if len(choices_in) != 1:
+                    raise ValueError("Expected one completed tool response. Use one offered tool.")
+                choice = choices_in[0]
                 calls = choice["message"].get("tool_calls") or []
                 if len(calls) != 1:
                     raise ValueError(
-                        f"Received {len(calls)} calls. Emit exactly ONE offered operation using the displayed fields."
+                        f"Received {len(calls)} calls. None applied. Send ONE tool, grouping distinct hires in one assignments array."
+                        if "ADD_MEMBER" in menu else
+                        f"Received {len(calls)} calls. None applied. Send ONE offered tool."
                     )
-                call = calls[0]
-                fn = call["function"]
+                fn = calls[0]["function"]
+                if not isinstance(fn.get("name"), str):
+                    raise ValueError("Missing offered operation name")
                 name = fn["name"]
                 if name not in menu or choice.get("finish_reason") == "length":
                     raise ValueError("Choose one complete advertised tool")
-                args = (
-                    menu[name]
-                    .schema.model_validate(json.loads(fn["arguments"], object_pairs_hook=unique))
-                    .model_dump()
-                )
-                work, members = menu[name].apply(t, args)
-                break
+                args = menu[name].schema.model_validate(
+                    json.loads(fn["arguments"], object_pairs_hook=unique)
+                ).model_dump()
+                return self.commit_operation(t, inbox, notices, name, args, meta, model.remaining)
             except (KeyError, ValueError, TypeError, AttributeError) as exc:
                 reason = str(exc)[:320]
+                if name == "ROUTE":
+                    reason = "Select one exact recipient:material value from delivery, no self or duplicate delivery. " + reason
+                if name == "ADD_MEMBER" and "Already assigned" in reason:
+                    reason += " Remove duplicate job and scope pairs. No hires applied."
                 t.emit(
                     "partner_decision",
                     "OSA",
@@ -1015,6 +1033,27 @@ class Pool(delegation.Controller):
                     correction=reason or "Choose one complete offered operation.",
                     team_budget_left=model.remaining,
                 )
+
+    def commit_operation(self, t, inbox, notices, name, args, meta, left):
+        # The scheduler is serial here. Activation only appends events and reads
+        # immutable artifact bytes. No tentative message or binding escapes on error.
+        live = registry(t, left)
+        if name not in live:
+            raise ValueError("Operation no longer available. Choose one current action.")
+        args = live[name].schema.model_validate(args).model_dump()
+        trial, queued, updates = deepcopy((t, inbox, notices), {id(t.events): t.events.copy()})
+        work, members = live[name].apply(trial, args)
+        self.activate(trial, queued, updates, name, args, meta, work, members)
+        t.events.extend(trial.events[len(t.events):])
+        trial.events = t.events
+        t.__dict__.update(trial.__dict__)
+        inbox.clear()
+        inbox.update(queued)
+        notices.clear()
+        notices.update(updates)
+        return name
+
+    def activate(self, t, inbox, notices, name, args, meta, work, members):
         decision = t.emit(
             "partner_decision", "OSA", operation=name, status="accepted", arguments=args, **meta
         )
@@ -1318,6 +1357,10 @@ def run(public, arm, model, folder, *, boundary=None):
     if getattr(model,"lessons",None):
         if arm!="D0":raise ValueError("experience only for dynamic D0")
         task["lessons"]=model.lessons
+        if getattr(model, "transfer_v379", False):
+            if getattr(model, "transfer_v377", False):
+                raise ValueError("Select exactly one retrieval protocol")
+            task["transfer_v379"] = True
         if getattr(model, "transfer_v377", False):
             task["transfer_v377"] = True
     if arm != "S":
