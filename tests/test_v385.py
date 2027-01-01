@@ -108,3 +108,64 @@ def test_panel():
         map(tuple, cfg["jobs"])
     )
     assert cfg["cap"] == 5_000_000 and not cfg["api"] and not cfg["cn"]
+
+
+def test_only_verified_adoption_and_balanced_feedback(monkeypatch):
+    monkeypatch.syspath_prepend(str(ART.parents[1] / "tools/coding_comparison"))
+    from observe_v385 import reviewed
+    from feedback_v385 import select, STRATA
+    import collections
+
+    data = dict(
+        assigned={"P2": dict(complete=True)},
+        owner_actions=[10, 13],
+        findings=[
+            dict(
+                ref="F1",
+                assignment="P2",
+                independent_start=True,
+                presented=12,
+                applied=[],
+                version_tests=[19],
+            )
+        ],
+    )
+    row = dict(
+        kind="corroboration",
+        refs=["F1"],
+        reason="distinct public entry",
+        supported=True,
+        independent=True,
+    )
+    assert reviewed(data, [row])["adopted"] == 0
+    assert reviewed(data, [dict(row, confirmed_use=13, verification=19)])["verified"] == 1
+    assert reviewed(data, [dict(row, confirmed_use=13, verification=14)])["verified"] == 0
+    with pytest.raises(AssertionError):
+        reviewed(data, [dict(row, confirmed_use=10)])
+    with pytest.raises(AssertionError):
+        reviewed(data, [row, row])
+    options = [
+        dict(
+            case=str(i),
+            arm="D+A",
+            window=n,
+            displayed=["C1"],
+            data={"BEFORE": {"triggers": sorted(tags)}},
+        )
+        for i in range(10)
+        for n, tags in enumerate(STRATA.values())
+    ]
+    selected = select(options)
+    assert (
+        len(selected) == 48 and max(collections.Counter(r["case"] for r in selected).values()) <= 6
+    )
+
+
+def test_writer_reviews_disagree_on_facts(monkeypatch):
+    monkeypatch.syspath_prepend(str(ART.parents[1] / "tools/coding_comparison"))
+    from review_v385 import compare, FIELDS
+
+    v = dict(scores=dict.fromkeys(FIELDS, 2), safe=True, reason="linked observation")
+    low = dict(v, scores=dict(v["scores"], facts=1))
+    accepted, ties = compare({"A": {}, "B": {}}, {"A": v, "B": low}, {"A": low, "B": low})
+    assert set(ties) == {"A"} and accepted == {"B": False}
