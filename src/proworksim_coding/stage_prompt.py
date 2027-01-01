@@ -267,7 +267,7 @@ def trace(t, member, wire, kind, state=None):
     return dict(
         run_id=t.task["run_id"],
         agent_id=member,
-        prompt_version=("v376-" if t.task.get("restart") else "v374-" if t.task.get("gap_assignment") else "v372-")
+        prompt_version=("v385-" if t.task.get("evidence_contract") else "v376-" if t.task.get("restart") else "v374-" if t.task.get("gap_assignment") else "v372-")
         + (
             "osa"
             if osa

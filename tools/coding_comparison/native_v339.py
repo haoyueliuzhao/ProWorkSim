@@ -235,10 +235,14 @@ def balanced_slots(units, active, pending_count, now):
     return result
 
 
-def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capacity_check=None, max_cards=4, additional_jobs=None):
+def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capacity_check=None, max_cards=4, additional_jobs=None, pin_tasks=False):
     if not 1 <= max_cards <= 5:
         raise ValueError("unsupported GPU count")
     pending = deque(plan["jobs"])
+    if pin_tasks:
+        pinned = {}
+        assert len(pending) == len(set(map(tuple,pending)))
+
     busy = {}
     units = {}
     failed = set()
@@ -341,7 +345,20 @@ def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capaci
                         u["ready_at"] = time.monotonic()
                         log("ready", slot=i, capacity=u["capacity"])
                 for i in balanced_slots(units, active, len(pending), time.monotonic()):
-                    job = pending.popleft()
+                    if pin_tasks:
+                        # Bind a task on first dispatch. Fill spare slots with other
+                        # tasks, never split a matched comparison across replicas.
+                        job = next((j for j in pending if pinned.get(j[0]) == i), None)
+                        if job is None:
+                            job = next((j for j in pending if j[0] not in pinned), None)
+                        if job is None:
+                            if set(pinned.get(j[0]) for j in pending) - units.keys():
+                                raise RuntimeError("Pinned replica unavailable, preserve pending tasks")
+                            continue
+                        pinned[job[0]]=i
+                        pending.remove(job)
+                    else:
+                        job = pending.popleft()
                     busy[generate.submit(execute, job, i, "generate")] = (job, i)
                 if (
                     pending

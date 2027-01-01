@@ -17,6 +17,7 @@ from .linked_views import build
 from .structured import Action, choices
 from . import stage_prompt, closure, progress, handoff
 from . import pool_feedback as feedback
+from . import collaboration
 from . import advice as retrieval
 from .evidence import verification_outcome
 from .timing_policy import tool
@@ -252,12 +253,17 @@ def make_spec(t, args):
             why=NEED[args["need"]],
             stop="Return one check with its scope and limits to A. Stop on duplicate, blocker or superseded version.",
         )
+    if t.task.get("evidence_contract"):
+        contract = collaboration.assignment(t.task,t.current["A"],args)
+        spec.update(contract, objective=contract["question"],expected_output=contract["expected_evidence"],stop=contract["done_condition"])
     if ref != "issue":
         spec["requirement_refs"] = [ref]
     return spec
 
 
 def signature(t, spec):
+    if spec.get("gap_id"):
+        return digest([spec["target_version"],spec["gap_id"]])
     return digest(
         [
             spec.get("basis_tree", t.current["A"]),
@@ -414,6 +420,8 @@ def registry(t, left):
     )
     if t.task.get("gap_assignment"):
         fields["need"]=(choices(list(NEED)),Field(description="Why existing work is insufficient. This is a hypothesis. "+ " ".join(k+": "+v for k,v in NEED.items())))
+    if t.task.get("evidence_contract"):
+        fields["question"]=(str,Field(min_length=10,max_length=220,description="A specific neutral question the selected path can answer. No solution or command."))
     if free:
         entry = create_model("IndependentWork", __base__=Action, **fields)
         register(
@@ -496,15 +504,18 @@ def wire(menu, state):
                 )
                 + "}"
             )
-        return "|".join(schema["enum"])
+        if "enum" in schema:
+            return "|".join(schema["enum"])
+        return f"{schema['type']}[{schema['minLength']}..{schema['maxLength']}]"
 
     for name, item in menu.items():
         params = rendered(item.schema)
         lines.append(f"{name} {fields(params)} {item.description}")
         tools.append(tool(name, item.description, params))
+    policy = collaboration.PROMPT if "evidence_contract" in state else (COORDINATE if "pending_returns" in state else POLICY)
     return dict(
         messages=[
-            dict(role="system", content=(COORDINATE if "pending_returns" in state else POLICY) + "\n" + "\n".join(lines)),
+            dict(role="system", content=policy + "\n" + "\n".join(lines)),
             dict(role="user", content=json.dumps(state, ensure_ascii=False)),
         ],
         tools=tools,
@@ -943,7 +954,12 @@ class Pool(delegation.Controller):
         data["progress_view"]["gaps"] = {k:sorted(v) for k,v in gaps.items()}
         history = (e for e in t.events if e["event_type"] == "decision_window")
         cards = t.task.get("lessons", [])
-        if t.task.get("transfer_v379"):
+        if t.task.get("evidence_contract"):
+            data["evidence_contract"]="v385"
+            item=t.registry["items"].get(data.get("candidate_id")) or {}
+            data["candidate_current"]=item.get("tree")==t.current["A"]
+            advice, selection=collaboration.select(cards,data,menu,t.events)
+        elif t.task.get("transfer_v379"):
             from .transfer_r2 import state, Ranker
             public = state(data, menu, t.events, retrieval=True)
             public["owner_known"] = [
@@ -990,6 +1006,9 @@ class Pool(delegation.Controller):
                 t.emit("organization_result", "controller", source=win, status="not_admitted")
                 return
             meta = dict(
+                **(dict(team_id=t.task["run_id"],graph_version=t.graph_version,
+                        prompt_hash=wire_digest(request["messages"]),menu_hash=wire_digest(request["tools"]),
+                        decoding=dict(model=model.model,seed=model.seed,temperature=0,thinking=True,cache="isolated",max_tokens=request["max_tokens"])) if t.task.get("evidence_contract") else {}),
                 source=win,
                 expected_stamp=expected, expected_tail=expected_tail,
                 attempt=attempt,
@@ -1177,6 +1196,7 @@ class Pool(delegation.Controller):
                     m,
                     source=decision,
                     investigation=signature(t, spec),
+                    **({k:spec[k] for k in ("gap_id","question","investigation_path","expected_evidence","target_version","done_condition")} if spec.get("gap_id") else {}),
                     assignment=t.package[m],
                     status="bound",
                 )
@@ -1205,6 +1225,8 @@ def assignment_view(t, m):
     if not private(t, m):
         return spec
     visible = {k: v for k,v in spec.items() if k in ("product","objective","input_case","recipient")}
+    if spec.get("gap_id"):
+        visible.update({k:spec[k] for k in ("gap_id","question","investigation_path","expected_evidence","target_version","done_condition")})
     if t.task.get("gap_assignment"):
         visible.update(expected_output=spec["expected_output"],
             stop="Report a concrete observation or a blocker. Do not wait for peer conclusions.")
@@ -1373,6 +1395,8 @@ def run(public, arm, model, folder, *, boundary=None):
         task["restart"] = True
         if public.get("bounded_go"):
             task["bounded_go"] = True
+    if public.get("evidence_contract"):
+        task["evidence_contract"]=True
     if public.get("gap_assignment"):
         task["gap_assignment"]=True
     if "checkout_dir" in public:
