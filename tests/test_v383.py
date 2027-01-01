@@ -50,3 +50,42 @@ def test_identical_except_treatment():
                 assert all("action" in r for r in cards)
                 a["messages"][1]["content"] = json.dumps(body, ensure_ascii=False)
                 assert a == m
+
+
+def test_rating_denominator_and_disagreement(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "tools/coding_comparison"))
+    from policy_v383 import analyze
+
+    rows = {}
+    review = dict(cases={}, a={}, b={})
+    for q in ("Z01", "Z02"):
+        for s in "12":
+            for a in "BAQ":
+                key = q + s + a
+                scope = int(a == "Q" or q == "Z02")
+                rows[key] = dict(
+                    case=q,
+                    repeat=int(s),
+                    arm=a,
+                    scenario="candidate",
+                    stratum="exposed" if q == "Z01" else "same_input",
+                    valid=int(a != "B"),
+                    status="valid" if a != "B" else "empty",
+                    operation="REVISE_ASSIGNMENT" if scope else None,
+                    proposal=None,
+                    need="yes",
+                    total=100,
+                    matches_hint=0,
+                    new_scope=scope,
+                )
+                if scope:
+                    review["cases"][key] = key
+                    review["a"][key] = {"fit": "yes"}
+                    review["b"][key] = {"fit": "yes" if s == "1" else "unknown"}
+    result = analyze(rows, review)
+    group = result["tables"]["main"]
+    assert group["Q"]["calls"] == group["B"]["calls"] == 2
+    assert group["Q"]["yes"] == group["Q"]["disagree"] == 1
+    assert result["paired"]["QB"]["positive"]["mean_delta"] == 0.5
+    assert result["paired"]["QB"]["new"]["mean_delta"] == 1
+    assert result["paired"]["QB"]["positive"]["pairs"]["both_valid"] == 0

@@ -96,15 +96,15 @@ def prepare(batch):
     print(batch, len(packets), Counter((x["arm"], x["gate"]) for x in mapping.values()))
 
 
-def collect():
+def collect(*, cache=CACHE, batches="WLH"):
     rows = {}
     ties = {}
     cards = {}
-    for batch in "WLH":
-        data = read(CACHE / f"blind-{batch}.json")
-        ballots = [read(CACHE / f"vote-{batch}-{z}.json") if data else {} for z in "ab"]
+    for batch in batches:
+        data = read(cache / f"blind-{batch}.json")
+        ballots = [read(cache / f"vote-{batch}-{z}.json") if data else {} for z in "ab"]
         assert ballots[0].keys() == ballots[1].keys() == data.keys()
-        for k, meta in read(CACHE / f"map-{batch}.json").items():
+        for k, meta in read(cache / f"map-{batch}.json").items():
             if k in data:
                 reviews = [j[k] for j in ballots]
                 votes = list(map(eligible, reviews))
@@ -113,7 +113,7 @@ def collect():
                 if votes[0] != votes[1]:
                     ties[k] = dict(packet=data[k], reviews=reviews)
             rows[k] = meta
-    fixed(CACHE / "disputes.json", ties)
+    fixed(cache / "disputes.json", ties)
     print("ties", len(ties))
     return rows, ties, cards
 
