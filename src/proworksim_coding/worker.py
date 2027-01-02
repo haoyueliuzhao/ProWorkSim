@@ -1469,7 +1469,8 @@ def main():
                 session.run()
                 status = session.state.execution_status.value
             except Boundary:
-                status = "stuck" if "final_choice_no_submission" in interventions else "budget"
+                status = ("declined" if "declined" in interventions else
+                          "no_submission" if "final_choice_no_submission" in interventions else "budget")
             after = snapshot()
             if cfg.get("flow"):
                 dest = routing.get("finish_to")

@@ -127,7 +127,7 @@ def admit(units):
     )[: 5 - len(units)]
 
 
-def execute(op, *args):
+def execute(op, *args, recovery=False):
     assert os.getuid()
     os.umask(0o077)
     if op == "prepare":
@@ -135,15 +135,17 @@ def execute(op, *args):
     if op == "freeze":
         assert read(ART / "sdk.json")["ok"]
         return fixed(PLAN, dict(**read(ART / "panel.json"), **fingerprint()))
-    cfg = read(PLAN)
+    cfg = read(ART.parent / "local-v385r/pilot.json" if recovery else PLAN)
     gate = op.startswith("gate_")
     if gate:
         op = op[5:]
-    mode = "385c" if gate else "385p"
+    mode = "385r" if recovery else "385c" if gate else "385p"
     r.configure("v" + mode, HERE)
     P.ROOT = P.host.ROOT = r.DATA
     P.RUN = r.base.RUN
-    P.entry = lambda: [str(HERE), "gate"] if gate else [str(HERE)]
+    P.entry = lambda: (
+        [str(HERE), "repeat"] if recovery else [str(HERE), "gate"] if gate else [str(HERE)]
+    )
     ipc = r.DATA / "runs" / ("q" + mode[1:])
     if op == "serve":
         P.resources.WORK = ipc / "local-v326r1"
@@ -154,7 +156,9 @@ def execute(op, *args):
                 if r.digest(root / path) != checksum:
                     raise ValueError(path)
     if op == "launch":
-        assert not P.WORK.exists() and len(cfg["jobs"]) == 30
+        assert not P.WORK.exists() and len(cfg["jobs"]) == (6 if recovery else 30)
+        if recovery:
+            assert (r.DATA / "runs/local-v385w/released").exists() and (RUN / "released").exists()
         if not gate:
             assert read(ART / "live.json")["ok"] and (r.DATA / "runs/local-v385c/released").exists()
         ipc.mkdir()
@@ -178,7 +182,7 @@ def execute(op, *args):
                 admission=admit,
                 capacity_check=r.capacity,
                 lifetime=85800,
-                max_cards=5,
+                max_cards=cfg["max_cards"],
                 pin_tasks=True,
             )
         (P.WORK / "released").touch()
@@ -206,6 +210,8 @@ def execute(op, *args):
     if group == "D+A":
         model.lessons = read(ART / "astra.json")
     task = dict(pro.public(iid, row), restart=True, bounded_go=True, evidence_contract=True)
+    if recovery:
+        task["recovery_v385"] = True
     start = time.monotonic()
     term = run(task, "S" if group == "S" else "D0", model, root)
     assert term["tokens"] == model.used <= cfg["cap"]
@@ -222,7 +228,9 @@ def execute(op, *args):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "gate":
+    if sys.argv[1] == "repeat":
+        execute(*sys.argv[2:], recovery=True)
+    elif sys.argv[1] == "gate":
         execute("gate_" + sys.argv[2], *sys.argv[3:])
     else:
         execute(*sys.argv[1:])

@@ -235,6 +235,29 @@ def balanced_slots(units, active, pending_count, now):
     return result
 
 
+def dispatch_ready(units, active, pending, now, pinned=None):
+    """Choose destinations before limiting dispatch by the remaining job count."""
+    if pinned is None:
+        for i in balanced_slots(units, active, len(pending), now):
+            yield i, pending.popleft()
+        return
+    # A short tail can belong to a less idle slot. Scan all real capacity.
+    size = sum(max(JOBS_PER_CARD, u["capacity"]) for u in units.values())
+    for i in balanced_slots(units, active, size, now):
+        if not pending:
+            break
+        job = next((j for j in pending if pinned.get(j[0]) == i), None)
+        if job is None:
+            job = next((j for j in pending if j[0] not in pinned), None)
+        if job is None:
+            continue
+        pinned[job[0]] = i
+        pending.remove(job)
+        yield i, job
+    if pending and all(j[0] in pinned and pinned[j[0]] not in units for j in pending):
+        raise RuntimeError("Pinned replica unavailable, preserve pending tasks")
+
+
 def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capacity_check=None, max_cards=4, additional_jobs=None, pin_tasks=False):
     if not 1 <= max_cards <= 5:
         raise ValueError("unsupported GPU count")
@@ -344,21 +367,7 @@ def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capaci
                         u["capacity"] = min(JOBS_PER_CARD, capacity)
                         u["ready_at"] = time.monotonic()
                         log("ready", slot=i, capacity=u["capacity"])
-                for i in balanced_slots(units, active, len(pending), time.monotonic()):
-                    if pin_tasks:
-                        # Bind a task on first dispatch. Fill spare slots with other
-                        # tasks, never split a matched comparison across replicas.
-                        job = next((j for j in pending if pinned.get(j[0]) == i), None)
-                        if job is None:
-                            job = next((j for j in pending if j[0] not in pinned), None)
-                        if job is None:
-                            if set(pinned.get(j[0]) for j in pending) - units.keys():
-                                raise RuntimeError("Pinned replica unavailable, preserve pending tasks")
-                            continue
-                        pinned[job[0]]=i
-                        pending.remove(job)
-                    else:
-                        job = pending.popleft()
+                for i, job in dispatch_ready(units, active, pending, time.monotonic(), pinned if pin_tasks else None):
                     busy[generate.submit(execute, job, i, "generate")] = (job, i)
                 if (
                     pending

@@ -577,6 +577,8 @@ def triggers(t, left):
                 e["count"],
                 repetitions=e["count"],
             )
+        if tag == "candidate_health" and e["project_version"] == t.current["A"] and e["status"] in ("regression", "reverted"):
+            offer(e, "blocker", e["event_id"], result=e["status"])
         if tag == "execution_incident":
             offer(
                 e,
@@ -882,6 +884,11 @@ def context(t, signals, left):
             if e["event_type"] in ("assignment_result","work_paused")
         ][-4:],
     )
+    if t.task.get("recovery_v385"):
+        from .import_probe import current
+        health = current(t)
+        if health:
+            data["candidate_health"] = {k: health[k] for k in ("event_id", "project_version", "status", "checks") if k in health}
     data["progress_view"] = progress.view(t,data["members"],owner_checks)
     view = data["progress_view"]
     for m, item in view["active"].items():
@@ -1395,6 +1402,8 @@ def run(public, arm, model, folder, *, boundary=None):
         task["restart"] = True
         if public.get("bounded_go"):
             task["bounded_go"] = True
+    if public.get("recovery_v385"):
+        task["recovery_v385"] = True
     if public.get("evidence_contract"):
         task["evidence_contract"]=True
     if public.get("gap_assignment"):

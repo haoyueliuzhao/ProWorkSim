@@ -53,6 +53,15 @@ def open_team(model, task):
     return compile_opening(json.loads(item["function"]["arguments"]), task["requirements"])
 
 
+def final_stop(result):
+    interventions = result.get("interventions", ())
+    if "declined" in interventions:
+        return "declined"
+    if "final_choice_no_submission" in interventions:
+        return "no_submission"
+    return "stuck"
+
+
 def worker_turn(actor, t, m, mail, model, notice, timing=None):
     route = t.routing(m)
     route["pool_run"] = bool(t.task.get("pool"))
@@ -208,6 +217,11 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
             }:
                 state.pop(key)
         state["assignment"] = dict(state["assignment"])
+    if t.task.get("recovery_v385") and m == t.plan["integrator"]:
+        from .import_probe import feedback
+        health = feedback(t)
+        if health:
+            state["candidate_health"] = health
     route["context"] = "\n".join((header, common, json.dumps(state), guide))
     route["reply_authors"].update(
         {x["id"]: x["author"] for x in mail if x["author"] in route["direct"]}
@@ -636,6 +650,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
         return mail, ctx
 
     actors = {}
+    import_cache = {}
     notices = getattr(coordinator, "restored_notices", {})
     windows = getattr(coordinator, "restored_windows", set())
     with ExitStack() as stack:
@@ -829,8 +844,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                         else "not_submitted",
                     )
                     if not r["explicit_finish"] and r["status"] != "budget":
-                        r["status"] = "stuck"
-                if r["status"] not in ("finished", "stuck", "paused", "budget"):
+                        r["status"] = final_stop(r)
+                if r["status"] not in ("finished", "stuck", "paused", "budget", "declined", "no_submission"):
                     raise RuntimeError(r["status"])
                 if (m in states or t.task.get("unified")) and r["before"] != t.current[m]:
                     raise ValueError("workspace drift")
@@ -906,6 +921,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     store(folder, candidate)
                     if flow:
                         t.registry.create(t, m, candidate)
+                        if m == lead and t.task.get("recovery_v385"):
+                            from .import_probe import inspect_change
+                            inspect_change(t, candidate, import_cache)
                     t.emit(
                         "private_snapshot",
                         m,

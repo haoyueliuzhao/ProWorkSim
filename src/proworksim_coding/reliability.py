@@ -234,6 +234,11 @@ def commit(window, t, decision):
 
 
 def protect(t, remaining):
+    if t.task.get("recovery_v385") and remaining <= 8 * TURN:
+        from .import_probe import current
+        last = current(t)
+        if last and last["status"] in ("regression", "reverted"):
+            return True
     # Enough room for a full simultaneous batch and a subsequent dedicated owner request.
     # v356 reserves an owner review AND a submission opportunity after a full batch.
     return remaining <= (len(t.package) + (2 if t.task.get("trial356") else 1)) * TURN
