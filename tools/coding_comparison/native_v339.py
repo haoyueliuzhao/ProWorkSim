@@ -335,13 +335,17 @@ def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capaci
                     if slot in active:
                         active[slot] += 1
                 for i, u in list(units.items()):
-                    if not pending and not active[i]:
+                    if (not pending or (plan.get("durable386") and pin_tasks and all(j[0] in pinned and pinned[j[0]] != i for j in pending))) and not active[i]:
                         release(i)
                         continue
                     if host.invocation(u["name"]) != u["uid"] or (
                         not u["capacity"] and now - u["start"] > 900
                     ):
                         log("replica_unavailable", slot=i, card=u["card"])
+                        if plan.get("durable386") and pin_tasks:
+                            for task in [k for k,slot in pinned.items() if slot==i]:
+                                del pinned[task]
+                                log("unpinned",task=task,slot=i)
                         release(i)
                         runtime=WORK / f"runtime-Q-{i}"
                         if admission is not None and not u["capacity"] and not (runtime/"launch.json").exists():
@@ -367,6 +371,10 @@ def queue(plan, *, decision_summary=None, admission=None, lifetime=43000, capaci
                         u["capacity"] = min(JOBS_PER_CARD, capacity)
                         u["ready_at"] = time.monotonic()
                         log("ready", slot=i, capacity=u["capacity"])
+                if plan.get("durable386") and pin_tasks and any(not u["capacity"] and now-u["start"]<300 for u in units.values()):
+                    # Avoid binding a complete panel to the first replica during staggered startup.
+                    time.sleep(4)
+                    continue
                 for i, job in dispatch_ready(units, active, pending, time.monotonic(), pinned if pin_tasks else None):
                     busy[generate.submit(execute, job, i, "generate")] = (job, i)
                 if (

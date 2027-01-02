@@ -222,6 +222,9 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
         health = feedback(t)
         if health:
             state["candidate_health"] = health
+    if t.task.get("receipts386"):
+        from .run_evidence import inject
+        inject(t, m, state)
     route["context"] = "\n".join((header, common, json.dumps(state), guide))
     route["reply_authors"].update(
         {x["id"]: x["author"] for x in mail if x["author"] in route["direct"]}
@@ -870,6 +873,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                             mail=r["presented_mail"],
                         )
                     coordinator.record(t, m, r)
+                if t.task.get("receipts386"):
+                    from .run_evidence import observe
+                    observe(t,m,r,folder)
                 t.step(
                     dict(
                         r,
@@ -894,6 +900,9 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     from .pool_feedback import observe as observe_feedback
 
                     observe_feedback(t, m, r)
+                if t.task.get("receipts386"):
+                    from .run_evidence import record
+                    record(t,m,r)
                 if r.get("terminal_receipt"):
                     t.emit("terminal_test",m,source=t.last_action[m],tree=r["before"],**r["terminal_receipt"])
                 for audit in r.get("public_test_audit", []):

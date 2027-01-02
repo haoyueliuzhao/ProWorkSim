@@ -87,6 +87,8 @@ class Actor:
         if enabled or task.get("reliable"):
             code = Path(__file__).with_name("public_checks.py").read_text() + "\n" + code
             code = Path(__file__).with_name("evidence.py").read_text() + "\n" + code
+        if task.get("receipts386"):
+            code = Path(__file__).with_name("execution_receipt.py").read_text()+"\n"+code
         with (folder / (member + ".log")).open("xb") as stderr:
             self.proc = subprocess.Popen(
                 [
@@ -109,6 +111,7 @@ class Actor:
             self.send(
                 dict(
                     member=member,
+                    pytest_sensor=Path(__file__).with_name("pytest_sensor.py").read_text() if task.get("receipts386") else None,
                     team=team,
                     panel3562="A0" if task.get("sfd") and member == "A" else task.get("panel3562"),
                     evidence_arm=task.get("evidence_arm"),

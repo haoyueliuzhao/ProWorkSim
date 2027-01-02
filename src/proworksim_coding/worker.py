@@ -604,6 +604,7 @@ def main():
         print(json.dumps(fields), file=pipe, flush=True)
 
     cfg = json.loads(input())
+    capture386 = CommandCapture(cfg["pytest_sensor"]) if cfg.get("pytest_sensor") else None
     base = snapshot()
     if base != cfg["tree"] or git("rev-parse", "HEAD").decode().strip() != cfg["head"]:
         raise ValueError("Image does not match pinned public task")
@@ -1255,6 +1256,8 @@ def main():
 
     def record(event):
         nonlocal busy
+        if capture386 is not None:
+            capture386.record(event)
         obs = getattr(event, "observation", None)
         if obs is not None:
             if cfg.get("panel3562") == "A0" and event.tool_name != "finish":
@@ -1412,6 +1415,8 @@ def main():
                 fresh = False
             capture = turn.get("capture", False)
             observations.clear()
+            if capture386 is not None:
+                capture386.done.clear()
             public_runs.clear()
             test_audit.clear()
             evidence_notes.clear()
@@ -1515,6 +1520,7 @@ def main():
                 interventions=interventions,
                 applications=applied,
                 initial_observation=observations,
+                commands386=capture386.done if capture386 is not None else [],
                 public_runs=public_runs,
                 public_test_audit=test_audit,
                 evidence_notes=evidence_notes,

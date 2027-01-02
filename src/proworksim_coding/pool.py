@@ -80,7 +80,11 @@ def opening(t):
             objective="Repair the complete issue.", expected_output="Verified, submitted checkout."
         )
     }
-    if t.task["pool"] == "F3":
+    if t.task.get("fixed386"):
+        t.current.setdefault("A",t.task["base_tree"])
+        for member, args in t.task["fixed386"].items():
+            work[member]=make_spec(t,args)
+    elif t.task["pool"] == "F3":
         work["B"] = job(
             "diagnosis",
             "Which public path explains the issue?",
@@ -93,7 +97,11 @@ def opening(t):
         )
     t.parked = {}
     t.graph(compile_plan(t, work), 1)
-    t.emit("opening", "controller", t.task["pool"], status="initial", bindings=dict(t.package))
+    source=t.emit("opening", "controller", t.task["pool"], status="initial", bindings=dict(t.package))
+    for m in t.task.get("fixed386",{}):
+        spec=work[m]
+        t.emit("pool_work","controller",m,source=source,investigation=signature(t,spec),
+               assignment=t.package[m],status="bound",**{k:spec[k] for k in ("gap_id","question","investigation_path","expected_evidence","target_version","done_condition")})
 
 
 def version_status(check, current):
@@ -515,7 +523,7 @@ def wire(menu, state):
     policy = collaboration.PROMPT if "evidence_contract" in state else (COORDINATE if "pending_returns" in state else POLICY)
     return dict(
         messages=[
-            dict(role="system", content=policy + "\n" + "\n".join(lines)),
+            dict(role="system", content=policy if "graph_revision" in state else policy + "\n" + "\n".join(lines)),
             dict(role="user", content=json.dumps(state, ensure_ascii=False)),
         ],
         tools=tools,
@@ -567,6 +575,8 @@ def triggers(t, left):
                 offer(e, "report", e["actor"], msg["claim"], e["project_version"])
         if tag in ("adjustment_request", "input_request"):
             offer(e, "request", e["actor"], e.get("problem"), e["project_version"])
+        if tag == "test_run" and t.task.get("receipts386") and e["status"] in {"FAILED","COLLECTION_ERROR","ENV_ERROR","TIMEOUT"} and e["project_version"]==t.current["A"]:
+            offer(e, "check", e["actor"], e["project_version"],e["status"],e["failures"], result=e["status"])
         if tag == "repeated_no_progress":
             offer(
                 e,
@@ -889,6 +899,9 @@ def context(t, signals, left):
         health = current(t)
         if health:
             data["candidate_health"] = {k: health[k] for k in ("event_id", "project_version", "status", "checks") if k in health}
+    if t.task.get("receipts386"):
+        from .run_evidence import inject
+        inject(t, "OSA", data)
     data["progress_view"] = progress.view(t,data["members"],owner_checks)
     view = data["progress_view"]
     for m, item in view["active"].items():
@@ -1017,6 +1030,7 @@ class Pool(delegation.Controller):
                         prompt_hash=wire_digest(request["messages"]),menu_hash=wire_digest(request["tools"]),
                         decoding=dict(model=model.model,seed=model.seed,temperature=0,thinking=True,cache="isolated",max_tokens=request["max_tokens"])) if t.task.get("evidence_contract") else {}),
                 source=win,
+                **({"graph_revision": data["graph_revision"]} if "graph_revision" in data else {}),
                 expected_stamp=expected, expected_tail=expected_tail,
                 attempt=attempt,
                 tokens=response.get("usage", {}).get("total_tokens", 0),
@@ -1349,6 +1363,12 @@ def after_batch(t, results, ended, notices):
             handoff.close(t)
         return
     for m, key in t.package.items():
+        if t.task.get("receipts386") and m!="A" and m not in t.parked:
+            from .run_evidence import work_budget
+            budget=work_budget(t,m)
+            if budget["spent"] >= budget["review_by"] and (report_due(t,m) or reported(t,m,key) or private(t,m)):
+                park(t,m,"investigation_budget")
+                continue
         if m == "A" or m in t.parked or private(t, m) or report_due(t, m) or reported(t, m, key):
             continue
         steps = [
@@ -1360,6 +1380,7 @@ def after_batch(t, results, ended, notices):
             continue
         if (
             t.current["A"] != t.task["base_tree"]
+            or (t.task.get("receipts386") and budget["return_due"])
             or sum(x["tokens"] for x in steps) >= closure.REPORT_BUDGET
             or any(
                 e["event_type"] in ("check_result", "artifact_review", "execution_incident")
@@ -1402,6 +1423,11 @@ def run(public, arm, model, folder, *, boundary=None):
         task["restart"] = True
         if public.get("bounded_go"):
             task["bounded_go"] = True
+    if public.get("receipts386"):
+        task["receipts386"]=True
+        if public.get("fixed386"):
+            assert arm=="F3"
+            task["fixed386"]=public["fixed386"]
     if public.get("recovery_v385"):
         task["recovery_v385"] = True
     if public.get("evidence_contract"):
