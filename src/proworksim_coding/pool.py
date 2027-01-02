@@ -17,7 +17,7 @@ from .linked_views import build
 from .structured import Action, choices
 from . import stage_prompt, closure, progress, handoff
 from . import pool_feedback as feedback
-from . import collaboration
+from . import collaboration, investigation
 from . import advice as retrieval
 from .evidence import verification_outcome
 from .timing_policy import tool
@@ -263,6 +263,8 @@ def make_spec(t, args):
         )
     if t.task.get("evidence_contract"):
         contract = collaboration.assignment(t.task,t.current["A"],args)
+        if t.task.get("gap387"):
+            investigation.bind(contract,args)
         spec.update(contract, objective=contract["question"],expected_output=contract["expected_evidence"],stop=contract["done_condition"])
     if ref != "issue":
         spec["requirement_refs"] = [ref]
@@ -430,6 +432,8 @@ def registry(t, left):
         fields["need"]=(choices(list(NEED)),Field(description="Why existing work is insufficient. This is a hypothesis. "+ " ".join(k+": "+v for k,v in NEED.items())))
     if t.task.get("evidence_contract"):
         fields["question"]=(str,Field(min_length=10,max_length=220,description="A specific neutral question the selected path can answer. No solution or command."))
+    if t.task.get("gap387"):
+        fields["distinction"]=(str,Field(min_length=10,max_length=190,description="Two behaviors, inputs, paths or versions to contrast. Name the observable difference sought, without specifying the answer."))
     if free:
         entry = create_model("IndependentWork", __base__=Action, **fields)
         register(
@@ -521,6 +525,8 @@ def wire(menu, state):
         lines.append(f"{name} {fields(params)} {item.description}")
         tools.append(tool(name, item.description, params))
     policy = collaboration.PROMPT if "evidence_contract" in state else (COORDINATE if "pending_returns" in state else POLICY)
+    if state.get("investigation_policy"):
+        policy += "\n" + investigation.DIRECTIVE
     return dict(
         messages=[
             dict(role="system", content=policy if "graph_revision" in state else policy + "\n" + "\n".join(lines)),
@@ -902,6 +908,9 @@ def context(t, signals, left):
     if t.task.get("receipts386"):
         from .run_evidence import inject
         inject(t, "OSA", data)
+    if t.task.get("gap387"):
+        data["investigation_policy"]="distinct observations"
+        data["investigations"]={m:{k:x.get(k) for k in ("question","investigation_path","expected_evidence","target_version","done_condition")} for m,x in t.plan["work"].items() if m!="A"}
     data["progress_view"] = progress.view(t,data["members"],owner_checks)
     view = data["progress_view"]
     for m, item in view["active"].items():
@@ -963,11 +972,17 @@ class Pool(delegation.Controller):
         if t.task["pool"] != "D":
             return
         pending = triggers(t, model.remaining)
-        if not pending or reliability.protect(t, model.remaining - reliability.TURN):
+        protected = reliability.protect(t, model.remaining - reliability.TURN)
+        if protected:
+            pending = investigation.late_window(t,pending,model.remaining,reliability.TURN)
+        if not pending:
             return
         expected = organization_stamp(t)
         menu = registry(t, model.remaining)
         data = context(t, pending, model.remaining)
+        if protected:
+            menu = {k:v for k,v in menu.items() if k in ("KEEP","FOCUS_OWNER") }
+            data["delivery_reserve"]="Only A will run. Check the current failure or changed version. Keep or focus A. No approval required."
         if t.task.get("restart"):
             data["pending_returns"] = handoff.preview(t)
         gaps = retrieval.conditions(data, t.events, data["progress_view"]["source_key"])
@@ -1001,6 +1016,7 @@ class Pool(delegation.Controller):
             "controller",
             experience_ids=[item["id"] for item in advice],
             **selection,
+            reserved_review=protected,
             keys=list(pending),
             kinds=[r["kind"] for r in pending.values()],
             sources=[r["event"] for r in pending.values()],
@@ -1425,6 +1441,8 @@ def run(public, arm, model, folder, *, boundary=None):
             task["bounded_go"] = True
     if public.get("receipts386"):
         task["receipts386"]=True
+        if public.get("core387"):
+            task.update(core387=True,gap387=bool(public.get("gap387")))
         if public.get("fixed386"):
             assert arm=="F3"
             task["fixed386"]=public["fixed386"]
@@ -1482,6 +1500,8 @@ def save_team(t, actors, inbox, notices, windows, model, folder):
     from .organization import checkpoint
 
     checkpoint(t, actors, inbox, notices, windows, model, None, folder, [], {})
+    if t.task.get("core387") and t.task["pool"]=="D":
+        investigation.archive(t,folder)
     if (folder / "pause_at_boundary").exists() or getattr(model, "pause_after", None) == len(
         t.cost["A"]
     ):

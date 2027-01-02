@@ -111,6 +111,8 @@ class Actor:
             self.send(
                 dict(
                     member=member,
+                    core387=bool(task.get("core387")),
+                    mocha_sensor=Path(__file__).with_name("mocha_sensor.cjs").read_text() if task.get("core387") and "nodebb" in task["instance_id"].lower() else None,
                     pytest_sensor=Path(__file__).with_name("pytest_sensor.py").read_text() if task.get("receipts386") else None,
                     team=team,
                     panel3562="A0" if task.get("sfd") and member == "A" else task.get("panel3562"),

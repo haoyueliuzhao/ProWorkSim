@@ -225,6 +225,11 @@ def worker_turn(actor, t, m, mail, model, notice, timing=None):
     if t.task.get("receipts386"):
         from .run_evidence import inject
         inject(t, m, state)
+        if t.task.get("gap387") and m!="A":
+            from .independence import private as is_private
+            from .investigation import feed
+            if not is_private(t,m):
+                state["new_peer_activity"]=feed(t,m)
     route["context"] = "\n".join((header, common, json.dumps(state), guide))
     route["reply_authors"].update(
         {x["id"]: x["author"] for x in mail if x["author"] in route["direct"]}
@@ -625,7 +630,7 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
         if t.task.get("trial356") and m == before.plan["integrator"]:
             ctx["delivery_phase"] = (
                 "last_opportunity"
-                if left <= 2 * reliability.TURN
+                if left <= 2 * reliability.TURN - (22000 if t.task.get("core387") else 0)
                 else "owner_review"
                 if ctx["owner_window"]
                 else "working"
@@ -791,6 +796,8 @@ def resume(t, states, mail, model, folder, option=None, *, factory=Actor, coordi
                     else None
                 )
             dispatches = {m: dispatch(m) for m in active}
+            if t.task.get("core387") and lead in dispatches:
+                model.reserve_finish = dispatches[lead][1].get("delivery_phase")=="owner_review"
             if lead in dispatches and ("stuck_choice", lead) in windows:
                 dispatches[lead][1]["delivery_phase"] = "last_opportunity"
             jobs.update(

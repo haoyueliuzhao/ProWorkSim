@@ -604,7 +604,7 @@ def main():
         print(json.dumps(fields), file=pipe, flush=True)
 
     cfg = json.loads(input())
-    capture386 = CommandCapture(cfg["pytest_sensor"]) if cfg.get("pytest_sensor") else None
+    capture386 = CommandCapture(cfg["pytest_sensor"],cfg.get("mocha_sensor")) if cfg.get("pytest_sensor") else None
     base = snapshot()
     if base != cfg["tree"] or git("rev-parse", "HEAD").decode().strip() != cfg["head"]:
         raise ValueError("Image does not match pinned public task")
@@ -814,7 +814,9 @@ def main():
                     busy += 1
         if cfg.get("panel3562"):
             protect_session(response, interventions)
-        if routing and routing.get("requirements"):
+        if cfg.get("core387"):
+            capture386.prepare(response)
+        elif routing and routing.get("requirements"):
             prepare_scripts(response, adapted, seconds=cfg.get("script_timeout", 120))
         if routing and routing.get("owner_feedback") and request.get("tools"):
             schema = next(
@@ -1477,6 +1479,17 @@ def main():
                 status = ("declined" if "declined" in interventions else
                           "no_submission" if "final_choice_no_submission" in interventions else "budget")
             after = snapshot()
+            if cfg.get("core387") and capture386.done:
+                for _ in range(4):
+                    time.sleep(.08)
+                    current=snapshot()
+                    if after==current:
+                        break
+                    after=current
+                else:
+                    raise ValueError("unstable workspace after terminal action")
+                if any(row.get("confirmed_exit") is False and row["exit_code"] not in (None,-1) and "is NOT executed" not in row["pty"] for row in capture386.done):
+                    raise ValueError("missing or inconsistent terminal exit marker")
             if cfg.get("flow"):
                 dest = routing.get("finish_to")
                 if status == "finished" and dest and dest in peers and notes:

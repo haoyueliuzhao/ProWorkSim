@@ -9,9 +9,16 @@ from pathlib import Path
 
 
 class CommandCapture:
-    def __init__(self, plugin):
+    def __init__(self, plugin, mocha=None):
         self.root = Path(tempfile.mkdtemp(prefix="pws-pytest-"))
         (self.root / "pws_capture386.py").write_text(plugin)
+        self.spool = {}
+        if mocha:
+            hook = self.root / "sensor.cjs"
+            hook.write_text(mocha)
+            os.environ["NODE_OPTIONS"] = (
+                os.getenv("NODE_OPTIONS", "") + " --require=" + str(hook)
+            ).strip()
         self.pending = {}
         self.done = []
         for key, value, sep in (
@@ -19,6 +26,39 @@ class CommandCapture:
             ("PYTEST_PLUGINS", "pws_capture386", ","),
         ):
             os.environ[key] = sep.join(filter(None, [os.getenv(key), value]))
+
+    def prepare(self, response):
+        for choice in response.get("choices", []):
+            if choice.get("finish_reason") == "length":
+                continue
+            for call in choice["message"].get("tool_calls") or []:
+                fn = call["function"]
+                if fn["name"] != "terminal":
+                    continue
+                try:
+                    args = json.loads(fn["arguments"])
+                except (ValueError, TypeError, KeyError):
+                    continue
+                if not isinstance(args, dict) or args.get("is_input") or args.get("reset"):
+                    continue
+                cmd = args.get("command")
+                if not isinstance(cmd, str) or not (
+                    "\t" in cmd or "\n" in cmd or len(cmd.encode()) > 512
+                ):
+                    continue
+                key = uuid.uuid4().hex
+                directory = self.root / key
+                directory.mkdir()
+                script = directory / "body"
+                script.write_bytes(cmd.encode())
+                marker = directory / "status"
+                wrapper = directory / "run"
+                wrapper.write_text(
+                    f'bash {script} </dev/null\nrc=$?\nprintf \'%s\' "$rc" > {marker}.tmp && mv {marker}.tmp {marker}\nexit "$rc"\n'
+                )
+                transport = f"bash {wrapper}"
+                self.spool[transport] = (cmd, marker)
+                fn["arguments"] = json.dumps(dict(args, command=transport))
 
     def record(self, event):
         if getattr(event, "tool_name", None) != "terminal":
@@ -58,6 +98,15 @@ class CommandCapture:
             truncated=len(body) > 131072,
             reports=[],
         )
+        if row["command"] in self.spool:
+            row["transport"] = row["command"]
+            row["command"], marker = self.spool.pop(row["command"])
+            try:
+                row["confirmed_exit"] = int(marker.read_text()) == row["exit_code"]
+            except (OSError, ValueError):
+                row["confirmed_exit"] = False
+            if not row["confirmed_exit"]:
+                row["ambiguous"] = True
         for path in self.root.glob("*.json"):
             try:
                 if path.is_symlink() or path.stat().st_size > 4194304:

@@ -81,8 +81,8 @@ def adapt(row, before, after):
     ):
         source = "unstable_workspace"
     elif reports:
-        source = "pytest_hook"
-        runner = "pytest"
+        runner = "mocha" if reports[0].get("framework") == "mocha" else "pytest"
+        source = runner + "_hook"
         if len(reports) == 1:
             a = reports[0]
             try:
@@ -234,9 +234,16 @@ def observe(t, m, r, folder):
             before=r["before"],
             after=r["after"],
             merged_pty=True,
-            ambiguous=len(rows) > 1 or len(r["actions"]) > 1,
+            ambiguous=row.get("ambiguous", False) or len(rows) > 1 or len(r["actions"]) > 1,
         )
         run = adapt(row, r["before"], r["after"])
+        if t.task.get("core387"):
+            if run["status"] == "PASSED" and (not row["reports"] or "--dry-run" in row["command"]):
+                run.update(status="UNKNOWN", passed_ids=[], partial=True)
+            if row.get("confirmed_exit") is False and run["status"] != "BLOCKED":
+                run.update(
+                    status="RUNNING" if row["exit_code"] in (None, -1) else "UNKNOWN", partial=True
+                )
         row["execution_status"] = (
             run["status"]
             if run["status"] in ("BLOCKED", "RUNNING", "TIMEOUT")
@@ -299,6 +306,16 @@ def record(t, m, r):
             status=run["status"],
             **{k: v for k, v in item.items() if k != "observed"},
         )
+        if t.task.get("core387") and run["framework"] == "unknown":
+            if item["test_like"] or r.get("check") or r.get("terminal_receipt"):
+                t.emit(
+                    "terminal_probe",
+                    m,
+                    source=pid,
+                    command_id=item["command_id"],
+                    status=run["status"],
+                )
+            continue
         if (
             not item["test_like"]
             and run["framework"] == "unknown"

@@ -110,6 +110,9 @@ class Local:
             if member == getattr(self, "delivery_owner", None)
             else getattr(self, "delivery_floor", 0)
         )
+        if getattr(self,"reserve_finish",False) and member==self.delivery_owner:
+            # A final input of up to 98,304 tokens plus an explicit decision.
+            floor=108000
         with self.lock:
             while self.held and self.remaining - floor < n + 64 + min(
                 wire.get("max_tokens", 32768), 32768
